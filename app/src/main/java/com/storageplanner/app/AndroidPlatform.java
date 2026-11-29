@@ -280,6 +280,37 @@ public final class AndroidPlatform implements Platform {
         return null;
     }
 
+    /** Page 1 of a PDF on white, long edge ~longEdge px (PdfRenderer; null for a damaged or password-protected PDF). */
+    public int[] pdfPage(String path, int longEdge, int[] dims) {
+        android.os.ParcelFileDescriptor pfd = null;
+        android.graphics.pdf.PdfRenderer r = null;
+        try {
+            pfd = android.os.ParcelFileDescriptor.open(new java.io.File(path), android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+            r = new android.graphics.pdf.PdfRenderer(pfd);
+            pfd = null;                                         // closed by the renderer from here
+            if (r.getPageCount() < 1) return null;
+            android.graphics.pdf.PdfRenderer.Page p = r.openPage(0);
+            try {
+                int pw = Math.max(1, p.getWidth()), ph = Math.max(1, p.getHeight());
+                double s = longEdge / (double) Math.max(pw, ph);
+                int w = Math.max(1, (int) Math.round(pw * s)), h = Math.max(1, (int) Math.round(ph * s));
+                Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                b.eraseColor(0xFFFFFFFF);
+                p.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                int[] px = new int[w * h];
+                b.getPixels(px, 0, w, 0, 0, w, h);
+                b.recycle();
+                dims[0] = pw; dims[1] = ph; dims[2] = w; dims[3] = h;
+                return px;
+            } finally { p.close(); }
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (r != null) try { r.close(); } catch (Throwable ignored) {}
+            if (pfd != null) try { pfd.close(); } catch (Throwable ignored) {}
+        }
+    }
+
     private int[] bitmapFactoryArgb(String path, int longEdge, int[] dims) {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;

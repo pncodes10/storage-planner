@@ -30,6 +30,7 @@ public final class PhotoCategory {
             case CHAT: return "Chat screenshots";
             case GREETING: return "Greetings & forwards";
             case ID: return "ID documents (sensitive)";
+            case PdfCheck.IMPORTANT: return "Important papers";
             case SCREENSHOT: return "Other screenshots";
             case ACCIDENTAL: return "Accidental shots";
             case PEOPLE: return "People";
@@ -51,6 +52,7 @@ public final class PhotoCategory {
             case TICKET: return "Train, flight, bus and movie tickets and boarding passes.";
             case CHAT: return "Screenshots of chat conversations.";
             case GREETING: return "Good-morning, festival and other greeting images, mostly forwarded in chats.";
+            case PdfCheck.IMPORTANT: return "Certificates, mark sheets, policies, agreements, medical reports, statements and pay slips (PDF). Never suggested for deletion.";
             case ID: return "Aadhaar, PAN, passport, licence and similar. Never suggested for deletion; keep them somewhere safe.";
             case SCREENSHOT: return "Screenshots that are none of the above.";
             case ACCIDENTAL: return "Very dark, covered or badly shaken shots.";

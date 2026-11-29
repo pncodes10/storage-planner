@@ -83,6 +83,9 @@ public final class FileItem {
      */
     public boolean pending;
 
+    /** PdfCheck.VERSION when this PDF's name and first page were judged (category, catDate); 0 = not looked at. */
+    public int pdfVersion;
+
     public String apkPackage;     // for .apk files: the package inside
     public long apkVersion;
 

@@ -173,7 +173,7 @@ public final class LegacyUnitBuilder {
                 u.add(new Option("delete", Techniques.ACCIDENTAL_CLIPS, s, Option.R4, true, "Junk score " + VideoCheck.junkScore(f, camSharp)
                         + " of 100: very short, dark or covered, blurred, still or silent, and nobody in it"));
             if (a.equals("download") && age > OLD_DOWNLOAD_DAYS && s >= OLD_DOWNLOAD_MIN && u.options.isEmpty())
-                u.add(new Option("delete", Techniques.OLD_DOWNLOADS, s, Option.R4, true, "Download untouched for " + Math.round(age) + " days"));
+                u.add(new Option("delete", Techniques.OLD_DOWNLOADS, s, Option.R4, true, "Download not changed for " + Math.round(age) + " days"));
 
             // re-encoding (estimated or calibrated sizes)
             if (f.type != null) {

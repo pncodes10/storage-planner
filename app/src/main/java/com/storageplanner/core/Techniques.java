@@ -37,6 +37,10 @@ public final class Techniques {
     public static final String ACCIDENTAL = "Accidental shots";
     public static final String ACCIDENTAL_CLIPS = "Video clips taken by mistake";
     public static final String FORWARD_VIDEOS = "Old forwarded videos";
+    public static final String PDF_TICKETS = "Past tickets and boarding passes (PDF)";
+    public static final String PDF_PAYMENTS = "Old receipts and bills (PDF)";
+    public static final String PDF_CODES = "Old one-time codes (PDF)";
+    public static final String PDF_IMPORTANT = "Important papers (never deleted)";
     /** Deletions the user picked while browsing pictures (recorded as Review.CHOSEN + PICKED). */
     public static final String PICKED = "Pictures you picked to delete";
 
@@ -103,7 +107,15 @@ public final class Techniques {
             "Nothing to do: favourites are kept. Remove the heart or star in your gallery if one should be suggested again.");
         put(BLURRY, "Photos much softer than the rest of your photos. Some may be intentional (motion, low light, close-ups).",
             "Look at each one before deleting.");
-        put(OLD_DOWNLOADS, "Downloads you have not touched for 6+ months, and installers for apps that are no longer installed.",
+        put(PDF_TICKETS, "PDF tickets and boarding passes for a trip or show more than a week ago (or saved over 6 months ago with no date on them).",
+            "Check each one (some are needed for refunds or expense claims), then delete it.");
+        put(PDF_PAYMENTS, "PDF payment receipts, bills and invoices more than 3 months old. Keep any you need for a warranty, a claim or taxes.",
+            "Check each one, then delete it.");
+        put(PDF_CODES, "PDFs with a one-time code in them, more than a day old. The code no longer works.",
+            "Delete them.");
+        put(PDF_IMPORTANT, "PDFs that read like an ID, a certificate, a mark sheet, a policy, an agreement, a medical report, a statement or a pay slip. They are never suggested for deletion, except an identical copy.",
+            "Nothing to do: these are kept.");
+        put(OLD_DOWNLOADS, "Downloads not changed for 6+ months, and installers for apps that are no longer installed.",
             "Check each one; delete what you no longer need.");
     }
 

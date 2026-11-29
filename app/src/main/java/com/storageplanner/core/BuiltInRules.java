@@ -102,8 +102,17 @@ public final class BuiltInRules {
         l.add(del("old_reference_photo", "Old photo taken to remember something", Techniques.REFERENCE, Option.R4,
                 "Photo of something to remember (a sign, label, screen...), {age} days old")
                 .when(Tags.REFERENCE_PHOTO, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "60"));
+        // ---- PDFs: what kind of paper (PdfCheck, from the name and the text on page 1), each with its time limit
+        l.add(del("pdf_expired_ticket", "PDF ticket whose date has passed", Techniques.PDF_TICKETS, Option.R4, "Ticket for {date}, which has passed")
+                .when(Tags.CATEGORY, Op.EQ, PhotoCategory.TICKET).when(Tags.DAYS_SINCE_DATE, Op.GT, "7"));
+        l.add(del("pdf_old_ticket_no_date", "Old PDF ticket without a date", Techniques.PDF_TICKETS, Option.R4, "Ticket saved {age} days ago")
+                .when(Tags.CATEGORY, Op.EQ, PhotoCategory.TICKET).when(Tags.DATE_IN_PICTURE, Op.IS_NO, "").when(Tags.AGE_DAYS, Op.GT, "180"));
+        l.add(del("pdf_old_receipt", "Old PDF receipt or bill", Techniques.PDF_PAYMENTS, Option.R4, "Receipt or bill from {age} days ago")
+                .when(Tags.CATEGORY, Op.IN, PhotoCategory.PAYMENT + "," + PhotoCategory.RECEIPT + "," + PhotoCategory.BILL).when(Tags.AGE_DAYS, Op.GT, "90"));
+        l.add(del("pdf_old_code", "Old PDF with a one-time code", Techniques.PDF_CODES, Option.R4, "One-time code, {age} days old")
+                .when(Tags.CATEGORY, Op.EQ, PhotoCategory.OTP).when(Tags.AGE_DAYS, Op.GT, "1"));
         // ---- last of the deletes: only when nothing else found a reason for this file
-        Rule old = del("old_download", "Old large download", Techniques.OLD_DOWNLOADS, Option.R4, "Download untouched for {age} days")
+        Rule old = del("old_download", "Old large download", Techniques.OLD_DOWNLOADS, Option.R4, "Download not changed for {age} days")
                 .when(Tags.AREA, Op.EQ, "download").when(Tags.AGE_DAYS, Op.GT, num(UnitBuilder.OLD_DOWNLOAD_DAYS))
                 .when(Tags.SIZE_BYTES, Op.GE, num(UnitBuilder.OLD_DOWNLOAD_MIN));
         old.onlyIfNoOtherOption = true;
@@ -118,6 +127,10 @@ public final class BuiltInRules {
         Rule people = rule("protect_people_mirage", "People seen by Mirage: never delete", Action.PROTECT, Techniques.PEOPLE_PROTECTED, Option.R0, Saving.FILE_SIZE, "");
         people.when(Tags.MIRAGE_PEOPLE, Op.GE, "1").when(new Rule.Condition(Tags.MIRAGE_STYLE, Op.IN, AlgorithmV3.DRAWN + "," + AlgorithmV3.COLLAGE, true));
         l.add(people);
+        // ---- never delete: important papers (an identical copy may still go: the other copy stays)
+        Rule papers = rule("protect_important_pdf", "Important papers: never delete", Action.PROTECT, Techniques.PDF_IMPORTANT, Option.R0, Saving.FILE_SIZE, "");
+        papers.when(Tags.CATEGORY, Op.IN, PdfCheck.IMPORTANT + "," + PhotoCategory.ID);
+        l.add(papers);
         // ---- re-encoding: the first rule that matches a file is the only one used
         l.add(re("reencode_camera_photo", "Re-encode camera photo", Action.REENCODE_PHOTO, Techniques.PHOTOS, Option.R2, Saving.CAMERA_PHOTO,
                 "Visually identical at matched quality; {photo_source}")
@@ -153,6 +166,11 @@ public final class BuiltInRules {
         FILE_TYPE.put("accidental_shot", Tags.IMAGE);
         FILE_TYPE.put("old_reference_photo", Tags.IMAGE);
         FILE_TYPE.put("protect_people_mirage", Tags.IMAGE);
+        FILE_TYPE.put("pdf_expired_ticket", "pdf");
+        FILE_TYPE.put("pdf_old_ticket_no_date", "pdf");
+        FILE_TYPE.put("pdf_old_receipt", "pdf");
+        FILE_TYPE.put("pdf_old_code", "pdf");
+        FILE_TYPE.put("protect_important_pdf", "pdf");
         FILE_TYPE.put("installer_installed", Tags.APK);
         FILE_TYPE.put("installer_not_installed", Tags.APK);
         FILE_TYPE.put("reencode_camera_photo", "jpeg");

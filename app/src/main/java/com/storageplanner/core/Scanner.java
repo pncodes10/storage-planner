@@ -193,7 +193,8 @@ public final class Scanner {
         int i = 0;
         for (FileItem f : r.files) {
             if (pr.cancelled()) return r;
-            if (MEDIA_AREAS.contains(f.area) || f.area.startsWith("wa_") || f.rel.toLowerCase().endsWith(".apk"))
+            String lower = f.rel.toLowerCase();
+            if (MEDIA_AREAS.contains(f.area) || f.area.startsWith("wa_") || lower.endsWith(".apk") || lower.endsWith(".pdf"))
                 f.type = Classifier.magic(f.abs, f.size);
             else f.type = "other";
             if (++i % 500 == 0) pr.update("Reading file types", i, r.files.size());
@@ -238,7 +239,7 @@ public final class Scanner {
             String k = Tags.kind(f);
             if (fav != null && (Tags.IMAGE.equals(k) || Tags.VIDEO.equals(k))) f.favourite = fav.contains(f.abs);
         }
-        // ---- the files to look inside: pictures, videos, music. Everything else is decided from the list above.
+        // ---- the files to look inside: pictures, videos, music, PDFs. Everything else is decided from the list above.
         List<FileItem> work = new ArrayList<FileItem>();
         for (FileItem f : r.files) if (looked(f)) { work.add(f); f.pending = true; }
         if (opt.previous != null) {
@@ -254,7 +255,10 @@ public final class Scanner {
     }
 
     /** Whether a file is looked inside (its pixels, frames or sound), one at a time in analyse(); the rest are done at once. */
-    static boolean looked(FileItem f) { return Tags.IMAGE.equals(Tags.kind(f)) || video(f) || music(f); }
+    static boolean looked(FileItem f) { return Tags.IMAGE.equals(Tags.kind(f)) || video(f) || music(f) || pdf(f); }
+
+    /** PDFs worth judging (what kind of paper it is): any but those already in a trash folder. */
+    static boolean pdf(FileItem f) { return PdfCheck.worthy(f) && !"trash".equals(f.area); }
 
     /** Photos measured for their fingerprint and sharpness (or, for the others among them, their size). */
     static boolean featureImage(FileItem f) {
@@ -407,6 +411,17 @@ public final class Scanner {
             if (pr.cancelled()) return false;
             if (video(f)) { pr.update("Reading videos", 0, 0); try { pf.video(f); } catch (Throwable ignored) {} }
             else if (music(f)) { pr.update("Reading music", 0, 0); try { f.bitrate = pf.audioBitrate(f.abs); } catch (Throwable ignored) {} }
+        }
+        // PDFs: what kind of paper (name and the text on page 1)
+        for (FileItem f : b) {
+            if (!pdf(f)) continue;
+            if (pr.cancelled()) return false;
+            FileItem p = same(f, opt.previous);
+            if (p != null && p.pdfVersion == PdfCheck.VERSION) { PdfCheck.copy(p, f); continue; }
+            pr.update("Reading documents", 0, 0);
+            int got = PdfCheck.look(pf, f, r.now, opt.sortPictures && (opt.readerWorked || opt.readerFails < 3));
+            if (got == PdfCheck.READ) { opt.readerWorked = true; opt.readerFails = 0; }
+            else if (got == PdfCheck.NO_READER) opt.readerFails++;
         }
         if (!opt.sortPictures) return !pr.cancelled();
         // what pictures are: faces, text, codes, what a photo shows, Mirage

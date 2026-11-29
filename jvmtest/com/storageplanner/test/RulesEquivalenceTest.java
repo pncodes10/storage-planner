@@ -101,6 +101,7 @@ public final class RulesEquivalenceTest {
                 if (rnd.nextInt(3) > 0) f.catDate = NOW - ageMs(rnd, new double[] {-2, 0, 3, 6.99, 7, 7.0001, 8, 40, 200}[rnd.nextInt(9)]);
                 if (rnd.nextInt(3) == 0) f.catDate = f.catDate / DAY * DAY;       // UTC midnight like a date read from text
             }
+            if ("pdf".equals(f.type)) { f.category = null; f.catDate = 0; }   // PDF kinds (PdfCheck) are newer than the old code: PdfCheckTest
             if (type != null && type.equals("apk")) f.apkPackage = null;
             if (rnd.nextInt(10) == 0) { f.apkPackage = pkgs[rnd.nextInt(pkgs.length)]; f.apkVersion = 9 + rnd.nextInt(5); f.type = rnd.nextBoolean() ? "zip" : null; }
             if (f.type != null && (f.type.equals("mp4") || f.type.equals("mkv") || area.equals("music") || rnd.nextInt(6) == 0)) {
@@ -230,6 +231,7 @@ public final class RulesEquivalenceTest {
         int untested = 0;
         for (Rule rule : RuleSet.defaults().rules) {
             if (rule.id.equals("keep_favourites")) continue;           // new since the old code: checked on its own below
+            if (rule.id.startsWith("pdf_") || rule.id.equals("protect_important_pdf")) continue;   // new since the old code: PdfCheckTest
             boolean differs = false;
             for (int seed = 0; seed < 80 && !differs; seed++) {
                 Scanner.Result r = scan(new Random(seed));

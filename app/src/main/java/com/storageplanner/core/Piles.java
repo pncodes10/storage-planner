@@ -19,10 +19,10 @@ public final class Piles {
     private Piles() {}
 
     public static final String COPIES = "copies", FORWARDS = "forwards", BLURRY = "blurry", SCREENSHOTS = "screenshots",
-            DOWNLOADS = "downloads", JUNK = "junk", PICKED = "picked", OTHER = "other", SMALLER = "smaller";
+            DOWNLOADS = "downloads", PAPERS = "papers", JUNK = "junk", PICKED = "picked", OTHER = "other", SMALLER = "smaller";
 
     /** The piles of files to remove, in the order they are shown. */
-    public static final String[] REMOVE = {COPIES, FORWARDS, BLURRY, SCREENSHOTS, DOWNLOADS, JUNK, PICKED, OTHER};
+    public static final String[] REMOVE = {COPIES, FORWARDS, BLURRY, SCREENSHOTS, PAPERS, DOWNLOADS, JUNK, PICKED, OTHER};
 
     /** The pile a file belongs to, or null when nothing would change it. */
     public static String of(FinalPlan.Entry e) {
@@ -40,6 +40,7 @@ public final class Piles {
             case Techniques.BLURRY: case Techniques.ACCIDENTAL: case Techniques.ACCIDENTAL_CLIPS: return BLURRY;
             case Techniques.FORWARD_VIDEOS: return FORWARDS;
             case Techniques.OTP_SHOTS: case Techniques.OLD_PAYMENTS: case Techniques.EXPIRED_TICKETS: case Techniques.REFERENCE: return SCREENSHOTS;
+            case Techniques.PDF_TICKETS: case Techniques.PDF_PAYMENTS: case Techniques.PDF_CODES: return PAPERS;
             case Techniques.OLD_DOWNLOADS: case Techniques.INSTALLED_APK: return DOWNLOADS;
             case Techniques.JUNK: case Techniques.TRASH: case Techniques.WA_BACKUP: case Techniques.CACHE: return JUNK;
             case Techniques.PICKED: return PICKED;
@@ -53,6 +54,7 @@ public final class Piles {
             case FORWARDS: return "Memes and forwards";
             case BLURRY: return "Blurry and accidental shots";
             case SCREENSHOTS: return "Old screenshots and tickets";
+            case PAPERS: return "Old tickets, receipts and bills";
             case DOWNLOADS: return "Old downloads and installers";
             case JUNK: return "Leftovers and old backups";
             case PICKED: return "Files you picked";
@@ -68,6 +70,7 @@ public final class Piles {
             case FORWARDS: return "from chats";
             case BLURRY: return "blurry, dark or taken by mistake";
             case SCREENSHOTS: return "codes, payments, past tickets";
+            case PAPERS: return "PDFs past their date; important papers are never here";
             case DOWNLOADS: return "installers and files you got long ago";
             case JUNK: return "temp files and backups you don't need";
             case PICKED: return "you chose these";
@@ -91,6 +94,7 @@ public final class Piles {
         if (FinalPlan.KEEP.equals(e.action)) {
             if (e.chosen && !FinalPlan.KEEP.equals(e.suggestedAction)) return "You chose to keep this.";
             if (Techniques.PEOPLE_PROTECTED.equals(e.reason())) return "It has people in it, so it is never removed.";
+            if (Techniques.PDF_IMPORTANT.equals(e.reason())) return "It looks like an important paper, so it is never removed.";
             if (Techniques.FAVOURITES.equals(e.reason())) return "It's a favourite, so it stays.";
             return "Nothing to do: it stays as it is.";
         }
@@ -117,7 +121,10 @@ public final class Piles {
             case Techniques.OLD_PAYMENTS: return "An old payment screenshot.";
             case Techniques.EXPIRED_TICKETS: return "A ticket for a trip or show that is over.";
             case Techniques.REFERENCE: return "A photo taken to remember something, now months old.";
-            case Techniques.OLD_DOWNLOADS: return "An old download you haven't opened in a long time.";
+            case Techniques.PDF_TICKETS: return "A ticket or boarding pass for a trip or show that is over.";
+            case Techniques.PDF_PAYMENTS: return "An old receipt or bill, more than 3 months old.";
+            case Techniques.PDF_CODES: return "A one-time code that no longer works.";
+            case Techniques.OLD_DOWNLOADS: return "An old download nobody has changed in over 6 months.";
             case Techniques.INSTALLED_APK: return "The app is already installed, so its installer isn't needed.";
             case Techniques.WA_BACKUP: return "An old WhatsApp backup. A newer one exists.";
             case Techniques.JUNK: return "Leftover junk: thumbnails or temp files.";
