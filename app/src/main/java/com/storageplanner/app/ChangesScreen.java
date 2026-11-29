@@ -99,6 +99,7 @@ public final class ChangesScreen extends Screen {
 
     static String status(HistoryStore.Record r) {
         if (HistoryStore.REMOVED.equals(r.status)) return "Removed: in the Recycle bin";
+        if (HistoryStore.BACK.equals(r.status)) return "Removed, then put back where it was";
         if (HistoryStore.SMALLER.equals(r.status)) return "Made smaller: " + Report.size(r.size) + " → " + Report.size(r.copySize) + ", original in the Recycle bin";
         return "Smaller copy made (" + Report.size(r.copySize) + "); the original is still here";
     }
@@ -131,8 +132,8 @@ public final class ChangesScreen extends Screen {
         m.append("When: ").append(Ui.date(r.time)).append('\n');
         m.append("Was at: ").append(r.path).append('\n');
         if (r.hasCopy()) m.append("New copy: ").append(r.copy).append(copy == null ? " (no longer there)" : "").append('\n');
-        if (!HistoryStore.COPY.equals(r.status))
-            m.append(orig != null ? "\nThe original is in the Recycle bin. To put it back, restore it there (Files or Gallery app > Recycle bin)."
+        if (!HistoryStore.COPY.equals(r.status) && !HistoryStore.BACK.equals(r.status))
+            m.append(orig != null ? "\nThe original is in the Recycle bin for 30 days. Put back moves it back where it was."
                     : "\nThe original is no longer in the Recycle bin (restored, or removed for good after 30 days).");
         AlertDialog.Builder b = new AlertDialog.Builder(a).setTitle(r.name).setMessage(m.toString());
         if (copy != null) b.setPositiveButton("Open new copy", new DialogInterface.OnClickListener() {
@@ -141,7 +142,33 @@ public final class ChangesScreen extends Screen {
         if (orig != null) b.setNeutralButton(r.hasCopy() ? "Open original" : "Open file", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) { a.push(new ViewerScreen(a, orig)); }
         });
-        b.setNegativeButton("Close", null).show();
+        final boolean inBin = orig != null && !HistoryStore.COPY.equals(r.status) && !orig.abs.equals(r.path);
+        if (inBin) b.setNegativeButton("Put back", new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) { putBack(r, orig.abs); }
+        });
+        else b.setNegativeButton("Close", null);
+        b.show();
+    }
+
+    /** Takes the original out of the bin, back where it was (the smaller copy, if any, stays). */
+    private void putBack(final HistoryStore.Record r, final String bin) {
+        final android.content.Context app = a.getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final boolean ok = TrashAction.putBack(app, bin, r.path);
+                AnalysisState.UI.post(new Runnable() {
+                    public void run() {
+                        if (ok) {
+                            r.status = HistoryStore.COPY.equals(r.status) || r.hasCopy() ? HistoryStore.COPY : HistoryStore.BACK;
+                            r.binPath = null;
+                            HistoryStore.save(a);
+                            fill();
+                            a.toast(r.name + " is back where it was." + (r.hasCopy() ? " The smaller copy is still there too." : ""));
+                        } else a.toast("Could not put it back from here. Restore it from the Files app's Recycle bin.");
+                    }
+                });
+            }
+        }, "put-back").start();
     }
 
     private final class Adapter extends BaseAdapter {

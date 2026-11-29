@@ -112,7 +112,8 @@ public final class CleaningScreen extends Screen {
         if (CleanupRun.notSmaller > 0) lines += line(box, "◷", Ui.text2, Piles.count(CleanupRun.notSmaller, "file") + " not made smaller",
                 "left exactly as they were" + (CleanupRun.reasons.isEmpty() ? "" : ": " + join(CleanupRun.reasons)), lines);
         if (CleanupRun.notListed > 0) lines += line(box, "?", Ui.text2, Piles.count(CleanupRun.notListed, "file") + " not moved",
-                "Android does not list them, so they cannot go to the Recycle bin from here", lines);
+                "Android could not find them in its file list, even after looking again", lines);
+        if (CleanupRun.binError != null) lines += line(box, "!", Ui.REMOVE, "Some files could not be moved", CleanupRun.binError, lines);
         if (CleanupRun.declined) lines += line(box, "↺", Ui.text2, "You said no in Android's dialog", "those files stay where they are", lines);
         if (lines == 0) Ui.add(box, Ui.text(a, "Nothing was changed.", 15, Ui.text, false), 8);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(16);

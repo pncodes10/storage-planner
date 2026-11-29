@@ -246,6 +246,12 @@ trash = sorted(r for r in ext if re.search(r"MediaStore;->create(Trash|Delete|Wr
                and not ("createTrashRequest" in r and callers.get(r, set()) <= TRASHERS))
 check("no MediaStore delete / write requests, and trash requests only from TrashAction (Recycle bin, restorable)", not trash,
       "; ".join(r + " from " + ", ".join(sorted(callers.get(r, ()))) for r in trash))
+# 2.2.1: files that are not photos, videos, music or downloads have no Android trash request: TrashAction marks them
+# trashed in the media index (IS_TRASHED, same Recycle bin, 30 days) after the user confirms, and puts files back. No other
+# code may change the media index.
+idx = sorted(r for r in ext if re.search(r"ContentResolver;->(update|bulkInsert|applyBatch)\(", r) and not callers.get(r, set()) <= TRASHERS)
+check("the media index is changed only by TrashAction (Recycle bin and put back)", not idx,
+      "; ".join(r + " from " + ", ".join(sorted(callers.get(r, ()))) for r in idx))
 writes = [r for r in ext if re.search(r"FileOutputStream;-><init>|RandomAccessFile;-><init>", r)]
 report["file writes (expected: report export, compressed copies)"] = {"pass": True, "detail": "; ".join(writes)}
 report["external API calls"] = {"pass": True, "detail": f"{len(ext)} distinct"}

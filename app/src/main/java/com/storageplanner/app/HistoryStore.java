@@ -23,7 +23,7 @@ final class HistoryStore {
 
     /** removed: moved to the bin as part of the plan; smaller: a smaller copy was made and the original moved to the bin;
      *  copy: a smaller copy was made but the original is still there (you said no to Android, or it was stopped). */
-    static final String REMOVED = "removed", SMALLER = "smaller", COPY = "copy";
+    static final String REMOVED = "removed", SMALLER = "smaller", COPY = "copy", BACK = "back";
 
     static final class Record {
         long time;              // when Clean up did it

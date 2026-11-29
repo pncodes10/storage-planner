@@ -3,15 +3,24 @@
 Only files you have **reviewed** (scrolled past on their pile's page) are acted on.
 
 ## Removing
-Files to remove go to **Android's Recycle bin** in one request (`TrashAction`, `MediaStore.createTrashRequest`). Android
-asks you to confirm. You can restore anything from the bin for 30 days (Files or Gallery app > Recycle bin). The app never
-deletes a file outright. The APK audit allows a trash request from `TrashAction` only; delete and write requests stay
-forbidden.
+Files to remove go to **Android's Recycle bin** (`TrashAction`). The app never deletes a file outright. Anything in the bin
+can be put back for 30 days, from History (the file > Put back) or the Files app's bin.
+- **Photos, videos, music and downloads**: Android's trash request (`MediaStore.createTrashRequest`), with Android's own
+  confirmation. Each file is looked up in its own collection. In 2.2.0 the general "files" items made Android refuse the
+  whole request, and nothing moved.
+- **Other files** (documents, leftovers, installers outside Download) have no Android trash request. After one
+  confirmation in the app, they are marked as trashed in Android's media index (`IS_TRASHED`). That is the same bin,
+  with the same 30 days.
+- A file Android does not list yet is scanned into its index first.
+
+The APK audit allows the trash request and changes to the media index from `TrashAction` only. Delete and write
+requests stay forbidden.
 
 ## Making smaller
 1. A checked copy is made next to the original, named **`NAME_sp.ext`** (`sp` = Storage Planner): `IMG_2041.jpg` gives
    `IMG_2041_sp.heic` (or `.webp`), and `VID_7.mp4` gives `VID_7_sp.mp4`. It keeps the original's date. Photos use
-   `ImageCompressor`; videos use `VideoCompressor` at level High. Music is not made smaller yet.
+   `ImageCompressor`; videos use `VideoCompressor` at level High. Slow-motion and high-speed videos (over 61 fps) are
+   never suggested. Music is not made smaller yet.
 2. A file that changed since the analysis (size or date) is left alone. So is a copy that fails its checks.
 3. Once the copies are made, the originals go to the Recycle bin in the same request as the files to remove.
 

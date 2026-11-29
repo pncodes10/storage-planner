@@ -66,6 +66,7 @@ final class CleanupRun {
     static final List<Item> items = new ArrayList<Item>();
     /** The summary, once done. */
     static int removed, madeSmaller, copiesKept, notSmaller, notListed;
+    static String binError;                                          // what Android said when it refused, if it did
     static long freed;
     static boolean declined;
     static final List<String> reasons = new ArrayList<String>();     // why files were not made smaller (a few)
@@ -76,7 +77,7 @@ final class CleanupRun {
     static void start(MainActivity a, List<FinalPlan.Entry> ready) {
         if (busy()) { a.push(new CleaningScreen(a)); return; }
         items.clear(); reasons.clear();
-        removed = madeSmaller = copiesKept = notSmaller = notListed = 0; freed = 0; declined = false;
+        removed = madeSmaller = copiesKept = notSmaller = notListed = 0; freed = 0; declined = false; binError = null;
         copiesDone = 0; copySaved = 0; current = null; stop = false;
         run = String.valueOf(System.currentTimeMillis());
         int n = 0;
@@ -113,6 +114,7 @@ final class CleanupRun {
             p.update();
             try { copy(c, it, hints, work); }
             catch (Throwable t) { it.skipped = "could not be made smaller (" + t.getClass().getSimpleName() + ")"; }
+            if (it.skipped != null) LabLog.line(c, "Clean up: " + it.f.name() + " not made smaller: " + it.skipped);
             copiesDone++;
             if (it.copy != null) copySaved += Math.max(0, it.f.size - it.copySize);
             p.update();
@@ -170,11 +172,29 @@ final class CleanupRun {
         phase = BIN;
         for (Item it : items) if (it.smaller && it.copy == null) {
             notSmaller++;
-            if (it.skipped != null && reasons.size() < 6 && !reasons.contains(it.skipped)) reasons.add(it.skipped);
+            String why = plain(it.skipped);
+            if (why != null && reasons.size() < 6 && !reasons.contains(why)) reasons.add(why);
         }
         MainActivity m = MainActivity.current;
         if (m != null && m.showing(CleaningScreen.class)) toBin(m);
         else MainActivity.planChanged();
+    }
+
+    /** The tool's reason in plain words (its details are in the log). */
+    static String plain(String why) {
+        if (why == null) return null;
+        String w = why.toLowerCase(java.util.Locale.ROOT);
+        if (w.contains("frames a second") || w.contains("slow motion") || w.contains("fps")) return "slow-motion or high-speed video, which a smaller copy cannot keep looking the same";
+        if (w.contains("hdr") || w.contains("10-bit")) return "HDR video, which a smaller copy cannot keep looking the same";
+        if (w.contains("ssim") || w.contains("psnr") || w.contains("target") || w.contains("did not pass")) return "a smaller copy would not look the same";
+        if (w.contains("already") && (w.contains("small") || w.contains("saving"))) return "already about as small as it can be";
+        if (w.contains("motion photo") || w.contains("gain map") || w.contains("depth")) return "a Motion Photo or a photo with extra layers a copy would lose";
+        if (w.contains("space")) return "not enough free space for the copy";
+        if (w.contains("changed")) return "it changed since the analysis";
+        if (w.contains("no longer")) return "no longer on the phone";
+        if (w.contains("music")) return "making music smaller is not available yet";
+        if (w.contains("stopped")) return "you stopped before its turn";
+        return "the smaller copy did not pass its checks";
     }
 
     // ------------------------------------------------------------------ 2. the Recycle bin (main thread)
@@ -196,6 +216,7 @@ final class CleanupRun {
     private static void finished(MainActivity a, Set<String> moved, int notIndexed, boolean no) {
         declined = no;
         notListed = notIndexed;
+        binError = TrashAction.lastError;
         for (Item it : items) {
             boolean inBin = moved.contains(it.f.abs);
             if (it.smaller) {
