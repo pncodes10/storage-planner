@@ -149,9 +149,16 @@ public final class ImageCompressor {
      * @param work  folder for temporary test encodes (the app's cache)
      */
     public static Outcome compress(File src, Kind kind, Map<String, Integer> hints, File work) {
+        return compress(src, kind, CopyPaths.base(src.getPath()), hints, work);
+    }
+
+    /**
+     * The same, with the copy at {@code base + "." + ext} (the clean-up names it IMG_1_sp.heic, next to IMG_1.jpg).
+     * Never replaces a file that exists.
+     */
+    public static Outcome compress(File src, Kind kind, String base, Map<String, Integer> hints, File work) {
         String why = cannotOpen(src);
         if (why != null) return new Outcome().fail(why);
-        String base = CopyPaths.base(src.getPath());
         for (String ext : kind.extensions) {
             File out = new File(base + "." + ext);
             if (out.getPath().equals(src.getPath())) return new Outcome().fail("it is already a " + ext.toUpperCase(Locale.US) + " file");

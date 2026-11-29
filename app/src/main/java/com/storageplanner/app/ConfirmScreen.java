@@ -7,7 +7,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Piles;
 import com.storageplanner.core.Report;
@@ -15,8 +14,8 @@ import com.storageplanner.core.Report;
 import java.util.List;
 
 /**
- * The last step: what the clean-up does, in three lines, that removed files go to the Recycle bin for 30 days, and one
- * button. Nothing is removed before this screen.
+ * The last step: what the clean-up does, in a few lines, that removed files (and the originals of files made smaller) go
+ * to the Recycle bin for 30 days, and one button that starts it (CleanupRun). Nothing is changed before this screen.
  */
 public final class ConfirmScreen extends Screen {
     private LinearLayout content;
@@ -44,8 +43,8 @@ public final class ConfirmScreen extends Screen {
         List<FinalPlan.Entry> all = PlanStore.entries(a);
         List<FinalPlan.Entry> ready = ReviewStore.ready(a);
         FinalPlan.Totals t = FinalPlan.totals(ready, null), whole = FinalPlan.totals(all, null);
-        final List<FileItem> remove = new java.util.ArrayList<FileItem>();
-        for (FinalPlan.Entry e : ready) if (FinalPlan.DELETE.equals(e.action)) remove.add(e.file);
+        final List<FinalPlan.Entry> act = new java.util.ArrayList<FinalPlan.Entry>();
+        for (FinalPlan.Entry e : ready) if (FinalPlan.DELETE.equals(e.action) || FinalPlan.COMPRESS.equals(e.action)) act.add(e);
         int unreviewed = whole.count(FinalPlan.DELETE) + whole.count(FinalPlan.COMPRESS) - t.count(FinalPlan.DELETE) - t.count(FinalPlan.COMPRESS);
         long[] apps = CleanupScreen.unusedApps();
         long total = t.freed() + apps[1];
@@ -65,7 +64,8 @@ public final class ConfirmScreen extends Screen {
         }
         if (t.count(FinalPlan.COMPRESS) > 0)
             line(box, "↘", Ui.SMALLER, Piles.count(t.count(FinalPlan.COMPRESS), "file") + " to make smaller",
-                    "not available yet: they stay as they are for now", "about " + Report.size(t.saved(FinalPlan.COMPRESS)), lines++ > 0);
+                    "a checked copy is saved next to each, named …" + CleanupRun.SUFFIX + "; the original goes to the Recycle bin",
+                    "about " + Report.size(t.saved(FinalPlan.COMPRESS)), lines++ > 0);
         if (unreviewed > 0)
             line(box, "◷", Ui.text2, Piles.count(unreviewed, "file") + " not reviewed yet",
                     "left as they are: scroll through their pile first", Report.size(whole.freed() - t.freed()), lines++ > 0);
@@ -74,22 +74,26 @@ public final class ConfirmScreen extends Screen {
         content.addView(box, bl);
 
         boolean bin = TrashAction.supported();
-        TextView note = Ui.text(a, bin ? "↺  Photos and files go to the Recycle bin first. You can bring them back for 30 days. Android asks you to confirm."
+        TextView note = Ui.text(a, bin ? "↺  Files go to the Recycle bin first. You can bring them back for 30 days. Android asks you to confirm. "
+                + "Afterwards, History tells you what happened to any file."
                 : TrashAction.why(), 14, Ui.keepInk, false);
         note.setBackground(Ui.round(Ui.keepTint, dp(16)));
         note.setPadding(dp(14), dp(12), dp(14), dp(12));
         Ui.add(content, note, 16);
 
-        Button go = Ui.button(a, bin ? "Clean up now" : "Finish my plan", true);
+        final boolean analysing = AnalysisState.running;
+        Button go = Ui.button(a, CleanupRun.busy() ? "See the clean-up" : analysing ? "Pause the analysis first" : bin ? "Clean up now" : "Finish my plan", true);
         go.setTextSize(17);
         go.setTextColor(0xFFFFFFFF);
-        go.setBackground(Ui.round(remove.isEmpty() ? Ui.text2 : Ui.REMOVE, dp(28)));
-        go.setEnabled(!remove.isEmpty() || !bin);
+        boolean can = CleanupRun.busy() || !analysing && (!act.isEmpty() || !bin);
+        go.setBackground(Ui.round(can ? Ui.REMOVE : Ui.text2, dp(28)));
+        go.setEnabled(can);
         final boolean canBin = bin;
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                if (CleanupRun.busy()) { a.push(new CleaningScreen(a)); return; }
                 PlanStore.setFinalized(a, true);
-                if (canBin && !remove.isEmpty()) TrashAction.start(a, remove);
+                if (canBin && !act.isEmpty()) CleanupRun.start(a, act);
                 else { a.toast("Your plan is saved. Nothing has been removed."); a.onBackPressed(); }
             }
         });

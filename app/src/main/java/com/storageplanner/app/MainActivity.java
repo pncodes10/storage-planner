@@ -37,7 +37,7 @@ import java.util.Locale;
  */
 public final class MainActivity extends Activity {
     private static final String KEY_STACK = "stack";
-    private static MainActivity current;
+    static MainActivity current;
 
     private final List<Screen> stack = new ArrayList<Screen>();
     private SetupScreen setup;
@@ -282,6 +282,18 @@ public final class MainActivity extends Activity {
         MainActivity m = current;
         if (m != null && !m.stack.isEmpty()) m.top().refresh();
     }
+
+    private static boolean refreshQueued;
+
+    /** From any thread: refresh the screen on top soon (at most every 300 ms). */
+    static void planChangedLater() {
+        if (refreshQueued) return;
+        refreshQueued = true;
+        AnalysisState.UI.postDelayed(new Runnable() { public void run() { refreshQueued = false; planChanged(); } }, 300);
+    }
+
+    /** Whether the screen on top is of this kind (and the app is open). */
+    boolean showing(Class<? extends Screen> k) { return !stack.isEmpty() && k.isInstance(top()); }
 
     public void push(Screen s) {
         if (!stack.isEmpty()) top().onHide();

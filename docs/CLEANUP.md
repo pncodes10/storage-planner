@@ -1,0 +1,42 @@
+# Clean up: what really happens (2.2)
+
+Only files you have **reviewed** (scrolled past on their pile's page) are acted on.
+
+## Removing
+Files to remove go to **Android's Recycle bin** in one request (`TrashAction`, `MediaStore.createTrashRequest`). Android
+asks you to confirm. You can restore anything from the bin for 30 days (Files or Gallery app > Recycle bin). The app never
+deletes a file outright. The APK audit allows a trash request from `TrashAction` only; delete and write requests stay
+forbidden.
+
+## Making smaller
+1. A checked copy is made next to the original, named **`NAME_sp.ext`** (`sp` = Storage Planner): `IMG_2041.jpg` gives
+   `IMG_2041_sp.heic` (or `.webp`), and `VID_7.mp4` gives `VID_7_sp.mp4`. It keeps the original's date. Photos use
+   `ImageCompressor`; videos use `VideoCompressor` at level High. Music is not made smaller yet.
+2. A file that changed since the analysis (size or date) is left alone. So is a copy that fails its checks.
+3. Once the copies are made, the originals go to the Recycle bin in the same request as the files to remove.
+
+Copies are made in the background service (`AnalysisService`, action `CLEANUP`), one file at a time. You can stop
+it between files.
+
+## After
+- **Summary**: space freed, files removed, files made smaller, and what was left alone and why.
+- **See what changed**: every file of that clean-up. A file made smaller shows the original on the left and the new
+  copy on the right.
+- **History** (Clean up > More, or the summary): every clean-up, searchable by file name. A name copied from the
+  Recycle bin (`.trashed-1712345678-IMG_2041.jpg`) works as it is. Tap a file to see what happened and why, and to
+  open the new copy or the original in the bin.
+
+History is kept in `history.tsv` in the app's private files (`HistoryStore`).
+
+## PDFs (2.2)
+`PdfCheck` decides what a PDF is from its name and the text on page 1. Page 1 is drawn with `PdfRenderer` and read
+by the same text reader as photos. The rules then apply these limits:
+
+| Kind | Removed after |
+|---|---|
+| Ticket, boarding pass | 7 days after its date; 180 days old if it has no date |
+| Receipt, payment, bill, invoice | 90 days |
+| One-time code | 1 day |
+
+Never removed (except an identical copy): IDs, certificates, mark sheets, policies, agreements, medical reports,
+statements and pay slips.

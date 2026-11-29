@@ -239,8 +239,13 @@ mine = [u for u in urls if u.startswith("https://api.github.com/repos/pncodes10/
         or u.startswith("https://huggingface.co/Cactus-Compute/mirage/resolve/")]
 others = [u for u in urls if u not in mine and not re.match(r"https?://(schemas\.android\.com|www\.w3\.org|localhost|appassets|127\.0\.0\.1)", u)]
 report["web addresses in the code"] = {"pass": True, "detail": "; ".join(mine) + (" | other (not fetched by the app): " + "; ".join(others[:8]) if others else "")}
-trash = sorted(r for r in ext if re.search(r"MediaStore;->create(Trash|Delete|Write)Request", r))
-check("no MediaStore trash / delete / write requests (the app never removes originals)", not trash, "; ".join(trash))
+# 2.2 (owner's approval): Clean up moves files to Android's Recycle bin, so createTrashRequest is allowed, from TrashAction
+# only (Android shows its own confirmation; files can be restored for 30 days). Delete and write requests stay forbidden.
+TRASHERS = {"Lcom/storageplanner/app/TrashAction;"}
+trash = sorted(r for r in ext if re.search(r"MediaStore;->create(Trash|Delete|Write)Request", r)
+               and not ("createTrashRequest" in r and callers.get(r, set()) <= TRASHERS))
+check("no MediaStore delete / write requests, and trash requests only from TrashAction (Recycle bin, restorable)", not trash,
+      "; ".join(r + " from " + ", ".join(sorted(callers.get(r, ()))) for r in trash))
 writes = [r for r in ext if re.search(r"FileOutputStream;-><init>|RandomAccessFile;-><init>", r)]
 report["file writes (expected: report export, compressed copies)"] = {"pass": True, "detail": "; ".join(writes)}
 report["external API calls"] = {"pass": True, "detail": f"{len(ext)} distinct"}

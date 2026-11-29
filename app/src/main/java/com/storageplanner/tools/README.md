@@ -15,7 +15,9 @@ video from a Motion Photo and keeps the photo byte for byte, see [Motion Photos]
 - **The tools depend on nothing in the app or core.** They use only the Android framework and each other. They
   have no AndroidX and no other libraries, just like the rest of the app. Keep it that way, so tools can be
   reused and tested on their own.
-- **Today the only caller is the Algorithm Lab** (`app/LabScreen.java`): **Compress (test copy)** and
+- **Clean up** (`app/CleanupRun`, since 2.2) calls `ImageCompressor` and `VideoCompressor` (level HIGH) for the
+  reviewed files to make smaller: the copy is `NAME_sp.ext` next to the original, then the original goes to the Recycle bin.
+- **The Lab callers** (`app/LabScreen.java`): **Compress (test copy)** and
   **Compress all (test copies)**. It writes test copies to `Download/StoragePlanner/compressed/<name>-<time>/`.
   It never touches the original. Original vs compressed is shown by `app/CompressCompareScreen.java`. Videos:
   **Video compression (test copies)** in the Lab opens `app/VideoLabScreen.java`, which works the same way. Zips:
@@ -26,7 +28,8 @@ video from a Motion Photo and keeps the photo byte for byte, see [Motion Photos]
 - **The APK audit enforces this** (`tools/audit_apk.py`, run by CI):
   - only `tools/ImageCompressor`, `tools/VideoCompressor`, `tools/ZipCompressor` and `tools/MotionPhoto` may call
     `File.delete` / `File.renameTo` (on their own work files and samples);
-  - there must be no MediaStore trash / delete / write requests anywhere.
+  - there must be no MediaStore delete / write requests anywhere, and trash requests only from `app/TrashAction`
+    (Clean up, since 2.2: Android's Recycle bin, restorable for 30 days).
   A new tool or caller that needs more must update that allowlist on purpose, and say why.
 
 ## Files

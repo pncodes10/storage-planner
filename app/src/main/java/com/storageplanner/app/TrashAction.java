@@ -21,15 +21,12 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Moves the files of the finalized plan to the phone's Recycle bin (Android's trash, Android 11+): the only place in
- * the app meant to ask for files to be removed. It never deletes a file itself: it hands Android a trash request and
- * Android shows its own confirmation; trashed files stay in the bin for 30 days and can be restored from there.
+ * Moves files to the phone's Recycle bin (Android's trash, Android 11+): the only place in the app that asks for files
+ * to be removed. It never deletes a file itself: it hands Android a trash request and Android shows its own
+ * confirmation; trashed files stay in the bin for 30 days and can be restored from there.
  *
- * NOT SWITCHED ON YET: the APK audit (tools/audit_apk.py) forbids every MediaStore trash request, by the owner's
- * standing rule that the file-deletion guardrail is not loosened. Until the owner approves changing the audit, this
- * build contains no trash request at all (the audit checks the compiled code, so even an unused call would fail it):
- * enabled() is false and the plan screen says the step is waiting. To switch it on: allow
- * MediaStore.createTrashRequest from this class only in the audit, then call it in request() (see the work log).
+ * Switched on in 2.2 with the owner's approval: the APK audit (tools/audit_apk.py) allows MediaStore.createTrashRequest
+ * from this class only; delete and write requests stay forbidden everywhere.
  */
 final class TrashAction {
     private TrashAction() {}
@@ -43,9 +40,13 @@ final class TrashAction {
     private static final List<String> moved = new ArrayList<String>();
     private static long movedBytes;
     private static int notIndexed;
+    private static Done done;
+
+    /** What happened, on the main thread: the paths now in the bin, how many Android does not list, and whether you said no. */
+    interface Done { void finished(Set<String> moved, int notIndexed, boolean declined); }
 
     /** Whether this build can move files to the Recycle bin (see the class comment). */
-    static boolean enabled() { return false; }
+    static boolean enabled() { return true; }
 
     static boolean supported() { return enabled() && Build.VERSION.SDK_INT >= 30; }
 
@@ -57,12 +58,16 @@ final class TrashAction {
     }
 
     /** Looks the files up in Android's media index and asks Android to move them to the trash, a batch at a time. */
-    static void start(MainActivity a, List<FileItem> files) {
-        if (!supported()) { a.toast(why()); return; }
+    static void start(MainActivity a, List<FileItem> files) { start(a, files, null); }
+
+    /** The same, then tells d what happened (instead of only a message). */
+    static void start(MainActivity a, List<FileItem> files, Done d) {
+        if (!supported()) { a.toast(why()); if (d != null) d.finished(new HashSet<String>(), 0, false); return; }
         Map<String, FileItem> byAbs = new LinkedHashMap<String, FileItem>();
         for (FileItem f : files) byAbs.put(f.abs, f);
         Map<String, Uri> uris = uris(a.getContentResolver(), byAbs.keySet());
-        queue.clear(); moved.clear(); movedBytes = 0;
+        queue.clear(); moved.clear(); movedBytes = 0; declined = false;
+        done = d;
         notIndexed = byAbs.size() - uris.size();
         List<String> batch = new ArrayList<String>();
         for (String p : uris.keySet()) {
@@ -71,7 +76,11 @@ final class TrashAction {
         }
         if (!batch.isEmpty()) queue.add(batch);
         pending = uris;
-        if (queue.isEmpty()) { a.toast("None of these files can be moved to the Recycle bin from here (Android does not list them)."); return; }
+        if (queue.isEmpty()) {
+            if (d == null) a.toast("None of these files can be moved to the Recycle bin from here (Android does not list them).");
+            finish(a);
+            return;
+        }
         next(a);
     }
 
@@ -104,18 +113,23 @@ final class TrashAction {
             asking = null;
             next(a);
         } else {
-            asking = null; queue.clear();
+            asking = null; queue.clear(); declined = true;
             finish(a);
         }
     }
 
+    private static boolean declined;
+
     /** Removes the moved files from the results and the plan, and says what happened. */
     private static void finish(final MainActivity a) {
+        final Done d = done;
+        done = null;
+        final Set<String> gone = new HashSet<String>(moved);
+        if (d != null) d.finished(gone, notIndexed, declined);
         if (moved.isEmpty()) {
-            a.toast("Nothing was moved to the Recycle bin.");
+            if (d == null) a.toast("Nothing was moved to the Recycle bin.");
             return;
         }
-        Set<String> gone = new HashSet<String>(moved);
         List<String> rels = new ArrayList<String>();
         if (Session.result != null) {
             for (java.util.Iterator<FileItem> it = Session.result.files.iterator(); it.hasNext(); ) {
@@ -131,14 +145,17 @@ final class TrashAction {
         Session.rebuild(a, new Runnable() {
             public void run() {
                 ResultFiles.saveSessionAsync(a);
-                a.toast("Moved " + n + (n == 1 ? " file" : " files") + " (" + Report.size(bytes) + ") to the Recycle bin. They stay there for 30 days."
+                if (d == null) a.toast("Moved " + n + (n == 1 ? " file" : " files") + " (" + Report.size(bytes) + ") to the Recycle bin. They stay there for 30 days."
                         + (skipped > 0 ? " " + skipped + " could not be moved (Android does not list them)." : ""));
             }
         });
     }
 
-    /** Android's trash request for these files (shows Android's own confirmation); null while not switched on. */
-    private static PendingIntent request(ContentResolver cr, List<Uri> uris) { return null; }
+    /** Android's trash request for these files (shows Android's own confirmation). */
+    private static PendingIntent request(ContentResolver cr, List<Uri> uris) {
+        if (Build.VERSION.SDK_INT < 30) return null;
+        return MediaStore.createTrashRequest(cr, uris, true);
+    }
 
     /** MediaStore content URIs of the files at these paths (paths Android does not index are left out). */
     static Map<String, Uri> uris(ContentResolver cr, java.util.Collection<String> paths) {

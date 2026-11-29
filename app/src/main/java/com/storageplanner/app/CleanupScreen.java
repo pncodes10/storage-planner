@@ -138,6 +138,9 @@ public final class CleanupScreen extends Screen {
 
         // the rest, out of the way
         section("More");
+        if (CleanupRun.busy())
+            link("A clean-up is under way: see it", new View.OnClickListener() { public void onClick(View v) { a.push(new CleaningScreen(a)); } });
+        link("History: what Clean up changed", new View.OnClickListener() { public void onClick(View v) { a.push(ChangesScreen.history(a)); } });
         link("See everything by file type", new View.OnClickListener() { public void onClick(View v) { a.push(new PlanScreen(a)); } });
         link("Start over (back to the suggestions)", new View.OnClickListener() {
             public void onClick(View v) {

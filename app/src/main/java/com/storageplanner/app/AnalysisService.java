@@ -26,6 +26,9 @@ import com.storageplanner.core.Scanner;
 public final class AnalysisService extends Service {
     static final String ACTION_START = "com.storageplanner.app.action.START";
     static final String ACTION_CANCEL = "com.storageplanner.app.action.CANCEL";
+    /** Clean up: make the smaller copies (CleanupRun.copies), then the app asks Android to move the originals to the bin. */
+    static final String ACTION_CLEANUP = "com.storageplanner.app.action.CLEANUP";
+    static final String ACTION_STOP_CLEANUP = "com.storageplanner.app.action.STOP_CLEANUP";
     static final String EXTRA_TARGET_GB = "target_gb", EXTRA_MEASURE = "measure", EXTRA_SAMPLE = "sample";
 
     private static final String CH_PROGRESS = "analysis", CH_RESULT = "results";
@@ -41,6 +44,18 @@ public final class AnalysisService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : null;
         lastStartId = startId;
+        if (ACTION_STOP_CLEANUP.equals(action)) {
+            CleanupRun.stop = true;
+            if (!workerActive) stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+        if (ACTION_CLEANUP.equals(action)) {
+            goForeground(cleanupNotification());
+            if (workerActive) { if (!CleanupRun.COPIES.equals(CleanupRun.phase)) stopSelf(startId); return START_NOT_STICKY; }
+            workerActive = true;
+            new Thread(new Runnable() { public void run() { cleanup(); } }, "cleanup").start();
+            return START_NOT_STICKY;
+        }
         if (ACTION_CANCEL.equals(action)) {
             AnalysisState.cancelled = true;
             if (!workerActive) stopSelf(startId);
@@ -88,6 +103,66 @@ public final class AnalysisService extends Service {
         }
     }
 
+    private void cleanup() {
+        PowerManager.WakeLock wl = null;
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "StoragePlanner:cleanup");
+                wl.setReferenceCounted(false);
+                wl.acquire(WAKE_TIMEOUT_MS);
+            }
+            CleanupRun.copies(getApplicationContext(), new CleanupRun.Progress() {
+                public void update() {
+                    long now = SystemClock.uptimeMillis();
+                    if (now - lastNotify >= 500) {
+                        lastNotify = now;
+                        try { NotificationManager nm = nm(); if (nm != null) nm.notify(ID_PROGRESS, cleanupNotification()); } catch (Throwable ignored) {}
+                    }
+                    MainActivity.planChangedLater();
+                }
+            });
+        } catch (Throwable t) {
+            // whatever was made stays; the rest is reported as not made smaller
+        } finally {
+            try { if (wl != null && wl.isHeld()) wl.release(); } catch (Throwable ignored) {}
+            AnalysisState.UI.post(new Runnable() {
+                public void run() {
+                    workerActive = false;
+                    stopForeground(STOP_FOREGROUND_REMOVE);
+                    CleanupRun.copiesFinished();
+                    if (MainActivity.current == null || !MainActivity.current.showing(CleaningScreen.class)) try {
+                        NotificationManager nm = nm();
+                        if (nm != null) nm.notify(ID_RESULT, builder(CH_RESULT).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(openApp())
+                                .setSmallIcon(android.R.drawable.stat_notify_sdcard)
+                                .setContentTitle("Smaller copies are ready")
+                                .setContentText("Open Storage Planner to move the originals to the Recycle bin.").build());
+                    } catch (Throwable ignored) {}
+                    stopSelf(lastStartId);
+                }
+            });
+        }
+    }
+
+    private Notification cleanupNotification() {
+        int d = CleanupRun.copiesDone, t = CleanupRun.copiesTotal;
+        String cur = CleanupRun.current;
+        Notification.Builder b = builder(CH_PROGRESS)
+                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setContentTitle("Making smaller copies · " + d + " of " + t)
+                .setContentText(CleanupRun.stop ? "Stopping after this file…" : cur != null ? cur : "Starting…")
+                .setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true)
+                .setContentIntent(openApp())
+                .setProgress(Math.max(1, t), Math.min(d, t), t <= 0);
+        if (!CleanupRun.stop) {
+            Intent ci = new Intent(this, AnalysisService.class).setAction(ACTION_STOP_CLEANUP);
+            PendingIntent cp = PendingIntent.getService(this, 2, ci, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_pause), "Stop", cp).build());
+        }
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        return b.build();
+    }
+
     /** Main thread: replace the ongoing notification with the outcome and stop. */
     private void done(AnalysisRunner.Outcome o) {
         workerActive = false;
@@ -124,7 +199,7 @@ public final class AnalysisService extends Service {
     }
 
     @Override public void onDestroy() {
-        if (workerActive) AnalysisState.cancelled = true;     // stopped by the system mid-scan: end the worker cleanly
+        if (workerActive) { AnalysisState.cancelled = true; CleanupRun.stop = true; }    // stopped by the system mid-way: end the worker cleanly
         super.onDestroy();
     }
 
