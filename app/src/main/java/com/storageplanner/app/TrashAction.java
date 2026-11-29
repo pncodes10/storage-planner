@@ -32,10 +32,10 @@ import java.util.concurrent.TimeUnit;
  * It never deletes a file outright: trashed files stay in the bin for 30 days and can be put back (History, or the Files
  * app's bin), after which Android removes them.
  *
- * - Photos, videos, music and downloads: Android's trash request (MediaStore.createTrashRequest), which shows Android's
- *   own confirmation. It takes only items of those collections (a general "files" item makes Android refuse the whole
- *   request: that was 2.2.0's bug), so each file is looked up with its kind.
- * - Other files (documents, leftovers, installers outside Download): Android has no trash request for them. After you
+ * - Photos, videos and music: Android's trash request (MediaStore.createTrashRequest), which shows Android's own
+ *   confirmation. It takes only items of those collections, by id: a general "files" item or a download makes Android
+ *   refuse the whole request ("All requested items must be referenced by specific ID": 2.2.0 and 2.2.1).
+ * - Other files (documents, downloads, leftovers, installers): Android has no trash request for them. After you
  *   confirm in the app, they are marked as trashed in Android's media index (IS_TRASHED), which the all-files access
  *   allows: the same Recycle bin, the same 30 days.
  * - A file Android does not list yet is scanned into its index first.
@@ -142,7 +142,7 @@ final class TrashAction {
         for (String p : direct) b += new File(p).length();
         final int n = direct.size();
         new AlertDialog.Builder(a).setTitle("Move " + n + (n == 1 ? " other file" : " other files") + " to the Recycle bin?")
-                .setMessage(n + (n == 1 ? " file" : " files") + " (" + Report.size(b) + ") are not photos, videos, music or downloads, so Android "
+                .setMessage(n + (n == 1 ? " file" : " files") + " (" + Report.size(b) + ") are not photos, videos or music, so Android "
                         + "has no dialog of its own for them. They go to the same Recycle bin and can be put back for 30 days (History > the file > Put back).")
                 .setPositiveButton("Move to bin", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) { trashDirect(a); }
@@ -255,11 +255,10 @@ final class TrashAction {
                 while (cu.moveToNext()) {
                     long id = cu.getLong(0);
                     int type = cu.getInt(2);
-                    boolean dl = !cu.isNull(3) && cu.getInt(3) == 1;
                     Uri own = type == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE ? MediaStore.Images.Media.getContentUri("external")
                             : type == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ? MediaStore.Video.Media.getContentUri("external")
                             : type == MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO ? MediaStore.Audio.Media.getContentUri("external")
-                            : dl ? MediaStore.Downloads.getContentUri("external") : null;
+                            : null;          // Android's trash request takes photos, videos and music only (a download makes it refuse the lot)
                     out.put(cu.getString(1), new Uri[]{own == null ? null : ContentUris.withAppendedId(own, id), ContentUris.withAppendedId(files, id)});
                 }
             } catch (Throwable ignored) {

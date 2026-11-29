@@ -71,6 +71,8 @@ final class CleanupRun {
     static boolean declined;
     static final List<String> reasons = new ArrayList<String>();     // why files were not made smaller (a few)
 
+    private static boolean binAsked;                                 // the bin step runs once per clean-up
+
     static boolean busy() { return COPIES.equals(phase) || BIN.equals(phase); }
 
     /** Starts the clean-up of these (reviewed) entries and shows its screen. */
@@ -78,7 +80,7 @@ final class CleanupRun {
         if (busy()) { a.push(new CleaningScreen(a)); return; }
         items.clear(); reasons.clear();
         removed = madeSmaller = copiesKept = notSmaller = notListed = 0; freed = 0; declined = false; binError = null;
-        copiesDone = 0; copySaved = 0; current = null; stop = false;
+        copiesDone = 0; copySaved = 0; current = null; stop = false; binAsked = false;
         run = String.valueOf(System.currentTimeMillis());
         int n = 0;
         for (FinalPlan.Entry e : ready) {
@@ -175,9 +177,17 @@ final class CleanupRun {
             String why = plain(it.skipped);
             if (why != null && reasons.size() < 6 && !reasons.contains(why)) reasons.add(why);
         }
+        // a file that could not be made smaller is kept as it is, so the plan does not suggest it again
         MainActivity m = MainActivity.current;
-        if (m != null && m.showing(CleaningScreen.class)) toBin(m);
-        else MainActivity.planChanged();
+        if (m != null) {
+            List<FinalPlan.Entry> keep = new ArrayList<FinalPlan.Entry>();
+            for (Item it : items) if (it.smaller && it.copy == null && !"you stopped before its turn".equals(plain(it.skipped))) {
+                FinalPlan.Entry e = PlanStore.entry(m, it.f.rel);
+                if (e != null) keep.add(e);
+            }
+            if (!keep.isEmpty()) PlanStore.set(m, keep, FinalPlan.KEEP);
+        }
+        MainActivity.planChanged();          // the clean-up screen, if open, asks for the bin step (once)
     }
 
     /** The tool's reason in plain words (its details are in the log). */
@@ -205,6 +215,8 @@ final class CleanupRun {
     }
 
     static void toBin(final MainActivity a) {
+        if (binAsked || !BIN.equals(phase)) return;
+        binAsked = true;
         List<FileItem> files = new ArrayList<FileItem>();
         for (Item it : items) if (!it.smaller || it.copy != null) files.add(it.f);
         if (files.isEmpty()) { finished(a, new java.util.HashSet<String>(), 0, false); return; }
