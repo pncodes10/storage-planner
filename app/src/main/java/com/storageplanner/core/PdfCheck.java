@@ -1,5 +1,6 @@
 package com.storageplanner.core;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -133,5 +134,40 @@ public final class PdfCheck {
     public static void copy(FileItem from, FileItem to) {
         to.category = from.category; to.catDate = from.catDate; to.text = from.text; to.textPending = false;
         to.width = from.width; to.height = from.height; to.pdfVersion = from.pdfVersion;
+    }
+
+    // ------------------------------------------------------------------ Algorithm Lab
+    /** What the plan does with one judged PDF, as the analysis would (these rules, this date): the action, the rule's reason, the pile. */
+    public static final class Decision {
+        public String action;          // FinalPlan.DELETE / COMPRESS / KEEP
+        public String technique;       // the rule's group (Techniques), or null when nothing applies
+        public String why;             // the rule's own reason ("Ticket for 12 Mar 2026, which has passed"), or ""
+        public String pile;            // the Clean up pile's title, or null
+        public boolean protectedPaper; // kept because it reads like an important paper
+    }
+
+    public static Decision decide(FileItem f, RuleSet rules, long now) {
+        Scanner.Result r = new Scanner.Result();
+        r.now = now;
+        r.files.add(f);
+        UnitBuilder ub = new UnitBuilder(r, new Estimates(), 34, rules);
+        java.util.Map<String, Unit> units = new java.util.HashMap<String, Unit>();
+        for (Unit u : ub.units) units.put(u.id, u);
+        List<FinalPlan.Entry> l = FinalPlan.build(r.files, units, new java.util.HashMap<String, String>(), new java.util.HashSet<String>(),
+                new java.util.HashMap<String, String>());
+        Decision d = new Decision();
+        d.action = FinalPlan.KEEP; d.why = "";
+        for (FinalPlan.Entry e : l) {
+            if (e.file != f) continue;
+            d.action = e.action;
+            d.technique = e.option != null ? e.option.technique : e.reason().isEmpty() ? null : e.reason();
+            d.why = e.option != null && e.option.why != null ? e.option.why : "";
+            String p = Piles.of(e);
+            d.pile = p == null ? null : Piles.title(p);
+            d.protectedPaper = Techniques.PDF_IMPORTANT.equals(e.reason());
+        }
+        if (!d.protectedPaper && FinalPlan.KEEP.equals(d.action) && (IMPORTANT.equals(f.category) || PhotoCategory.ID.equals(f.category)))
+            d.protectedPaper = true;
+        return d;
     }
 }

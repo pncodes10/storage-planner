@@ -1,0 +1,258 @@
+package com.storageplanner.app;
+
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.storageplanner.core.FileItem;
+import com.storageplanner.core.FinalPlan;
+import com.storageplanner.core.PdfCheck;
+import com.storageplanner.core.PhotoCategory;
+import com.storageplanner.core.Report;
+import com.storageplanner.core.TextRules;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Algorithm Lab: PDFs. Pick PDFs and see what the analysis makes of each one (PdfCheck): page 1 drawn, the text read from
+ * it, the kind (ticket, receipt, bill, one-time code, important paper, document), the date found, what decided it (the
+ * text or the name), and what the plan would do with it under your rules and today's date. Read-only: picked PDFs are
+ * copied into the app's own folder first; nothing on the phone is changed. Everything goes to the Lab log, except the text
+ * of an ID or important paper.
+ */
+final class PdfLabScreen extends Screen {
+    private static final String[] AREAS = {"download", "document", "wa_doc"};
+    private static final String[] AREA_LABEL = {"Download folder", "Documents folder", "WhatsApp documents"};
+
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private LinearLayout results;
+    private ProgressBar spinner;
+    private TextView status;
+    private Button pick, areaBtn;
+    private int area;
+    private boolean busy;
+    private AndroidPlatform platform;
+
+    PdfLabScreen(MainActivity a) { super(a); }
+
+    public String title() { return "PDF Lab"; }
+
+    protected View build() {
+        ScrollView sv = new ScrollView(a);
+        LinearLayout root = new LinearLayout(a);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(14), dp(10), dp(14), dp(24));
+        sv.addView(root);
+        Ui.add(root, Ui.text(a, "Pick PDFs to see what the analysis makes of each: page 1 is drawn and read, then its kind (ticket, receipt, bill, "
+                + "one-time code, important paper) decides what the plan does, with your rules and today's date. "
+                + "The PDFs are copied into the app first; nothing on the phone changes.", 14, Ui.text2, false), 0);
+        pick = Ui.button(a, "Pick PDFs", true);
+        pick.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (!busy) a.pickFiles(PdfLabScreen.this, "application/pdf"); } });
+        add(root, pick, 12);
+        areaBtn = Ui.button(a, "Treat as: " + AREA_LABEL[area], false);
+        areaBtn.setContentDescription("Where to treat the PDFs as coming from: " + AREA_LABEL[area] + ". Double tap to change.");
+        areaBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                area = (area + 1) % AREAS.length;
+                areaBtn.setText("Treat as: " + AREA_LABEL[area]);
+                areaBtn.setContentDescription("Where to treat the PDFs as coming from: " + AREA_LABEL[area] + ". Double tap to change.");
+            }
+        });
+        add(root, areaBtn, 6);
+        Ui.add(root, Ui.text(a, "Where it came from matters only for an old download (Download folder, over 6 months, 1 MB or more).", 12, Ui.text2, false), 4);
+        spinner = new ProgressBar(a);
+        spinner.setVisibility(View.GONE);
+        add(root, spinner, 8);
+        status = Ui.text(a, "No PDFs picked yet.", 14, Ui.text2, false);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        Ui.add(root, status, 8);
+        results = new LinearLayout(a);
+        results.setOrientation(LinearLayout.VERTICAL);
+        add(root, results, 6);
+        return sv;
+    }
+
+    private void add(LinearLayout p, View v, int top) {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(top);
+        p.addView(v, l);
+    }
+
+    private AndroidPlatform pf() { if (platform == null) platform = new AndroidPlatform(a.getApplicationContext()); return platform; }
+
+    /** Called by MainActivity with the picked PDFs: each is copied, drawn, read and judged, one at a time. */
+    void picked(final List<Uri> uris) {
+        if (busy) return;
+        busy = true;
+        pick.setEnabled(false);
+        spinner.setVisibility(View.VISIBLE);
+        results.removeAllViews();
+        status.setText("Reading " + uris.size() + (uris.size() == 1 ? " PDF…" : " PDFs…"));
+        a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        final String areaNow = AREAS[area];
+        worker.execute(new Runnable() {
+            public void run() {
+                LabLog.header(a);
+                LabLog.line(a, "\n--- " + LabLog.now() + "  PDF lab: " + uris.size() + " PDFs, treated as " + areaNow);
+                File dir = new File(a.getCacheDir(), "pdflab");
+                dir.mkdirs();
+                int k = 0;
+                for (Uri u : uris) {
+                    final int n = ++k;
+                    ui.post(new Runnable() { public void run() { status.setText("Reading PDF " + n + " of " + uris.size() + "…"); } });
+                    try { one(u, dir, n, areaNow); }
+                    catch (Throwable t) {
+                        LabLog.error(a, "PDF lab", t);
+                        final String msg = "PDF " + n + ": failed: " + t;
+                        ui.post(new Runnable() { public void run() { card(null, msg); } });
+                    }
+                }
+                ui.post(new Runnable() {
+                    public void run() {
+                        busy = false; pick.setEnabled(true); spinner.setVisibility(View.GONE);
+                        a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        status.setText(uris.size() + (uris.size() == 1 ? " PDF read." : " PDFs read.") + " Details are in the Lab log.");
+                        status.announceForAccessibility("PDFs read");
+                    }
+                });
+            }
+        });
+    }
+
+    /** One PDF, on the worker thread. */
+    private void one(Uri u, File dir, int n, String areaNow) throws Exception {
+        String name = "file.pdf"; long size = -1, modified = 0;
+        Cursor c = a.getContentResolver().query(u, null, null, null, null);
+        if (c != null) try {
+            if (c.moveToFirst()) {
+                int ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME), si = c.getColumnIndex(OpenableColumns.SIZE),
+                    mi = c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+                if (ni >= 0 && !c.isNull(ni)) name = c.getString(ni);
+                if (si >= 0 && !c.isNull(si)) size = c.getLong(si);
+                if (mi >= 0 && !c.isNull(mi)) modified = c.getLong(mi);
+            }
+        } finally { c.close(); }
+        // a copy in the app's own folder, one slot per position (overwritten by the next pick; the Lab removes nothing)
+        File dst = new File(dir, "pdf" + n + ".pdf");
+        InputStream in = a.getContentResolver().openInputStream(u);
+        if (in == null) throw new Exception("cannot open " + name);
+        FileOutputStream out = new FileOutputStream(dst, false);
+        try { byte[] buf = new byte[1 << 16]; int r; while ((r = in.read(buf)) > 0) out.write(buf, 0, r); }
+        finally { in.close(); out.close(); }
+        if (size < 0) size = dst.length();
+        long now = System.currentTimeMillis();
+        if (modified <= 0) modified = now;
+
+        StringBuilder s = new StringBuilder();
+        s.append(name).append(" · ").append(Report.size(size)).append(" · changed ").append(Math.round((now - modified) / 86400000.0)).append(" days ago\n");
+        // page 1, drawn
+        int[] dims = new int[4];
+        long t0 = System.nanoTime();
+        int[] px = pf().pdfPage(dst.getAbsolutePath(), PdfCheck.EDGE, dims);
+        long drawMs = (System.nanoTime() - t0) / 1000000;
+        Bitmap thumb = null;
+        TextRules.Words w = null;
+        long readMs = 0;
+        double aspect = 0.71;
+        if (px == null) s.append("Page 1: could not be drawn (damaged or password-protected). The name alone decides.\n");
+        else {
+            aspect = dims[2] / (double) dims[3];
+            s.append(String.format(Locale.US, "Page 1: %d x %d pt, drawn at %d x %d in %d ms\n", dims[0], dims[1], dims[2], dims[3], drawMs));
+            try {
+                Bitmap full = Bitmap.createBitmap(px, dims[2], dims[3], Bitmap.Config.ARGB_8888);
+                int tw = dp(96), th = Math.max(1, (int) (tw / aspect));
+                thumb = Bitmap.createScaledBitmap(full, tw, th, true);
+                if (thumb != full) full.recycle();
+            } catch (Throwable ignored) {}
+            t0 = System.nanoTime();
+            w = pf().readText(dst.getAbsolutePath(), px, dims[2], dims[3]);
+            readMs = (System.nanoTime() - t0) / 1000000;
+            if (w == null) s.append("Text: the text reader is not available on this phone (the name alone decides)\n");
+            else s.append(String.format(Locale.US, "Text: %d words read (%d clear) in %d ms\n", w.text.size(), TextRules.goodWords(w), readMs));
+        }
+        // the verdict, as in a scan
+        TextRules.Verdict v = PdfCheck.judge(name, w, aspect, now);
+        String byName = PdfCheck.fromName(name);
+        FileItem f = new FileItem(name, dst.getAbsolutePath(), size, modified);
+        f.area = areaNow; f.type = "pdf";
+        f.category = v.kind; f.catDate = v.date; f.pdfVersion = PdfCheck.VERSION;
+        boolean secret = PdfCheck.IMPORTANT.equals(v.kind) || PhotoCategory.ID.equals(v.kind);
+        s.append("\nKind: ").append(PhotoCategory.label(v.kind)).append('\n');
+        s.append("From the name alone: ").append(byName == null ? "nothing" : PhotoCategory.label(byName)).append('\n');
+        if (v.why != null && !v.why.isEmpty()) s.append("Because of: ").append(v.why).append('\n');
+        if (v.date > 0) s.append("Date found: ").append(Ui.date(v.date)).append(String.format(Locale.US, " (%d days ago)", Math.round((now - v.date) / 86400000.0))).append('\n');
+        PdfCheck.Decision d = PdfCheck.decide(f, RulesStore.get(a).copy(), now);
+        s.append("\nThe plan: ");
+        if (d.protectedPaper) s.append("KEEP: an important paper, never suggested for removal (only an identical copy may go)");
+        else if (FinalPlan.DELETE.equals(d.action)) s.append("REMOVE").append(d.pile != null ? " (pile: " + d.pile + ")" : "").append(d.why.isEmpty() ? "" : ": " + d.why);
+        else if (FinalPlan.COMPRESS.equals(d.action)) s.append("MAKE SMALLER").append(d.why.isEmpty() ? "" : ": " + d.why);
+        else s.append("KEEP: nothing applies").append(limit(v.kind, v.date, now, modified));
+        if (w != null) {
+            String text = TextRules.clean(w);
+            if (secret) s.append("\n\nText: not shown (an ID or important paper)");
+            else if (!text.isEmpty()) s.append("\n\nText (start): ").append(text.length() > 300 ? text.substring(0, 300) + "…" : text);
+        }
+        final String shown = s.toString();
+        // the log: everything but the text of a sensitive paper
+        LabLog.line(a, "PDF " + n + ": " + shown.replace("\n", "\n    "));
+        if (!secret && w != null) LabLog.line(a, "    full text: " + TextRules.clean(w));
+        final Bitmap fb = thumb;
+        ui.post(new Runnable() { public void run() { card(fb, shown); } });
+    }
+
+    /** Why a kind with a time limit is not removed yet: when it will be. */
+    private static String limit(String kind, long date, long now, long modified) {
+        long day = 86400000L;
+        if (PhotoCategory.TICKET.equals(kind)) {
+            if (date > 0) return " (a ticket goes 7 days after its date: from " + Ui.date(date + 8 * day) + ")";
+            return " (a ticket with no date goes 180 days after it was saved: from " + Ui.date(modified + 181 * day) + ")";
+        }
+        if (PhotoCategory.PAYMENT.equals(kind) || PhotoCategory.RECEIPT.equals(kind) || PhotoCategory.BILL.equals(kind))
+            return " (receipts and bills go after 90 days: from " + Ui.date(modified + 91 * day) + ")";
+        if (PhotoCategory.OTP.equals(kind)) return " (a one-time code goes after 1 day)";
+        return "";
+    }
+
+    private void card(Bitmap thumb, String text) {
+        LinearLayout c = Ui.card(a);
+        c.setPadding(dp(12), dp(12), dp(12), dp(12));
+        LinearLayout row = Ui.row(a);
+        if (thumb != null) {
+            ImageView iv = new ImageView(a);
+            iv.setImageBitmap(thumb);
+            iv.setAdjustViewBounds(true);
+            iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(96), -2); il.rightMargin = dp(12);
+            row.addView(iv, il);
+        }
+        TextView t = Ui.text(a, text, 13, Ui.text, false);
+        t.setTextIsSelectable(true);
+        row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        c.addView(row);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2); l.topMargin = dp(10);
+        results.addView(c, l);
+    }
+
+    @Override public void onHide() {
+        if (!busy && platform != null) { platform.close(); platform = null; }     // the text reader's page goes with it
+    }
+}

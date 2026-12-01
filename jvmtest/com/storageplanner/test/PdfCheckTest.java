@@ -101,6 +101,15 @@ public final class PdfCheckTest {
         check("a PDF not looked at yet gets no suggestion", entry(l, waiting) == null || !FinalPlan.DELETE.equals(entry(l, waiting).action));
         check("reasons in plain words", Piles.why(entry(l, oldTicket)).contains("ticket") && Piles.why(entry(l, plain)).contains("changed"));
 
+        // ---- the Lab's verdict for one PDF (PdfCheck.decide), as the analysis would give it
+        PdfCheck.Decision v1 = PdfCheck.decide(pdf("Download/x.pdf", "download", 40, PhotoCategory.TICKET, NOW - 30 * DAY), RuleSet.defaults(), NOW);
+        check("lab: a past ticket is removed, in the papers pile (" + v1.action + ", " + v1.pile + ")",
+                FinalPlan.DELETE.equals(v1.action) && Piles.title(Piles.PAPERS).equals(v1.pile) && v1.why.contains("passed") && !v1.protectedPaper);
+        PdfCheck.Decision v2 = PdfCheck.decide(pdf("Download/c.pdf", "download", 400, PdfCheck.IMPORTANT, 0), RuleSet.defaults(), NOW);
+        check("lab: an old important download is kept and says so (" + v2.action + ")", FinalPlan.KEEP.equals(v2.action) && v2.protectedPaper);
+        PdfCheck.Decision v3 = PdfCheck.decide(pdf("Documents/b.pdf", "document", 10, PhotoCategory.BILL, 0), RuleSet.defaults(), NOW);
+        check("lab: a new bill is kept, nothing applies", FinalPlan.KEEP.equals(v3.action) && !v3.protectedPaper);
+
         // ---- a scan: PDFs anywhere get their type and a kind from the name (no renderer on the desktop)
         File dev = Files.createTempDirectory("pdfs").toFile(), sd = new File(dev, "sdcard");
         new File(dev, "meta").mkdirs();

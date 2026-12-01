@@ -534,7 +534,7 @@ public final class MainActivity extends Activity {
         if (req == TrashAction.REQ) { TrashAction.onResult(this, res == RESULT_OK); return; }
         if (req == REQ_PICK_FILES) {
             Screen z = pickingFiles;
-            if (z == null && !stack.isEmpty() && (top() instanceof ZipLabScreen || top() instanceof MotionLabScreen)) z = top();   // the app was restarted meanwhile
+            if (z == null && !stack.isEmpty() && (top() instanceof ZipLabScreen || top() instanceof MotionLabScreen || top() instanceof PdfLabScreen)) z = top();   // the app was restarted meanwhile
             pickingFiles = null;
             if (z == null || res != RESULT_OK || data == null) return;
             java.util.List<android.net.Uri> got = new ArrayList<android.net.Uri>();
@@ -544,6 +544,7 @@ public final class MainActivity extends Activity {
             if (got.isEmpty()) return;
             if (z instanceof ZipLabScreen) ((ZipLabScreen) z).picked(got);
             else if (z instanceof MotionLabScreen) ((MotionLabScreen) z).picked(got);
+            else if (z instanceof PdfLabScreen) ((PdfLabScreen) z).picked(got);
             return;
         }
         if (req == REQ_PICK_VIDEO) {
