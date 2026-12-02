@@ -48,6 +48,9 @@ public final class PdfCheckTest {
         check("words inside other words do not count ('panorama' is not PAN, 'billion' not a bill)",
                 PdfCheck.fromName("panorama billion.pdf") == null);
 
+        check("joined words in a name are split (AccountStatement_Nov2026)", PdfCheck.IMPORTANT.equals(PdfCheck.fromName("AccountStatement_Nov2026.pdf")));
+        check("e-stmt is a statement", PdfCheck.IMPORTANT.equals(PdfCheck.fromName("e-stmt_0423.pdf")));
+
         // ---- text on page 1
         TextRules.Verdict t = PdfCheck.judge("doc123.pdf", words("Indian Railways ERS Electronic Reservation Slip PNR 4412345678 Train No 12951 "
                 + "Date of Journey 12-Mar-2026 Coach B2 Berth 33 Boarding at NDLS"), 0.71, NOW);
@@ -64,6 +67,32 @@ public final class PdfCheckTest {
         TextRules.Verdict n = PdfCheck.judge("ticket.pdf", words("Lecture notes chapter three on rivers and mountains of the region with "
                 + "many more words about geography and history so it is a document page with no ticket words at all here"), 0.71, NOW);
         check("plain text: the name decides (" + n.kind + ")", PhotoCategory.TICKET.equals(n.kind));
+        TextRules.Verdict warr = PdfCheck.judge("inv.pdf", words("Tax Invoice Invoice No 77 Bill to Example Person Total Rs 9,999.00 "
+                + "Warranty card valid for 2 years from the date of purchase"), 0.71, NOW);
+        check("a warranty card that reads like an invoice is important (" + warr.kind + ")", PdfCheck.IMPORTANT.equals(warr.kind));
+        TextRules.Verdict irctc = PdfCheck.judge("irctc.pdf", words("Electronic Reservation Slip PNR 4412345678 Train No 12951 Date of Journey "
+                + "12-Mar-2026 Coach B2 Berth 33 Travel insurance policy number 1234 insured premium Rs 0.45"), 0.71, NOW);
+        check("a ticket's travel insurance does not make it important (" + irctc.kind + ")", PhotoCategory.TICKET.equals(irctc.kind));
+        TextRules.Verdict weak = PdfCheck.judge("ticket_receipt_policy.pdf", words("Electronic Reservation Slip PNR 4412345678 Train No 12951 "
+                + "Date of Journey 12-Mar-2026 Coach B2 Berth 33"), 0.71, NOW);
+        check("a weak important name (policy) loses to a clear ticket (" + weak.kind + ")", PhotoCategory.TICKET.equals(weak.kind));
+        TextRules.Verdict lab = PdfCheck.judge("x.pdf", words("Laboratory report for the patient: haemoglobin 13.2 not valid for medico legal purposes "
+                + "OTP 123456 do not share"), 0.71, NOW);
+        check("a lab report that says 'valid for' is not a one-time code (" + lab.kind + ")", PdfCheck.IMPORTANT.equals(lab.kind));
+        TextRules.Verdict us = PdfCheck.judge("x.pdf", words("Boarding pass PNR ABC123 Gate 12 Seat 14C Date March 12, 2026 Flight EX 101"), 0.71, NOW);
+        check("a month-first date is read (March 12, 2026)", PhotoCategory.TICKET.equals(us.kind) && us.date > 0);
+        check("an unopenable PDF with a plain name is unread (kept)", PdfCheck.UNREAD.equals(PdfCheck.judgeRead("doc_2211.pdf", false, null, null, null, 0.71, NOW).kind));
+        check("an unopenable PDF with a telling name goes by its name", PhotoCategory.TICKET.equals(PdfCheck.judgeRead("eticket.pdf", false, null, null, null, 0.71, NOW).kind));
+        TextRules.Words junk = new TextRules.Words();
+        for (int i = 0; i < 40; i++) junk.add("x" + i, 20);
+        check("mostly unreadable text is unread", PdfCheck.UNREAD.equals(PdfCheck.judgeRead("scan.pdf", true, junk, null, null, 0.71, NOW).kind));
+        TextRules.Words empty = new TextRules.Words(), clear = words("This is to certify that Example Person has passed the examination of the Board of Education");
+        check("page 1 empty, greyscale reads: greyscale decides", PdfCheck.IMPORTANT.equals(PdfCheck.judgeRead("a.pdf", true, empty, clear, null, 0.71, NOW).kind));
+        check("cover page, agreement on page 2: page 2 decides", PdfCheck.IMPORTANT.equals(PdfCheck.judgeRead("b.pdf", true, words("Cover"), null,
+                words("This rent agreement is made between the lessor and the lessee hereinafter called the tenant"), 0.71, NOW).kind));
+        check("page 2 is not used when page 1 says enough", PdfCheck.chosen(clear, null, words("anything")) == clear || TextRules.goodWords(clear) < 15);
+        FileItem unread = pdf("Download/doc_2211.pdf", "download", 400, PdfCheck.UNREAD, 0);
+        check("an unread PDF is never an old download", FinalPlan.KEEP.equals(PdfCheck.decide(unread, RuleSet.defaults(), NOW).action));
         TextRules.Verdict none = PdfCheck.judge("report_2026.pdf", null, 0.71, NOW);
         check("no text, important name: important", PdfCheck.IMPORTANT.equals(none.kind));
         check("no text, plain name: a document", PhotoCategory.DOCUMENT.equals(PdfCheck.judge("abc.pdf", null, 0.71, NOW).kind));

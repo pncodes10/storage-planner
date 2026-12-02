@@ -190,6 +190,8 @@ public final class TextRules {
     static final Pattern D_NUM = Pattern.compile("\\b(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{2,4})\\b");
     static final Pattern D_TXT = Pattern.compile("\\b(\\d{1,2})[ -]?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ ,-]*(\\d{2,4})\\b");
     static final Pattern D_ISO = Pattern.compile("\\b(20\\d{2})-(\\d{1,2})-(\\d{1,2})\\b");
+    /** Month first, as in "March 12, 2026" or "Mar 12 2026". */
+    static final Pattern D_MDY = Pattern.compile("\\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.? (\\d{1,2})(?:st|nd|rd|th)?,? (\\d{4})\\b");
 
     /** The latest plausible date in the text (day first, as written in India), not more than a year ahead; 0 if none. */
     public static long date(String t, long now) {
@@ -200,6 +202,11 @@ public final class TextRules {
         while (m.find()) {
             int mon = 0; for (int i = 0; i < 12; i++) if (MON[i].equals(m.group(2))) mon = i + 1;
             best = Math.max(best, ok(day(Integer.parseInt(m.group(3)), mon, Integer.parseInt(m.group(1))), now));
+        }
+        m = D_MDY.matcher(t);
+        while (m.find()) {
+            int mon = 0; for (int i = 0; i < 12; i++) if (MON[i].equals(m.group(1))) mon = i + 1;
+            best = Math.max(best, ok(day(Integer.parseInt(m.group(3)), mon, Integer.parseInt(m.group(2))), now));
         }
         m = D_ISO.matcher(t);
         while (m.find()) best = Math.max(best, ok(day(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))), now));

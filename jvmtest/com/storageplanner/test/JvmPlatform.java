@@ -203,7 +203,7 @@ public final class JvmPlatform implements Platform {
     public String prepareMirage(com.storageplanner.core.Scanner.Progress pr) { return mirageNote(); }
 
     /** No PDF renderer on the desktop: the name decides (tests feed page text to PdfCheck.judge directly). */
-    public int[] pdfPage(String path, int longEdge, int[] dims) { return null; }
+    public int[] pdfPage(String path, int page, int longEdge, int[] dims) { return null; }
 
     public boolean imageSize(String path, int[] dims) {
         try (javax.imageio.stream.ImageInputStream in = ImageIO.createImageInputStream(new File(path))) {

@@ -113,7 +113,7 @@ public final class Techniques {
             "Check each one, then delete it.");
         put(PDF_CODES, "PDFs with a one-time code in them, more than a day old. The code no longer works.",
             "Delete them.");
-        put(PDF_IMPORTANT, "PDFs that read like an ID, a certificate, a mark sheet, a policy, an agreement, a medical report, a statement or a pay slip. They are never suggested for deletion, except an identical copy.",
+        put(PDF_IMPORTANT, "PDFs that read like an ID, a certificate, a mark sheet, a policy, an agreement, a medical report, a statement, a pay slip or a warranty, and PDFs that could not be opened or read. They are never suggested for deletion, except an identical copy.",
             "Nothing to do: these are kept.");
         put(OLD_DOWNLOADS, "Downloads not changed for 6+ months, and installers for apps that are no longer installed.",
             "Check each one; delete what you no longer need.");

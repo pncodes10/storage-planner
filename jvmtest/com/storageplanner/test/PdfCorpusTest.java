@@ -53,7 +53,7 @@ public final class PdfCorpusTest {
         if (kind == null) return "document";
         switch (kind) {
             case PhotoCategory.PAYMENT: case PhotoCategory.RECEIPT: case PhotoCategory.BILL: return "money";
-            case PhotoCategory.ID: case PdfCheck.IMPORTANT: return "protected";
+            case PhotoCategory.ID: case PdfCheck.IMPORTANT: case PdfCheck.UNREAD: return "protected";
             default: return kind;
         }
     }
@@ -98,25 +98,30 @@ public final class PdfCorpusTest {
         for (Case c : cases) {
             String[] pg = pages.get(c.id);
             boolean read = pg != null && "READ".equals(pg[1]);
-            TextRules.Words w = null;
+            TextRules.Words p1 = null, grey = null, p2 = null;
             double aspect = 0.71;
             if (read) {
-                File jf = new File(dir, "ocr/" + c.id + ".json");
-                w = TextRules.parseJson(new String(Files.readAllBytes(jf.toPath()), StandardCharsets.UTF_8));
+                p1 = words(dir, c.id, "");
                 String[] wh = pg[2].split("x");
                 aspect = Integer.parseInt(wh[0]) / (double) Integer.parseInt(wh[1]);
+                // what the phone reads after page 1 (PdfCheck.read): greyscale when page 1 gives few words, page 2 when still nearly empty
+                if (PdfCheck.needsGrey(p1)) grey = words(dir, c.id, ".grey");
+                int pagesN = pg.length > 6 && !pg[6].isEmpty() ? Integer.parseInt(pg[6]) : 1;
+                if (pagesN > 1 && PdfCheck.needsPage2(PdfCheck.chosen(p1, grey, null))) p2 = words(dir, c.id, ".p2");
             }
+            TextRules.Words w = read ? PdfCheck.chosen(p1, grey, p2) : null;
+            String extra = (grey != null ? " +grey" : "") + (p2 != null ? " +page2" : "");
             String byName = PdfCheck.fromName(c.file);
-            TextRules.Verdict v = PdfCheck.judge(c.file, w, aspect, now);
-            TextRules.Verdict textOnly = w == null ? null : PdfCheck.judge("x.pdf", w, aspect, now);   // a name that says nothing
+            TextRules.Verdict v = PdfCheck.judgeRead(c.file, read, p1, grey, p2, aspect, now);
+            TextRules.Verdict textOnly = w == null ? null : PdfCheck.judgeRead("x.pdf", true, p1, grey, p2, aspect, now);   // a name that says nothing
             String textKind = textOnly == null ? "(unread)" : textOnly.kind;
             int good = w == null ? 0 : TextRules.goodWords(w);
 
             String decided;
-            if (w == null) decided = "name only (page not drawn: " + (pg == null ? "?" : pg[5]) + ")";
+            if (w == null) decided = (PdfCheck.UNREAD.equals(v.kind) ? "not opened: kept (" : "name only (page not drawn: ") + (pg == null ? "?" : pg[5]) + ")";
             else if (!eq(v.kind, textKind)) decided = "name over text (text said " + textKind + ")";
             else if (v.why.contains("the file name")) decided = "name (text said nothing specific; " + good + " good words)";
-            else decided = "text: " + (v.why.isEmpty() ? good + " good words" : v.why);
+            else decided = "text" + extra + ": " + (v.why.isEmpty() ? good + " good words" : v.why);
 
             boolean ok = c.accept.contains(v.kind);
             boolean gok = group(c.kind).equals(group(v.kind)) || ok;
@@ -176,6 +181,11 @@ public final class PdfCorpusTest {
             for (String m : mismatches) System.out.println("MISMATCH " + m);
             System.exit(1);
         }
+    }
+
+    static TextRules.Words words(File dir, String id, String suffix) throws Exception {
+        File f = new File(dir, "ocr/" + id + suffix + ".json");
+        return f.isFile() ? TextRules.parseJson(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)) : null;
     }
 
     static boolean eq(String x, String y) { return x == null ? y == null : x.equals(y); }

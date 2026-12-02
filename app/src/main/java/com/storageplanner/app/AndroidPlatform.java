@@ -280,16 +280,17 @@ public final class AndroidPlatform implements Platform {
         return null;
     }
 
-    /** Page 1 of a PDF on white, long edge ~longEdge px (PdfRenderer; null for a damaged or password-protected PDF). */
-    public int[] pdfPage(String path, int longEdge, int[] dims) {
+    /** A page of a PDF on white, long edge ~longEdge px (PdfRenderer; null for a damaged or password-protected PDF). */
+    public int[] pdfPage(String path, int page, int longEdge, int[] dims) {
         android.os.ParcelFileDescriptor pfd = null;
         android.graphics.pdf.PdfRenderer r = null;
         try {
             pfd = android.os.ParcelFileDescriptor.open(new java.io.File(path), android.os.ParcelFileDescriptor.MODE_READ_ONLY);
             r = new android.graphics.pdf.PdfRenderer(pfd);
             pfd = null;                                         // closed by the renderer from here
-            if (r.getPageCount() < 1) return null;
-            android.graphics.pdf.PdfRenderer.Page p = r.openPage(0);
+            if (dims.length > 4) dims[4] = r.getPageCount();
+            if (page < 0 || r.getPageCount() <= page) return null;
+            android.graphics.pdf.PdfRenderer.Page p = r.openPage(page);
             try {
                 int pw = Math.max(1, p.getWidth()), ph = Math.max(1, p.getHeight());
                 double s = longEdge / (double) Math.max(pw, ph);

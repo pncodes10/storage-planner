@@ -164,45 +164,45 @@ final class PdfLabScreen extends Screen {
 
         StringBuilder s = new StringBuilder();
         s.append(name).append(" · ").append(Report.size(size)).append(" · changed ").append(Math.round((now - modified) / 86400000.0)).append(" days ago\n");
-        // page 1, drawn
-        int[] dims = new int[4];
-        long t0 = System.nanoTime();
-        int[] px = pf().pdfPage(dst.getAbsolutePath(), PdfCheck.EDGE, dims);
-        long drawMs = (System.nanoTime() - t0) / 1000000;
+        // read as the analysis reads it: page 1, again in greyscale when it gives few words, page 2 when it is nearly empty
+        PdfCheck.Read rd = PdfCheck.read(pf(), dst.getAbsolutePath());
         Bitmap thumb = null;
-        TextRules.Words w = null;
-        long readMs = 0;
-        double aspect = 0.71;
-        if (px == null) s.append("Page 1: could not be drawn (damaged or password-protected). The name alone decides.\n");
+        TextRules.Words w = rd.drawn ? rd.chosen() : null;
+        double aspect = rd.aspect();
+        if (!rd.drawn) s.append("Page 1: could not be drawn (damaged or password-protected)\n");
         else {
-            aspect = dims[2] / (double) dims[3];
-            s.append(String.format(Locale.US, "Page 1: %d x %d pt, drawn at %d x %d in %d ms\n", dims[0], dims[1], dims[2], dims[3], drawMs));
+            s.append(String.format(Locale.US, "Page 1 of %s: %d x %d pt, drawn at %d x %d in %d ms\n", rd.pages > 0 ? String.valueOf(rd.pages) : "?",
+                    rd.width, rd.height, rd.w, rd.h, rd.drawMs));
             try {
-                Bitmap full = Bitmap.createBitmap(px, dims[2], dims[3], Bitmap.Config.ARGB_8888);
+                Bitmap full = Bitmap.createBitmap(rd.page1, rd.w, rd.h, Bitmap.Config.ARGB_8888);
                 int tw = dp(96), th = Math.max(1, (int) (tw / aspect));
                 thumb = Bitmap.createScaledBitmap(full, tw, th, true);
                 if (thumb != full) full.recycle();
             } catch (Throwable ignored) {}
-            t0 = System.nanoTime();
-            w = pf().readText(dst.getAbsolutePath(), px, dims[2], dims[3]);
-            readMs = (System.nanoTime() - t0) / 1000000;
-            if (w == null) s.append("Text: the text reader is not available on this phone (the name alone decides)\n");
-            else s.append(String.format(Locale.US, "Text: %d words read (%d clear) in %d ms\n", w.text.size(), TextRules.goodWords(w), readMs));
+            rd.page1 = null;
+            if (rd.p1 == null) s.append("Text: the text reader is not available on this phone (the name alone decides)\n");
+            else {
+                s.append(String.format(Locale.US, "Text: page 1 %d words (%d clear)", rd.p1.text.size(), TextRules.goodWords(rd.p1)));
+                if (rd.grey != null) s.append(String.format(Locale.US, "; in greyscale %d clear", TextRules.goodWords(rd.grey)));
+                if (rd.p2 != null) s.append(String.format(Locale.US, "; page 2 %d clear", TextRules.goodWords(rd.p2)));
+                s.append(String.format(Locale.US, " (read in %d ms)\n", rd.readMs));
+            }
         }
-        // the verdict, as in a scan
-        TextRules.Verdict v = PdfCheck.judge(name, w, aspect, now);
+        TextRules.Verdict v = rd.drawn && rd.p1 == null ? PdfCheck.judge(name, null, aspect, now)
+                : PdfCheck.judgeRead(name, rd.drawn, rd.p1, rd.grey, rd.p2, aspect, now);
         String byName = PdfCheck.fromName(name);
         FileItem f = new FileItem(name, dst.getAbsolutePath(), size, modified);
         f.area = areaNow; f.type = "pdf";
         f.category = v.kind; f.catDate = v.date; f.pdfVersion = PdfCheck.VERSION;
-        boolean secret = PdfCheck.IMPORTANT.equals(v.kind) || PhotoCategory.ID.equals(v.kind);
+        boolean secret = PdfCheck.IMPORTANT.equals(v.kind) || PhotoCategory.ID.equals(v.kind) || PdfCheck.UNREAD.equals(v.kind);
         s.append("\nKind: ").append(PhotoCategory.label(v.kind)).append('\n');
         s.append("From the name alone: ").append(byName == null ? "nothing" : PhotoCategory.label(byName)).append('\n');
         if (v.why != null && !v.why.isEmpty()) s.append("Because of: ").append(v.why).append('\n');
         if (v.date > 0) s.append("Date found: ").append(Ui.date(v.date)).append(String.format(Locale.US, " (%d days ago)", Math.round((now - v.date) / 86400000.0))).append('\n');
         PdfCheck.Decision d = PdfCheck.decide(f, RulesStore.get(a).copy(), now);
         s.append("\nThe plan: ");
-        if (d.protectedPaper) s.append("KEEP: an important paper, never suggested for removal (only an identical copy may go)");
+        if (d.protectedPaper) s.append(PdfCheck.UNREAD.equals(v.kind) ? "KEEP: it could not be read, so it is never suggested for removal (only an identical copy may go)"
+                : "KEEP: an important paper, never suggested for removal (only an identical copy may go)");
         else if (FinalPlan.DELETE.equals(d.action)) s.append("REMOVE").append(d.pile != null ? " (pile: " + d.pile + ")" : "").append(d.why.isEmpty() ? "" : ": " + d.why);
         else if (FinalPlan.COMPRESS.equals(d.action)) s.append("MAKE SMALLER").append(d.why.isEmpty() ? "" : ": " + d.why);
         else s.append("KEEP: nothing applies").append(limit(v.kind, v.date, now, modified));

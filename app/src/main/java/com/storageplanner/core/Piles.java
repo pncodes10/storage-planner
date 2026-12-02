@@ -94,7 +94,9 @@ public final class Piles {
         if (FinalPlan.KEEP.equals(e.action)) {
             if (e.chosen && !FinalPlan.KEEP.equals(e.suggestedAction)) return "You chose to keep this.";
             if (Techniques.PEOPLE_PROTECTED.equals(e.reason())) return "It has people in it, so it is never removed.";
-            if (Techniques.PDF_IMPORTANT.equals(e.reason())) return "It looks like an important paper, so it is never removed.";
+            if (Techniques.PDF_IMPORTANT.equals(e.reason()))
+                return PdfCheck.UNREAD.equals(e.file.category) ? "It could not be opened or read, so it is never removed."
+                        : "It looks like an important paper, so it is never removed.";
             if (Techniques.FAVOURITES.equals(e.reason())) return "It's a favourite, so it stays.";
             return "Nothing to do: it stays as it is.";
         }

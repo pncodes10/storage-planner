@@ -127,9 +127,9 @@ public final class BuiltInRules {
         Rule people = rule("protect_people_mirage", "People seen by Mirage: never delete", Action.PROTECT, Techniques.PEOPLE_PROTECTED, Option.R0, Saving.FILE_SIZE, "");
         people.when(Tags.MIRAGE_PEOPLE, Op.GE, "1").when(new Rule.Condition(Tags.MIRAGE_STYLE, Op.IN, AlgorithmV3.DRAWN + "," + AlgorithmV3.COLLAGE, true));
         l.add(people);
-        // ---- never delete: important papers (an identical copy may still go: the other copy stays)
+        // ---- never delete: important papers, and PDFs that could not be opened or read (an identical copy may still go)
         Rule papers = rule("protect_important_pdf", "Important papers: never delete", Action.PROTECT, Techniques.PDF_IMPORTANT, Option.R0, Saving.FILE_SIZE, "");
-        papers.when(Tags.CATEGORY, Op.IN, PdfCheck.IMPORTANT + "," + PhotoCategory.ID);
+        papers.when(Tags.CATEGORY, Op.IN, PdfCheck.IMPORTANT + "," + PhotoCategory.ID + "," + PdfCheck.UNREAD);
         l.add(papers);
         // ---- re-encoding: the first rule that matches a file is the only one used
         l.add(re("reencode_camera_photo", "Re-encode camera photo", Action.REENCODE_PHOTO, Techniques.PHOTOS, Option.R2, Saving.CAMERA_PHOTO,

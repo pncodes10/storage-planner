@@ -72,10 +72,11 @@ public interface Platform {
     String prepareMirage(Scanner.Progress pr);
 
     /**
-     * The first page of a PDF drawn on white, ARGB with long edge ~longEdge px. dims receives {page width, page height
-     * (points), w, h}. Returns null when it cannot be drawn (damaged, password-protected, or no renderer here).
+     * A page of a PDF (0 = the first) drawn on white, ARGB with long edge ~longEdge px. dims receives {page width, page
+     * height (points), w, h} and, when it has room, the page count at dims[4]. Returns null when it cannot be drawn
+     * (damaged, password-protected, no such page, or no renderer here).
      */
-    int[] pdfPage(String path, int longEdge, int[] dims);
+    int[] pdfPage(String path, int page, int longEdge, int[] dims);
 
     /** Image dimensions without decoding pixels: dims receives {w, h}. Returns false if unreadable. */
     boolean imageSize(String path, int[] dims);

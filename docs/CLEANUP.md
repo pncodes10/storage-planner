@@ -37,9 +37,11 @@ it between files.
 
 History is kept in `history.tsv` in the app's private files (`HistoryStore`).
 
-## PDFs (2.2)
-`PdfCheck` decides what a PDF is from its name and the text on page 1. Page 1 is drawn with `PdfRenderer` and read
-by the same text reader as photos. The rules then apply these limits:
+## PDFs (2.2, improved in 2.4)
+`PdfCheck` decides what a PDF is from its name and its text. Page 1 is drawn with `PdfRenderer` and read by the same
+text reader as photos:
+- if page 1 gives fewer than 8 clear words, it is read again in greyscale (text on coloured boxes, as on ID cards);
+- if it is still under 15, page 2 is read too (a cover page).
 
 | Kind | Removed after |
 |---|---|
@@ -47,5 +49,26 @@ by the same text reader as photos. The rules then apply these limits:
 | Receipt, payment, bill, invoice | 90 days |
 | One-time code | 1 day |
 
-Never removed (except an identical copy): IDs, certificates, mark sheets, policies, agreements, medical reports,
-statements and pay slips.
+**Never removed** (except an identical copy):
+- **Important papers:** IDs, certificates, mark sheets, policies, agreements, medical reports, statements, pay slips and
+  warranty cards.
+- **Unread PDFs:** a PDF that cannot be opened (password, damage), or whose text cannot be made out (another script).
+  Its name decides instead when it says what the PDF is.
+
+**Names:** joined words are split, so `AccountStatement_Nov2026` reads as a statement. A weak name word (policy,
+report, statement) does not beat a page that clearly reads as a ticket, payment or code.
+
+**On the page:** a ticket's travel-insurance words don't make it a policy. Dates like "March 12, 2026" are read.
+
+Checked on 60 invented PDFs (`tools/pdf_corpus`, `PdfCorpusTest`, read by the app's own text reader):
+
+| | before | after |
+|---|---|---|
+| right kind | 85% | 92% (95% by rule group) |
+| right plan action | 92% | 98% |
+| important papers removed | 6 | 0 |
+
+**Still open:**
+- Hindi text (kept as unread);
+- a QR-only pass (judged a document);
+- a damaged ticket (no date, so 180 days).
