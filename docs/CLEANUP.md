@@ -58,7 +58,13 @@ text reader as photos:
 **Names:** joined words are split, so `AccountStatement_Nov2026` reads as a statement. A weak name word (policy,
 report, statement) does not beat a page that clearly reads as a ticket, payment or code.
 
-**On the page:** a ticket's travel-insurance words don't make it a policy. Dates like "March 12, 2026" are read.
+**On the page:**
+- A ticket's travel-insurance words don't make it a policy.
+- A booking, ticket, receipt, payment or bill that only lists the ID proofs accepted is not an ID. For example, a hotel
+  voucher saying "Passport, Driving License, Govt. ID and Aadhaar are accepted as ID proof(s)". On such a page the
+  card's own fields must show: its number, "Government of India", gender or date of birth (2.5).
+- Hotel bookings (booking voucher, check-in, check-out, hotel confirmation) count as bookings and go 7 days after
+  their date. Dates like "March 12, 2026" are read.
 
 Checked on 60 invented PDFs (`tools/pdf_corpus`, `PdfCorpusTest`, read by the app's own text reader):
 

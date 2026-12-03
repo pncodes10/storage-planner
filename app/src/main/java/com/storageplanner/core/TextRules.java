@@ -64,6 +64,9 @@ public final class TextRules {
             // events and concerts (an M-Ticket from BookMyShow, District, Paytm Insider...); "venue" and "date & time" alone
             // are on invitations too, so they still need a third ticket word
             "m-ticket", "mticket", "ticket", "tickets", "venue", "date & time", "booking is confirmed", "admit", "district", "paytm insider",
+            // hotel and travel bookings (MakeMyTrip, Goibibo, Booking.com, OYO...): a voucher, not an ID, even when it lists the ID proofs accepted
+            "booking voucher", "hotel voucher", "hotel confirmation", "confirmation number", "check-in", "check-out",
+            "night stay", "nights stay", "room type", "primary guest", "reservation", "hotel booking", "makemytrip", "goibibo", "oyo", "agoda",
             "ticketnew", "zomato live"};
     static final String[] RECEIPT = {"total", "cash", "change", "subtotal", "sub total", "qty", "receipt", "cashier", "thank you", "come again",
             "rounding", "round off", "item", "price", "amount", "tax", "gst", "cgst", "sgst", "mrp", "discount", "bill no", "table",
@@ -97,6 +100,13 @@ public final class TextRules {
         return n;
     }
 
+    /** The card's own wording and fields (what a photo of an ID shows), as opposed to just naming a document. */
+    static final String[] ID_CARD = {"government of india", "govt of india", "unique identification", "income tax department",
+            "permanent account number", "republic of india", "date of birth", "dob", "enrolment no", "vid :", "vid:", "mera aadhaar", "uidai",
+            "father's name", "election commission", "elector's photo", "identity card"};
+    /** A page that only lists IDs (a ticket or voucher saying which ID proofs are accepted, a form asking for one). */
+    static final String[] ID_MENTION = {"id proof", "id proofs", "id proof(s)", "proof of identity", "identity proof", "photo id", "valid id",
+            "govt. id", "govt id", "government id", "accepted as", "carry", "original id", "any one of", "id card", "id type", "id number"};
     static final String[] ID = {"government of india", "govt of india", "aadhaar", "aadhar", "unique identification", "income tax department",
             "permanent account number", "republic of india", "passport", "driving licence", "driving license", "election commission",
             "elector", "voter", "date of birth", "dob", "enrolment no", "vid :", "vid:", "mera aadhaar", "nationality", "father's name", "uidai"};
@@ -156,8 +166,15 @@ public final class TextRules {
         if (!t.contains("government of india") && !t.contains("govt of india") && GOVT.matcher(t).find()) { id++; wId.append(wId.length() == 0 ? "" : ", ").append("\"government of\""); }
         boolean gender = GENDER.matcher(t).find();
         if (gender) wId.append(wId.length() == 0 ? "" : ", ").append("gender");
-        int idScore = 3 * id + (AADHAAR.matcher(t).find() ? 3 : 0) + (PAN.matcher(t).find() ? 3 : 0) + (gender ? 3 : 0);
-        if (idScore >= 6 && pay < 2 && tk < 3) return pick(v, PhotoCategory.ID, idScore, wId, t, now);
+        boolean aadhaarNo = AADHAAR.matcher(t).find(), panNo = PAN.matcher(t).find();
+        int idScore = 3 * id + (aadhaarNo ? 3 : 0) + (panNo ? 3 : 0) + (gender ? 3 : 0);
+        // a booking, ticket, receipt, payment or bill that names IDs ("Passport, Driving Licence and Aadhaar are accepted as ID
+        // proof") is not an ID: there the card's own fields must show (its number, "Government of India", gender, date of birth)
+        int card = hits(t, ID_CARD, null) + (aadhaarNo ? 1 : 0) + (panNo ? 1 : 0) + (gender ? 1 : 0)
+                + (!t.contains("government of india") && !t.contains("govt of india") && GOVT.matcher(t).find() ? 1 : 0);
+        boolean business = tk >= 2 || pay >= 2 || rc >= 3 || bl >= 2 || hits(t, INVOICE_WORD, null) >= 1 && amounts >= 2;
+        boolean mentionsIds = hits(t, ID_MENTION, null) >= 1;
+        if (idScore >= 6 && pay < 2 && tk < 3 && !((business || mentionsIds) && card < 2)) return pick(v, PhotoCategory.ID, idScore, wId, t, now);
 
         int[] s = new int[8];
         s[0] = otp >= 1 && code ? 4 * otp + 2 : 0;                                   // one-time code

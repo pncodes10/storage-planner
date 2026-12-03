@@ -20,7 +20,7 @@ public final class PdfCheck {
     private PdfCheck() {}
 
     /** Bumped when the way PDFs are judged changes, so they are looked at again. 2: greyscale, page 2, unread, warranty, names. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;        // 3: ID words on bookings and receipts, hotel bookings
     /** Long edge of a drawn page (enough for the text reader to read body text). */
     public static final int EDGE = 1600;
     /** Category of an important paper (never removed); a PDF only. */

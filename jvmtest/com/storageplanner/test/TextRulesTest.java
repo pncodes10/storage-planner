@@ -54,6 +54,14 @@ public final class TextRulesTest {
         expect("Aadhaar", "Government of India Ravi Kumar DOB: 01/01/1990 Male 1234 5678 9012 Aadhaar Mera Aadhaar Meri Pehchaan", 1.58, false, false, false, PhotoCategory.ID);
         expect("PAN", "INCOME TAX DEPARTMENT GOVT. OF INDIA Permanent Account Number ABCDE1234F Name RAVI KUMAR Date of Birth 01/01/1990", 1.58, false, false, false, PhotoCategory.ID);
         expect("passport", "REPUBLIC OF INDIA Passport No. Z1234567 Nationality INDIAN Date of Birth 01/01/1990 Place of Issue BENGALURU", 1.42, false, false, false, PhotoCategory.ID);
+        // ID words that are not an ID: a booking, ticket or receipt that lists the ID proofs accepted (invented text)
+        expect("hotel voucher listing ID proofs", "Booking Id: EX0000123 Booking Voucher PNR: 0000123456 Hotel Confirmation Number : 0000123456 "
+                + "1-Night Stay Check-in Check-out Mon, 04 May 2026 Tue, 05 May 2026 2 Guests Example Person (Primary Guest) Paid Amount INR 3,182 "
+                + "Passport, Driving License, Govt. ID and Aadhaar are accepted as ID proof(s). Local ids are not allowed.", 0.71, false, true, false, PhotoCategory.TICKET);
+        expect("hotel invoice with a guest's passport number", "TAX INVOICE Example Residency Invoice No: HTL-0042 Invoice Date: 10/09/2026 Bill To: Example Person "
+                + "Nationality: Exampleland Passport No: X0000000 Room charges 5,000.00 CGST 300.00 SGST 300.00 Total Amount Due 5,600.00", 0.71, false, false, false, PhotoCategory.BILL);
+        expect("a list of accepted IDs alone is not an ID", "Please carry any one of the following ID proofs: Aadhaar, Passport, Voter ID, Driving Licence "
+                + "for verification at the counter", 0.71, false, true, false, null);
         // look-alikes that must not become ID documents or payments
         expect("news about Aadhaar is a screenshot, not an ID", "The government said on Monday that Aadhaar linking deadlines for bank accounts will be extended by three months", 0.45, false, true, false, null);
         expect("a few words", "hello there", 0.45, false, true, false, null);

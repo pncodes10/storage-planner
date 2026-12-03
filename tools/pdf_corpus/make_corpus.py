@@ -593,6 +593,85 @@ def _(p): simple_pdf(p, dated_ticket("March 12, 2026"))
 def _(p): simple_pdf(p, [train_lines(insurance=True)], size=10)
 
 
+# ---- 7b. ID words that are not an ID: bookings, tickets and receipts that list the ID proofs accepted (placeholder data)
+@case("hotel_voucher_id", "BookingVoucher-EX00001234567890.pdf", TICKET, "id-mention",
+      "hotel booking voucher with 'Passport, Driving License, Govt. ID and Aadhaar are accepted as ID proof(s)'", date=d(2026, 5, 5))
+def _(p):
+    simple_pdf(p, [["Booking Id: EX00001234567890", "Booking Voucher                PNR: 0000123456",
+                    "Hotel Confirmation Number : 0000123456", "", "Example Business Hotel", "1 Sample Road, Example City",
+                    "", "1-Night Stay        Check-in                 Check-out", "                    Mon, 04 May 2026         Tue, 05 May 2026",
+                    "2 Guests            Example Person (Primary Guest)", "Room Type: Deluxe Double", "",
+                    "Paid Amount         INR 3,182        You saved INR 430", "",
+                    "This booking is non-refundable. You will not get a refund if you cancel this booking.", "",
+                    "Important information",
+                    "* Passport, Driving License, Govt. ID and Aadhaar are accepted as ID proof(s). Local ids are not allowed.",
+                    "* You can download the Advance Receipt from My Trips, if the payment for this booking has been done fully.",
+                    "* GST invoice can be collected directly from the property."]], size=10)
+
+
+@case("train_id_proof", "ERS_4412300000.pdf", TICKET, "id-mention",
+      "train ticket with 'carry Aadhaar / PAN / Passport / Voter ID as proof of identity'", date=d(2026, 3, 12))
+def _(p):
+    simple_pdf(p, [train_lines() + ["", "Passengers must carry one of the following original ID proofs during the journey:",
+                                    "Voter Identity Card, Passport, PAN Card, Driving Licence, Aadhaar card, photo identity card issued by Government."]], size=10)
+
+
+@case("flight_photo_id", "eticket_EX9876.pdf", TICKET, "id-mention",
+      "flight e-ticket: 'carry a valid government photo ID such as Aadhaar or Passport'", date=d(2026, 3, 12))
+def _(p):
+    simple_pdf(p, [flight_lines() + ["", "Please carry a valid government photo ID such as Aadhaar, Passport or Driving Licence.",
+                                     "International travel: Passport with at least 6 months validity is mandatory."]], size=11)
+
+
+@case("hotel_invoice_passport", "Invoice_HTL_0042.pdf", BILL, "id-mention",
+      "hotel tax invoice listing the guest's nationality and passport number (foreign guest)", accept=[RECEIPT, TICKET, PAYMENT])
+def _(p):
+    simple_pdf(p, [["TAX INVOICE", "Example Residency Hotel   GSTIN: 00AAAAA0000A0Z0", "Invoice No: HTL-0042   Invoice Date: 10/09/2026",
+                    "Bill To: Example Person", "Nationality: Exampleland   Passport No: X0000000", "Check-in: 08/09/2026   Check-out: 10/09/2026",
+                    "Description                  Qty     Rate        Amount", "Room charges (2 nights)      2       2,500.00    5,000.00",
+                    "CGST 6%                                          300.00", "SGST 6%                                          300.00",
+                    "Total Amount Due                                 5,600.00", "Payment: Card   Amount paid 5,600.00"]], size=11)
+
+
+@case("passport_fee_receipt", "fee_receipt_0021.pdf", PAYMENT, "id-mention",
+      "payment receipt for a passport appointment fee (receipt, not the passport)", accept=[RECEIPT, BILL, IMPORTANT])
+def _(p):
+    simple_pdf(p, [["Payment Receipt", "Payment successful", "Paid to: Passport Seva fee (example)", "Transaction ID: 0000111122223333",
+                    "Amount: Rs 1,500.00", "Date: 02/10/2026", "Application type: Fresh passport, normal", "UPI Ref: 000011112222"]], size=13)
+
+
+@case("cab_receipt_id", "ride_receipt.pdf", RECEIPT, "id-mention",
+      "ride receipt whose footer says 'drivers are verified with Aadhaar and driving licence'", accept=[PAYMENT, BILL])
+def _(p):
+    simple_pdf(p, [["Thanks for riding with Example Cabs", "Receipt   Trip ID: CAB000123", "Date: 20/10/2026",
+                    "Base fare            Rs 120.00", "Distance (8.2 km)    Rs 98.40", "Time (22 min)        Rs 44.00", "Taxes                Rs 13.12",
+                    "Total                Rs 275.52", "Paid by UPI   Transaction ID 0000999988887777", "",
+                    "All drivers are verified with Aadhaar and Driving Licence."]], size=12)
+
+
+@case("kyc_form_blank", "kyc_form.pdf", DOCUMENT, "id-mention",
+      "blank KYC form asking for 'ID type: Aadhaar / Passport / Voter ID, ID number ____'", accept=[IMPORTANT])
+def _(p):
+    simple_pdf(p, [["Customer Information Form", "Name: ______________________", "ID type (tick one): Aadhaar / Passport / Voter ID / Driving Licence",
+                    "ID number: ______________________", "Address: ______________________", "Signature: __________"]], size=13)
+
+
+@case("aadhaar_letter", "aadhaar_letter.pdf", ID, "id-mention",
+      "Aadhaar-style letter: 'Government of India', placeholder number, DOB, gender (still an ID)", accept=[IMPORTANT])
+def _(p):
+    simple_pdf(p, [["Government of India", "Unique Identification Authority of India", "Enrolment No: 0000/00000/00000",
+                    "To: Example Person", "Your Aadhaar No.: 0000 0000 0000", "DOB: 01/01/1990", "MALE / Male",
+                    "Aadhaar - Aam Aadmi ka Adhikar"]], size=14)
+
+
+@case("passport_scan", "scan_p1.pdf", ID, "id-mention",
+      "passport-style data page: 'Republic of India', nationality, date of birth (still an ID)", accept=[IMPORTANT])
+def _(p):
+    simple_pdf(p, [["REPUBLIC OF INDIA", "PASSPORT", "Type: P   Country Code: IND   Passport No.: X0000000", "Surname: PERSON",
+                    "Given Name(s): EXAMPLE", "Nationality: INDIAN   Sex: M   Date of Birth: 01/01/1990", "Place of Birth: EXAMPLE CITY",
+                    "Date of Issue: 01/01/2020   Date of Expiry: 31/12/2029"]], size=14)
+
+
 # ---- 8. hard cases: broken files
 def salary_pdf(p):
     for c in CASES:

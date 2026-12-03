@@ -93,6 +93,14 @@ public final class PdfCheckTest {
         check("page 2 is not used when page 1 says enough", PdfCheck.chosen(clear, null, words("anything")) == clear || TextRules.goodWords(clear) < 15);
         FileItem unread = pdf("Download/doc_2211.pdf", "download", 400, PdfCheck.UNREAD, 0);
         check("an unread PDF is never an old download", FinalPlan.KEEP.equals(PdfCheck.decide(unread, RuleSet.defaults(), NOW).action));
+        TextRules.Verdict voucher = PdfCheck.judge("BookingVoucher-EX0000123.pdf", words("Booking Id: EX0000123 Booking Voucher PNR: 0000123456 "
+                + "Hotel Confirmation Number : 0000123456 Example Business Hotel 1-Night Stay Check-in Check-out Mon, 04 May 2026 Tue, 05 May 2026 "
+                + "2 Guests Paid Amount INR 3,182 This booking is non-refundable. Passport, Driving License, Govt. ID and Aadhaar are accepted as ID proof(s)."), 0.71, NOW);
+        check("a hotel voucher listing ID proofs is a booking, with its check-out date (" + voucher.kind + ")",
+                PhotoCategory.TICKET.equals(voucher.kind) && voucher.date > 0);
+        TextRules.Verdict aadhaarLetter = PdfCheck.judge("x.pdf", words("Government of India Unique Identification Authority of India Enrolment No: 0000/00000/00000 "
+                + "Your Aadhaar No.: 0000 0000 0000 DOB: 01/01/1990 MALE / Male"), 0.71, NOW);
+        check("a real Aadhaar letter is still an ID (" + aadhaarLetter.kind + ")", PhotoCategory.ID.equals(aadhaarLetter.kind));
         TextRules.Verdict none = PdfCheck.judge("report_2026.pdf", null, 0.71, NOW);
         check("no text, important name: important", PdfCheck.IMPORTANT.equals(none.kind));
         check("no text, plain name: a document", PhotoCategory.DOCUMENT.equals(PdfCheck.judge("abc.pdf", null, 0.71, NOW).kind));
