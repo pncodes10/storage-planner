@@ -12,8 +12,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Makes a checked smaller copy of a scanned PDF (its pages are pictures): each page is drawn at DPI and saved again as a
- * JPEG at QUALITY, into a new PDF of the same page sizes (PdfWriter). A copy is kept only if it has every page, up to
+ * Makes a checked smaller copy of a scanned or picture-heavy PDF: each page is drawn at DPI and saved again as a JPEG at
+ * QUALITY, into a new PDF of the same page sizes (PdfWriter); when a page does not look the same, it tries once more at
+ * DPI2/QUALITY2. A copy is kept only if it has every page, up to
  * SAMPLES pages spread over it look the same as the original (SSIM of the grey page at 600 px, at least MIN_SSIM), and it
  * saves at least 30%. The copy is written to a hidden work file next to out and renamed into place; the original is never
  * touched. Only for scans (core/PdfScan): a PDF with real text would have its text turned into pictures.
@@ -24,6 +25,8 @@ public final class PdfShrinker {
     /** Resolution of the pages in the copy: sharp for print-size text, far smaller than the 300-600 dpi phone scans use. */
     public static final int DPI = 200;
     public static final int QUALITY = 80;
+    /** A second try when a page does not look the same at DPI/QUALITY (fine print, designed pages): sharper and finer. */
+    public static final int DPI2 = 300, QUALITY2 = 90;
     /** The longest a page may be in pixels (a poster-size page is not drawn at 200 dpi). */
     public static final int MAX_EDGE = 3300;
     /** The copy must be at most this share of the original. */
@@ -50,12 +53,21 @@ public final class PdfShrinker {
         try {
             if (!src.isFile()) return o.fail("no longer on the phone");
             if (out.exists()) return o.fail("a file already exists at " + out.getName());
-            write(src, tmp, o);
-            if (o.skipped != null) return o;
-            o.after = tmp.length();
-            o.trace.add(String.format(Locale.US, "copy %d pages: %d -> %d bytes (%.0f%%)", o.pages, o.before, o.after, 100.0 * o.after / Math.max(1, o.before)));
-            if (o.after > MAX_RATIO * o.before) return o.fail("it is already about as small as it can be (the copy would save under 30%)");
-            String why = check(src, tmp, o);
+            String why = null;
+            int[][] tries = {{DPI, QUALITY}, {DPI2, QUALITY2}};
+            for (int t = 0; t < tries.length; t++) {
+                if (tmp.exists()) tmp.delete();
+                o.worstSsim = -1;
+                write(src, tmp, o, tries[t][0], tries[t][1]);
+                if (o.skipped != null) return o;
+                o.after = tmp.length();
+                o.trace.add(String.format(Locale.US, "%d dpi, quality %d: %d pages, %d -> %d bytes (%.0f%%)", tries[t][0], tries[t][1], o.pages, o.before, o.after,
+                        100.0 * o.after / Math.max(1, o.before)));
+                if (o.after > MAX_RATIO * o.before) return o.fail("it is already about as small as it can be (the copy would save under 30%)");
+                why = check(src, tmp, o);
+                if (why == null) break;
+                o.trace.add("try " + (t + 1) + ": " + why);
+            }
             if (why != null) return o.fail(why);
             tmp.setLastModified(src.lastModified());
             if (out.exists()) return o.fail("a file already exists at " + out.getName());
@@ -75,7 +87,7 @@ public final class PdfShrinker {
     }
 
     /** Every page drawn at DPI and saved as a JPEG page of the copy. */
-    private static void write(File src, File tmp, Outcome o) throws Exception {
+    private static void write(File src, File tmp, Outcome o, int dpi, int quality) throws Exception {
         ParcelFileDescriptor fd = ParcelFileDescriptor.open(src, ParcelFileDescriptor.MODE_READ_ONLY);
         PdfRenderer r;
         try { r = new PdfRenderer(fd); }
@@ -89,13 +101,13 @@ public final class PdfShrinker {
                 Bitmap b = null;
                 try {
                     double ptW = p.getWidth(), ptH = p.getHeight();
-                    double s = Math.min(DPI / 72.0, MAX_EDGE / Math.max(ptW, ptH));
+                    double s = Math.min(dpi / 72.0, (dpi > DPI ? MAX_EDGE * 1.5 : MAX_EDGE) / Math.max(ptW, ptH));
                     int pw = Math.max(1, (int) Math.round(ptW * s)), ph = Math.max(1, (int) Math.round(ptH * s));
                     b = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
                     b.eraseColor(0xFFFFFFFF);
                     p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT);
                     ByteArrayOutputStream jpg = new ByteArrayOutputStream();
-                    b.compress(Bitmap.CompressFormat.JPEG, QUALITY, jpg);
+                    b.compress(Bitmap.CompressFormat.JPEG, quality, jpg);
                     w.addPage(jpg.toByteArray(), pw, ph, ptW, ptH, false);
                 } finally {
                     p.close();

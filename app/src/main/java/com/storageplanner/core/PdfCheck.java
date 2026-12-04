@@ -20,7 +20,7 @@ public final class PdfCheck {
     private PdfCheck() {}
 
     /** Bumped when the way PDFs are judged changes, so they are looked at again. 2: greyscale, page 2, unread, warranty, names. */
-    public static final int VERSION = 5;        // 3: ID words on bookings and receipts, hotel bookings; 4: reading material, pages, scans; 5: picture-heavy PDFs, page 2 under 40 words, magazines
+    public static final int VERSION = 6;        // 3: ID words on bookings and receipts, hotel bookings; 4: reading material, pages, scans; 5: picture-heavy PDFs, page 2 under 40 words, magazines; 6: unreadable back at 15 clear words
     /** Long edge of a drawn page (enough for the text reader to read body text). */
     public static final int EDGE = 1600;
     /** Category of an important paper (never removed); a PDF only. */
@@ -35,6 +35,9 @@ public final class PdfCheck {
     public static final long SMALL_DEFAULT = 100L << 10;
     /** Below this many clear words page 1 is read again in greyscale; below PAGE2_WORDS page 2 is read too (a cover, a title page). */
     static final int FEW_WORDS = 8, PAGE2_WORDS = 40;
+    /** Text is "unreadable" (another script, a poor scan) when it has many marks but fewer clear words than this. Separate
+     *  from PAGE2_WORDS: 2.7.0 shared the two, and designed pages with stylised text (20 clear words of 120) became unread. */
+    static final int UNREAD_WORDS = 15;
 
     public static boolean worthy(FileItem f) { return "pdf".equals(f.type); }
 
@@ -193,7 +196,7 @@ public final class PdfCheck {
     /** Many marks were found but few of them are clear words: text the reader cannot make out. */
     static boolean unreadable(TextRules.Words w) {
         int all = w.text.size(), good = TextRules.goodWords(w);
-        return all >= 25 && good < PAGE2_WORDS && good < 0.4 * all;
+        return all >= 25 && good < UNREAD_WORDS && good < 0.4 * all;
     }
 
     /** What was read of a PDF (read()). */

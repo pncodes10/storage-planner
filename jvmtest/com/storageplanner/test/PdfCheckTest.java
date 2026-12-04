@@ -94,6 +94,12 @@ public final class PdfCheckTest {
         TextRules.Words junk = new TextRules.Words();
         for (int i = 0; i < 40; i++) junk.add("x" + i, 20);
         check("mostly unreadable text is unread", PdfCheck.UNREAD.equals(PdfCheck.judgeRead("scan.pdf", true, junk, null, null, 0.71, NOW).kind));
+        TextRules.Words styled = new TextRules.Words();
+        for (int i = 0; i < 100; i++) styled.add("x" + i, 20);
+        for (int i = 0; i < 20; i++) styled.add("word" + i, 92);
+        check("a designed page with 20 clear words of 120 is not unread (2.7.0 regression)",
+                !PdfCheck.UNREAD.equals(PdfCheck.judgeRead("brochure_x.pdf", true, styled, null, null, 0.71, NOW).kind)
+                && !PdfCheck.UNREAD.equals(PdfCheck.judgeRead("x.pdf", true, styled, null, null, 0.71, NOW).kind));
         TextRules.Words empty = new TextRules.Words(), clear = words("This is to certify that Example Person has passed the examination of the Board of Education");
         check("page 1 empty, greyscale reads: greyscale decides", PdfCheck.IMPORTANT.equals(PdfCheck.judgeRead("a.pdf", true, empty, clear, null, 0.71, NOW).kind));
         check("cover page, agreement on page 2: page 2 decides", PdfCheck.IMPORTANT.equals(PdfCheck.judgeRead("b.pdf", true, words("Cover"), null,
