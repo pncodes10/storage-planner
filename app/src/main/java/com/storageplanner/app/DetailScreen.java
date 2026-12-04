@@ -4,7 +4,6 @@ import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -49,7 +48,7 @@ public final class DetailScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(12), dp(16), dp(32));
+        content.setPadding(dp(16), dp(8), dp(16), dp(32));
         sv.addView(content);
         refresh();
         return sv;
@@ -70,25 +69,36 @@ public final class DetailScreen extends Screen {
         final int k = FileKind.of(f);
         if (k == FileKind.IMAGE || k == FileKind.VIDEO || k == FileKind.PDF) {
             FrameLayout box = new FrameLayout(a);
-            box.setBackground(Ui.round(Ui.surface2, dp(12)));
+            box.setBackground(Ui.bordered(a, Ui.track, Ui.cardBorder, 20));
             box.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND); box.setClipToOutline(true);
             ImageView iv = new ImageView(a);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             box.addView(iv, new FrameLayout.LayoutParams(-1, -1));
             Thumbs.load(iv, f, Math.min(1080, a.getResources().getDisplayMetrics().widthPixels));
             if (k == FileKind.VIDEO) {
-                TextView play = Ui.text(a, "\u25B6", 28, 0xFFFFFFFF, true);
-                play.setGravity(android.view.Gravity.CENTER);
-                play.setBackground(Ui.round(0x99000000, dp(32)));
-                play.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                FrameLayout play = Ui.statusDisc(a, com.storageplanner.R.drawable.ic_play, Ui.text, 64);
+                play.setBackground(Ui.round(Ui.alpha(Ui.bg, 0xB3), dp(32)));
                 box.addView(play, new FrameLayout.LayoutParams(dp(64), dp(64), android.view.Gravity.CENTER));
             }
             box.setContentDescription("Preview of " + f.name() + ". Double tap to " + FileKind.label(k).toLowerCase(Locale.US) + " in the app.");
             box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new ViewerScreen(a, f)); } });
             content.addView(box, new LinearLayout.LayoutParams(-1, dp(280)));
         }
-        TextView name = Ui.add(content, Ui.heading(a, f.name(), 20), 12);
+        LinearLayout hero = Ui.heroCard(a);
+        LinearLayout hr = Ui.row(a);
+        int[] ik = {com.storageplanner.R.drawable.ic_file, com.storageplanner.R.drawable.ic_photo, com.storageplanner.R.drawable.ic_video,
+                com.storageplanner.R.drawable.ic_music, com.storageplanner.R.drawable.ic_pdf, com.storageplanner.R.drawable.ic_doc};
+        hr.addView(Ui.iconTile(a, ik[k >= 0 && k < ik.length ? k : 0], Ui.lightBlue, 48));
+        LinearLayout ht = new LinearLayout(a);
+        ht.setOrientation(LinearLayout.VERTICAL);
+        TextView name = Ui.heading(a, f.name(), 20);
         name.setTextIsSelectable(true);
+        ht.addView(name);
+        ht.addView(Ui.text(a, Report.size(f.size) + " · " + Ui.date(f.mtime), 14, Ui.text2, false));
+        LinearLayout.LayoutParams htl = new LinearLayout.LayoutParams(0, -2, 1); htl.leftMargin = dp(14);
+        hr.addView(ht, htl);
+        hero.addView(hr);
+        Ui.addView(content, hero, 12);
         LinearLayout facts = Ui.card(a);
         fact(facts, "Location", row.folder());
         fact(facts, "Size", Report.size(f.size));
@@ -119,10 +129,15 @@ public final class DetailScreen extends Screen {
         catch (PackageManager.NameNotFoundException ignored) {}
         iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         top.addView(iv, new LinearLayout.LayoutParams(dp(56), dp(56)));
-        TextView name = Ui.heading(a, row.app.label, 20);
-        name.setPadding(dp(12), 0, 0, 0);
-        top.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        content.addView(top, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout nm = new LinearLayout(a);
+        nm.setOrientation(LinearLayout.VERTICAL);
+        nm.addView(Ui.heading(a, row.app.label, 20));
+        nm.addView(Ui.text(a, Report.size(row.app.codeBytes + row.app.dataBytes + row.app.cacheBytes) + " in total", 14, Ui.text2, false));
+        LinearLayout.LayoutParams nml = new LinearLayout.LayoutParams(0, -2, 1); nml.leftMargin = dp(14);
+        top.addView(nm, nml);
+        LinearLayout hero = Ui.heroCard(a);
+        hero.addView(top);
+        content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout facts = Ui.card(a);
         fact(facts, "Package", row.app.pkg);
         fact(facts, "App", Report.size(row.app.codeBytes));
@@ -152,8 +167,8 @@ public final class DetailScreen extends Screen {
     private void tags(FileItem f) {
         com.storageplanner.core.Tags.Context ctx = Session.tags();
         if (ctx == null) return;
-        Ui.add(content, Ui.heading(a, "Tags", 18), 22);
-        Ui.add(content, Ui.text(a, "Facts about this file. Blur is compared with your own camera photos. Anything not measured is left out.", 13, Ui.text2, false), 4);
+        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_rules, "Tags", null, null), 24);
+        Ui.add(content, Ui.text(a, "Facts about this file. Blur is compared with your own camera photos. Anything not measured is left out.", 13, Ui.text2, false), 6);
         LinearLayout card = Ui.card(a);
         for (com.storageplanner.core.Tags.Entry e : com.storageplanner.core.Tags.of(f, ctx, Session.result.now).shown()) fact(card, e.label, e.value);
         addCard(card, 8);
@@ -161,9 +176,9 @@ public final class DetailScreen extends Screen {
 
     // ------------------------------------------------------------------ flags
     private void flags() {
-        Ui.add(content, Ui.heading(a, "Why it's flagged", 18), 22);
+        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_warning, Ui.amber, "Why it's flagged", 22, Ui.text, null, null), 24);
         if (!row.flagged()) {
-            Ui.add(content, Ui.text(a, "Not flagged. Nothing is recommended for this item.", 15, Ui.text2, false), 6);
+            Ui.add(content, Ui.text(a, "Not flagged. Nothing is recommended for this item.", 15, Ui.text2, false), 8);
             return;
         }
         boolean kept = row.anyKept();
@@ -174,14 +189,14 @@ public final class DetailScreen extends Screen {
                 LinearLayout top = Ui.row(a);
                 top.addView(Ui.badge(a, o.risk));
                 View sp = new View(a); top.addView(sp, new LinearLayout.LayoutParams(0, 1, 1));
-                top.addView(Ui.text(a, "frees " + Report.size(o.saved) + (o.exact ? "" : " (est.)"), 15, Ui.text, true));
+                top.addView(Ui.text(a, "frees " + Report.size(o.saved) + (o.exact ? "" : " (est.)"), 15, Ui.lightBlue, true));
                 c.addView(top, new LinearLayout.LayoutParams(-1, -2));
                 Ui.add(c, Ui.text(a, o.technique, 16, Ui.text, true), 8);
                 Ui.add(c, Ui.text(a, o.why, 15, Ui.text2, false), 4);
                 String st; int col;
                 if (kept) { st = "You chose to keep this item. It is not in any plan."; col = Ui.text2; }
-                else if (o == chosen && Session.isAccepted(u)) { st = "\u2713 Approved by you: locked into your plan."; col = Ui.tier[0]; }
-                else if (o == chosen) { st = "✓ This is in your plan."; col = Ui.accent; }
+                else if (o == chosen && Session.isAccepted(u)) { st = "Approved by you: locked into your plan."; col = Ui.green; }
+                else if (o == chosen) { st = "This is in your plan."; col = Ui.lightBlue; }
                 else if (chosen != null) { st = "Not chosen: “" + chosen.technique + "” is planned for this item instead."; col = Ui.text2; }
                 else { st = Session.mode == Session.MODE_SAFE && o.risk > Option.R2 ? "Not included at this risk level." : "Not needed to reach your target."; col = Ui.text2; }
                 Ui.add(c, Ui.text(a, st, 15, col, true), 8);
@@ -199,14 +214,14 @@ public final class DetailScreen extends Screen {
         else if (Session.ub.det.burstExtraOf.containsKey(f.rel)) { keeper = Session.ub.det.burstExtraOf.get(f.rel); label = "Better shot that is kept"; }
         else if (Session.ub.det.sentCopyOf.containsKey(f.rel)) { keeper = Session.ub.det.sentCopyOf.get(f.rel); label = "Original in your camera roll (kept)"; }
         if (keeper != null && Session.fileByRel.containsKey(keeper)) {
-            Ui.add(content, Ui.heading(a, label, 18), 22);
+            Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_shield, Ui.green, label, 20, Ui.text, null, null), 24);
             mini(Session.fileByRel.get(keeper));
         }
         List<String> copies = Session.copiesOf.get(f.rel);
         if (copies != null && !copies.isEmpty()) {
-            Ui.add(content, Ui.heading(a, "This is the copy that is kept", 18), 22);
+            Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_shield, Ui.green, "This is the copy that is kept", 20, Ui.text, null, null), 24);
             Ui.add(content, Ui.text(a, copies.size() + (copies.size() == 1 ? " other file is" : " other files are")
-                    + " flagged because of it:", 15, Ui.text2, false), 4);
+                    + " flagged because of it:", 15, Ui.text2, false), 6);
             int n = 0;
             for (String c : copies) {
                 if (n++ >= 20) break;
@@ -216,7 +231,7 @@ public final class DetailScreen extends Screen {
         }
         final Group g = Group.of(f);
         if (g != null) {
-            Button cmp = Ui.button(a, "Compare side by side and choose", true);
+            LinearLayout cmp = Ui.pill(a, "Compare side by side and choose", com.storageplanner.R.drawable.ic_photo, true);
             cmp.setContentDescription("Compare the " + g.members.size() + " copies side by side and tick which ones to delete");
             cmp.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { a.push(new CompareScreen(a, g, g.current(), g.best, f == g.best ? null : f, null)); }
@@ -228,11 +243,11 @@ public final class DetailScreen extends Screen {
 
     private void mini(final FileItem f) {
         LinearLayout r = Ui.row(a);
-        r.setBackground(Ui.round(Ui.surface, dp(10)));
-        r.setPadding(dp(10), dp(8), dp(10), dp(8));
+        r.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 16));
+        r.setPadding(dp(10), dp(8), dp(12), dp(8));
         r.setMinimumHeight(dp(64));
         FrameLayout box = new FrameLayout(a);
-        box.setBackground(Ui.round(Ui.surface2, dp(8)));
+        box.setBackground(Ui.round(Ui.track, dp(10)));
         box.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND); box.setClipToOutline(true);
         TextView ext = Ui.text(a, ListScreen.ext(f), 11, Ui.text2, true); ext.setGravity(Gravity.CENTER);
         box.addView(ext, new FrameLayout.LayoutParams(-1, -1));
@@ -246,9 +261,10 @@ public final class DetailScreen extends Screen {
         TextView s = Ui.text(a, (i < 0 ? "" : f.rel.substring(0, i)) + " · " + Report.size(f.size), 13, Ui.text2, false); Ui.ellipsizeMiddle(s);
         col.addView(t); col.addView(s);
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        r.addView(Ui.text(a, "›", 22, Ui.text2, false));
+        r.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_chevron_right, Ui.text2, 22));
         r.setContentDescription(f.name() + " in " + (i < 0 ? "internal storage" : f.rel.substring(0, i)) + ", " + Report.size(f.size) + ". Double tap for details.");
         r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new DetailScreen(a, Row.forFile(f))); } });
+        Ui.pressable(r);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8);
         content.addView(r, lp);
     }
@@ -261,26 +277,26 @@ public final class DetailScreen extends Screen {
             final FileItem f = row.file;
             int k = FileKind.of(f);
             if (k != FileKind.NONE) {
-                Button view = Ui.button(a, FileKind.label(k), true);
+                LinearLayout view = Ui.pill(a, FileKind.label(k), com.storageplanner.R.drawable.ic_play, true);
                 view.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new ViewerScreen(a, f)); } });
                 add(btns, view);
             }
             LinearLayout r1 = Ui.row(a);
-            Button with = Ui.button(a, "Open with\u2026", k == FileKind.NONE);
+            LinearLayout with = Ui.pill(a, "Open with\u2026", 0, k == FileKind.NONE);
             with.setContentDescription("Open " + f.name() + " with another app");
             with.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { FileActions.openWith(a, f); } });
-            Button share = Ui.button(a, "Share", false);
+            LinearLayout share = Ui.pill(a, "Share", 0, false);
             share.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { FileActions.share(a, f); } });
             LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1); wl.rightMargin = dp(10);
             r1.addView(with, wl); r1.addView(share, new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(10);
             btns.addView(r1, rl);
-            Button folder = Ui.button(a, "Show in folder", false);
+            LinearLayout folder = Ui.pill(a, "Show in folder", com.storageplanner.R.drawable.ic_folder, false);
             folder.setContentDescription("Show the folder that contains " + f.name() + " in your file manager");
             folder.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { FileActions.showInFolder(a, f); } });
             add(btns, folder);
         } else {
-            Button open = Ui.button(a, "Open app settings", true);
+            LinearLayout open = Ui.pill(a, "Open app settings", com.storageplanner.R.drawable.ic_settings, true);
             open.setContentDescription("Open Android settings for " + row.app.label + " to clear cache, archive or uninstall");
             open.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { MediaOpen.appSettings(a, row.app.pkg); } });
             add(btns, open);
@@ -289,7 +305,7 @@ public final class DetailScreen extends Screen {
             final boolean acc = row.anyAccepted();
             final Unit planned = plannedUnit();
             if (acc || planned != null) {
-                Button ab = Ui.button(a, acc ? "Undo approval" : "Accept this decision", false);
+                LinearLayout ab = Ui.pill(a, acc ? "Undo approval" : "Accept this decision", com.storageplanner.R.drawable.ic_check_circle, false);
                 ab.setContentDescription(acc ? "Remove your approval of the planned action" : "Accept the planned action: " + Session.plan.chosen.get(planned).technique);
                 ab.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
@@ -304,7 +320,7 @@ public final class DetailScreen extends Screen {
         }
         if (row.flagged()) {
             final boolean kept = row.anyKept();
-            Button k = Ui.button(a, kept ? "Include in planning again" : "Keep this — leave it out of the plan", false);
+            LinearLayout k = Ui.pill(a, kept ? "Include in planning again" : "Keep this — leave it out of the plan", com.storageplanner.R.drawable.ic_shield, false);
             k.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     Session.setKept(a, row.units, !kept);
@@ -325,7 +341,7 @@ public final class DetailScreen extends Screen {
         return null;
     }
 
-    private void add(LinearLayout p, Button b) {
+    private void add(LinearLayout p, View b) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(10);
         p.addView(b, lp);
     }

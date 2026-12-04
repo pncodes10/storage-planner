@@ -2,11 +2,11 @@ package com.storageplanner.app;
 
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.storageplanner.R;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Piles;
 import com.storageplanner.core.Report;
@@ -30,7 +30,7 @@ public final class ConfirmScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(20), dp(12), dp(20), dp(28));
+        content.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(content);
         refresh();
         return sv;
@@ -48,45 +48,69 @@ public final class ConfirmScreen extends Screen {
         int unreviewed = whole.count(FinalPlan.DELETE) + whole.count(FinalPlan.COMPRESS) - t.count(FinalPlan.DELETE) - t.count(FinalPlan.COMPRESS);
         long[] apps = CleanupScreen.unusedApps();
         long total = t.freed() + apps[1];
-        Ui.add(content, Ui.heading(a, "Ready to free up " + Report.size(total), 26), 4);
+        LinearLayout hero = Ui.heroCard(a);
+        LinearLayout hr = Ui.row(a);
+        hr.addView(Ui.icon(a, R.drawable.ic_broom, Ui.lightBlue, 44));
+        LinearLayout ht = new LinearLayout(a);
+        ht.setOrientation(LinearLayout.VERTICAL);
+        ht.addView(Ui.medium(Ui.text(a, "Ready to free up", 14, Ui.text2, false)));
+        TextView big = Ui.heading(a, Report.size(total), 36);
+        big.setContentDescription("Ready to free up " + Report.size(total));
+        ht.addView(big);
+        LinearLayout.LayoutParams htl = new LinearLayout.LayoutParams(0, -2, 1); htl.leftMargin = dp(16);
+        hr.addView(ht, htl);
+        hero.addView(hr);
+        hero.setFocusable(true);
+        hero.setContentDescription("Ready to free up " + Report.size(total));
+        content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout box = Ui.card(a);
-        box.setBackground(Ui.round(Ui.surface, dp(18)));
         int lines = 0;
         if (t.count(FinalPlan.DELETE) > 0) {
-            line(box, "✕", Ui.REMOVE, Piles.count(t.count(FinalPlan.DELETE), "file"),
+            line(box, R.drawable.ic_trash, Ui.removeInk, Piles.count(t.count(FinalPlan.DELETE), "file"),
                     "go to the Recycle bin", Report.size(t.saved(FinalPlan.DELETE)), lines++ > 0);
         }
         if (apps[0] > 0) {
-            View r = line(box, "▦", Ui.REMOVE, Piles.count((int) apps[0], "app"), "you uninstall them one by one from the Apps list", Report.size(apps[1]), lines++ > 0);
+            View r = line(box, R.drawable.ic_apps, Ui.removeInk, Piles.count((int) apps[0], "app"), "you uninstall them one by one from the Apps list", Report.size(apps[1]), lines++ > 0);
             r.setClickable(true);
             r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ListScreen.apps(a)); } });
         }
         if (t.count(FinalPlan.COMPRESS) > 0)
-            line(box, "↘", Ui.SMALLER, Piles.count(t.count(FinalPlan.COMPRESS), "file") + " to make smaller",
+            line(box, R.drawable.ic_compress, Ui.smallerInk, Piles.count(t.count(FinalPlan.COMPRESS), "file") + " to make smaller",
                     "a checked copy is saved next to each, named …" + CleanupRun.SUFFIX + "; the original goes to the Recycle bin",
                     "about " + Report.size(t.saved(FinalPlan.COMPRESS)), lines++ > 0);
         if (unreviewed > 0)
-            line(box, "◷", Ui.text2, Piles.count(unreviewed, "file") + " not reviewed yet",
+            line(box, R.drawable.ic_history, Ui.text2, Piles.count(unreviewed, "file") + " not reviewed yet",
                     "left as they are: scroll through their pile first", Report.size(whole.freed() - t.freed()), lines++ > 0);
         if (lines == 0) Ui.add(box, Ui.text(a, "Nothing is set to be removed.", 15, Ui.text, false), 0);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(18);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(14);
         content.addView(box, bl);
 
         boolean bin = TrashAction.supported();
-        TextView note = Ui.text(a, bin ? "↺  Files go to the Recycle bin first. You can bring them back for 30 days. Android asks you to confirm. "
-                + "Afterwards, History tells you what happened to any file."
-                : TrashAction.why(), 14, Ui.keepInk, false);
-        note.setBackground(Ui.round(Ui.keepTint, dp(16)));
+        LinearLayout note = Ui.row(a);
+        note.setBackground(Ui.bordered(a, Ui.keepTint, Ui.alpha(Ui.keepInk, 0x55), 20));
         note.setPadding(dp(14), dp(12), dp(14), dp(12));
-        Ui.add(content, note, 16);
+        note.addView(Ui.icon(a, R.drawable.ic_info, Ui.keepInk, 24));
+        TextView noteText = Ui.text(a, bin ? "Files go to the Recycle bin first. You can bring them back for 30 days. Android asks you to confirm. "
+                + "Afterwards, History tells you what happened to any file."
+                : TrashAction.why(), 14, Ui.text, false);
+        LinearLayout.LayoutParams ntl = new LinearLayout.LayoutParams(0, -2, 1); ntl.leftMargin = dp(12);
+        note.addView(noteText, ntl);
+        note.setFocusable(true);
+        Ui.addView(content, note, 14);
 
         final boolean analysing = AnalysisState.running;
-        Button go = Ui.button(a, CleanupRun.busy() ? "See the clean-up" : analysing ? "Pause the analysis first" : bin ? "Clean up now" : "Finish my plan", true);
-        go.setTextSize(17);
-        go.setTextColor(0xFFFFFFFF);
         boolean can = CleanupRun.busy() || !analysing && (!act.isEmpty() || !bin);
-        go.setBackground(Ui.round(can ? Ui.REMOVE : Ui.text2, dp(28)));
+        LinearLayout go = Ui.pill(a, CleanupRun.busy() ? "See the clean-up" : analysing ? "Pause the analysis first" : bin ? "Clean up now" : "Finish my plan", R.drawable.ic_broom, true);
+        go.setMinimumHeight(dp(56));
+        go.setBackground(Ui.round(can ? Ui.REMOVE : Ui.surface2, dp(28)));
+        Ui.pressable(go);
+        for (int i = 0; i < go.getChildCount(); i++) {
+            View ch = go.getChildAt(i);
+            int ink = can ? 0xFFFFFFFF : Ui.text2;
+            if (ch instanceof TextView) ((TextView) ch).setTextColor(ink);
+            else if (ch instanceof android.widget.ImageView) ((android.widget.ImageView) ch).setImageTintList(android.content.res.ColorStateList.valueOf(ink));
+        }
         go.setEnabled(can);
         final boolean canBin = bin;
         go.setOnClickListener(new View.OnClickListener() {
@@ -97,34 +121,29 @@ public final class ConfirmScreen extends Screen {
                 else { a.toast("Your plan is saved. Nothing has been removed."); a.onBackPressed(); }
             }
         });
-        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, dp(56)); gl.topMargin = dp(24);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2); gl.topMargin = dp(22);
         content.addView(go, gl);
-        TextView back = Ui.text(a, "Look again first", 15, Ui.accent, true);
-        back.setGravity(Gravity.CENTER);
-        back.setMinHeight(dp(48));
+        LinearLayout back = Ui.pill(a, "Look again first", R.drawable.ic_back, false);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.onBackPressed(); } });
-        LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2); kl.topMargin = dp(6);
+        LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2); kl.topMargin = dp(10);
         content.addView(back, kl);
     }
 
-    private View line(LinearLayout box, String sym, int color, String what, String how, String size, boolean divider) {
+    private View line(LinearLayout box, int icon, int color, String what, String how, String size, boolean divider) {
         if (divider) box.addView(Ui.divider(a));
         LinearLayout r = Ui.row(a);
         r.setPadding(0, dp(10), 0, dp(10));
         r.setMinimumHeight(dp(60));
-        TextView ic = Ui.text(a, sym, 16, 0xFFFFFFFF, true);
-        ic.setGravity(Gravity.CENTER);
-        ic.setBackground(Ui.round(color, dp(18)));
-        ic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        r.addView(ic, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        r.addView(Ui.iconTile(a, icon, color, 44));
         LinearLayout mid = new LinearLayout(a);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.addView(Ui.text(a, what, 15, Ui.text, true));
         mid.addView(Ui.text(a, how, 13, Ui.text2, false));
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(12); ml.rightMargin = dp(8);
         r.addView(mid, ml);
-        r.addView(Ui.text(a, size, 15, Ui.text, true));
+        r.addView(Ui.text(a, size, 15, Ui.lightBlue, true));
         r.setContentDescription(what + ", " + how + ", " + size);
+        r.setFocusable(true);
         box.addView(r);
         return r;
     }

@@ -44,7 +44,7 @@ public final class ChangesScreen extends Screen {
     protected View build() {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(8), dp(12), 0);
+        root.setPadding(dp(16), dp(8), dp(16), 0);
         if (run == null) {
             EditText q = new EditText(a);
             q.setHint("File name, e.g. IMG_2041.jpg");
@@ -52,21 +52,35 @@ public final class ChangesScreen extends Screen {
             q.setTextColor(Ui.text);
             q.setHintTextColor(Ui.text2);
             q.setContentDescription("Search the history by file name");
+            q.setBackground(Ui.bordered(a, Ui.track, Ui.cardBorder, 26));
+            q.setPadding(dp(48), 0, dp(16), 0);
+            q.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+            q.setHighlightColor(Ui.alpha(Ui.accent, 0x55));
             q.addTextChangedListener(new TextWatcher() {
                 public void beforeTextChanged(CharSequence s, int i, int c, int af) {}
                 public void onTextChanged(CharSequence s, int i, int b, int c) {}
                 public void afterTextChanged(Editable e) { query = e.toString(); fill(); }
             });
-            root.addView(q, new LinearLayout.LayoutParams(-1, dp(52)));
+            android.widget.FrameLayout box = new android.widget.FrameLayout(a);
+            box.addView(q, new android.widget.FrameLayout.LayoutParams(-1, dp(52)));
+            ImageView mag = Ui.icon(a, com.storageplanner.R.drawable.ic_search, Ui.text2, 22);
+            android.widget.FrameLayout.LayoutParams ml0 = new android.widget.FrameLayout.LayoutParams(dp(22), dp(22), android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+            ml0.leftMargin = dp(16);
+            box.addView(mag, ml0);
+            root.addView(box, new LinearLayout.LayoutParams(-1, -2));
             TextView hint = Ui.text(a, "Paste a name from the Recycle bin to see what happened to that file.", 13, Ui.text2, false);
-            hint.setPadding(dp(4), dp(2), dp(4), dp(6));
+            hint.setPadding(dp(4), dp(8), dp(4), dp(4));
             root.addView(hint);
         }
         empty = Ui.text(a, "", 15, Ui.text2, false);
-        empty.setPadding(dp(8), dp(16), dp(8), dp(16));
+        empty.setPadding(dp(4), dp(10), dp(4), dp(10));
         root.addView(empty);
         ListView lv = new ListView(a);
         lv.setDividerHeight(0);
+        lv.setClipToPadding(false);
+        lv.setPadding(0, 0, 0, dp(16));
+        lv.setSelector(new android.graphics.drawable.ColorDrawable(0));
+        lv.setVerticalScrollBarEnabled(false);
         adapter = new Adapter();
         lv.setAdapter(adapter);
         lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
@@ -85,6 +99,7 @@ public final class ChangesScreen extends Screen {
         adapter.notifyDataSetChanged();
         if (shown.isEmpty()) {
             empty.setVisibility(View.VISIBLE);
+            empty.setTextColor(Ui.text2);
             empty.setText(run != null ? "Nothing was changed in this clean-up."
                     : query.trim().isEmpty() ? "Clean up has not changed any file yet." : "No file named like \"" + query.trim() + "\" was changed by Clean up.");
         } else {
@@ -92,6 +107,7 @@ public final class ChangesScreen extends Screen {
             for (HistoryStore.Record r : shown) freed += r.freed();
             empty.setVisibility(View.VISIBLE);
             empty.setText(count(shown.size()) + (freed > 0 ? " · freed " + Report.size(freed) : ""));
+            empty.setTextColor(Ui.lightBlue);
         }
     }
 
@@ -181,12 +197,15 @@ public final class ChangesScreen extends Screen {
             if (v == null) {
                 h = new Holder();
                 LinearLayout row = Ui.row(a);
-                row.setPadding(dp(6), dp(8), dp(6), dp(8));
-                row.setMinimumHeight(dp(88));
+                row.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 18));
+                row.setPadding(dp(10), dp(10), dp(12), dp(10));
+                row.setMinimumHeight(dp(92));
                 h.left = thumb(); h.right = thumb();
-                row.addView(h.left, new LinearLayout.LayoutParams(dp(72), dp(72)));
-                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(dp(72), dp(72)); rl.leftMargin = dp(6);
-                row.addView(h.right, rl);
+                h.arrow = Ui.icon(a, com.storageplanner.R.drawable.ic_arrow_right, Ui.smallerInk, 18);
+                row.addView(h.left, new LinearLayout.LayoutParams(dp(68), dp(68)));
+                LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(dp(18), dp(18)); al.leftMargin = dp(3); al.rightMargin = dp(3);
+                row.addView(h.arrow, al);
+                row.addView(h.right, new LinearLayout.LayoutParams(dp(68), dp(68)));
                 LinearLayout mid = new LinearLayout(a);
                 mid.setOrientation(LinearLayout.VERTICAL);
                 h.name = Ui.text(a, "", 15, Ui.text, true);
@@ -197,16 +216,21 @@ public final class ChangesScreen extends Screen {
                 mid.addView(h.name); mid.addView(h.what); mid.addView(h.why);
                 LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(12);
                 row.addView(mid, ml);
-                row.setTag(h);
-                v = row;
+                LinearLayout cell = new LinearLayout(a);
+                cell.setPadding(0, dp(5), 0, dp(5));
+                cell.addView(row, new LinearLayout.LayoutParams(-1, -2));
+                cell.setTag(h);
+                v = cell;
             } else h = (Holder) v.getTag();
             HistoryStore.Record r = shown.get(i);
             h.name.setText(r.name);
             h.what.setText(status(r));
+            h.what.setTextColor(HistoryStore.REMOVED.equals(r.status) ? Ui.removeInk : HistoryStore.SMALLER.equals(r.status) ? Ui.smallerInk : Ui.text2);
             h.why.setText(r.why == null ? "" : r.why);
             FileItem o = original(r), c = at(r.copy);
             if (o != null) Thumbs.load(h.left, o, 160); else { h.left.setTag(null); h.left.setImageDrawable(null); }
             h.right.setVisibility(r.hasCopy() ? View.VISIBLE : View.GONE);
+            h.arrow.setVisibility(r.hasCopy() ? View.VISIBLE : View.GONE);
             if (c != null) Thumbs.load(h.right, c, 160); else { h.right.setTag(null); h.right.setImageDrawable(null); }
             v.setContentDescription(r.name + ", " + status(r) + ". " + (r.why == null ? "" : r.why) + " Double tap for details.");
             return v;
@@ -215,12 +239,12 @@ public final class ChangesScreen extends Screen {
         private ImageView thumb() {
             ImageView iv = new ImageView(a);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackground(Ui.round(Ui.surface2, dp(10)));
+            iv.setBackground(Ui.round(Ui.track, dp(12)));
             iv.setClipToOutline(true);
             iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             return iv;
         }
     }
 
-    private static final class Holder { ImageView left, right; TextView name, what, why; }
+    private static final class Holder { ImageView left, right, arrow; TextView name, what, why; }
 }

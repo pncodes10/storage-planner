@@ -3,9 +3,7 @@ package com.storageplanner.app;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -22,9 +20,11 @@ import java.util.Locale;
  */
 public final class AnalysisScreen extends Screen {
     private TextView sub, freed, lookedAt, filesLine, looking, stage;
-    private ProgressBar bar;
+    private BarView bar;
+    private RingView ring;
     private LinearLayout ready;
-    private Button pause, stop;
+    private LinearLayout pause, stop;
+    private TextView pauseText;
 
     public AnalysisScreen(MainActivity a) { super(a); }
 
@@ -36,57 +36,75 @@ public final class AnalysisScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         LinearLayout L = new LinearLayout(a);
         L.setOrientation(LinearLayout.VERTICAL);
-        L.setPadding(dp(16), dp(12), dp(16), dp(24));
+        L.setPadding(dp(16), dp(8), dp(16), dp(24));
         sv.addView(L);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
 
         sub = Ui.add(L, Ui.text(a, "", 14, Ui.text2, false), 0);
 
-        LinearLayout hero = Ui.card(a);
-        hero.setPadding(dp(20), dp(18), dp(20), dp(18));
-        hero.addView(Ui.text(a, "Can be freed so far", 15, Ui.text2, false));
-        freed = Ui.add(hero, Ui.text(a, "", 40, Ui.text, true), 4);
+        LinearLayout hero = Ui.heroCard(a);
+        LinearLayout top = Ui.row(a);
+        ring = new RingView(a, 104);
+        top.addView(ring, new LinearLayout.LayoutParams(dp(104), dp(104)));
+        LinearLayout right = new LinearLayout(a);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.addView(Ui.medium(Ui.text(a, "Can be freed so far", 14, Ui.text2, false)));
+        freed = Ui.text(a, "", 34, Ui.text, true);
+        freed.setMaxLines(1);
+        freed.setAutoSizeTextTypeUniformWithConfiguration(20, 34, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         freed.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(12);
+        right.addView(freed, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -2, 1); rl.leftMargin = dp(18);
+        top.addView(right, rl);
+        hero.addView(top);
+        bar = Ui.progress(a, 0f, Ui.gradBlue);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(16);
         hero.addView(bar, bl);
         LinearLayout nums = Ui.row(a);
         lookedAt = Ui.text(a, "", 13, Ui.text2, false);
         filesLine = Ui.text(a, "", 13, Ui.text2, false);
         nums.addView(lookedAt, new LinearLayout.LayoutParams(0, -2, 1));
         nums.addView(filesLine);
-        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2); nl.topMargin = dp(6);
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2); nl.topMargin = dp(8);
         hero.addView(nums, nl);
         card(L, hero, 12);
 
         LinearLayout now = Ui.card(a);
-        now.addView(Ui.text(a, "Now looking at", 13, Ui.text2, false));
-        looking = Ui.add(now, Ui.text(a, "", 16, Ui.text, true), 4);
-        stage = Ui.add(now, Ui.text(a, "", 13, Ui.text2, false), 4);
+        LinearLayout nr = Ui.row(a);
+        nr.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_search, Ui.blue, 44));
+        LinearLayout nm = new LinearLayout(a);
+        nm.setOrientation(LinearLayout.VERTICAL);
+        nm.addView(Ui.text(a, "Now looking at", 13, Ui.text2, false));
+        looking = Ui.text(a, "", 16, Ui.text, true);
+        nm.addView(looking);
+        stage = Ui.text(a, "", 13, Ui.text2, false);
         stage.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        nm.addView(stage);
+        LinearLayout.LayoutParams nml = new LinearLayout.LayoutParams(0, -2, 1); nml.leftMargin = dp(12);
+        nr.addView(nm, nml);
+        now.addView(nr);
         card(L, now, 12);
 
-        TextView head = Ui.text(a, "READY SO FAR", 12, Ui.text2, true);
-        head.setLetterSpacing(0.08f);
-        Ui.add(L, head, 20);
-        ready = new LinearLayout(a);
-        ready.setOrientation(LinearLayout.VERTICAL);
-        card(L, ready, 8);
+        Ui.addView(L, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_chart, "Ready so far", null, null), 20);
+        ready = Ui.card(a);
+        card(L, ready, 10);
         Ui.add(L, Ui.text(a, "Biggest files first, every check on each file before the next. Pause any time: the plan is made from "
                 + "the files done, and the rest are left alone until you carry on. It runs in the background too.", 13, Ui.text2, false), 14);
 
         LinearLayout bottom = Ui.row(a);
         bottom.setPadding(dp(16), dp(10), dp(16), dp(14));
-        pause = Ui.button(a, "Pause and see plan", true);
-        pause.setTextSize(16);
+        pause = Ui.pill(a, "Pause and see plan", com.storageplanner.R.drawable.ic_pause, true);
+        pause.setMinimumHeight(dp(54));
+        pauseText = (TextView) pause.getChildAt(1);
         pause.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pause(); } });
-        stop = Ui.button(a, "✕", false);
-        stop.setTextSize(18);
+        stop = Ui.pill(a, "", com.storageplanner.R.drawable.ic_close, false);
+        stop.setMinimumHeight(dp(54));
+        stop.setMinimumWidth(dp(54));
+        stop.removeViewAt(1);
         stop.setContentDescription("Stop the analysis");
         stop.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { askStop(); } });
-        bottom.addView(pause, new LinearLayout.LayoutParams(0, dp(54), 1));
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(54), dp(54)); sl.leftMargin = dp(10);
+        bottom.addView(pause, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2); sl.leftMargin = dp(10);
         bottom.addView(stop, sl);
         root.addView(bottom);
         refresh();
@@ -130,12 +148,15 @@ public final class AnalysisScreen extends Screen {
         long bd = AnalysisState.bytesDone, bt = AnalysisState.bytesTotal;
         int fd = AnalysisState.filesDone, ft = AnalysisState.filesTotal;
         if (ft > 0) {
-            bar.setIndeterminate(false);
-            bar.setProgress((int) (1000 * Math.min(1.0, bt > 0 ? bd / (double) bt : fd / (double) ft)));
+            float fr = (float) Math.min(1.0, bt > 0 ? bd / (double) bt : fd / (double) ft);
+            bar.set(fr, Ui.gradBlue);
+            int pct = Math.round(fr * 100);
+            ring.set(fr, String.valueOf(pct), "%", "Looked at", pct + " percent of your files looked at");
             lookedAt.setText(Report.gb(bd) + " of " + Report.gb(bt) + " looked at");
             filesLine.setText(String.format(Locale.US, "%,d of %,d files", fd, ft));
         } else {
-            bar.setIndeterminate(true);
+            bar.set(0.08f, Ui.gradBlue);
+            ring.set(0f, "…", "", "Listing", "Listing your files");
             lookedAt.setText("Listing your files");
             filesLine.setText("");
         }
@@ -147,21 +168,24 @@ public final class AnalysisScreen extends Screen {
         ready.removeAllViews();
         List<Object[]> piles = AnalysisState.ready;
         if (piles.isEmpty()) {
+            ready.setFocusable(true);
             ready.addView(Ui.text(a, f >= 0 ? "Nothing to free in the files done so far." : "The first files are being looked at.", 14, Ui.text2, false));
         } else {
             for (int i = 0; i < piles.size(); i++) {
                 Object[] p = piles.get(i);
                 LinearLayout row = Ui.row(a);
-                row.setMinimumHeight(dp(40));
+                row.setMinimumHeight(dp(44));
                 row.addView(Ui.text(a, (String) p[0], 15, Ui.text, false), new LinearLayout.LayoutParams(0, -2, 1));
-                row.addView(Ui.text(a, Report.size((Long) p[1]), 15, Ui.text, true));
+                row.addView(Ui.text(a, Report.size((Long) p[1]), 15, Ui.lightBlue, true));
                 ready.addView(row);
                 if (i < piles.size() - 1) ready.addView(Ui.divider(a));
             }
         }
         pause.setEnabled(AnalysisState.running && !stopping);
         stop.setEnabled(AnalysisState.running && !stopping);
-        pause.setText(stopping ? (AnalysisState.discard ? "Stopping…" : "Pausing…") : "Pause and see plan");
+        pause.setAlpha(pause.isEnabled() ? 1f : 0.5f);
+        stop.setAlpha(stop.isEnabled() ? 1f : 0.5f);
+        pauseText.setText(stopping ? (AnalysisState.discard ? "Stopping…" : "Pausing…") : "Pause and see plan"); pause.setContentDescription(pauseText.getText());
     }
 
     /** "Paused: 1,240 of 8,912 files done" for the plan screens; null after a finished analysis. */

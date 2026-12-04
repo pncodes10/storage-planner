@@ -35,7 +35,7 @@ public final class WhyScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(12), dp(16), dp(28));
+        content.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(content);
         refresh();
         return sv;
@@ -51,8 +51,15 @@ public final class WhyScreen extends Screen {
         catch (Throwable t) { ex = new ArrayList<Explain.Section>(); }
 
         // in short
-        LinearLayout s = card("In short");
-        Ui.add(s, Ui.text(a, Piles.why(e), 16, Ui.text, false), 6);
+        LinearLayout s = Ui.heroCard(a);
+        LinearLayout sh = Ui.row(a);
+        sh.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_bulb, Ui.amber, 26));
+        TextView st = Ui.heading(a, "In short", 18);
+        LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-2, -2); stl.leftMargin = dp(10);
+        sh.addView(st, stl);
+        s.addView(sh);
+        content.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        Ui.add(s, Ui.text(a, Piles.why(e), 16, Ui.text, false), 10);
         Group g = Group.of(f);
         if (g != null && g.best != f) {
             List<String> wb = g.whyBest(f);
@@ -64,7 +71,7 @@ public final class WhyScreen extends Screen {
         }
 
         // your choices
-        LinearLayout c = card("Your choices");
+        LinearLayout c = card("Your choices", com.storageplanner.R.drawable.ic_rules, Ui.purple);
         choiceLine(c, FinalPlan.KEEP, "frees nothing", e);
         if (e.unit != null)
             for (Option o : e.unit.options) {
@@ -77,34 +84,28 @@ public final class WhyScreen extends Screen {
         // what the app found
         for (Explain.Section x : ex)
             if (x.title.equals("What the app found") && !x.lines.isEmpty()) {
-                LinearLayout w = card("What the app found");
+                LinearLayout w = card("What the app found", com.storageplanner.R.drawable.ic_search, Ui.blue);
                 for (String[] ln : x.lines) line(w, ln[0], ln[1]);
             }
 
         // the rules, folded away
-        final TextView toggle = Ui.text(a, (advanced ? "▾ " : "▸ ") + "Rules and details (advanced)", 15, Ui.accent, true);
-        toggle.setMinHeight(dp(48));
-        toggle.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        final LinearLayout toggle = Ui.pill(a, "Rules and details (advanced)", 0, advanced ? com.storageplanner.R.drawable.ic_close : com.storageplanner.R.drawable.ic_chevron_right, false);
         toggle.setContentDescription(advanced ? "Hide the rules and details" : "Show the rules and details");
         toggle.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { advanced = !advanced; refresh(); } });
-        Ui.add(content, toggle, 14);
+        Ui.addView(content, toggle, 14);
         if (advanced)
             for (Explain.Section x : ex) {
                 if (x.title.equals("What the app found")) continue;
-                LinearLayout w = card(x.title);
+                LinearLayout w = card(x.title, com.storageplanner.R.drawable.ic_doc, Ui.lavender);
                 for (String[] ln : x.lines) line(w, ln[0], ln[1]);
             }
         Ui.add(content, Ui.text(a, "You can change what the app suggests in Settings › Cleaning rules.", 13, Ui.text2, false), 12);
     }
 
-    private LinearLayout card(String title) {
+    private LinearLayout card(String title, int icon, int tint) {
         LinearLayout c = Ui.card(a);
-        c.setBackground(Ui.round(Ui.surface, dp(16)));
-        TextView h = Ui.heading(a, title.toUpperCase(Locale.ROOT), 13);
-        h.setTextColor(Ui.text2);
-        h.setLetterSpacing(0.06f);
-        c.addView(h);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(12);
+        c.addView(Ui.sectionHeader(a, icon, tint, title, 17, Ui.text, null, null));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(14);
         content.addView(c, lp);
         return c;
     }
@@ -116,7 +117,7 @@ public final class WhyScreen extends Screen {
         String w = PileScreen.word(act) + (now ? " · your plan" : act.equals(e.suggestedAction) ? " · suggested" : "");
         TextView l = Ui.text(a, w, 15, now ? (FinalPlan.DELETE.equals(act) ? Ui.removeInk : FinalPlan.COMPRESS.equals(act) ? Ui.smallerInk : Ui.keepInk) : Ui.text, now);
         r.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
-        r.addView(Ui.text(a, frees, 14, Ui.text2, false));
+        r.addView(Ui.text(a, frees, 14, now ? Ui.lightBlue : Ui.text2, false));
         r.setContentDescription(w + ", " + frees);
         c.addView(r);
     }

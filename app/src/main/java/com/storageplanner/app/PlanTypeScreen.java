@@ -68,7 +68,7 @@ public final class PlanTypeScreen extends Screen {
     protected View build() {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(10), dp(12), dp(8));
+        root.setPadding(dp(12), dp(6), dp(12), dp(8));
         tabs = Ui.row(a);
         root.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
         tools = Ui.row(a);
@@ -188,7 +188,7 @@ public final class PlanTypeScreen extends Screen {
             boolean sel = act.equals(action);
             int n = FinalPlan.KEEP.equals(act) ? t.count(act) : t.count(act);
             Button b = Ui.button(a, FinalPlan.actionLabel(act) + "  " + String.format(Locale.US, "%,d", n), sel);
-            if (sel) { b.setBackground(Ui.round(PlanScreen.color(act), dp(24))); b.setTextColor(0xFFFFFFFF); }
+            if (sel) { b.setBackground(Ui.round(PlanScreen.fill(act), dp(24))); Ui.pressable(b); b.setTextColor(0xFFFFFFFF); }
             else b.setTextColor(PlanScreen.color(act));
             b.setContentDescription(FinalPlan.actionLabel(act) + ", " + n + " files" + (sel ? ", selected" : ""));
             b.setOnClickListener(new View.OnClickListener() {
@@ -231,9 +231,12 @@ public final class PlanTypeScreen extends Screen {
         banner.removeAllViews();
         if (!locked()) { banner.setVisibility(View.GONE); return; }
         banner.setVisibility(View.VISIBLE);
-        banner.setBackground(Ui.round(Ui.surface, dp(10)));
-        banner.setPadding(dp(12), dp(6), dp(6), dp(6));
-        banner.addView(Ui.text(a, "✓ The plan is final. Edit it to make changes.", 13, Ui.text, false), new LinearLayout.LayoutParams(0, -2, 1));
+        banner.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 14));
+        banner.setPadding(dp(14), dp(6), dp(8), dp(6));
+        banner.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_check_circle, Ui.green, 22));
+        TextView bt = Ui.text(a, "The plan is final. Edit it to make changes.", 13, Ui.text, false);
+        LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(0, -2, 1); btl.leftMargin = dp(10);
+        banner.addView(bt, btl);
         Button edit = Ui.button(a, "Edit plan", false);
         edit.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { PlanStore.setFinalized(a, false); load(); } });
         banner.addView(edit, new LinearLayout.LayoutParams(-2, -2));
@@ -252,7 +255,7 @@ public final class PlanTypeScreen extends Screen {
         bottom.removeAllViews();
         if (FinalPlan.KEEP.equals(action) && picking && !picked.isEmpty()) {
             Button del = Ui.button(a, "Delete " + picked.size(), true);
-            del.setBackground(Ui.round(PlanScreen.DELETE_COLOR, dp(24))); del.setTextColor(0xFFFFFFFF);
+            del.setBackground(Ui.round(PlanScreen.DELETE_COLOR, dp(24))); Ui.pressable(del); del.setTextColor(0xFFFFFFFF);
             del.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { movePicked(FinalPlan.DELETE); } });
             LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, -2, 1); dl.rightMargin = dp(8);
             bottom.addView(del, dl);
@@ -415,8 +418,8 @@ public final class PlanTypeScreen extends Screen {
         Group g; FileItem focus;
 
         Sub() {
-            root.setPadding(dp(8), dp(8), dp(4), dp(6));
-            root.setBackground(Ui.round(Ui.surface, dp(10)));
+            root.setPadding(dp(12), dp(8), dp(6), dp(8));
+            root.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 14));
             root.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
             for (Button b : new Button[]{cmp, all}) { b.setMinHeight(dp(36)); b.setMinimumHeight(dp(36)); b.setTextSize(13); }
             cmp.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (g != null) SimilarScreen.compare(a, g, focus); } });
@@ -471,16 +474,16 @@ public final class PlanTypeScreen extends Screen {
         FinalPlan.Entry e;
 
         Cell() {
-            root.setBackground(Ui.round(0xFF1C1C22, dp(8)));
+            root.setBackground(Ui.round(Ui.surface2, dp(10)));
             root.setClipToOutline(true);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             root.addView(iv, new FrameLayout.LayoutParams(-1, -1));
             ext.setGravity(Gravity.CENTER);
             root.addView(ext, new FrameLayout.LayoutParams(-1, -1));
-            dim.setBackgroundColor(0x99000000);
+            dim.setBackgroundColor(Ui.alpha(Ui.bg, 0xB3));
             root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
-            caption.setBackgroundColor(0x88000000);
+            caption.setBackgroundColor(Ui.alpha(Ui.bg, 0xAA));
             caption.setPadding(dp(5), dp(2), dp(5), dp(2));
             Ui.ellipsizeMiddle(caption);
             root.addView(caption, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
@@ -505,7 +508,7 @@ public final class PlanTypeScreen extends Screen {
             tick.setVisibility(keepTab && !picking ? View.GONE : View.VISIBLE);
             if (keepTab) tick.style(PlanScreen.DELETE_COLOR, "picked", "not picked");
             else if (FinalPlan.DELETE.equals(action)) tick.style(PlanScreen.DELETE_COLOR, "ticked, will be deleted", "not ticked, will be kept");
-            else tick.style(Ui.accent, "ticked, will be compressed", "not ticked, will be kept as it is");
+            else tick.style(Ui.SMALLER, "ticked, will be compressed", "not ticked, will be kept as it is");
             tick.setChecked(on);
             dim.setVisibility(!keepTab && !on ? View.VISIBLE : View.GONE);
             root.setContentDescription(f.name() + ", " + Report.size(f.size) + ", " + Ui.date(f.mtime)
@@ -529,9 +532,10 @@ public final class PlanTypeScreen extends Screen {
             LinearLayout done = new LinearLayout(a);
             done.setOrientation(LinearLayout.VERTICAL);
             done.setGravity(Gravity.CENTER);
-            done.addView(Ui.text(a, "✓", 44, PlanScreen.KEEP_COLOR, true));
+            done.addView(Ui.statusDisc(a, com.storageplanner.R.drawable.ic_check_circle, Ui.green, 64));
             TextView t = Ui.text(a, "You've gone through all " + PlanScreen.count(tab.size(), "file") + " here.", 16, Ui.text, true);
             t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(12), 0, 0);
             done.addView(t);
             Button again = Ui.button(a, "Start again", false);
             again.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { cardAt = 0; showCard(); } });
@@ -548,7 +552,7 @@ public final class PlanTypeScreen extends Screen {
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.round(Ui.surface, dp(16)));
+        card.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 20));
         card.setPadding(dp(12), dp(12), dp(12), dp(16));
         scroll.addView(card, new FrameLayout.LayoutParams(-1, -2));
 
@@ -557,7 +561,7 @@ public final class PlanTypeScreen extends Screen {
         page.setOrientation(LinearLayout.VERTICAL);
         card.addView(page, new LinearLayout.LayoutParams(-1, pageH - dp(28)));
         FrameLayout pv = new FrameLayout(a);
-        pv.setBackground(Ui.round(0xFF1C1C22, dp(12)));
+        pv.setBackground(Ui.round(Ui.track, dp(14)));
         pv.setClipToOutline(true);
         ImageView iv = new ImageView(a);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -566,9 +570,15 @@ public final class PlanTypeScreen extends Screen {
         if (kind == FileKind.IMAGE || kind == FileKind.VIDEO) Thumbs.load(iv, e.file, Math.min(1080, a.getResources().getDisplayMetrics().widthPixels));
         else {
             String n = e.file.name(); int dot = n.lastIndexOf('.');
-            TextView x = Ui.text(a, PlanScreen.icon(type) + "\n" + (dot > 0 ? n.substring(dot + 1).toUpperCase(Locale.ROOT) : "FILE"), 30, 0xFFFFFFFF, true);
+            LinearLayout xc = new LinearLayout(a);
+            xc.setOrientation(LinearLayout.VERTICAL);
+            xc.setGravity(Gravity.CENTER);
+            ImageView xi = Ui.icon(a, PlanScreen.iconRes(type), PlanScreen.tint(type), 64);
+            xc.addView(xi);
+            TextView x = Ui.text(a, dot > 0 ? n.substring(dot + 1).toUpperCase(Locale.ROOT) : "FILE", 22, Ui.text, true);
             x.setGravity(Gravity.CENTER);
-            pv.addView(x, new FrameLayout.LayoutParams(-1, -1));
+            xc.addView(x);
+            pv.addView(xc, new FrameLayout.LayoutParams(-1, -1));
         }
         stampLeft = stamp("KEEP", PlanScreen.KEEP_COLOR, -12);
         stampRight = stamp(FinalPlan.actionLabel(rightAction()).toUpperCase(Locale.ROOT), PlanScreen.color(rightAction()), 12);
@@ -594,7 +604,7 @@ public final class PlanTypeScreen extends Screen {
         final Group g = Group.of(e.file);
         if (g != null) page.addView(groupStrip(g, e.file), new LinearLayout.LayoutParams(-1, -2));
 
-        TextView hint = Ui.text(a, "↑  Swipe up for the full analysis", 12, Ui.text2, true);
+        TextView hint = Ui.text(a, "Swipe up for the full analysis", 12, Ui.text2, true);
         hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2); hl.topMargin = dp(8);
         page.addView(hint, hl);
@@ -614,7 +624,7 @@ public final class PlanTypeScreen extends Screen {
 
     private TextView stamp(String word, int color, float rotation) {
         TextView t = Ui.text(a, word, 22, color, true);
-        GradientDrawable g = Ui.round(0x22000000, dp(8));
+        GradientDrawable g = Ui.round(Ui.alpha(Ui.bg, 0xCC), dp(8));
         g.setStroke(dp(3), color);
         t.setBackground(g);
         t.setPadding(dp(12), dp(4), dp(12), dp(4));
@@ -639,7 +649,7 @@ public final class PlanTypeScreen extends Screen {
             FinalPlan.Entry me = PlanStore.entry(a, m.rel);
             boolean del = me != null && FinalPlan.DELETE.equals(me.action);
             FrameLayout t = new FrameLayout(a);
-            t.setBackground(Ui.round(0xFF1C1C22, dp(8)));
+            t.setBackground(Ui.round(Ui.surface2, dp(10)));
             t.setClipToOutline(true);
             if (m == focus) t.setForeground(Ui.outlineDrawable(a, Ui.accent, 3));
             ImageView ti = new ImageView(a);
@@ -647,7 +657,7 @@ public final class PlanTypeScreen extends Screen {
             t.addView(ti, new FrameLayout.LayoutParams(-1, -1));
             Thumbs.load(ti, m, s);
             TextView b = Ui.text(a, (m == g.best ? "★ " : "") + (del ? "DEL" : "KEEP"), 10, 0xFFFFFFFF, true);
-            b.setBackground(Ui.round(del ? PlanScreen.DELETE_COLOR : PlanScreen.KEEP_COLOR, dp(4)));
+            b.setBackground(Ui.round(del ? Ui.REMOVE : Ui.KEEP, dp(4)));
             b.setPadding(dp(4), dp(1), dp(4), dp(1));
             t.addView(b, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
             t.setContentDescription((m == g.best ? "Best shot, " : "") + (del ? "to delete" : "to keep") + ". Double tap to look at it.");
@@ -712,12 +722,12 @@ public final class PlanTypeScreen extends Screen {
         if (cardAt < tab.size()) {
             final FinalPlan.Entry e = tab.get(cardAt);
             Button left = Ui.button(a, "←  Keep", false);
-            left.setTextColor(PlanScreen.KEEP_COLOR);
+            left.setTextColor(Ui.keepInk);
             left.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { decide(e, FinalPlan.KEEP, -1); } });
             final String to = rightAction();
             Button right = Ui.button(a, FinalPlan.actionLabel(to) + "  →", true);
-            right.setBackground(Ui.round(PlanScreen.color(to), dp(24))); right.setTextColor(0xFFFFFFFF);
-            right.setEnabled(FinalPlan.possible(e, to));
+            right.setBackground(Ui.round(PlanScreen.fill(to), dp(24))); Ui.pressable(right); right.setTextColor(0xFFFFFFFF);
+            right.setEnabled(FinalPlan.possible(e, to)); right.setAlpha(right.isEnabled() ? 1f : 0.5f);
             right.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { decide(e, to, +1); } });
             LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, dp(52), 1); l1.rightMargin = dp(8);
             bottom.addView(left, l1);
