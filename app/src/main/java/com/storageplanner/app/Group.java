@@ -244,7 +244,7 @@ final class Group {
 
     static void setBadge(Context c, TextView t, boolean delete) {
         t.setText(delete ? "✕ DELETE" : "✓ KEEP");
-        t.setBackground(Ui.round(delete ? 0xFFB3261E : 0xFF1E6B2E, Ui.dp(c, 8)));
+        t.setBackground(Ui.round(delete ? Ui.alpha(Ui.REMOVE, 0xF2) : Ui.alpha(Ui.blend(Ui.green, 0xFF000000, 0.55f), 0xF2), Ui.dp(c, 12)));
     }
 
     /** Spoken description of one member and its current state. */

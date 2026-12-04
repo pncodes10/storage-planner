@@ -2,7 +2,6 @@ package com.storageplanner.app;
 
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -35,7 +34,7 @@ public final class ItemScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(0, 0, 0, dp(24));
+        content.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(content);
         refresh();
         return sv;
@@ -48,7 +47,8 @@ public final class ItemScreen extends Screen {
 
         // the picture, tap to look closer
         FrameLayout pic = new FrameLayout(a);
-        pic.setBackgroundColor(0xFF000000);
+        pic.setBackground(Ui.round(0xFF000000, dp(20)));
+        pic.setClipToOutline(true);
         int h = Math.min(dp(380), a.getResources().getDisplayMetrics().heightPixels / 2);
         if (PileScreen.picture(f) || Thumbs.canPreview(f)) {
             ImageView iv = new ImageView(a);
@@ -56,7 +56,7 @@ public final class ItemScreen extends Screen {
             pic.addView(iv, new FrameLayout.LayoutParams(-1, -1));
             Thumbs.load(iv, f, a.getResources().getDisplayMetrics().widthPixels);
         } else {
-            TextView t = Ui.text(a, f.name(), 18, 0xFFFFFFFF, true);
+            TextView t = Ui.text(a, f.name(), 18, Ui.text, true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(dp(24), 0, dp(24), 0);
             pic.addView(t, new FrameLayout.LayoutParams(-1, -1));
@@ -64,18 +64,23 @@ public final class ItemScreen extends Screen {
         }
         pic.setContentDescription("Open " + f.name() + " full screen");
         pic.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new ViewerScreen(a, f)); } });
+        pic.setFocusable(true);
         content.addView(pic, new LinearLayout.LayoutParams(-1, h));
 
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(16), dp(16), dp(16), 0);
+        body.setPadding(0, dp(12), 0, 0);
         content.addView(body);
         if (e == null) {
-            Ui.add(body, Ui.text(a, "This file isn't part of your plan.", 15, Ui.text2, false), 0);
+            LinearLayout none = Ui.card(a);
+            none.addView(Ui.text(a, "This file isn't part of your plan.", 15, Ui.text2, false));
+            none.setFocusable(true);
+            Ui.addView(body, none, 0);
             return;
         }
 
         // what happens, and why in one sentence
+        LinearLayout hero = Ui.heroCard(a);
         LinearLayout state = Ui.row(a);
         TextView p = PileScreen.pill(a, FinalPlan.DELETE.equals(e.action) ? FinalPlan.DELETE : FinalPlan.KEEP, false);
         p.setTextSize(14);
@@ -90,10 +95,11 @@ public final class ItemScreen extends Screen {
         }
         TextView size = Ui.text(a, "  " + Report.size(f.size) + " · " + Report.day(f.mtime), 13, Ui.text2, false);
         state.addView(size);
-        body.addView(state);
+        hero.addView(state);
         TextView why = Ui.text(a, Piles.why(e), 18, Ui.text, true);
-        Ui.add(body, why, 12);
-        if (e.saved() > 0) Ui.add(body, Ui.text(a, "Frees " + Report.size(e.saved()) + ".", 14, Ui.text2, false), 4);
+        Ui.add(hero, why, 12);
+        if (e.saved() > 0) Ui.add(hero, Ui.text(a, "Frees " + Report.size(e.saved()) + ".", 14, Ui.lightBlue, true), 4);
+        body.addView(hero, new LinearLayout.LayoutParams(-1, -2));
 
         // the choice
         LinearLayout choice = Ui.row(a);
@@ -103,9 +109,13 @@ public final class ItemScreen extends Screen {
         for (int i = 0; i < acts.length; i++) {
             final String act = acts[i];
             boolean on = act.equals(e.action);
-            Button b = Ui.button(a, (on ? "✓ " : "") + PileScreen.word(act), false);
-            b.setTextColor(on ? 0xFFFFFFFF : Ui.text);
-            b.setBackground(on ? Ui.round(PileScreen.solid(act), dp(14)) : Ui.outlineDrawable(a, Ui.text2, 1.5f));
+            LinearLayout b = Ui.pill(a, (on ? "✓ " : "") + PileScreen.word(act), 0, false);
+            if (on) {
+                TextView bt = (TextView) b.getChildAt(0);
+                bt.setTextColor(0xFFFFFFFF);
+                b.setBackground(Ui.round(PileScreen.solid(act), dp(28)));
+                Ui.pressable(b);
+            }
             b.setContentDescription(PileScreen.word(act) + (on ? ", selected" : ""));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -124,13 +134,8 @@ public final class ItemScreen extends Screen {
         // similar photos
         final Group g = Group.of(f);
         if (g != null) {
-            LinearLayout head = Ui.row(a);
-            head.addView(Ui.heading(a, "Similar photos · " + g.members.size(), 16), new LinearLayout.LayoutParams(0, -2, 1));
-            TextView all = Ui.text(a, "Compare all", 14, Ui.accent, true);
-            all.setMinHeight(dp(44));
-            all.setGravity(Gravity.CENTER_VERTICAL);
-            all.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new SimilarScreen(a, f)); } });
-            head.addView(all);
+            LinearLayout head = Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_photo, Ui.purple, "Similar photos · " + g.members.size(), 18, Ui.text,
+                    "Compare all", new View.OnClickListener() { public void onClick(View v) { a.push(new SimilarScreen(a, f)); } });
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2); hl.topMargin = dp(22);
             body.addView(head, hl);
             Ui.add(body, Ui.text(a, g.relation(), 13, Ui.text2, false), 0);
@@ -143,7 +148,7 @@ public final class ItemScreen extends Screen {
                 FinalPlan.Entry me = PlanStore.entry(a, m.rel);
                 String act = me != null ? me.action : FinalPlan.KEEP;
                 FrameLayout box = new FrameLayout(a);
-                box.setBackground(Ui.round(Ui.surface2, dp(12)));
+                box.setBackground(Ui.round(Ui.surface2, dp(14)));
                 box.setClipToOutline(true);
                 ImageView iv = new ImageView(a);
                 iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -151,7 +156,7 @@ public final class ItemScreen extends Screen {
                 Thumbs.load(iv, m, c);
                 if (m == f) {
                     View ring = new View(a);
-                    ring.setBackground(Ui.outlineDrawable(a, Ui.text, 3));
+                    ring.setBackground(Ui.outlineDrawable(a, Ui.lightBlue, 3));
                     box.addView(ring, new FrameLayout.LayoutParams(-1, -1));
                 }
                 View mp = PileScreen.badges(a, act, m == g.best);
@@ -173,7 +178,7 @@ public final class ItemScreen extends Screen {
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(8);
             body.addView(hs, sl);
             if (g.members.size() > 1) {
-                Button best = Ui.button(a, "Keep only the best one", false);
+                LinearLayout best = Ui.pill(a, "Keep only the best one", com.storageplanner.R.drawable.ic_star, false);
                 best.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
                         java.util.List<FinalPlan.Entry> keep = new java.util.ArrayList<FinalPlan.Entry>(), del = new java.util.ArrayList<FinalPlan.Entry>();
@@ -186,26 +191,15 @@ public final class ItemScreen extends Screen {
                         refresh();
                     }
                 });
-                LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, dp(48)); kl.topMargin = dp(10);
+                LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2); kl.topMargin = dp(12);
                 body.addView(best, kl);
             }
         }
 
         // the details, one tap away
-        LinearLayout why2 = Ui.row(a);
-        why2.setBackground(Ui.round(Ui.surface, dp(14)));
-        why2.setPadding(dp(14), 0, dp(14), 0);
-        why2.setMinimumHeight(dp(56));
-        TextView ic = Ui.text(a, "ⓘ", 18, Ui.text2, false);
-        ic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        why2.addView(ic);
-        TextView wt = Ui.text(a, "Why this decision?", 15, Ui.text, true);
-        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(0, -2, 1); wl.leftMargin = dp(10);
-        why2.addView(wt, wl);
-        why2.addView(Ui.text(a, "›", 24, Ui.text2, false));
-        why2.setClickable(true); why2.setFocusable(true);
+        LinearLayout why2 = Ui.listRow(a, com.storageplanner.R.drawable.ic_info, Ui.lightBlue, "Why this decision?", null, null,
+                new View.OnClickListener() { public void onClick(View v) { a.push(new WhyScreen(a, f)); } });
         why2.setContentDescription("Why this decision? Shows what the app checked and which rules matched.");
-        why2.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new WhyScreen(a, f)); } });
         LinearLayout.LayoutParams w2 = new LinearLayout.LayoutParams(-1, -2); w2.topMargin = dp(24);
         body.addView(why2, w2);
     }

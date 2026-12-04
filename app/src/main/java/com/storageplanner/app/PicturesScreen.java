@@ -60,13 +60,15 @@ public final class PicturesScreen extends Screen {
     protected View build() {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(10), dp(12), dp(10));
+        root.setPadding(dp(16), dp(8), dp(16), dp(10));
         String d = category != null ? PhotoCategory.describe(category) : "Pictures whose text, code or file name contains “" + query + "”.";
-        root.addView(Ui.text(a, d, 14, Ui.text2, false), new LinearLayout.LayoutParams(-1, -2));
-        summary = Ui.text(a, "", 15, Ui.text, true);
+        LinearLayout hero = Ui.heroCard(a);
+        hero.setPadding(dp(18), dp(14), dp(18), dp(14));
+        summary = Ui.text(a, "", 18, Ui.text, true);
         summary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(6);
-        root.addView(summary, sl);
+        hero.addView(summary, new LinearLayout.LayoutParams(-1, -2));
+        Ui.add(hero, Ui.text(a, d, 13, Ui.text2, false), 4);
+        root.addView(hero, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout bar = Ui.row(a);
         ageBtn = Ui.button(a, AGE_LABEL[0], false);
@@ -88,7 +90,8 @@ public final class PicturesScreen extends Screen {
 
         GridView grid = new GridView(a);
         grid.setNumColumns(3);
-        grid.setHorizontalSpacing(dp(4)); grid.setVerticalSpacing(dp(4));
+        grid.setHorizontalSpacing(dp(6)); grid.setVerticalSpacing(dp(6));
+        grid.setSelector(new android.graphics.drawable.ColorDrawable(0x00000000));
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grid.setClipToPadding(false);
         adapter = new Adapter();
@@ -97,7 +100,7 @@ public final class PicturesScreen extends Screen {
         root.addView(grid, gl);
 
         status = Ui.text(a, "", 13, Ui.text2, false);
-        root.addView(status, new LinearLayout.LayoutParams(-1, -2));
+        Ui.add(root, status, 6);
         actions = Ui.row(a);
         deleteBtn = Ui.button(a, "Approve deletion", true);
         deleteBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { approve(); } });
@@ -152,6 +155,7 @@ public final class PicturesScreen extends Screen {
         for (FileItem f : shown) if (picked.contains(f.rel)) b += f.size;
         actions.setVisibility(selecting || lastUndo != null ? View.VISIBLE : View.GONE);
         deleteBtn.setEnabled(n > 0); keepBtn.setEnabled(n > 0);
+        deleteBtn.setAlpha(n > 0 ? 1f : 0.45f); keepBtn.setAlpha(n > 0 ? 1f : 0.45f);
         deleteBtn.setVisibility(selecting ? View.VISIBLE : View.GONE); keepBtn.setVisibility(selecting ? View.VISIBLE : View.GONE);
         undoBtn.setVisibility(lastUndo != null ? View.VISIBLE : View.GONE);
         deleteBtn.setText(confirmId ? "Tap again: ID documents" : n == 0 ? "Approve deletion" : "Approve deletion (" + n + ")");
@@ -226,9 +230,12 @@ public final class PicturesScreen extends Screen {
         FileItem f;
 
         Cell() {
-            int size = (a.getResources().getDisplayMetrics().widthPixels - dp(32)) / 3;
+            int size = (a.getResources().getDisplayMetrics().widthPixels - dp(32) - dp(12)) / 3;
             root.setLayoutParams(new AbsListView.LayoutParams(-1, size));
-            root.setBackgroundColor(0xFF101014);
+            root.setBackground(Ui.round(Ui.surface2, dp(12)));
+            root.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+            root.setClipToOutline(true);
+            tick.style(Ui.REMOVE, "ticked, will be deleted", "not ticked, will be kept");
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             root.addView(iv, new FrameLayout.LayoutParams(-1, -1));
@@ -273,9 +280,9 @@ public final class PicturesScreen extends Screen {
             String date = f.catDate > 0 ? Report.day(f.catDate) : Ui.date(f.mtime);
             caption.setText(f.code != null ? f.code : date + " · " + Report.size(f.size));
             String st = Session.pictureState(f);
-            if ("deleted".equals(st)) { state.setText("✕ approved"); state.setBackground(Ui.round(0xE6B3261E, dp(6))); state.setVisibility(View.VISIBLE); }
-            else if ("kept".equals(st)) { state.setText("✓ kept"); state.setBackground(Ui.round(0xE61E6B2E, dp(6))); state.setVisibility(View.VISIBLE); }
-            else if ("planned".equals(st)) { state.setText("in plan"); state.setBackground(Ui.round(0xCC1A56C4, dp(6))); state.setVisibility(View.VISIBLE); }
+            if ("deleted".equals(st)) { state.setText("✕ approved"); state.setBackground(Ui.round(Ui.alpha(Ui.REMOVE, 0xE6), dp(8))); state.setVisibility(View.VISIBLE); }
+            else if ("kept".equals(st)) { state.setText("✓ kept"); state.setBackground(Ui.round(Ui.alpha(Ui.blend(Ui.green, 0xFF000000, 0.55f), 0xE6), dp(8))); state.setVisibility(View.VISIBLE); }
+            else if ("planned".equals(st)) { state.setText("in plan"); state.setBackground(Ui.round(Ui.alpha(Ui.KEEP, 0xCC), dp(8))); state.setVisibility(View.VISIBLE); }
             else state.setVisibility(View.GONE);
             tick.setVisibility(selecting ? View.VISIBLE : View.GONE);
             tick.setChecked(picked.contains(f.rel));

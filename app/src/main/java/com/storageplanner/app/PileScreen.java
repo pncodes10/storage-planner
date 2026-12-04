@@ -4,13 +4,11 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.AbsListView;
 import android.widget.ListView;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.storageplanner.core.FileItem;
@@ -34,10 +32,11 @@ import java.util.Map;
 public final class PileScreen extends Screen {
     private final String pile;
     private ListView list;
-    private TextView sub, reviewText;
-    private ProgressBar reviewBar;
+    private TextView sub, big, reviewText;
+    private BarView reviewBar;
     private boolean restored;
-    private Button allBtn;
+    private LinearLayout allBtn;
+    private TextView allLabel;
     private final List<Object[]> rows = new ArrayList<Object[]>();    // {"h", title, FileItem focus} {"t", List<Entry>, FileItem best} {"f", Entry}
     private List<FinalPlan.Entry> files = new ArrayList<FinalPlan.Entry>();
     private Adapter adapter;
@@ -59,20 +58,34 @@ public final class PileScreen extends Screen {
         LinearLayout top = new LinearLayout(a);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(dp(16), dp(8), dp(16), dp(4));
+        boolean smallerPile = Piles.SMALLER.equals(pile);
+        // hero: what this pile frees, and how much of it you have looked at
+        LinearLayout hero = Ui.heroCard(a);
+        hero.addView(Ui.medium(Ui.text(a, smallerPile ? "Made smaller" : "You can free", 14, Ui.text2, false)));
+        big = Ui.text(a, "", 36, Ui.text, true);
+        big.setMaxLines(1);
+        big.setAutoSizeTextTypeUniformWithConfiguration(20, 36, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        hero.addView(big, new LinearLayout.LayoutParams(-1, -2));
         sub = Ui.text(a, "", 14, Ui.text2, false);
-        top.addView(sub);
-        TextView banner = Ui.text(a, Piles.banner(pile), 14, Piles.SMALLER.equals(pile) ? Ui.smallerInk : Ui.removeInk, false);
-        banner.setBackground(Ui.round(Piles.SMALLER.equals(pile) ? Ui.smallerTint : Ui.removeTint, dp(14)));
-        banner.setPadding(dp(14), dp(12), dp(14), dp(12));
-        Ui.add(top, banner, 10);
+        hero.addView(sub);
         // how much of the pile you have looked at: only those files are cleaned up
-        reviewBar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
-        reviewBar.setMax(1000);
+        reviewBar = new BarView(a);
+        reviewBar.set(0f, Ui.gradBlue);
         reviewBar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams rb = new LinearLayout.LayoutParams(-1, -2); rb.topMargin = dp(10);
-        top.addView(reviewBar, rb);
-        reviewText = Ui.add(top, Ui.text(a, "", 13, Ui.text2, false), 2);
+        LinearLayout.LayoutParams rb = new LinearLayout.LayoutParams(-1, -2); rb.topMargin = dp(14);
+        hero.addView(reviewBar, rb);
+        reviewText = Ui.add(hero, Ui.text(a, "", 13, Ui.text2, false), 6);
         reviewText.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        top.addView(hero, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout banner = Ui.row(a);
+        banner.setBackground(Ui.round(smallerPile ? Ui.smallerTint : Ui.removeTint, dp(16)));
+        banner.setPadding(dp(14), dp(12), dp(14), dp(12));
+        ImageView bi = Ui.icon(a, smallerPile ? com.storageplanner.R.drawable.ic_compress : com.storageplanner.R.drawable.ic_info, smallerPile ? Ui.smallerInk : Ui.removeInk, 22);
+        ((LinearLayout.LayoutParams) bi.getLayoutParams()).rightMargin = dp(12);
+        banner.addView(bi);
+        banner.addView(Ui.text(a, Piles.banner(pile), 14, smallerPile ? Ui.smallerInk : Ui.removeInk, false), new LinearLayout.LayoutParams(0, -2, 1));
+        banner.setFocusable(true);
+        Ui.addView(top, banner, 12);
         if (Piles.COPIES.equals(pile)) waiting(top);
         root.addView(top);
 
@@ -90,7 +103,8 @@ public final class PileScreen extends Screen {
 
         LinearLayout bar = Ui.row(a);
         bar.setPadding(dp(16), dp(10), dp(16), dp(14));
-        allBtn = Ui.button(a, "", false);
+        allBtn = Ui.pill(a, "", 0, false);
+        allLabel = (TextView) allBtn.getChildAt(0);
         allBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 boolean anyActing = false;
@@ -104,7 +118,7 @@ public final class PileScreen extends Screen {
                 refresh();
             }
         });
-        Button done = Ui.button(a, "Done", true);
+        LinearLayout done = Ui.pill(a, "Done", com.storageplanner.R.drawable.ic_check_circle, true);
         done.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.onBackPressed(); } });
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, dp(52), 1); l1.rightMargin = dp(10);
         bar.addView(allBtn, l1);
@@ -124,9 +138,9 @@ public final class PileScreen extends Screen {
         List<List<String>> groups = Session.ub.det.waiting;
         LinearLayout c = new LinearLayout(a);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(Ui.outlineDrawable(a, Ui.text2, 1.5f));
-        c.setPadding(dp(14), dp(12), dp(14), dp(12));
-        c.addView(Ui.text(a, "◷  Waiting: not decided yet", 15, Ui.text, true));
+        c.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 20));
+        c.setPadding(dp(16), dp(14), dp(16), dp(14));
+        c.addView(Ui.text(a, "◷  Waiting: not decided yet", 15, Ui.amber, true));
         LinearLayout strip = Ui.row(a);
         int cell = dp(64), shown = 0;
         for (String rel : groups.get(0)) {
@@ -134,7 +148,7 @@ public final class PileScreen extends Screen {
             if (f == null || shown == 3) continue;
             ImageView iv = new ImageView(a);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackground(Ui.round(Ui.surface2, dp(8)));
+            iv.setBackground(Ui.round(Ui.surface2, dp(10)));
             iv.setClipToOutline(true);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cell, cell); lp.rightMargin = dp(6);
             strip.addView(iv, lp);
@@ -145,7 +159,7 @@ public final class PileScreen extends Screen {
         for (int i = 0; i < Math.min(missing, 4 - shown); i++) {
             TextView t = Ui.text(a, "not looked at", 11, Ui.text2, false);
             t.setGravity(Gravity.CENTER);
-            t.setBackground(Ui.round(Ui.surface2, dp(8)));
+            t.setBackground(Ui.round(Ui.surface2, dp(10)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cell, cell); lp.rightMargin = dp(6);
             strip.addView(t, lp);
         }
@@ -209,19 +223,21 @@ public final class PileScreen extends Screen {
         java.util.Set<String> keys = ReviewStore.keys(a);
         for (FinalPlan.Entry e : files) if (Piles.reviewed(e, keys)) n++;
         int t = files.size();
-        reviewBar.setProgress(t == 0 ? 1000 : (int) (1000L * n / t));
+        reviewBar.set(t == 0 ? 1f : (float) n / t, n >= t ? Ui.gradGreen : Ui.gradBlue);
         reviewText.setText(n >= t ? "✓ All " + Piles.count(t, "file") + " reviewed: they are cleaned up as shown."
                 : "Reviewed " + n + " of " + Piles.count(t, "file") + ". Only files you have scrolled past are cleaned up: keep scrolling to the end.");
-        reviewText.setTextColor(n >= t ? Ui.keepInk : Ui.text2);
+        reviewText.setTextColor(n >= t ? Ui.green : Ui.text2);
     }
 
     private void updateSummary() {
         int n = 0; long b = 0;
         for (FinalPlan.Entry e : files) if (!FinalPlan.KEEP.equals(e.action)) { n++; b += e.saved(); }
         boolean smaller = Piles.SMALLER.equals(pile);
-        sub.setText(Piles.count(n, "file") + (smaller ? " made smaller" : " removed") + " · frees " + Report.size(b)
+        big.setText(Report.size(b));
+        sub.setText(Piles.count(n, "file") + (smaller ? " made smaller" : " removed")
                 + (files.size() > n ? " · " + Piles.count(files.size() - n, "file") + " kept" : ""));
-        allBtn.setText(n > 0 ? "Keep all" : smaller ? "Make all smaller" : "Remove all");
+        allBtn.setContentDescription(n > 0 ? "Keep all" : smaller ? "Make all smaller" : "Remove all");
+        allLabel.setText(n > 0 ? "Keep all" : smaller ? "Make all smaller" : "Remove all");
         allBtn.setVisibility(files.isEmpty() ? View.GONE : View.VISIBLE);
         updateReview();
     }
@@ -308,7 +324,7 @@ public final class PileScreen extends Screen {
     static TextView pill(MainActivity a, String action, boolean best) {
         String w = FinalPlan.KEEP.equals(action) ? (best ? "★ Best · kept" : "✓ Keep") : FinalPlan.DELETE.equals(action) ? "✕ Remove" : "↘ Smaller";
         TextView t = Ui.text(a, w, 12, 0xFFFFFFFF, true);
-        t.setBackground(Ui.round(solid(action), Ui.dp(a, 12)));
+        t.setBackground(Ui.round(Ui.blend(solid(action), 0xFF000000, 0.15f), Ui.dp(a, 12)));
         t.setPadding(Ui.dp(a, 8), Ui.dp(a, 3), Ui.dp(a, 9), Ui.dp(a, 3));
         return t;
     }
@@ -360,15 +376,13 @@ public final class PileScreen extends Screen {
     private View header(Object[] r) {
         LinearLayout h = Ui.row(a);
         h.setPadding(0, dp(14), 0, dp(4));
-        TextView t = Ui.text(a, (String) r[1], 14, Ui.text, true);
+        TextView t = Ui.heading(a, (String) r[1], 15);
         h.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         final FileItem focus = (FileItem) r[2];
         if (focus != null) {
-            TextView cmp = Ui.text(a, "Compare", 14, Ui.accent, true);
-            cmp.setMinHeight(dp(40));
-            cmp.setGravity(Gravity.CENTER_VERTICAL);
-            cmp.setPadding(dp(12), 0, 0, 0);
+            LinearLayout cmp = Ui.pill(a, "Compare", 0, com.storageplanner.R.drawable.ic_chevron_right, false);
             cmp.setContentDescription("Compare these photos side by side");
+            cmp.setMinimumHeight(dp(48));
             cmp.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new SimilarScreen(a, focus)); } });
             h.addView(cmp);
         }
@@ -389,7 +403,7 @@ public final class PileScreen extends Screen {
 
     private View tile(final FinalPlan.Entry e, FileItem best, int c) {
         FrameLayout box = new FrameLayout(a);
-        box.setBackground(Ui.round(Ui.surface2, dp(10)));
+        box.setBackground(Ui.round(Ui.surface2, dp(14)));
         box.setClipToOutline(true);
         ImageView iv = new ImageView(a);
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -398,7 +412,7 @@ public final class PileScreen extends Screen {
         boolean kept = FinalPlan.KEEP.equals(e.action);
         if (kept) {
             View ring = new View(a);
-            ring.setBackground(Ui.outlineDrawable(a, Ui.KEEP, 3));
+            ring.setBackground(Ui.outlineDrawable(a, Ui.keepInk, 3));
             box.addView(ring, new FrameLayout.LayoutParams(-1, -1));
         }
         View p = badges(a, e.action, e.file == best);
@@ -422,9 +436,15 @@ public final class PileScreen extends Screen {
 
     private View fileRow(final FinalPlan.Entry e) {
         LinearLayout row = Ui.row(a);
-        row.setBackground(Ui.round(Ui.surface, dp(14)));
+        row.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 18));
         row.setPadding(dp(12), dp(10), dp(8), dp(10));
-        row.setMinimumHeight(dp(64));
+        row.setMinimumHeight(dp(72));
+        int kind = FileKind.of(e.file);
+        int ic = kind == FileKind.IMAGE ? com.storageplanner.R.drawable.ic_photo : kind == FileKind.VIDEO ? com.storageplanner.R.drawable.ic_video
+                : kind == FileKind.AUDIO ? com.storageplanner.R.drawable.ic_music : com.storageplanner.R.drawable.ic_file;
+        View lead = Ui.iconTile(a, ic, FinalPlan.COMPRESS.equals(e.action) ? Ui.purple : FinalPlan.DELETE.equals(e.action) ? Ui.amber : Ui.lightBlue, 44);
+        ((LinearLayout.LayoutParams) lead.getLayoutParams()).rightMargin = dp(12);
+        row.addView(lead);
         LinearLayout mid = new LinearLayout(a);
         mid.setOrientation(LinearLayout.VERTICAL);
         TextView name = Ui.text(a, e.file.name(), 15, Ui.text, true);
@@ -434,8 +454,8 @@ public final class PileScreen extends Screen {
         row.addView(mid, new LinearLayout.LayoutParams(0, -2, 1));
         View p = badges(a, e.action, false);
         row.addView(p);
-        TextView info = Ui.text(a, "›", 24, Ui.text2, false);
-        info.setGravity(Gravity.CENTER);
+        FrameLayout info = new FrameLayout(a);
+        info.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_chevron_right, Ui.text2, 22), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
         info.setContentDescription("Details of " + e.file.name());
         info.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new ItemScreen(a, e.file)); } });
         row.addView(info, new LinearLayout.LayoutParams(dp(44), dp(44)));

@@ -56,7 +56,7 @@ public final class CompressCompareScreen extends Screen {
     protected View build() {
         root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(8), dp(12), dp(10));
+        root.setPadding(dp(16), dp(8), dp(16), dp(12));
         render();
         load();
         return root;
@@ -98,7 +98,8 @@ public final class CompressCompareScreen extends Screen {
         String[] spoken = {"Show both side by side", "Show one at a time and switch between them", "Show where they differ, amplified"};
         for (int i = 0; i < 3; i++) {
             final int m = i;
-            Button b = Ui.button(a, labels[i], mode == i);
+            LinearLayout b = Ui.pill(a, labels[i], 0, mode == i);
+            ((TextView) b.getChildAt(0)).setTextSize(14);
             b.setContentDescription(spoken[i] + (mode == i ? ", selected" : ""));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { if (mode != m) { rememberState(); mode = m; render(); } }
@@ -123,7 +124,9 @@ public final class CompressCompareScreen extends Screen {
 
     private void spinner() {
         FrameLayout f = new FrameLayout(a);
-        f.addView(new ProgressBar(a), new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
+        ProgressBar pb = new ProgressBar(a);
+        pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.lightBlue));
+        f.addView(pb, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
         stage.addView(f, new LinearLayout.LayoutParams(-1, -1));
     }
 
@@ -135,12 +138,12 @@ public final class CompressCompareScreen extends Screen {
 
     private FrameLayout pane(ZoomImageView iv, String label) {
         FrameLayout box = new FrameLayout(a);
-        box.setBackground(Ui.round(0xFF101014, dp(10)));
+        box.setBackground(Ui.round(Ui.track, dp(16)));
         box.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         box.setClipToOutline(true);
         box.addView(iv, new FrameLayout.LayoutParams(-1, -1));
         TextView t = Ui.text(a, label, 13, 0xFFFFFFFF, true);
-        t.setBackground(Ui.round(0x99000000, dp(6)));
+        t.setBackground(Ui.round(0x99000000, dp(10)));
         t.setPadding(dp(8), dp(2), dp(8), dp(2));
         FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
         tl.leftMargin = dp(6); tl.topMargin = dp(6);
@@ -165,6 +168,7 @@ public final class CompressCompareScreen extends Screen {
         sync.setTextColor(Ui.text);
         sync.setTextSize(15);
         sync.setMinHeight(dp(48));
+        sync.setButtonTintList(checkTint());
         sync.setChecked(together);
         stage.addView(sync, new LinearLayout.LayoutParams(-2, -2));
         final ZoomImageView l = view(bo, "Original"), r = view(bc, "Compressed copy");
@@ -193,7 +197,7 @@ public final class CompressCompareScreen extends Screen {
         shownViews = new ZoomImageView[]{iv};
         FrameLayout box = pane(iv, showOriginal ? "Original" : "Compressed");
         stage.addView(box, new LinearLayout.LayoutParams(-1, 0, 1));
-        final Button sw = Ui.button(a, showOriginal ? "Showing original · tap for compressed" : "Showing compressed · tap for original", true);
+        final LinearLayout sw = Ui.pill(a, showOriginal ? "Showing original · tap for compressed" : "Showing compressed · tap for original", 0, true);
         sw.setContentDescription(showOriginal ? "Showing the original. Double tap to show the compressed copy at the same spot."
                 : "Showing the compressed copy. Double tap to show the original at the same spot.");
         sw.setOnClickListener(new View.OnClickListener() {
@@ -270,4 +274,9 @@ public final class CompressCompareScreen extends Screen {
     }
 
     @Override public void onHide() { rememberState(); }
+
+    /** Check box tint: accent when ticked, grey when not. */
+    private static android.content.res.ColorStateList checkTint() {
+        return new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.lightBlue, Ui.text2});
+    }
 }

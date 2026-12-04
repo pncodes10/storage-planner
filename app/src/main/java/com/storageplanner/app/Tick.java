@@ -14,7 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
  */
 final class Tick extends View {
     private boolean checked;
-    private int color = 0xFFB3261E;
+    private int color = Ui.REMOVE;
     private String onWords = "ticked, will be deleted", offWords = "not ticked, will be kept";
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();

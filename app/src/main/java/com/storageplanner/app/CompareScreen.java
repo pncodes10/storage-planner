@@ -58,7 +58,7 @@ public final class CompareScreen extends Screen {
     protected View build() {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12), dp(8), dp(12), dp(10));
+        root.setPadding(dp(16), dp(8), dp(16), dp(12));
         root.addView(Ui.heading(a, g.relation(), 17), new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout opts = Ui.row(a);
@@ -67,6 +67,7 @@ public final class CompareScreen extends Screen {
         sync.setTextColor(Ui.text);
         sync.setTextSize(15);
         sync.setMinHeight(dp(48));
+        sync.setButtonTintList(checkTint());
         sync.setChecked(together);
         sync.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton b, boolean on) {
@@ -115,10 +116,13 @@ public final class CompareScreen extends Screen {
         }
 
         why = Ui.text(a, "", 14, Ui.text, false);
-        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2); wl.topMargin = dp(6);
-        root.addView(why, wl);
-        warn = Ui.text(a, "", 13, Ui.night ? 0xFFF2B8B5 : 0xFFB3261E, true);
-        root.addView(warn, new LinearLayout.LayoutParams(-1, -2));
+        warn = Ui.text(a, "", 13, Ui.tier[4], true);
+        LinearLayout whyCard = Ui.card(a);
+        whyCard.setPadding(dp(14), dp(10), dp(14), dp(10));
+        whyCard.addView(why, new LinearLayout.LayoutParams(-1, -2));
+        Ui.add(whyCard, warn, 4);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, -2); wl.topMargin = dp(8);
+        root.addView(whyCard, wl);
 
         Button debug = Ui.button(a, "Debug this choice in the Algorithm Lab", false);
         debug.setContentDescription("Open all " + g.members.size() + " copies in the Algorithm Lab to see every number behind the suggestion");
@@ -145,12 +149,13 @@ public final class CompareScreen extends Screen {
     private Pane pane(final int side) {
         final Pane p = new Pane();
         p.box = new FrameLayout(a);
-        p.box.setBackground(Ui.round(0xFF101014, dp(12)));
+        p.box.setBackground(Ui.round(Ui.track, dp(16)));
         p.box.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         p.box.setClipToOutline(true);
         p.iv = new ZoomImageView(a);
         p.box.addView(p.iv, new FrameLayout.LayoutParams(-1, -1));
         p.pb = new ProgressBar(a);
+        p.pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.lightBlue));
         p.pb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         p.box.addView(p.pb, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
         p.tick = new Tick(a);
@@ -161,13 +166,13 @@ public final class CompareScreen extends Screen {
         p.box.addView(p.badge, bl);
         LinearLayout cap = new LinearLayout(a);
         cap.setOrientation(LinearLayout.VERTICAL);
-        cap.setBackgroundColor(0xCC000000);
+        cap.setBackgroundColor(Ui.alpha(Ui.bg, 0xD9));
         cap.setPadding(dp(10), dp(4), dp(10), dp(6));
         cap.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        p.note = Ui.text(a, "", 13, 0xFFE6E1E5, true);
+        p.note = Ui.text(a, "", 13, Ui.text, true);
         Ui.ellipsizeMiddle(p.note);
         cap.addView(p.note);
-        p.facts = Ui.text(a, "", 12, 0xFFC9C5D0, false);
+        p.facts = Ui.text(a, "", 12, Ui.text2, false);
         Ui.ellipsizeMiddle(p.facts);
         cap.addView(p.facts);
         p.box.addView(cap, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
@@ -188,7 +193,7 @@ public final class CompareScreen extends Screen {
         final Thumb t = new Thumb();
         t.f = f;
         FrameLayout fr = new FrameLayout(a);
-        fr.setBackground(Ui.round(0xFF101014, dp(8)));
+        fr.setBackground(Ui.round(Ui.track, dp(12)));
         fr.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         fr.setClipToOutline(true);
         ImageView iv = new ImageView(a);
@@ -239,7 +244,7 @@ public final class CompareScreen extends Screen {
             p.tick.setContentDescription("Delete " + p.f.name());
             Group.setBadge(a, p.badge, del);
             p.note.setText(g.note(p.f) + "  ·  " + p.f.name());
-            p.note.setTextColor(p.f == g.best ? 0xFF9BE3AA : 0xFFE6E1E5);
+            p.note.setTextColor(p.f == g.best ? Ui.green : Ui.text);
             p.facts.setText(Group.facts(p.f) + "  ·  " + Group.folder(p.f));
             p.iv.setContentDescription((i == 0 ? "Left: " : "Right: ") + g.spoken(p.f, del) + " Pinch or double tap to zoom; zoom actions are available.");
             p.iv.setFaces(p.f.quality != null && p.f.quality.faces > 0 ? p.f.quality.face : null, 5);
@@ -251,7 +256,7 @@ public final class CompareScreen extends Screen {
             t.tick.setContentDescription("Delete " + t.f.name());
             Group.setBadge(a, t.badge, del);
             boolean on = t.f == left || t.f == right;
-            t.frame.setForeground(on ? Ui.outlineDrawable(a, 0xFFFFFFFF, 3) : null);
+            t.frame.setForeground(on ? Ui.outlineDrawable(a, Ui.lightBlue, 3) : null);
         }
         FileItem other = left == g.best ? right : right == g.best ? left : right;
         StringBuilder b = new StringBuilder("★ Suggested to keep: ").append(g.best.name());
@@ -310,5 +315,10 @@ public final class CompareScreen extends Screen {
         generation++;
         loaded = false;
         for (Pane p : pane) if (p != null) { p.iv.setImageDrawable(null); p.pb.setVisibility(View.VISIBLE); }
+    }
+
+    /** Check box tint: accent when ticked, grey when not. */
+    private static android.content.res.ColorStateList checkTint() {
+        return new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.lightBlue, Ui.text2});
     }
 }

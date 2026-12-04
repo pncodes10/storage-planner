@@ -89,8 +89,9 @@ public final class ViewerScreen extends Screen {
 
         LinearLayout info = new LinearLayout(a);
         info.setOrientation(LinearLayout.VERTICAL);
-        info.setPadding(dp(16), dp(10), dp(16), dp(4));
-        TextView name = Ui.text(a, f.name(), 16, Ui.text, true); Ui.ellipsizeMiddle(name);
+        info.setBackground(Ui.round(Ui.surface, 0));
+        info.setPadding(dp(16), dp(14), dp(16), dp(2));
+        TextView name = Ui.text(a, f.name(), 17, Ui.text, true); Ui.ellipsizeMiddle(name);
         int slash = f.rel.lastIndexOf('/');
         TextView sub = Ui.text(a, (slash < 0 ? "Internal storage" : f.rel.substring(0, slash)) + " · " + Report.size(f.size)
                 + " · " + Ui.date(f.mtime), 13, Ui.text2, false);
@@ -101,20 +102,21 @@ public final class ViewerScreen extends Screen {
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout btns = Ui.row(a);
-        btns.setPadding(dp(12), dp(6), dp(12), dp(12));
-        addBtn(btns, "Open with…", true, new View.OnClickListener() { public void onClick(View v) { FileActions.openWith(a, f); } });
-        addBtn(btns, "Show in folder", false, new View.OnClickListener() { public void onClick(View v) { FileActions.showInFolder(a, f); } });
-        addBtn(btns, "Share", false, new View.OnClickListener() { public void onClick(View v) { FileActions.share(a, f); } });
+        btns.setPadding(dp(12), dp(8), dp(12), dp(14));
+        hs.setBackgroundColor(Ui.surface);
+        addBtn(btns, "Open with…", com.storageplanner.R.drawable.ic_file, true, new View.OnClickListener() { public void onClick(View v) { FileActions.openWith(a, f); } });
+        addBtn(btns, "Show in folder", com.storageplanner.R.drawable.ic_folder, false, new View.OnClickListener() { public void onClick(View v) { FileActions.showInFolder(a, f); } });
+        addBtn(btns, "Share", com.storageplanner.R.drawable.ic_arrow_right, false, new View.OnClickListener() { public void onClick(View v) { FileActions.share(a, f); } });
         hs.addView(btns);
         root.addView(hs);
         stage.post(new Runnable() { public void run() { if (stage.getChildCount() == 0) refresh(); } });
         return root;
     }
 
-    private void addBtn(LinearLayout row, String label, boolean primary, View.OnClickListener l) {
-        Button b = Ui.button(a, label, primary);
+    private void addBtn(LinearLayout row, String label, int icon, boolean primary, View.OnClickListener l) {
+        LinearLayout b = Ui.pill(a, label, icon, primary);
         b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.rightMargin = dp(10);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(48)); lp.rightMargin = dp(10);
         row.addView(b, lp);
     }
 
@@ -200,10 +202,10 @@ public final class ViewerScreen extends Screen {
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout artBox = new FrameLayout(a);
-        GradientDrawable g = Ui.round(0xFF2A2A30, dp(16));
+        GradientDrawable g = Ui.round(Ui.surface2, dp(20));
         artBox.setBackground(g);
         artBox.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND); artBox.setClipToOutline(true);
-        TextView note = Ui.text(a, "♪", 64, 0xFFBDBDC8, false); note.setGravity(Gravity.CENTER);
+        TextView note = Ui.text(a, "♪", 64, Ui.text2, false); note.setGravity(Gravity.CENTER);
         note.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         artBox.addView(note, new FrameLayout.LayoutParams(-1, -1));
         artBox.addView(art, new FrameLayout.LayoutParams(-1, -1));
@@ -220,16 +222,20 @@ public final class ViewerScreen extends Screen {
             if (ar != null) artist = ar;
         } catch (Throwable ignored) {
         } finally { try { mmr.release(); } catch (Throwable ignored) {} }
-        TextView tt = Ui.text(a, title, 18, 0xFFFFFFFF, true); tt.setGravity(Gravity.CENTER); Ui.ellipsizeMiddle(tt);
+        TextView tt = Ui.text(a, title, 18, Ui.text, true); tt.setGravity(Gravity.CENTER); Ui.ellipsizeMiddle(tt);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2); tl.topMargin = dp(16);
         box.addView(tt, tl);
-        if (!artist.isEmpty()) { TextView at = Ui.text(a, artist, 14, 0xFFC9C5D0, false); at.setGravity(Gravity.CENTER); box.addView(at, new LinearLayout.LayoutParams(-1, -2)); }
+        if (!artist.isEmpty()) { TextView at = Ui.text(a, artist, 14, Ui.text2, false); at.setGravity(Gravity.CENTER); box.addView(at, new LinearLayout.LayoutParams(-1, -2)); }
 
         seek = new SeekBar(a);
         seek.setContentDescription("Playback position");
+        android.content.res.ColorStateList accentTint = android.content.res.ColorStateList.valueOf(Ui.lightBlue);
+        seek.setProgressTintList(accentTint);
+        seek.setThumbTintList(accentTint);
+        seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.cardBorder));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(48)); sl.topMargin = dp(16);
         box.addView(seek, sl);
-        time = Ui.text(a, "0:00 / 0:00", 13, 0xFFC9C5D0, false); time.setGravity(Gravity.CENTER);
+        time = Ui.text(a, "0:00 / 0:00", 13, Ui.text2, false); time.setGravity(Gravity.CENTER);
         box.addView(time, new LinearLayout.LayoutParams(-1, -2));
         playBtn = Ui.button(a, "Pause", true);
         playBtn.setEnabled(false);
@@ -304,7 +310,7 @@ public final class ViewerScreen extends Screen {
         final PdfRenderer renderer = pdf;
         final ExecutorService exec = pdfThread;
         ListView lv = new ListView(a);
-        lv.setBackgroundColor(0xFF3A3A40);
+        lv.setBackgroundColor(Ui.surface2);
         lv.setDividerHeight(dp(8));
         lv.setAdapter(new BaseAdapter() {
             public int getCount() { return pages; }
@@ -341,8 +347,8 @@ public final class ViewerScreen extends Screen {
         });
         stage.addView(lv, new FrameLayout.LayoutParams(-1, -1));
         TextView count = Ui.text(a, pages + (pages == 1 ? " page" : " pages"), 12, 0xFFFFFFFF, true);
-        count.setBackground(Ui.round(0x99000000, dp(10)));
-        count.setPadding(dp(10), dp(4), dp(10), dp(4));
+        count.setBackground(Ui.round(0x99000000, dp(14)));
+        count.setPadding(dp(12), dp(6), dp(12), dp(6));
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END); cl.setMargins(0, dp(10), dp(10), 0);
         stage.addView(count, cl);
     }
@@ -376,19 +382,20 @@ public final class ViewerScreen extends Screen {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
         box.setPadding(dp(32), dp(32), dp(32), dp(32));
-        TextView ext = Ui.text(a, ListScreen.ext(f), 28, 0xFFBDBDC8, true); ext.setGravity(Gravity.CENTER);
+        TextView ext = Ui.text(a, ListScreen.ext(f), 28, Ui.text2, true); ext.setGravity(Gravity.CENTER);
         ext.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         box.addView(ext);
-        TextView t = Ui.text(a, msg, 15, 0xFFE6E1E5, false); t.setGravity(Gravity.CENTER);
+        TextView t = Ui.text(a, msg, 15, Ui.text, false); t.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(12);
         box.addView(t, lp);
-        stage.setBackgroundColor(0xFF1E1F24);
+        stage.setBackgroundColor(Ui.bg);
         stage.addView(box, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private ProgressBar spinner() {
         ProgressBar pb = new ProgressBar(a);
         pb.setContentDescription("Loading");
+        pb.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.lightBlue));
         stage.addView(pb, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
         return pb;
     }
