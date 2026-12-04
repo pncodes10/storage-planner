@@ -32,6 +32,7 @@ public final class PhotoCategory {
             case ID: return "ID documents (sensitive)";
             case PdfCheck.IMPORTANT: return "Important papers";
             case PdfCheck.UNREAD: return "PDFs that could not be read";
+            case PdfCheck.READING: return "Books, manuals and brochures";
             case SCREENSHOT: return "Other screenshots";
             case ACCIDENTAL: return "Accidental shots";
             case PEOPLE: return "People";
@@ -53,6 +54,7 @@ public final class PhotoCategory {
             case TICKET: return "Train, flight, bus and movie tickets and boarding passes.";
             case CHAT: return "Screenshots of chat conversations.";
             case GREETING: return "Good-morning, festival and other greeting images, mostly forwarded in chats.";
+            case PdfCheck.READING: return "E-books, manuals, brochures, catalogues, magazines and course material (PDF). Most can be downloaded again.";
             case PdfCheck.UNREAD: return "PDFs that could not be opened (password, damage) or whose text could not be made out. Never suggested for deletion.";
             case PdfCheck.IMPORTANT: return "Certificates, mark sheets, policies, agreements, medical reports, statements and pay slips (PDF). Never suggested for deletion.";
             case ID: return "Aadhaar, PAN, passport, licence and similar. Never suggested for deletion; keep them somewhere safe.";

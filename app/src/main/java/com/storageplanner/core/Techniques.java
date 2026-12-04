@@ -41,6 +41,9 @@ public final class Techniques {
     public static final String PDF_PAYMENTS = "Old receipts and bills (PDF)";
     public static final String PDF_CODES = "Old one-time codes (PDF)";
     public static final String PDF_IMPORTANT = "Important papers (never deleted)";
+    public static final String PDF_SCANS = "Scanned PDFs made smaller";
+    public static final String PDF_LARGE_READING = "Large books, manuals and brochures (PDF)";
+    public static final String PDF_LARGE_OLD = "Large old PDFs from downloads and chats";
     /** Deletions the user picked while browsing pictures (recorded as Review.CHOSEN + PICKED). */
     public static final String PICKED = "Pictures you picked to delete";
 
@@ -115,6 +118,12 @@ public final class Techniques {
             "Delete them.");
         put(PDF_IMPORTANT, "PDFs that read like an ID, a certificate, a mark sheet, a policy, an agreement, a medical report, a statement, a pay slip or a warranty, and PDFs that could not be opened or read. They are never suggested for deletion, except an identical copy.",
             "Nothing to do: these are kept.");
+        put(PDF_SCANS, "Large PDFs made of scanned pages. Each page is saved again as a 200 dpi picture; every page is checked to look the same.",
+            "Nothing to do: Clean up makes the smaller copy (NAME_sp.pdf) and moves the original to the Recycle bin.");
+        put(PDF_LARGE_READING, "Large e-books, manuals, brochures, catalogues and course material, more than a month old. Most can be downloaded again.",
+            "Check each one, then delete it.");
+        put(PDF_LARGE_OLD, "Large PDFs in Downloads or chat documents, not changed for 6 months, that are not an important paper, a ticket or a receipt.",
+            "Check each one, then delete it.");
         put(OLD_DOWNLOADS, "Downloads not changed for 6+ months, and installers for apps that are no longer installed.",
             "Check each one; delete what you no longer need.");
     }

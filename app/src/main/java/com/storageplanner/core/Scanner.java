@@ -77,6 +77,8 @@ public final class Scanner {
         public long videoBudgetMs = 10 * 60 * 1000L;
         /** Leave out pictures smaller than this many bytes (Settings: too small to be worth the time); 0 = none. */
         public long minPictureBytes;
+        /** PDFs smaller than this are not drawn or read, their name alone decides (Settings, PDFs); 0 = read them all. */
+        public long minPdfBytes = PdfCheck.SMALL_DEFAULT;
         /** Told what is analysed and, every checkpointMs at least, what is done so far; may be null. */
         public Live live;
         public long checkpointMs = 4000;
@@ -241,7 +243,10 @@ public final class Scanner {
         }
         // ---- the files to look inside: pictures, videos, music, PDFs. Everything else is decided from the list above.
         List<FileItem> work = new ArrayList<FileItem>();
-        for (FileItem f : r.files) if (looked(f)) { work.add(f); f.pending = true; }
+        for (FileItem f : r.files) {
+            if (smallPdf(f, opt)) { PdfCheck.nameOnly(f, r.now); continue; }       // too small to be worth drawing and reading
+            if (looked(f)) { work.add(f); f.pending = true; }
+        }
         if (opt.previous != null) {
             Set<String> now = new HashSet<String>();
             for (FileItem f : r.files) now.add(f.rel);
@@ -259,6 +264,9 @@ public final class Scanner {
 
     /** PDFs worth judging (what kind of paper it is): any but those already in a trash folder. */
     static boolean pdf(FileItem f) { return PdfCheck.worthy(f) && !"trash".equals(f.area); }
+
+    /** Below the size in Settings a PDF is not looked inside (pdf(f) and small: its name alone decides). */
+    static boolean smallPdf(FileItem f, Options opt) { return pdf(f) && opt.minPdfBytes > 0 && f.size < opt.minPdfBytes; }
 
     /** Photos measured for their fingerprint and sharpness (or, for the others among them, their size). */
     static boolean featureImage(FileItem f) {

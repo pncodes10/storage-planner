@@ -137,6 +137,25 @@ final class PlanStore {
 
     static void setMinPictureKb(Context c, int kb) { prefs(c).edit().putInt("min_picture_kb", Math.max(0, kb)).apply(); }
 
+    /** PDFs smaller than this, in KB, are not drawn or read: their name alone decides (0 = read them all). */
+    static int minPdfKb(Context c) { return prefs(c).getInt("min_pdf_kb", 100); }
+
+    static void setMinPdfKb(Context c, int kb) { prefs(c).edit().putInt("min_pdf_kb", Math.max(0, kb)).apply(); }
+
+    /** A PDF this many MB or bigger is large: shrunk when it is a scan, suggested by what is in it (0 = none is large). */
+    static int largePdfMb(Context c) { return prefs(c).getInt("large_pdf_mb", 10); }
+
+    static void setLargePdfMb(Context c, int mb) {
+        prefs(c).edit().putInt("large_pdf_mb", Math.max(0, mb)).apply();
+        applyPdfLimits(c);
+    }
+
+    /** Hands the large-PDF size to the rules (Tags reads PdfCheck.largeBytes). */
+    static void applyPdfLimits(Context c) {
+        int mb = largePdfMb(c);
+        com.storageplanner.core.PdfCheck.largeBytes = mb <= 0 ? Long.MAX_VALUE : mb * 1000L * 1000L;
+    }
+
     static boolean measure(Context c) { return prefs(c).getBoolean("measure", true); }
 
     static void setMeasure(Context c, boolean on) { prefs(c).edit().putBoolean("measure", on).apply(); }

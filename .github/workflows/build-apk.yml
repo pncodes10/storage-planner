@@ -70,12 +70,13 @@ jobs:
           T=app/src/main/java/com/storageplanner/tools
           javac -encoding UTF-8 -nowarn -d "$RUNNER_TEMP/scene" \
             $(find app/src/main/java/com/storageplanner/core app/src/main/java/com/google -name "*.java") \
-            $T/MotionPhoto.java $T/CopyPaths.java \
+            $T/MotionPhoto.java $T/CopyPaths.java $T/PdfWriter.java \
             jvmtest/com/storageplanner/test/JvmPlatform.java jvmtest/com/storageplanner/test/CategoryTest.java \
             jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java jvmtest/com/storageplanner/test/VersusTest.java \
             jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java \
             jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
-            jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java
+            jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
+            jvmtest/com/storageplanner/test/PdfShrinkTest.java
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SceneTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.VersusTest
@@ -85,6 +86,7 @@ jobs:
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.VideoCheckTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.AnalysisOrderTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PdfCheckTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PdfShrinkTest
 
       - name: Android SDK parts
         run: |

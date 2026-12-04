@@ -57,6 +57,8 @@ final class AnalysisRunner {
             else {                                                                       // the Settings limits on pictures
                 opt.maxPictures = PlanStore.maxPictures(app);
                 opt.minPictureBytes = PlanStore.minPictureKb(app) * 1000L;
+                opt.minPdfBytes = PlanStore.minPdfKb(app) * 1000L;
+                PlanStore.applyPdfLimits(app);
             }
             // a limited run on Try on my pictures starts from scratch: timing it against saved results would measure nothing
             ResultStore.Saved prev = sample ? null : ResultFiles.load(app);               // unchanged pictures are not measured or read again

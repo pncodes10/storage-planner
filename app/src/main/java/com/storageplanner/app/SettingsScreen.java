@@ -99,6 +99,18 @@ public final class SettingsScreen extends Screen {
         an.addView(check("Sort pictures into categories and read the text in them (the first time takes longer)", AnalysisRunner.sortPictures(a),
                 new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { AnalysisRunner.setSortPictures(a, on); } }));
 
+        // ---- PDFs
+        LinearLayout pd = section("PDFs");
+        number(pd, "Skip PDFs smaller than (KB)", "PDFs under this size are not opened and read: their name alone decides what they are. "
+                + "They free little space. Leave empty or 0 to read every PDF. Applies the next time you analyse.", "Read all", PlanStore.minPdfKb(a), new Num() {
+            public void set(int v) { PlanStore.setMinPdfKb(a, v); }
+        });
+        number(pd, "A large PDF is at least (MB)", "Large PDFs made of scanned pages are made smaller, and large books, manuals, brochures and "
+                + "old downloads are suggested for removal. Important papers are never removed. Leave empty or 0 to turn this off. "
+                + "Your plan updates right away.", "Off", PlanStore.largePdfMb(a), new Num() {
+            public void set(int v) { PlanStore.setLargePdfMb(a, v); Session.rebuild(a, null); }
+        });
+
         // ---- rules
         LinearLayout ru = section("Rules");
         Ui.add(ru, Ui.text(a, "Why files are suggested. Switch a rule off, change its numbers, or write your own.", 13, Ui.text2, false), 6);

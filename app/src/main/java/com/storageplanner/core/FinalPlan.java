@@ -71,7 +71,7 @@ public final class FinalPlan {
         return null;
     }
 
-    static boolean compress(Option o) { return o.action.startsWith("reencode") || o.action.equals("lossless_image"); }
+    static boolean compress(Option o) { return o.action.startsWith("reencode") || o.action.equals("lossless_image") || o.action.equals("shrink_pdf"); }
 
     public static String actionOf(Option o) { return o == null ? KEEP : o.action.equals("delete") ? DELETE : compress(o) ? COMPRESS : KEEP; }
 

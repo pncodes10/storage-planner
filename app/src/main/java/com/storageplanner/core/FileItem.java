@@ -85,6 +85,10 @@ public final class FileItem {
 
     /** PdfCheck.VERSION when this PDF's name and first page were judged (category, catDate); 0 = not looked at. */
     public int pdfVersion;
+    /** Pages of a judged PDF (0 = not known). */
+    public int pdfPages;
+    /** 1: a scan (its pages are pictures, PdfScan); 0: not; -1: not looked at (small PDFs are not). */
+    public int pdfScan = -1;
 
     public String apkPackage;     // for .apk files: the package inside
     public long apkVersion;

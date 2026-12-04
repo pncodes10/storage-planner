@@ -193,12 +193,18 @@ final class PdfLabScreen extends Screen {
         String byName = PdfCheck.fromName(name);
         FileItem f = new FileItem(name, dst.getAbsolutePath(), size, modified);
         f.area = areaNow; f.type = "pdf";
+        f.pdfPages = Math.max(0, rd.pages);
+        com.storageplanner.core.PdfScan.Info si = com.storageplanner.core.PdfScan.read(dst);
+        f.pdfScan = si.scanned() ? 1 : 0;
+        boolean large = size >= PdfCheck.largeBytes;
         f.category = v.kind; f.catDate = v.date; f.pdfVersion = PdfCheck.VERSION;
         boolean secret = PdfCheck.IMPORTANT.equals(v.kind) || PhotoCategory.ID.equals(v.kind) || PdfCheck.UNREAD.equals(v.kind);
         s.append("\nKind: ").append(PhotoCategory.label(v.kind)).append('\n');
         s.append("From the name alone: ").append(byName == null ? "nothing" : PhotoCategory.label(byName)).append('\n');
         if (v.why != null && !v.why.isEmpty()) s.append("Because of: ").append(v.why).append('\n');
         if (v.date > 0) s.append("Date found: ").append(Ui.date(v.date)).append(String.format(Locale.US, " (%d days ago)", Math.round((now - v.date) / 86400000.0))).append('\n');
+        s.append("Scan: ").append(si.scanned() ? "yes, the pages are pictures" : "no").append(" (").append(si).append(")")
+                .append(large ? "; large (" + PlanStore.largePdfMb(a) + " MB or more)" : "; not large").append('\n');
         PdfCheck.Decision d = PdfCheck.decide(f, RulesStore.get(a).copy(), now);
         s.append("\nThe plan: ");
         if (d.protectedPaper) s.append(PdfCheck.UNREAD.equals(v.kind) ? "KEEP: it could not be read, so it is never suggested for removal (only an identical copy may go)"
@@ -210,6 +216,18 @@ final class PdfLabScreen extends Screen {
             String text = TextRules.clean(w);
             if (secret) s.append("\n\nText: not shown (an ID or important paper)");
             else if (!text.isEmpty()) s.append("\n\nText (start): ").append(text.length() > 300 ? text.substring(0, 300) + "…" : text);
+        }
+        // a scan: make a test smaller copy, as Clean up would (the original pick is untouched; the copy goes to Download/StoragePlanner/compressed)
+        if (si.scanned()) {
+            File outDir = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+                    "StoragePlanner/compressed/pdf-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new java.util.Date()));
+            outDir.mkdirs();
+            String base = name.toLowerCase(Locale.ROOT).endsWith(".pdf") ? name.substring(0, name.length() - 4) : name;
+            com.storageplanner.tools.PdfShrinker.Outcome so = com.storageplanner.tools.PdfShrinker.shrink(dst, new File(outDir, base + CleanupRun.SUFFIX + ".pdf"));
+            for (String line : so.trace) LabLog.line(a, "    shrink: " + line);
+            if (so.ok) s.append(String.format(Locale.US, "\n\nTest smaller copy: %s -> %s (saves %.0f%%), worst page SSIM %.3f, %d ms\nSaved in Download/StoragePlanner/compressed",
+                    Report.size(so.before), Report.size(so.after), 100.0 - 100.0 * so.after / Math.max(1, so.before), so.worstSsim, so.ms));
+            else s.append("\n\nTest smaller copy: none (").append(so.skipped).append(")");
         }
         final String shown = s.toString();
         // the log: everything but the text of a sensitive paper

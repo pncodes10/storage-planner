@@ -15,7 +15,8 @@ video from a Motion Photo and keeps the photo byte for byte, see [Motion Photos]
 - **The tools depend on nothing in the app or core.** They use only the Android framework and each other. They
   have no AndroidX and no other libraries, just like the rest of the app. Keep it that way, so tools can be
   reused and tested on their own.
-- **Clean up** (`app/CleanupRun`, since 2.2) calls `ImageCompressor` and `VideoCompressor` (level HIGH) for the
+- **Clean up** (`app/CleanupRun`, since 2.2) calls `ImageCompressor`, `VideoCompressor` (level HIGH) and, since 2.6,
+  `PdfShrinker` (scanned PDFs: pages again as 200 dpi JPEGs through `PdfWriter`, every page checked) for the
   reviewed files to make smaller: the copy is `NAME_sp.ext` next to the original, then the original goes to the Recycle bin.
 - **The Lab callers** (`app/LabScreen.java`): **Compress (test copy)** and
   **Compress all (test copies)**. It writes test copies to `Download/StoragePlanner/compressed/<name>-<time>/`.

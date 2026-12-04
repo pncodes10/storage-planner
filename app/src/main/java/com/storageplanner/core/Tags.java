@@ -42,7 +42,9 @@ public final class Tags {
             VIDEO_SECONDS = "video_seconds", VIDEO_FPS = "video_fps", VIDEO_VERTICAL = "vertical_video", VIDEO_LOOKED = "video_looked",
             VIDEO_DARK = "dark_video", VIDEO_BLURRY = "blurry_video", VIDEO_STILL = "still_video", VIDEO_PEOPLE = "video_people",
             VIDEO_WORDS = "video_text_words", ACCIDENTAL_CLIP = "accidental_clip", FORWARD_VIDEO = "forward_like_video",
-            VIDEO_SILENT = "silent_video", VIDEO_JUNK = "video_junk_score";
+            VIDEO_SILENT = "silent_video", VIDEO_JUNK = "video_junk_score",
+            // PDFs: large (at least PdfCheck.largeBytes, set in Settings), a scan (PdfScan), and their pages
+            PDF_LARGE = "large_pdf", PDF_SCANNED = "scanned_pdf", PDF_PAGES = "pdf_pages";
 
     public static final int UNKNOWN = -1;
 
@@ -148,6 +150,8 @@ public final class Tags {
         public double daysSinceDate = UNKNOWN;          // days since that date (0 if it lies ahead); UNKNOWN without a date
         public String apkPackage;                       // package inside an .apk file
         public Boolean favourite;                       // a favourite in the gallery; null = the phone cannot say (before Android 11)
+        public Boolean pdfLarge, pdfScanned;            // PDFs only: at least the large size in Settings; a scan (null = not looked at)
+        public double pdfPages = UNKNOWN;               // PDFs only
         public double takenDays = UNKNOWN;              // days since the photo was taken (EXIF); UNKNOWN when the file has no such date
         public String screenshotApp;                    // the app a screenshot shows, from its file name; null when the name does not say
         public Boolean motionPhoto;                     // has a short video inside; null = not checked (only camera JPEG/HEIC are)
@@ -241,6 +245,9 @@ public final class Tags {
             l.add(flag(FORWARD_VIDEO, "Looks like a forwarded video", forwardVideo, null));
             l.add(flag(VIDEO_SILENT, "Video silent or without sound", videoSilent, null));
             l.add(num(VIDEO_JUNK, "Video junk score", videoJunk, String.format(Locale.US, "%.0f of 100", videoJunk)));
+            l.add(flag(PDF_LARGE, "Large PDF (Settings)", pdfLarge, null));
+            l.add(flag(PDF_SCANNED, "Scanned PDF (pages are pictures)", pdfScanned, null));
+            l.add(num(PDF_PAGES, "PDF pages", pdfPages, String.format(Locale.US, "%.0f", pdfPages)));
             l.add(text(CODE_TYPE, "Code type", codeType));
             l.add(text(SCENE, "Scene (what the photo shows)", scene));
             l.add(num(AESTHETIC, "Aesthetic score", aesthetic, String.format(Locale.US, "%.1f of 10", aesthetic)));
@@ -290,6 +297,7 @@ public final class Tags {
                 case VIDEO_PEOPLE: return videoPeople;
                 case VIDEO_WORDS: return videoWords;
                 case VIDEO_JUNK: return videoJunk;
+                case PDF_PAGES: return pdfPages;
                 default: return UNKNOWN;
             }
         }
@@ -348,6 +356,8 @@ public final class Tags {
                 case ACCIDENTAL_CLIP: return accidentalClip;
                 case FORWARD_VIDEO: return forwardVideo;
                 case VIDEO_SILENT: return videoSilent;
+                case PDF_LARGE: return pdfLarge;
+                case PDF_SCANNED: return pdfScanned;
                 default: return null;
             }
         }
@@ -387,13 +397,13 @@ public final class Tags {
     static {
         for (String id : new String[] {SIZE_BYTES, AGE_DAYS, WIDTH, HEIGHT, MEGAPIXELS, FACES, EYES_OPEN, BLUR, BRIGHTNESS, DARK_SHARE, GLARE_SHARE, COLOURFULNESS,
                 GRAPHIC_SHARE, PAPER_SHARE, INK_SHARE, SIZE_MB, BITS_PER_PIXEL, BITRATE_KBPS, DAYS_SINCE_DATE, TAKEN_DAYS, MOTION_VIDEO_MB,
-                AESTHETIC, SMILING, LOOKING, MIRAGE_PEOPLE, VIDEO_SECONDS, VIDEO_FPS, VIDEO_PEOPLE, VIDEO_WORDS, VIDEO_JUNK}) TYPES.put(id, Type.NUMBER);
+                AESTHETIC, SMILING, LOOKING, MIRAGE_PEOPLE, VIDEO_SECONDS, VIDEO_FPS, VIDEO_PEOPLE, VIDEO_WORDS, VIDEO_JUNK, PDF_PAGES}) TYPES.put(id, Type.NUMBER);
         for (String id : new String[] {SOURCE, AREA, KIND, CATEGORY, TEXT_READ, TEXT_AMOUNT, FILE_TYPE, VIDEO_CODEC, APK_PACKAGE, SCREENSHOT_APP, CODE_TYPE, SCENE,
                 MIRAGE_STYLE, MIRAGE_OBJECTS, MIRAGE_SCENE, V3_CATEGORY}) TYPES.put(id, Type.TEXT);
         for (String id : new String[] {HAS_CODE, DUPLICATE, BURST_EXTRA, BURST_KEEPER, SENT_COPY, BLURRY, INSTALLER_INSTALLED, INSTALLER_NOT_INSTALLED,
                 ID_DOCUMENT, EYES_CLOSED, SCREENSHOT, CHAT_MEDIA, CAMERA_PHOTO, DATE_IN_PICTURE, LOOKS_LIKE_PAGE, FAVOURITE, MOTION_PHOTO,
                 MIRAGE_LOOKED, MIRAGE_SEES, REFERENCE_PHOTO, VIDEO_VERTICAL, VIDEO_LOOKED, VIDEO_DARK, VIDEO_BLURRY, VIDEO_STILL,
-                ACCIDENTAL_CLIP, FORWARD_VIDEO, VIDEO_SILENT}) TYPES.put(id, Type.FLAG);
+                ACCIDENTAL_CLIP, FORWARD_VIDEO, VIDEO_SILENT, PDF_LARGE, PDF_SCANNED}) TYPES.put(id, Type.FLAG);
     }
 
     /** The type of the tag with this id; null if there is no such tag. */
@@ -434,7 +444,8 @@ public final class Tags {
         {VIDEO_LOOKED, "", "has had its frames looked at"}, {VIDEO_DARK, "", "is a dark or covered video"}, {VIDEO_BLURRY, "", "is blurred all through"},
         {VIDEO_STILL, "", "has nothing moving in it"}, {VIDEO_PEOPLE, "", "number of faces in the video"}, {VIDEO_WORDS, "", "number of words in the video"},
         {ACCIDENTAL_CLIP, "", "is a clip taken by mistake"}, {FORWARD_VIDEO, "", "is a forwarded-looking video"},
-        {VIDEO_SILENT, "", "is silent or has no sound"}, {VIDEO_JUNK, "of 100", "video junk score"}};
+        {VIDEO_SILENT, "", "is silent or has no sound"}, {VIDEO_JUNK, "of 100", "video junk score"},
+        {PDF_LARGE, "", "is a large PDF"}, {PDF_SCANNED, "", "is a scanned PDF"}, {PDF_PAGES, "", "number of pages"}};
 
     private static List<Info> LIST;
 
@@ -503,7 +514,11 @@ public final class Tags {
 
     /** What to show for a value of a text tag: the name of a picture category, the name of a storage area, else the value itself. */
     public static String valueLabel(String id, String value) {
-        if (CATEGORY.equals(id) || V3_CATEGORY.equals(id)) { for (String c : PhotoCategory.ALL) if (c.equalsIgnoreCase(value)) return PhotoCategory.label(c); }
+        if (CATEGORY.equals(id) || V3_CATEGORY.equals(id)) {
+            for (String c : PhotoCategory.ALL) if (c.equalsIgnoreCase(value)) return PhotoCategory.label(c);
+            String l = PhotoCategory.label(value);              // the PDF kinds (important, unread, reading)
+            if (l != null && !l.equals(value)) return l;
+        }
         if (AREA.equals(id)) { String s = SOURCES.get(value); if (s != null) return s; }
         return value;
     }
@@ -629,6 +644,11 @@ public final class Tags {
             t.mirageScene = f.mirageScene == null ? "" : f.mirageScene;
             t.referencePhoto = f.mirageReference;
             t.v3Category = f.v3Category;
+        }
+        if ("pdf".equals(f.type)) {
+            t.pdfLarge = f.size >= PdfCheck.largeBytes;
+            if (f.pdfScan >= 0) t.pdfScanned = f.pdfScan == 1;
+            if (f.pdfPages > 0) t.pdfPages = f.pdfPages;
         }
         return t;
     }

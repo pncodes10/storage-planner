@@ -35,7 +35,9 @@ public final class Rule {
 
     public enum Action {
         DELETE("delete", "delete"), REENCODE_PHOTO("reencode_photo", "reencode_photo"), LOSSLESS_IMAGE("lossless_image", "lossless_image"),
-        REENCODE_VIDEO("reencode_video", "reencode_video"), REENCODE_AUDIO("reencode_audio", "reencode_audio"), KEEP("keep", null),
+        REENCODE_VIDEO("reencode_video", "reencode_video"), REENCODE_AUDIO("reencode_audio", "reencode_audio"),
+        /** A scanned PDF saved again with smaller page pictures (tools/PdfShrinker). */
+        SHRINK_PDF("shrink_pdf", "shrink_pdf"), KEEP("keep", null),
         /** Never delete: drops delete suggestions for the file except an identical copy, a sent copy or a worse burst shot; compressing still allowed. */
         PROTECT("protect", null);
         public final String text;
@@ -49,7 +51,7 @@ public final class Rule {
 
     /** How many bytes the option saves. FILE_SIZE is exact; the others are fractions from Estimates, so estimates. */
     public enum Saving {
-        FILE_SIZE, CAMERA_PHOTO, CHAT_IMAGE, SCREENSHOT_LOSSLESS, VIDEO, MUSIC;
+        FILE_SIZE, CAMERA_PHOTO, CHAT_IMAGE, SCREENSHOT_LOSSLESS, VIDEO, MUSIC, PDF_SCAN;
         public boolean exact() { return this == FILE_SIZE; }
         public static Saving of(String t) { for (Saving s : values()) if (s.name().equalsIgnoreCase(t)) return s; return null; }
         /** The usual saving of an action, for rules written by the user. */
@@ -59,6 +61,7 @@ public final class Rule {
                 case LOSSLESS_IMAGE: return SCREENSHOT_LOSSLESS;
                 case REENCODE_VIDEO: return VIDEO;
                 case REENCODE_AUDIO: return MUSIC;
+                case SHRINK_PDF: return PDF_SCAN;
                 default: return FILE_SIZE;
             }
         }
@@ -69,6 +72,7 @@ public final class Rule {
                 case SCREENSHOT_LOSSLESS: return (long) (f.size * est.screenshotLossless);
                 case VIDEO: return (long) (f.size * est.video(f));
                 case MUSIC: return (long) (f.size * est.music(f));
+                case PDF_SCAN: return (long) (f.size * est.pdfScan);
                 default: return f.size;
             }
         }
@@ -272,6 +276,7 @@ public final class Rule {
             case REENCODE_PHOTO: case LOSSLESS_IMAGE: return Tags.IMAGE;
             case REENCODE_VIDEO: return Tags.VIDEO;
             case REENCODE_AUDIO: return Tags.AUDIO;
+            case SHRINK_PDF: return Tags.DOCUMENT;
             default: return null;
         }
     }

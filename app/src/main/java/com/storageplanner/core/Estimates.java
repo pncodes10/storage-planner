@@ -14,6 +14,9 @@ public final class Estimates {
     public String chatSource = "default estimate";
     public String screenshotSource = "default estimate";
 
+    /** Share a scanned PDF saves when its pages are saved again at 200 dpi (phone scans are 300-600 dpi, high-quality JPEG). */
+    public double pdfScan = 0.6;
+
     /** Video: H.264 at high bits-per-pixel re-encodes well; already-efficient codecs do not. */
     public double video(FileItem f) {
         if (f.vcodec == null || f.bitrate <= 0 || f.width <= 0 || f.height <= 0) return 0;

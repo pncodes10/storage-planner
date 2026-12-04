@@ -208,7 +208,9 @@ check("WebView used only by OcrEngine", all(n.startswith("Lcom/storageplanner/ap
 # checked copy or archive into place. Today only the Algorithm Lab, the Video Lab, the Zip Lab and the Motion Photo Lab call them, writing test copies to
 # Download/StoragePlanner/compressed. Originals are never deleted. Anywhere else is a failure.
 COMPRESSORS = {"Lcom/storageplanner/tools/ImageCompressor;", "Lcom/storageplanner/tools/VideoCompressor;",
-               "Lcom/storageplanner/tools/ZipCompressor;", "Lcom/storageplanner/tools/MotionPhoto;"}
+               "Lcom/storageplanner/tools/ZipCompressor;", "Lcom/storageplanner/tools/MotionPhoto;",
+               # 2.6: scanned PDFs saved again with smaller page pictures; removes only its own work file, renames the checked copy in
+               "Lcom/storageplanner/tools/PdfShrinker;"}
 # 1.9: the Updater (update check + download) is the only network code, and it manages its own downloaded file
 # (removes old ones, renames the checked download into place) in the app's private cache.
 # 1.12: MirageModel is the second and last: one GET of the pinned Mirage model, hash-checked, kept in the app's private files folder.

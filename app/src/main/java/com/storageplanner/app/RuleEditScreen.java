@@ -221,7 +221,7 @@ public final class RuleEditScreen extends Screen {
         if (builtIn) {
             Ui.add(content, Ui.text(a, RuleText.action(base), 16, Ui.text, true), 6);
         } else {
-            final Action[] actions = {Action.DELETE, Action.REENCODE_PHOTO, Action.LOSSLESS_IMAGE, Action.REENCODE_VIDEO, Action.REENCODE_AUDIO, Action.KEEP, Action.PROTECT};
+            final Action[] actions = {Action.DELETE, Action.REENCODE_PHOTO, Action.LOSSLESS_IMAGE, Action.REENCODE_VIDEO, Action.REENCODE_AUDIO, Action.SHRINK_PDF, Action.KEEP, Action.PROTECT};
             final String[] labels = new String[actions.length];
             int cur = -1;
             for (int i = 0; i < actions.length; i++) { labels[i] = actionLabel(actions[i]); if (actions[i] == action) cur = i; }
@@ -372,6 +372,7 @@ public final class RuleEditScreen extends Screen {
             case LOSSLESS_IMAGE: return "Compress screenshot (lossless)";
             case REENCODE_VIDEO: return "Compress video";
             case REENCODE_AUDIO: return "Compress music";
+            case SHRINK_PDF: return "Shrink scanned PDF";
             case PROTECT: return "Never delete: no delete suggestions (compressing still allowed)";
             default: return "Keep: protect these files from every suggestion";
         }

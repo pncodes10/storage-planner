@@ -146,6 +146,14 @@ final class CleanupRun {
             ImageCompressor.Outcome r = ImageCompressor.compress(src, k, base, hints, new File(work, "image"));
             if (!r.ok) { it.skipped = r.skipped != null ? r.skipped : "the copy did not pass its checks"; return; }
             out = r.output; after = r.after;
+        } else if (Tags.DOCUMENT.equals(kind) && "pdf".equals(it.f.type)) {
+            if (src.getParentFile() == null || src.getParentFile().getUsableSpace() < it.f.size + (100L << 20)) {
+                it.skipped = "not enough free space to make the copy"; return;
+            }
+            com.storageplanner.tools.PdfShrinker.Outcome r = com.storageplanner.tools.PdfShrinker.shrink(src, new File(base + ".pdf"));
+            for (String line : r.trace) LabLog.line(c, "Clean up: " + it.f.name() + ": " + line);
+            if (!r.ok) { it.skipped = r.skipped != null ? r.skipped : "the copy did not pass its checks"; return; }
+            out = r.output; after = r.after;
         } else {
             it.skipped = "making music smaller is not available yet"; return;
         }

@@ -54,6 +54,7 @@ public final class PdfCorpusTest {
         switch (kind) {
             case PhotoCategory.PAYMENT: case PhotoCategory.RECEIPT: case PhotoCategory.BILL: return "money";
             case PhotoCategory.ID: case PdfCheck.IMPORTANT: case PdfCheck.UNREAD: return "protected";
+            case PdfCheck.READING: return PhotoCategory.DOCUMENT;           // reading material is plain material (only large ones are removed)
             default: return kind;
         }
     }

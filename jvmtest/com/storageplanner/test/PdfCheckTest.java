@@ -34,6 +34,13 @@ public final class PdfCheckTest {
         return f;
     }
 
+    static FileItem sized(FileItem f, long size) {
+        FileItem g = new FileItem(f.rel, f.abs, size, f.mtime);
+        g.area = f.area; g.type = f.type; g.category = f.category; g.catDate = f.catDate; g.pdfVersion = f.pdfVersion;
+        g.pdfScan = f.pdfScan; g.pdfPages = f.pdfPages;
+        return g;
+    }
+
     static FinalPlan.Entry entry(List<FinalPlan.Entry> l, FileItem f) { for (FinalPlan.Entry e : l) if (e.file == f) return e; return null; }
 
     public static void main(String[] a) throws Exception {
@@ -147,6 +154,41 @@ public final class PdfCheckTest {
         PdfCheck.Decision v3 = PdfCheck.decide(pdf("Documents/b.pdf", "document", 10, PhotoCategory.BILL, 0), RuleSet.defaults(), NOW);
         check("lab: a new bill is kept, nothing applies", FinalPlan.KEEP.equals(v3.action) && !v3.protectedPaper);
 
+        // ---- large PDFs (2.6): reading material by content, old big downloads, scans made smaller; important papers stay
+        TextRules.Verdict book = PdfCheck.judge("x.pdf", words("Table of Contents Chapter 1 Introduction Chapter 2 Methods ISBN 000-0-00-000000-0 "
+                + "Second Edition All rights reserved Published by Example Press"), 0.71, NOW);
+        check("a book is reading material (" + book.kind + ")", PdfCheck.READING.equals(book.kind));
+        TextRules.Verdict manual = PdfCheck.judge("x.pdf", words("User Manual Safety instructions Quick start guide Contents Cleaning and care"), 0.71, NOW);
+        check("a user manual is reading material (" + manual.kind + ")", PdfCheck.READING.equals(manual.kind));
+        TextRules.Verdict letter = PdfCheck.judge("x.pdf", words("Dear Example Person, thank you for your letter about the meeting next week. "
+                + "We will discuss the plan and the budget with the team."), 0.71, NOW);
+        check("a plain letter is not reading material (" + letter.kind + ")", PhotoCategory.DOCUMENT.equals(letter.kind));
+        FileItem bigBook = pdf("Documents/book.pdf", "document", 40, PdfCheck.READING, 0);
+        bigBook = sized(bigBook, 50L << 20);
+        PdfCheck.Decision bb = PdfCheck.decide(bigBook, RuleSet.defaults(), NOW);
+        check("a 50 MB book 40 days old is removed, in Large PDFs (" + bb.action + ", " + bb.pile + ")",
+                FinalPlan.DELETE.equals(bb.action) && Piles.title(Piles.BIG_PDFS).equals(bb.pile));
+        check("the same book 20 days old stays", FinalPlan.KEEP.equals(PdfCheck.decide(sized(pdf("Documents/b2.pdf", "document", 20, PdfCheck.READING, 0), 50L << 20), RuleSet.defaults(), NOW).action));
+        check("a 2 MB book is not large: it stays", FinalPlan.KEEP.equals(PdfCheck.decide(pdf("Documents/b3.pdf", "document", 400, PdfCheck.READING, 0), RuleSet.defaults(), NOW).action));
+        long was = PdfCheck.largeBytes;
+        PdfCheck.largeBytes = 100L << 20;
+        check("with 'large' set to 100 MB in Settings, the 50 MB book stays", FinalPlan.KEEP.equals(PdfCheck.decide(bigBook, RuleSet.defaults(), NOW).action));
+        PdfCheck.largeBytes = was;
+        check("a large plain PDF in Download, 200 days old, is removed",
+                FinalPlan.DELETE.equals(PdfCheck.decide(sized(pdf("Download/big.pdf", "download", 200, PhotoCategory.DOCUMENT, 0), 30L << 20), RuleSet.defaults(), NOW).action));
+        check("the same in Documents (your own folder) stays",
+                FinalPlan.KEEP.equals(PdfCheck.decide(sized(pdf("Documents/big.pdf", "document", 200, PhotoCategory.DOCUMENT, 0), 30L << 20), RuleSet.defaults(), NOW).action));
+        check("a large old important paper stays",
+                FinalPlan.KEEP.equals(PdfCheck.decide(sized(pdf("Download/deed.pdf", "download", 900, PdfCheck.IMPORTANT, 0), 60L << 20), RuleSet.defaults(), NOW).action));
+        FileItem scanBig = sized(pdf("Documents/scan.pdf", "document", 10, PdfCheck.IMPORTANT, 0), 40L << 20);
+        scanBig.pdfScan = 1; scanBig.pdfPages = 12;
+        PdfCheck.Decision sb = PdfCheck.decide(scanBig, RuleSet.defaults(), NOW);
+        check("a large scan (even an important one) is made smaller, never removed (" + sb.action + ")",
+                FinalPlan.COMPRESS.equals(sb.action) && sb.why.contains("12 pages"));
+        FileItem scanSmall = pdf("Documents/scan2.pdf", "document", 10, PhotoCategory.DOCUMENT, 0);
+        scanSmall.pdfScan = 1;
+        check("a 2 MB scan is not large: left as it is", FinalPlan.KEEP.equals(PdfCheck.decide(scanSmall, RuleSet.defaults(), NOW).action));
+
         // ---- a scan: PDFs anywhere get their type and a kind from the name (no renderer on the desktop)
         File dev = Files.createTempDirectory("pdfs").toFile(), sd = new File(dev, "sdcard");
         new File(dev, "meta").mkdirs();
@@ -156,6 +198,9 @@ public final class PdfCheckTest {
         d1.getParentFile().mkdirs();
         Files.write(d1.toPath(), body);
         Files.write(d2.toPath(), (new String(body) + "y").getBytes());
+        File small = new File(sd, "Download/eticket_small.pdf");
+        small.getParentFile().mkdirs();
+        Files.write(small.toPath(), ("%PDF-1.4\n% small\n" + "x".repeat(20000)).getBytes());
         Scanner.Options o = new Scanner.Options();
         o.checkpointMs = 0;
         Scanner.Result sr = Scanner.scan(new JvmPlatform(dev.getPath()), new Scanner.Progress() {
@@ -168,6 +213,9 @@ public final class PdfCheckTest {
         check("a PDF in Documents is typed pdf and judged by name (" + (s1 == null ? null : s1.type + " " + s1.category) + ")",
                 s1 != null && "pdf".equals(s1.type) && PhotoCategory.TICKET.equals(s1.category) && !s1.pending);
         check("a passport scan is important", s2 != null && PdfCheck.IMPORTANT.equals(s2.category));
+        FileItem s3 = by.get("Download/eticket_small.pdf");
+        check("a PDF under 100 KB is not looked inside: its name decides, nothing pending (" + (s3 == null ? null : s3.category) + ")",
+                s3 != null && PhotoCategory.TICKET.equals(s3.category) && !s3.pending && s3.pdfVersion == PdfCheck.VERSION && s3.pdfScan == 0);
 
         // ---- saved and loaded
         ResultStore.Saved sv = new ResultStore.Saved();

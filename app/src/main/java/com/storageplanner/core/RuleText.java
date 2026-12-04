@@ -151,6 +151,7 @@ public final class RuleText {
             case LOSSLESS_IMAGE: return "Compress screenshot (lossless)";
             case REENCODE_VIDEO: return "Compress video";
             case REENCODE_AUDIO: return "Compress music";
+            case SHRINK_PDF: return "Shrink scanned PDF";
             case PROTECT: return "Never delete (compressing allowed)";
             default: return "Keep (protect)";
         }

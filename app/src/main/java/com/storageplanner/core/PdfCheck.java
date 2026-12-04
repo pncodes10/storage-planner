@@ -20,13 +20,19 @@ public final class PdfCheck {
     private PdfCheck() {}
 
     /** Bumped when the way PDFs are judged changes, so they are looked at again. 2: greyscale, page 2, unread, warranty, names. */
-    public static final int VERSION = 3;        // 3: ID words on bookings and receipts, hotel bookings
+    public static final int VERSION = 4;        // 3: ID words on bookings and receipts, hotel bookings; 4: reading material, pages, scans
     /** Long edge of a drawn page (enough for the text reader to read body text). */
     public static final int EDGE = 1600;
     /** Category of an important paper (never removed); a PDF only. */
     public static final String IMPORTANT = "important";
     /** Category of a PDF that could not be opened or read: never removed (a PDF only). */
     public static final String UNREAD = "unread";
+    /** Category of reading material: an e-book, manual, brochure, catalogue, magazine or course material (can be had again). */
+    public static final String READING = "reading";
+    /** A PDF this big or bigger is "large" (Settings, PDFs): shrunk when it is a scan, removed by content when old. */
+    public static volatile long largeBytes = 10L << 20;
+    /** PDFs smaller than this are not drawn or read (Settings, PDFs): their name alone decides. */
+    public static final long SMALL_DEFAULT = 100L << 10;
     /** Below this many clear words page 1 is read again in greyscale; below PAGE2_WORDS page 2 is read too. */
     static final int FEW_WORDS = 8, PAGE2_WORDS = 15;
 
@@ -58,6 +64,11 @@ public final class PdfCheck {
             "offer letter", "appointment letter", "date of joining", "registration certificate", "chassis"};
     /** Insurance words: important on a policy, but a train ticket lists travel insurance too, so they do not count on a ticket. */
     static final String[] T_INSURANCE = {"policy number", "policy no", "sum assured", "sum insured", "insured", "premium"};
+    /** Words of reading material (books, manuals, brochures, catalogues, magazines, course material). */
+    static final String[] T_READING = {"table of contents", "contents", "chapter", "isbn", "edition", "all rights reserved", "copyright",
+            "user manual", "owner's manual", "instruction manual", "instructions for use", "user guide", "quick start guide", "safety instructions",
+            "brochure", "catalogue", "catalog", "price list", "magazine", "newsletter", "volume", "published by", "publisher", "foreword", "preface",
+            "appendix", "bibliography", "references", "syllabus", "lecture", "module", "course", "exercise", "exercises", "glossary"};
     /** One of these alone makes a paper important (a warranty card reads like an invoice). */
     static final String[] T_WARRANTY = {"warranty", "guarantee card", "guarantee certificate", "warranty card", "warranty certificate"};
 
@@ -123,6 +134,11 @@ public final class PdfCheck {
             v.why = (v.why.length() == 0 ? "" : v.why + "; ") + "the file name";
         }
         if (v.kind == null) v.kind = PhotoCategory.DOCUMENT;
+        // a plain document that reads like a book, manual, brochure or course material (two of their words)
+        if (PhotoCategory.DOCUMENT.equals(v.kind) && words != null) {
+            StringBuilder why = new StringBuilder();
+            if (TextRules.hits(TextRules.clean(words), T_READING, why) >= 2) { v.kind = READING; v.why = why.toString(); v.date = 0; }
+        }
         return v;
     }
 
@@ -219,6 +235,15 @@ public final class PdfCheck {
         return g;
     }
 
+    /** A PDF smaller than this is never shrunk, so it is not checked for being a scan. */
+    static final long SCAN_MIN = 1L << 20;
+
+    /** A PDF below the size limit in Settings: not drawn or read, its name alone decides (no suggestion it would not get anyway). */
+    public static void nameOnly(FileItem f, long now) {
+        apply(f, judge(f.name(), null, 0.71, now), null);
+        f.pdfScan = 0;
+    }
+
     /** look(): the page was read; it was drawn but the text reader gave nothing (no reader); it could not be drawn or read was off. */
     public static final int READ = 1, NO_READER = 0, NOT_READ = -1;
 
@@ -233,7 +258,8 @@ public final class PdfCheck {
             return NOT_READ;
         }
         Read r = read(pf, f.abs);
-        if (r.drawn) { f.width = r.width; f.height = r.height; }
+        if (r.drawn) { f.width = r.width; f.height = r.height; f.pdfPages = Math.max(0, r.pages); }
+        f.pdfScan = f.size >= SCAN_MIN ? (PdfScan.read(new java.io.File(f.abs)).scanned() ? 1 : 0) : 0;
         if (r.drawn && r.p1 == null) {                      // drawn, but no text reader here: the name decides for now
             apply(f, judge(f.name(), null, r.aspect(), now), null);
             f.pdfVersion = 0; f.textPending = true;
@@ -247,7 +273,7 @@ public final class PdfCheck {
     static void apply(FileItem f, TextRules.Verdict v, TextRules.Words w) {
         f.category = v.kind;
         f.catDate = v.date;
-        boolean keepText = w != null && !IMPORTANT.equals(v.kind) && !PhotoCategory.ID.equals(v.kind) && !UNREAD.equals(v.kind);
+        boolean keepText = w != null && !IMPORTANT.equals(v.kind) && !PhotoCategory.ID.equals(v.kind) && !UNREAD.equals(v.kind);   // (reading material's text is kept)
         String t = keepText ? TextRules.clean(w) : null;
         f.text = t == null || t.isEmpty() ? null : t.length() > 400 ? t.substring(0, 400) : t;
         f.textPending = false;
@@ -257,7 +283,7 @@ public final class PdfCheck {
     /** Takes over what was found last time (unchanged file, same version). */
     public static void copy(FileItem from, FileItem to) {
         to.category = from.category; to.catDate = from.catDate; to.text = from.text; to.textPending = false;
-        to.width = from.width; to.height = from.height; to.pdfVersion = from.pdfVersion;
+        to.width = from.width; to.height = from.height; to.pdfVersion = from.pdfVersion; to.pdfPages = from.pdfPages; to.pdfScan = from.pdfScan;
     }
 
     // ------------------------------------------------------------------ Algorithm Lab

@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
         super.onCreate(b);
         current = this;
         Ui.init(this); night = Ui.night;
+        PlanStore.applyPdfLimits(this);          // the large-PDF size from Settings, before any plan is built
         Session.loadKept(this);
         styleBars();
         setup = new SetupScreen(this);

@@ -160,6 +160,7 @@ public final class RuleSet {
             case "age": return String.valueOf(Math.round(f.ageDays(now)));
             case "name": return f.name();
             case "size_mb": return String.format(Locale.US, "%.1f", f.size / 1e6);
+            case "pages": return f.pdfPages > 0 ? String.valueOf(f.pdfPages) : "all";
             case "dup_of": return t.duplicateOf;
             case "sent_of": return t.sentCopyOf;
             case "burst_of": return t.burstKeptShot;

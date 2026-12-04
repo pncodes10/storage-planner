@@ -111,6 +111,14 @@ public final class BuiltInRules {
                 .when(Tags.CATEGORY, Op.IN, PhotoCategory.PAYMENT + "," + PhotoCategory.RECEIPT + "," + PhotoCategory.BILL).when(Tags.AGE_DAYS, Op.GT, "90"));
         l.add(del("pdf_old_code", "Old PDF with a one-time code", Techniques.PDF_CODES, Option.R4, "One-time code, {age} days old")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.OTP).when(Tags.AGE_DAYS, Op.GT, "1"));
+        // ---- large PDFs (the size in Settings, PDFs), by what is in them; important papers and unreadable PDFs are protected below
+        l.add(del("pdf_large_reading", "Large book, manual or brochure (PDF)", Techniques.PDF_LARGE_READING, Option.R4, "{size_mb} MB of reading material, {age} days old")
+                .when(Tags.CATEGORY, Op.EQ, PdfCheck.READING).when(Tags.PDF_LARGE, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "30"));
+        Rule bigOld = del("pdf_large_old", "Large old PDF from downloads or chats", Techniques.PDF_LARGE_OLD, Option.R4, "{size_mb} MB, not changed for {age} days")
+                .when(Tags.CATEGORY, Op.EQ, PhotoCategory.DOCUMENT).when(Tags.PDF_LARGE, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "180")
+                .when(Tags.AREA, Op.IN, "download,wa_doc,telegram_media");
+        bigOld.onlyIfNoOtherOption = true;
+        l.add(bigOld);
         // ---- last of the deletes: only when nothing else found a reason for this file
         Rule old = del("old_download", "Old large download", Techniques.OLD_DOWNLOADS, Option.R4, "Download not changed for {age} days")
                 .when(Tags.AREA, Op.EQ, "download").when(Tags.AGE_DAYS, Op.GT, num(UnitBuilder.OLD_DOWNLOAD_DAYS))
@@ -144,6 +152,9 @@ public final class BuiltInRules {
         l.add(re("reencode_video", "Re-encode H.264 video", Action.REENCODE_VIDEO, Techniques.VIDEOS, Option.R2, Saving.VIDEO,
                 "H.264 at {mbps} Mbps; HEVC at matched quality (estimate)")        // a saving of 0 (not H.264, low bitrate) gives no option but still ends the chain
                 .when(Tags.FILE_TYPE, Op.IN, "mp4,mkv").when(Tags.VIDEO_CODEC, Op.KNOWN, ""));
+        l.add(re("shrink_scanned_pdf", "Shrink scanned PDF", Action.SHRINK_PDF, Techniques.PDF_SCANS, Option.R2, Saving.PDF_SCAN,
+                "Scanned pages saved again at 200 dpi ({pages} pages); each one checked to look the same")
+                .when(Tags.PDF_SCANNED, Op.IS_YES, "").when(Tags.PDF_LARGE, Op.IS_YES, ""));
         l.add(re("reencode_music", "Music to 128 kbps", Action.REENCODE_AUDIO, Techniques.MUSIC, Option.R3, Saving.MUSIC,
                 "{kbps} kbps -> 128 kbps; small audible trade-off for some listeners")
                 .when(Tags.AREA, Op.EQ, "music").when(Tags.BITRATE_KBPS, Op.GT, "0").when(Tags.FILE_TYPE, Op.KNOWN, ""));
@@ -171,6 +182,9 @@ public final class BuiltInRules {
         FILE_TYPE.put("pdf_old_receipt", "pdf");
         FILE_TYPE.put("pdf_old_code", "pdf");
         FILE_TYPE.put("protect_important_pdf", "pdf");
+        FILE_TYPE.put("pdf_large_reading", "pdf");
+        FILE_TYPE.put("pdf_large_old", "pdf");
+        FILE_TYPE.put("shrink_scanned_pdf", "pdf");
         FILE_TYPE.put("installer_installed", Tags.APK);
         FILE_TYPE.put("installer_not_installed", Tags.APK);
         FILE_TYPE.put("reencode_camera_photo", "jpeg");

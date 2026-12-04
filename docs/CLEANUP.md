@@ -74,6 +74,34 @@ Checked on 60 invented PDFs (`tools/pdf_corpus`, `PdfCorpusTest`, read by the ap
 | right plan action | 92% | 98% |
 | important papers removed | 6 | 0 |
 
+## Large PDFs (2.6)
+Two sizes in Settings › PDFs:
+- **Skip PDFs smaller than** 100 KB (default). Smaller PDFs aren't drawn or read; their name alone decides. They free
+  little space, and a whole scan saves the time of reading them.
+- **A large PDF is at least** 10 MB (default; 0 turns it off). The plan updates at once.
+
+What happens to a large PDF depends on what's in it:
+
+| What it is | What the plan does |
+|---|---|
+| A scan: at least 85% of the file is pictures, at most 2 fonts (`PdfScan`) | **Made smaller** (any kind, important papers too) |
+| Book, manual, brochure, catalogue or course material (two of their words, e.g. "table of contents", "ISBN", "user manual") | **Removed** after 30 days |
+| Any other plain PDF in Download, chat documents or Telegram | **Removed** after 180 days, if nothing else applies |
+| Important paper, ID, unreadable | Never removed; a scan of one is still made smaller |
+
+**Making a scan smaller** (`tools/PdfShrinker`):
+- Each page is drawn at 200 dpi (at most 3300 px), saved as JPEG quality 80, and written as a new PDF of the same
+  page sizes (`tools/PdfWriter`).
+- The copy is kept only if:
+  - it has every page;
+  - up to 6 pages spread over it look the same (SSIM at least 0.93 at 600 px);
+  - it saves at least 30%.
+- It's saved as `NAME_sp.pdf` next to the original, which goes to the Recycle bin as for other files made smaller.
+- On a simulated 3-page 300 dpi phone scan, the copy went from 8.0 MB to 0.98 MB (88% smaller), at SSIM 0.98–0.99
+  per page.
+- The PDF Lab shows whether a picked PDF is a scan, and makes a test smaller copy of scans in
+  `Download/StoragePlanner/compressed`.
+
 **Still open:**
 - Hindi text (kept as unread);
 - a QR-only pass (judged a document);
