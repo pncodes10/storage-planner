@@ -10,24 +10,9 @@ TC="${TOOLCHAIN:?set TOOLCHAIN to the folder with android-34.jar android-29.jar 
 AJ="$TC/android-34.jar"; AJ29="$TC/android-29.jar"; R8="$TC/r8.jar"; AAPT2="$TC/aapt2"; J17="$TC/java17/bin/java"
 OUT="$HERE/build/offline"; KEYS="${KEYSTORE_DIR:-$HERE/../keystore}"
 VERSION_CODE="${VERSION_CODE:-32}"; VERSION_NAME="${VERSION_NAME:-2.7.1}"
-rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/res"
+rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/res" "$OUT/gen"
 
-echo "[1/6] javac"
-if ! javac -source 8 -target 8 -bootclasspath "$AJ" -encoding UTF-8 -Xlint:-options -nowarn \
-      -d "$OUT/classes" $(find "$HERE/app/src/main/java" -name "*.java") > "$OUT/javac.log" 2>&1; then
-  grep -v "JAVA_TOOL_OPTIONS" "$OUT/javac.log"; echo "javac failed: no APK built"; exit 1
-fi
-test -f "$OUT/classes/com/storageplanner/app/MainActivity.class"
-
-echo "[2/6] strip MethodParameters (JDK 21 javac vs D8 1.5)"
-python3 "$HERE/tools/strip_methodparams.py" "$OUT/classes"
-
-echo "[3/6] d8"
-"$J17" -cp "$R8" com.android.tools.r8.D8 --release --min-api 26 --lib "$AJ29" --output "$OUT/dex" \
-      $(find "$OUT/classes" -name "*.class") 2>&1 | grep -v "JAVA_TOOL_OPTIONS" || true
-test -f "$OUT/dex/classes.dex"
-
-echo "[4/6] manifest + resources (aapt2)"
+echo "[1/6] manifest + resources (aapt2), R.java"
 python3 - "$HERE/app/src/main/AndroidManifest.xml" "$OUT/AndroidManifest.xml" "$VERSION_CODE" "$VERSION_NAME" <<'PY'
 import re, sys
 src, dst, vc, vn = sys.argv[1:5]
@@ -39,7 +24,22 @@ m = re.sub(r'(<manifest[^>]*>)', r'\1\n    <uses-sdk android:minSdkVersion="26" 
 open(dst, "w").write(m)
 PY
 "$AAPT2" compile --dir "$HERE/app/src/main/res" -o "$OUT/res/compiled.zip"
-"$AAPT2" link -o "$OUT/base.apk" -I "$AJ" --manifest "$OUT/AndroidManifest.xml" "$OUT/res/compiled.zip" --auto-add-overlay -A "$HERE/app/src/main/assets"
+"$AAPT2" link -o "$OUT/base.apk" -I "$AJ" --manifest "$OUT/AndroidManifest.xml" "$OUT/res/compiled.zip" --auto-add-overlay -A "$HERE/app/src/main/assets" --java "$OUT/gen"
+
+echo "[2/6] javac"
+if ! javac -source 8 -target 8 -bootclasspath "$AJ" -encoding UTF-8 -Xlint:-options -nowarn \
+      -d "$OUT/classes" $(find "$HERE/app/src/main/java" "$OUT/gen" -name "*.java") > "$OUT/javac.log" 2>&1; then
+  grep -v "JAVA_TOOL_OPTIONS" "$OUT/javac.log"; echo "javac failed: no APK built"; exit 1
+fi
+test -f "$OUT/classes/com/storageplanner/app/MainActivity.class"
+
+echo "[3/6] strip MethodParameters (JDK 21 javac vs D8 1.5)"
+python3 "$HERE/tools/strip_methodparams.py" "$OUT/classes"
+
+echo "[4/6] d8"
+"$J17" -cp "$R8" com.android.tools.r8.D8 --release --min-api 26 --lib "$AJ29" --output "$OUT/dex" \
+      $(find "$OUT/classes" -name "*.class") 2>&1 | grep -v "JAVA_TOOL_OPTIONS" || true
+test -f "$OUT/dex/classes.dex"
 
 echo "[5/6] package + sign (APK Signature Scheme v2)"
 # The Mirage bridge (tools/mirage/build_native.sh), when it was built; without it the Lab says Mirage is not available.
