@@ -98,7 +98,7 @@ public final class CleaningScreen extends Screen {
     // ------------------------------------------------------------------ the summary
     private void summary() {
         a.setTitle(title());
-        if (a.getActionBar() != null) a.getActionBar().setTitle(title());
+        a.setBarTitle(title());
         Ui.add(content, Ui.text(a, "You freed", 15, Ui.text2, false), 4);
         TextView big = Ui.text(a, Report.size(CleanupRun.freed), 40, Ui.text, true);
         content.addView(big);

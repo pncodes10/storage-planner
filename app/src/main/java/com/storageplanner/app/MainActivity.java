@@ -1,19 +1,18 @@
 package com.storageplanner.app;
 
-import android.app.ActionBar;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.storageplanner.core.Report;
@@ -41,7 +40,6 @@ public final class MainActivity extends Activity {
 
     private final List<Screen> stack = new ArrayList<Screen>();
     private SetupScreen setup;
-    private boolean night;
     /** Screen descriptors waiting for the results to finish loading from disk (null = fresh start). */
     private ArrayList<String> pendingStack;
     private boolean awaitingLoad;
@@ -64,7 +62,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         current = this;
-        Ui.init(this); night = Ui.night;
+        Ui.init(this);
         PlanStore.applyPdfLimits(this);          // the large-PDF size from Settings, before any plan is built
         Session.loadKept(this);
         styleBars();
@@ -302,19 +300,63 @@ public final class MainActivity extends Activity {
         show(s);
     }
 
+    private TextView barTitle;
+
     private void show(Screen s) {
         View v = s.view();
         if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
-        setContentView(v);
-        ActionBar ab = getActionBar();
-        if (ab != null) {
-            ab.setTitle(s.title());
-            ab.setDisplayHomeAsUpEnabled(stack.size() > 1);
-            ab.setHomeActionContentDescription("Back");
-        }
+        LinearLayout frame = new LinearLayout(this);
+        frame.setOrientation(LinearLayout.VERTICAL);
+        frame.setBackgroundColor(Ui.bg);
+        frame.addView(topBar(s), new LinearLayout.LayoutParams(-1, -2));
+        frame.addView(v, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(frame);
         setTitle(s.title());                                   // announced by TalkBack on screen change
-        invalidateOptionsMenu();
         v.post(new Runnable() { public void run() { getWindow().getDecorView().sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED); } });
+    }
+
+    /** Changes the title in the compact bar (and the spoken one) of the screen on top, e.g. when a screen changes phase. */
+    void setBarTitle(String t) {
+        setTitle(t);
+        if (barTitle != null) barTitle.setText(t);
+    }
+
+    /** The app's own top bar: the big header on the home screens, else back button + title (+ the settings gear). */
+    private View topBar(Screen s) {
+        final MainActivity a = this;
+        boolean home = s instanceof SetupScreen || s instanceof CleanupScreen || (s instanceof PlanScreen && stack.size() <= 2);
+        boolean gear = home || s instanceof PlanScreen;
+        View.OnClickListener openSettings = new View.OnClickListener() { public void onClick(View x) { push(new SettingsScreen(a)); } };
+        LinearLayout bar = Ui.row(this);
+        bar.setPadding(Ui.dp(this, 16), Ui.dp(this, home ? 14 : 10), Ui.dp(this, 16), Ui.dp(this, home ? 8 : 6));
+        barTitle = null;
+        if (home) {
+            bar.addView(Ui.appTile(this, 56));
+            LinearLayout mid = new LinearLayout(this);
+            mid.setOrientation(LinearLayout.VERTICAL);
+            TextView t = Ui.heading(this, "Storage Planner", 26);
+            mid.addView(t);
+            mid.addView(Ui.text(this, "Free up space. Keep your phone running smoothly.", 14, Ui.text2, false));
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1);
+            ml.leftMargin = Ui.dp(this, 14); ml.rightMargin = Ui.dp(this, 10);
+            bar.addView(mid, ml);
+        } else {
+            View back = Ui.iconButton(this, com.storageplanner.R.drawable.ic_back, "Back");
+            back.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { onBackPressed(); } });
+            bar.addView(back);
+            barTitle = Ui.heading(this, s.title(), 20);
+            barTitle.setMaxLines(2);
+            barTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
+            tl.leftMargin = Ui.dp(this, 14); tl.rightMargin = Ui.dp(this, 10);
+            bar.addView(barTitle, tl);
+        }
+        if (gear) {
+            View g = Ui.iconButton(this, com.storageplanner.R.drawable.ic_settings, "Settings");
+            g.setOnClickListener(openSettings);
+            bar.addView(g);
+        }
+        return bar;
     }
 
     @Override public void onBackPressed() {
@@ -327,44 +369,15 @@ public final class MainActivity extends Activity {
         } else super.onBackPressed();
     }
 
-    private static final int MENU_SETTINGS = 1;
-
-    @Override public boolean onCreateOptionsMenu(android.view.Menu menu) {
-        Screen t = stack.isEmpty() ? null : top();
-        if (t instanceof SetupScreen || t instanceof PlanScreen || t instanceof CleanupScreen) {
-            MenuItem m = menu.add(0, MENU_SETTINGS, 0, "Settings");
-            m.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-        }
-        return true;
-    }
-
-    @Override public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) { onBackPressed(); return true; }
-        if (item.getItemId() == MENU_SETTINGS) { push(new SettingsScreen(this)); return true; }
-        return super.onOptionsItemSelected(item);
-    }
-
-    /** Dark/light switch without restarting (configChanges=uiMode): rebuild every screen with the new palette. */
-    @Override public void onConfigurationChanged(Configuration c) {
-        super.onConfigurationChanged(c);
-        Ui.init(this);
-        if (Ui.night != night) {
-            night = Ui.night;
-            styleBars();
-            for (Screen s : stack) s.invalidate();
-            show(top());
-        }
-    }
-
+    /** Status and navigation bars in the page colour with light icons (the app is always dark). */
     private void styleBars() {
         getWindow().setBackgroundDrawable(new ColorDrawable(Ui.bg));
-        if (Build.VERSION.SDK_INT >= 26) {
-            getWindow().setNavigationBarColor(Ui.bg);
-            View d = getWindow().getDecorView();
-            int flags = d.getSystemUiVisibility();
-            flags = Ui.night ? flags & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : flags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-            d.setSystemUiVisibility(flags);
-        }
+        getWindow().setStatusBarColor(Ui.bg);
+        getWindow().setNavigationBarColor(Ui.bg);
+        View d = getWindow().getDecorView();
+        int flags = d.getSystemUiVisibility();
+        flags &= ~(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        d.setSystemUiVisibility(flags);
     }
 
     // ------------------------------------------------------------------ permissions
