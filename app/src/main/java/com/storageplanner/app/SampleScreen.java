@@ -11,7 +11,6 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -50,7 +49,7 @@ public final class SampleScreen extends Screen {
     private Button runBtn, stopBtn;
     private CheckBox sameBox, newestBox;
     private Button labBtn;
-    private ProgressBar bar;
+    private BarView bar;
     private TextView status, summary, list;
 
     public SampleScreen(MainActivity a) { super(a); }
@@ -65,76 +64,83 @@ public final class SampleScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(12), dp(16), dp(32));
+        root.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(root);
-        Ui.add(root, Ui.text(a, "Type how many pictures to analyse from each place, then tap Analyse these pictures. It runs the same "
+        LinearLayout hero = Ui.heroCard(a);
+        LinearLayout hr = Ui.row(a);
+        hr.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_search, Ui.green, 44));
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -2, 1); hl.leftMargin = dp(12);
+        hr.addView(Ui.heading(a, "Try on my pictures", 20), hl);
+        hero.addView(hr);
+        Ui.add(hero, Ui.text(a, "Type how many pictures to analyse from each place, then tap Analyse these pictures. It runs the same "
                 + "analysis as Analyse my storage, on those pictures only, and opens the plan: every picture gets the options it would get "
-                + "in a full analysis. Nothing is changed or deleted.", 14, Ui.text2, false), 0);
+                + "in a full analysis. Nothing is changed or deleted.", 14, Ui.text, false), 12);
+        Ui.addView(root, hero, 0);
         Ui.add(root, Ui.text(a, "The plan then covers only these pictures (no other files, no apps) and replaces the last results until you "
                 + "analyse your whole storage again. Duplicates, bursts and blur are found among the picked pictures only: pick the newest "
-                + "to keep bursts together. Reading text takes a few seconds per picture, so 1,000 pictures can take over half an hour.", 13, Ui.text2, false), 6);
+                + "to keep bursts together. Reading text takes a few seconds per picture, so 1,000 pictures can take over half an hour.", 13, Ui.text2, false), 12);
 
         SharedPreferences p = prefs();
+        LinearLayout how = LabKit.section(a, root, com.storageplanner.R.drawable.ic_photo, Ui.purple, "How many pictures", 16);
         LinearLayout trow = Ui.row(a);
         trow.addView(Ui.text(a, "Total pictures to analyse (all places together; 0 = use the numbers below)", 15, Ui.text, true), new LinearLayout.LayoutParams(0, -2, 1));
-        totalBox = new EditText(a);
+        totalBox = LabKit.field(new EditText(a));
         totalBox.setInputType(InputType.TYPE_CLASS_NUMBER);
         totalBox.setText(String.valueOf(p.getInt("total", 0)));
         totalBox.setSelectAllOnFocus(true);
-        totalBox.setTextColor(Ui.text);
         totalBox.setGravity(android.view.Gravity.END);
         totalBox.setContentDescription("Total number of pictures to analyse");
-        trow.addView(totalBox, new LinearLayout.LayoutParams(dp(110), -2));
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2); tl.topMargin = dp(8); tl.bottomMargin = dp(8);
-        root.addView(trow, tl);
-        boostBox = new CheckBox(a);
+        LinearLayout.LayoutParams tbl = new LinearLayout.LayoutParams(dp(110), -2); tbl.leftMargin = dp(10);
+        trow.addView(totalBox, tbl);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2); tl.topMargin = dp(12); tl.bottomMargin = dp(4);
+        how.addView(trow, tl);
+        LinearLayout opt = LabKit.section(a, root, com.storageplanner.R.drawable.ic_settings, Ui.amber, "Options", 14);
+        boostBox = LabKit.check(new CheckBox(a));
         boostBox.setText("Speed-ups on (keeps the speed when the app is in the background). Switch off to compare with the old behaviour.");
-        boostBox.setTextColor(Ui.text);
         boostBox.setChecked(Perf.boost(a));
         boostBox.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(android.widget.CompoundButton b, boolean on) { Perf.setBoost(a, on); }
         });
-        root.addView(boostBox, new LinearLayout.LayoutParams(-1, -2));
+        opt.addView(boostBox, new LinearLayout.LayoutParams(-1, -2));
         final Button battery = Ui.button(a, Perf.batteryExempt(a) ? "Battery: no limits for this app (on)" : "Allow background speed (battery limits off)", false);
         battery.setContentDescription("Ask Android to stop limiting this app's speed in the background");
         battery.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Perf.askBatteryExemption(a); } });
-        LinearLayout.LayoutParams bt = new LinearLayout.LayoutParams(-1, -2); bt.topMargin = dp(6);
-        root.addView(battery, bt);
+        LinearLayout.LayoutParams bt = new LinearLayout.LayoutParams(-1, -2); bt.topMargin = dp(8);
+        opt.addView(battery, bt);
         timing = Ui.text(a, Perf.lastTiming(a).isEmpty() ? "" : "Last run: " + Perf.lastTiming(a), 12, Ui.text2, false);
         timing.setTypeface(Typeface.MONOSPACE);
         timing.setTextIsSelectable(true);
-        Ui.add(root, timing, 4);
+        Ui.add(opt, timing, 8);
         for (int i = 0; i < Sample.SOURCES.length; i++) {
             String area = Sample.SOURCES[i];
             LinearLayout row = Ui.row(a);
             TextView l = Ui.text(a, Sample.label(area), 15, Ui.text, false);
             row.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
-            EditText e = new EditText(a);
+            EditText e = LabKit.field(new EditText(a));
             e.setInputType(InputType.TYPE_CLASS_NUMBER);
             e.setText(String.valueOf(p.getInt(area, 0)));
             e.setSelectAllOnFocus(true);
-            e.setTextColor(Ui.text);
             e.setMinWidth(dp(96));
             e.setGravity(android.view.Gravity.END);
             e.setContentDescription("Number of " + Sample.label(area) + " to try");
-            row.addView(e, new LinearLayout.LayoutParams(dp(110), -2));
+            LinearLayout.LayoutParams ebl = new LinearLayout.LayoutParams(dp(110), -2); ebl.leftMargin = dp(10);
+            row.addView(e, ebl);
             boxes[i] = e;
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(4);
-            root.addView(row, rl);
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(8);
+            how.addView(row, rl);
         }
-        sameBox = new CheckBox(a);
+        sameBox = LabKit.check(new CheckBox(a));
         sameBox.setText("Pick the same pictures as last time (to compare after changing a rule)");
-        sameBox.setTextColor(Ui.text);
         sameBox.setEnabled(p.contains("seed"));
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(8);
-        root.addView(sameBox, cl);
-        newestBox = new CheckBox(a);
+        how.addView(sameBox, cl);
+        newestBox = LabKit.check(new CheckBox(a));
         newestBox.setText("Take the newest pictures instead of random ones (keeps bursts and near-identical shots together)");
-        newestBox.setTextColor(Ui.text);
         newestBox.setChecked(p.getBoolean("newest", false));
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2); nl.topMargin = dp(4);
-        root.addView(newestBox, nl);
+        how.addView(newestBox, nl);
 
+        LinearLayout runCard = LabKit.section(a, root, com.storageplanner.R.drawable.ic_play, Ui.lightBlue, "Run", 14);
         LinearLayout buttons = Ui.row(a);
         runBtn = Ui.button(a, "Analyse these pictures", true);
         runBtn.setContentDescription("Run the full analysis on the pictures picked from each place and open the plan");
@@ -145,35 +151,34 @@ public final class SampleScreen extends Screen {
         LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, -2, 1); b1.rightMargin = dp(8);
         buttons.addView(runBtn, b1); buttons.addView(stopBtn, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(12);
-        root.addView(buttons, bl);
+        runCard.addView(buttons, bl);
 
-        Ui.add(root, Ui.text(a, "Lab check only: runs each picked picture through the sorting and your rules one by one, as the Algorithm Lab does, "
+        Ui.add(runCard, Ui.text(a, "Lab check only: runs each picked picture through the sorting and your rules one by one, as the Algorithm Lab does, "
                 + "and lists the results here, with every detail in the Lab log. No plan is made and your last results stay. Each picture is "
-                + "judged on its own, so duplicates, bursts, blur and sent copies are not checked. Stop ends it after the current picture.", 13, Ui.text2, false), 16);
+                + "judged on its own, so duplicates, bursts, blur and sent copies are not checked. Stop ends it after the current picture.", 13, Ui.text2, false), 14);
         labBtn = Ui.button(a, "Lab check only (no plan)", false);
         labBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { start(); } });
-        LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(-1, -2); lb.topMargin = dp(6);
-        root.addView(labBtn, lb);
+        LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(-1, -2); lb.topMargin = dp(8);
+        runCard.addView(labBtn, lb);
 
-        bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
+        bar = Ui.progress(a, 0f, Ui.gradViolet);
         bar.setVisibility(View.GONE);
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2); pl.topMargin = dp(10);
-        root.addView(bar, pl);
-        status = Ui.text(a, "", 14, Ui.text, false);
+        Ui.addView(runCard, bar, 14);
+        status = Ui.text(a, "", 14, Ui.lightBlue, false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        Ui.add(root, status, 4);
+        Ui.add(runCard, status, 8);
 
-        Ui.add(root, Ui.heading(a, "Summary", 17), 16);
+        LinearLayout sumCard = LabKit.section(a, root, com.storageplanner.R.drawable.ic_chart, Ui.amber, "Summary", 14);
         summary = mono("Type the numbers and tap Run.");
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(6);
-        root.addView(summary, sl);
-        Ui.add(root, Ui.heading(a, "Pictures", 17), 16);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(12);
+        sumCard.addView(summary, sl);
+        LinearLayout listCard = LabKit.section(a, root, com.storageplanner.R.drawable.ic_photo, Ui.purple, "Pictures", 14);
         list = mono("");
-        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2); ll.topMargin = dp(6);
-        root.addView(list, ll);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2); ll.topMargin = dp(12);
+        listCard.addView(list, ll);
 
-        Ui.add(root, Ui.text(a, "Every picture's measurements, the text read and each rule's verdict are in the Algorithm Lab log.", 13, Ui.text2, false), 12);
+        LinearLayout logCard = LabKit.section(a, root, com.storageplanner.R.drawable.ic_history, Ui.pink, "Log", 14);
+        Ui.add(logCard, Ui.text(a, "Every picture's measurements, the text read and each rule's verdict are in the Algorithm Lab log.", 13, Ui.text2, false), 10);
         LinearLayout logRow = Ui.row(a);
         Button save = Ui.button(a, "Save log", false);
         save.setContentDescription("Save the log to Download/StoragePlanner");
@@ -182,18 +187,13 @@ public final class SampleScreen extends Screen {
         share.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { saveLog(true); } });
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1); l1.rightMargin = dp(8);
         logRow.addView(save, l1); logRow.addView(share, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams lrl = new LinearLayout.LayoutParams(-1, -2); lrl.topMargin = dp(6);
-        root.addView(logRow, lrl);
+        LinearLayout.LayoutParams lrl = new LinearLayout.LayoutParams(-1, -2); lrl.topMargin = dp(10);
+        logCard.addView(logRow, lrl);
         return sv;
     }
 
     private TextView mono(String s) {
-        TextView t = Ui.text(a, s, 12, Ui.text, false);
-        t.setTypeface(Typeface.MONOSPACE);
-        t.setTextIsSelectable(true);
-        t.setBackground(Ui.round(Ui.surface, dp(8)));
-        t.setPadding(dp(10), dp(8), dp(10), dp(8));
-        return t;
+        return LabKit.mono(a, s);
     }
 
     // ------------------------------------------------------------------ the limit
@@ -256,7 +256,7 @@ public final class SampleScreen extends Screen {
         final long seed = prefs().getLong("seed", System.currentTimeMillis());
         busy = true; stop = false;
         runBtn.setEnabled(false); labBtn.setEnabled(false); stopBtn.setEnabled(true);
-        bar.setProgress(0); bar.setVisibility(View.VISIBLE);
+        bar.set(0f, null); bar.setVisibility(View.VISIBLE);
         status.setText("Listing pictures…");
         summary.setText(""); list.setText("");
         a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -273,7 +273,7 @@ public final class SampleScreen extends Screen {
                         ui.post(new Runnable() {
                             public void run() {
                                 if (total > 0) {
-                                    bar.setProgress((int) (1000L * done / total));
+                                    bar.set(done / (float) Math.max(1, total), null);
                                     long el = System.currentTimeMillis() - t0;
                                     String left = done > 1 ? String.format(Locale.US, ", about %d min left", Math.round(el / (double) done * (total - done) / 60000.0)) : "";
                                     status.setText(stop ? "Stopping after this picture…" : "Picture " + done + " of " + total + left);

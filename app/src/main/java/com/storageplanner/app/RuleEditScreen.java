@@ -201,11 +201,17 @@ public final class RuleEditScreen extends Screen {
     private void render() {
         content.removeAllViews();
         if (builtIn) {
-            Ui.add(content, Ui.heading(a, base.name, 22), 0);
-            Ui.add(content, Ui.text(a, "A built-in rule. Its name, what it does and its conditions are fixed. You can change its numbers and switch it on or off; "
-                    + "“Reset to default” puts it back.", 14, Ui.text2, false), 6);
+            LinearLayout hero = Ui.heroCard(a);
+            LinearLayout hr = Ui.row(a);
+            hr.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_shield, Ui.lightBlue, 44));
+            LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -2, 1); hl.leftMargin = dp(12);
+            hr.addView(Ui.heading(a, base.name, 20), hl);
+            hero.addView(hr);
+            Ui.add(hero, Ui.text(a, "A built-in rule. Its name, what it does and its conditions are fixed. You can change its numbers and switch it on or off; "
+                    + "“Reset to default” puts it back.", 14, Ui.text2, false), 10);
+            Ui.addView(content, hero, 0);
         } else {
-            Ui.add(content, Ui.heading(a, "Name", 18), 0);
+            LinearLayout sec = section("Name", com.storageplanner.R.drawable.ic_rules, Ui.lightBlue, 0);
             final EditText nameBox = new EditText(a);
             styleField(nameBox);
             nameBox.setHint("For example: Old chat graphics");
@@ -213,13 +219,13 @@ public final class RuleEditScreen extends Screen {
             nameBox.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
             nameBox.setContentDescription("Rule name");
             nameBox.addTextChangedListener(new Watcher() { public void changed(String s) { name = s; edited(); } });
-            content.addView(nameBox, new LinearLayout.LayoutParams(-1, -2));
-            Ui.add(content, Ui.text(a, "Suggestions from this rule appear as “" + Rule.USER_PREFIX + "” followed by this name. Two of your rules cannot share a name.", 13, Ui.text2, false), 4);
+            Ui.addView(sec, nameBox, 12);
+            Ui.add(sec, Ui.text(a, "Suggestions from this rule appear as “" + Rule.USER_PREFIX + "” followed by this name. Two of your rules cannot share a name.", 13, Ui.text2, false), 4);
         }
 
-        Ui.add(content, Ui.heading(a, "What it does", 18), 22);
+        LinearLayout act = section("What it does", com.storageplanner.R.drawable.ic_broom, Ui.purple, 14);
         if (builtIn) {
-            Ui.add(content, Ui.text(a, RuleText.action(base), 16, Ui.text, true), 6);
+            Ui.add(act, Ui.text(a, RuleText.action(base), 16, Ui.text, true), 10);
         } else {
             final Action[] actions = {Action.DELETE, Action.REENCODE_PHOTO, Action.LOSSLESS_IMAGE, Action.REENCODE_VIDEO, Action.REENCODE_AUDIO, Action.SHRINK_PDF, Action.KEEP, Action.PROTECT};
             final String[] labels = new String[actions.length];
@@ -234,8 +240,7 @@ public final class RuleEditScreen extends Screen {
                     });
                 }
             });
-            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2); pl.topMargin = dp(6);
-            content.addView(pick, pl);
+            Ui.addView(act, pick, 12);
         }
         Rule shown = toRule();
         int risk = shown.effectiveRisk();
@@ -244,18 +249,17 @@ public final class RuleEditScreen extends Screen {
             if (risk >= 0) rr.addView(Ui.badge(a, risk));
             TextView sentence = Ui.text(a, (risk >= 0 ? "  " : "") + RuleText.actionSentence(shown), 14, Ui.text, false);
             rr.addView(sentence, new LinearLayout.LayoutParams(0, -2, 1));
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(8);
-            content.addView(rr, rl);
+            Ui.addView(act, rr, 12);
             if (shown.action == Action.KEEP)
-                Ui.add(content, Ui.text(a, "Files this rule matches get no suggestion at all, from any rule. ID documents are protected like this anyway.", 13, Ui.text2, false), 4);
+                Ui.add(act, Ui.text(a, "Files this rule matches get no suggestion at all, from any rule. ID documents are protected like this anyway.", 13, Ui.text2, false), 4);
             if (shown.action == Action.PROTECT)
-                Ui.add(content, Ui.text(a, "Files this rule matches are never suggested for deletion by any rule, except an identical copy, a sent copy or a worse "
+                Ui.add(act, Ui.text(a, "Files this rule matches are never suggested for deletion by any rule, except an identical copy, a sent copy or a worse "
                         + "shot of a burst; they can still be compressed.", 13, Ui.text2, false), 4);
         }
 
-        Ui.add(content, Ui.heading(a, "File type", 18), 22);
+        LinearLayout ft = section("File type", com.storageplanner.R.drawable.ic_file, Ui.green, 14);
         if (builtIn) {
-            Ui.add(content, Ui.text(a, RuleText.appliesTo(base) + ".", 16, Ui.text, true), 6);
+            Ui.add(ft, Ui.text(a, RuleText.appliesTo(base) + ".", 16, Ui.text, true), 10);
         } else {
             final String[] types = Rule.FILE_TYPES;
             final String[] tl = new String[types.length];
@@ -273,26 +277,26 @@ public final class RuleEditScreen extends Screen {
                     });
                 }
             });
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2); tp.topMargin = dp(6);
-            content.addView(pickType, tp);
-            Ui.add(content, Ui.text(a, RuleText.appliesTo(shown) + ". The rule never matches a file of another type. "
+            Ui.addView(ft, pickType, 12);
+            Ui.add(ft, Ui.text(a, RuleText.appliesTo(shown) + ". The rule never matches a file of another type. "
                     + "Compressing only ever touches its own kind of file (photos, videos or music), whatever is chosen here.", 13, Ui.text2, false), 4);
         }
 
-        Ui.add(content, Ui.heading(a, "When", 18), 22);
+        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_search, Ui.amber, "When", 18, Ui.text, null, null), 22);
         Ui.add(content, Ui.text(a, "All of these must be true for a file. A file where the app could not measure something never matches that condition, "
                 + "even with NOT.", 14, Ui.text2, false), 4);
         for (int i = 0; i < conds.size(); i++) condCard(i);
         if (!builtIn) {
-            Button add = Ui.button(a, "Add a condition", false);
+            LinearLayout add = Ui.pill(a, "Add a condition", com.storageplanner.R.drawable.ic_arrow_right, false);
             add.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { conds.add(defaultCond(Tags.AGE_DAYS)); edited(); render(); }
             });
-            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-2, -2); al.topMargin = dp(10);
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-2, -2); al.topMargin = dp(12);
             content.addView(add, al);
         }
 
         Switch on = new Switch(a);
+        tintSwitch(on);
         on.setText("Rule is on");
         on.setTextColor(Ui.text);
         on.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
@@ -302,13 +306,14 @@ public final class RuleEditScreen extends Screen {
         on.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(android.widget.CompoundButton b, boolean c) { enabled = c; }
         });
-        LinearLayout.LayoutParams onl = new LinearLayout.LayoutParams(-1, -2); onl.topMargin = dp(18);
-        content.addView(on, onl);
+        LinearLayout onCard = Ui.card(a);
+        onCard.addView(on, new LinearLayout.LayoutParams(-1, -2));
+        Ui.addView(content, onCard, 14);
 
-        Ui.add(content, Ui.heading(a, "What it matches in your scan", 18), 22);
+        LinearLayout pv = section("What it matches in your scan", com.storageplanner.R.drawable.ic_chart, Ui.lightBlue, 14);
         previewBox = new LinearLayout(a);
         previewBox.setOrientation(LinearLayout.VERTICAL);
-        content.addView(previewBox, new LinearLayout.LayoutParams(-1, -2));
+        Ui.addView(pv, previewBox, 10);
         previewSummary = null;
         fillPreview();
 
@@ -331,7 +336,7 @@ public final class RuleEditScreen extends Screen {
         content.addView(buttons, bl);
 
         if (builtIn && RuleSet.changed(toRule())) {
-            Button reset = Ui.button(a, "Reset to default", false);
+            LinearLayout reset = Ui.pill(a, "Reset to default", com.storageplanner.R.drawable.ic_history, false);
             reset.setContentDescription("Reset " + base.name + " to the built-in default");
             reset.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -345,11 +350,11 @@ public final class RuleEditScreen extends Screen {
                     v.announceForAccessibility("Back to the default numbers. Tap Save to keep this.");
                 }
             });
-            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(10);
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(12);
             content.addView(reset, rl);
         }
         if (!builtIn && base != null) {
-            Button del = Ui.button(a, confirmDelete ? "Tap again to delete this rule" : "Delete rule", false);
+            LinearLayout del = Ui.pill(a, confirmDelete ? "Tap again to delete this rule" : "Delete rule", com.storageplanner.R.drawable.ic_trash, false);
             del.setContentDescription(confirmDelete ? "Confirm: delete the rule " + base.name : "Delete the rule " + base.name);
             del.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -360,9 +365,23 @@ public final class RuleEditScreen extends Screen {
                     RulesScreen.afterEdit(a, "Rule “" + base.name + "” deleted.");
                 }
             });
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2); dl.topMargin = dp(10);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2); dl.topMargin = dp(12);
             content.addView(del, dl);
         }
+    }
+
+    /** A dark card with a section header (icon + title), added to the form; returns it to add the section's content to. */
+    private LinearLayout section(String title, int icon, int tint, int topDp) {
+        LinearLayout c = Ui.card(a);
+        c.addView(Ui.sectionHeader(a, icon, tint, title, 18, Ui.text, null, null));
+        Ui.addView(content, c, topDp);
+        return c;
+    }
+
+    private static void tintSwitch(Switch sw) {
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x55)}));
     }
 
     private static String actionLabel(Action x) {
@@ -386,7 +405,7 @@ public final class RuleEditScreen extends Screen {
         LinearLayout head = Ui.row(a);
         head.addView(Ui.heading(a, "Condition " + (index + 1), 16), new LinearLayout.LayoutParams(0, -2, 1));
         if (!builtIn) {
-            Button rm = Ui.button(a, "Remove", false);
+            LinearLayout rm = Ui.pill(a, "Remove", com.storageplanner.R.drawable.ic_close, false);
             rm.setContentDescription("Remove condition " + (index + 1));
             rm.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { conds.remove(index); edited(); render(); a.toast("Condition removed."); }
@@ -406,12 +425,13 @@ public final class RuleEditScreen extends Screen {
             } else {
                 Ui.add(card, Ui.text(a, "This part is fixed for built-in rules.", 13, Ui.text2, false), 4);
             }
-            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(10);
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(12);
             content.addView(card, cl);
             return;
         }
 
         CheckBox not = new CheckBox(a);
+        not.setButtonTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.accent, Ui.text2}));
         not.setText("NOT: reverse this condition");
         not.setTextColor(Ui.text);
         not.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
@@ -453,10 +473,17 @@ public final class RuleEditScreen extends Screen {
             for (int i = 0; i < ops.length; i++) { opLabels[i] = opLabel(type, ops[i]); if (ops[i] == x.op) opIdx = i; }
             final int curOp = opIdx;
             Ui.add(card, Ui.text(a, type == Tags.Type.FLAG ? "Answer" : "Comparison", 13, Ui.text2, false), 8);
-            Button opBtn = picker(type == Tags.Type.FLAG ? "Answer" : "Comparison", opIdx < 0 ? x.op.text : opLabels[opIdx]);
-            opBtn.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    choose(type == Tags.Type.FLAG ? "Is it true for the file?" : "How is it compared?", opLabels, curOp, new Picked() {
+            final String opWhat = type == Tags.Type.FLAG ? "Answer" : "Comparison";
+            FlowLayout opBtn = new FlowLayout(a, dp(8));
+            for (int ci = 0; ci < opLabels.length; ci++) {
+                final int pickIdx = ci;
+                TextView chip = Ui.chip(a, opLabels[ci], ci == curOp);
+                chip.setMinHeight(dp(40));
+                chip.setContentDescription(opWhat + ": " + opLabels[ci] + (ci == curOp ? ", selected" : "") + ". Double tap to choose.");
+                chip.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (pickIdx == curOp) return;
+                        new Picked() {
                         public void on(int i) {
                             Op old = x.op;
                             x.op = ops[i];
@@ -465,9 +492,11 @@ public final class RuleEditScreen extends Screen {
                             if (x.op != Op.KNOWN && x.value.length() == 0) x.value = defaultCond(x.tag).value;
                             edited(); render();
                         }
-                    });
-                }
-            });
+                        }.on(pickIdx);
+                    }
+                });
+                opBtn.addView(chip);
+            }
             card.addView(opBtn, new LinearLayout.LayoutParams(-1, -2));
 
             // value
@@ -479,7 +508,7 @@ public final class RuleEditScreen extends Screen {
         }
         Ui.add(card, reads, 8);
         updateReads(reads, x);
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(10);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(12);
         content.addView(card, cl);
     }
 
@@ -488,7 +517,7 @@ public final class RuleEditScreen extends Screen {
         t.setText("Reads as: " + s);
         Condition c = toCondition(x);
         String p = c.problem();
-        if (p != null) { t.setText("Not complete yet: " + p); t.setTextColor(Ui.tier[3]); }
+        if (p != null) { t.setText("Not complete yet: " + p); t.setTextColor(Ui.amber); }
         else t.setTextColor(Ui.text2);
     }
 
@@ -604,6 +633,9 @@ public final class RuleEditScreen extends Screen {
     // ------------------------------------------------------------------ small helpers
     private Button picker(String what, String current) {
         Button b = Ui.button(a, current + "  ▾", false);
+        b.setTextColor(Ui.text);
+        b.setBackground(Ui.bordered(a, Ui.track, Ui.cardBorder, 14));
+        Ui.pressable(b);
         b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         b.setContentDescription(what + ": " + current + ". Double tap to change.");
         return b;
@@ -615,6 +647,36 @@ public final class RuleEditScreen extends Screen {
         e.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
         e.setMinHeight(dp(48));
         e.setSingleLine(true);
+        e.setBackground(Ui.bordered(a, Ui.track, Ui.cardBorder, 14));
+        e.setPadding(dp(14), dp(10), dp(14), dp(10));
+        e.setHighlightColor(Ui.alpha(Ui.accent, 0x55));
+    }
+
+    /** Wraps its children onto as many lines as needed (for the choice chips). */
+    private static final class FlowLayout extends android.view.ViewGroup {
+        private final int gap;
+        FlowLayout(android.content.Context c, int gap) { super(c); this.gap = gap; }
+        @Override protected void onMeasure(int wSpec, int hSpec) {
+            int maxW = MeasureSpec.getSize(wSpec), x = 0, y = 0, rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View ch = getChildAt(i);
+                measureChild(ch, MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED);
+                int w = ch.getMeasuredWidth(), h = ch.getMeasuredHeight();
+                if (x > 0 && x + w > maxW) { x = 0; y += rowH + gap; rowH = 0; }
+                x += w + gap; rowH = Math.max(rowH, h);
+            }
+            setMeasuredDimension(maxW, y + rowH);
+        }
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int maxW = r - l, x = 0, y = 0, rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View ch = getChildAt(i);
+                int w = ch.getMeasuredWidth(), h = ch.getMeasuredHeight();
+                if (x > 0 && x + w > maxW) { x = 0; y += rowH + gap; rowH = 0; }
+                ch.layout(x, y, x + w, y + h);
+                x += w + gap; rowH = Math.max(rowH, h);
+            }
+        }
     }
 
     private void choose(String title, String[] labels, int current, final Picked p) {
@@ -681,7 +743,7 @@ public final class RuleEditScreen extends Screen {
         if (previewBox == null) return;
         previewBox.removeAllViews();
         final Rule r = toRule();
-        previewSummary = Ui.text(a, "", 16, Ui.text, true);
+        previewSummary = Ui.text(a, "", 16, Ui.lightBlue, true);
         previewSummary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         previewBox.addView(previewSummary, new LinearLayout.LayoutParams(-1, -2));
         RuleSet.Matches m = lastMatches;
@@ -694,7 +756,9 @@ public final class RuleEditScreen extends Screen {
         if (m.broad(r)) {
             int pct = (int) Math.round(100.0 * m.count / Math.max(1, m.total));
             TextView w = Ui.text(a, "Warning: this rule matches " + pct + "% of all your files (" + m.count + " of " + m.total + "). That is a lot. "
-                    + "Nothing is deleted without your confirmation, but you would have to look at every one of them. Check the pictures below before you save.", 15, Ui.tier[4], true);
+                    + "Nothing is deleted without your confirmation, but you would have to look at every one of them. Check the pictures below before you save.", 15, Ui.amber, true);
+            w.setBackground(Ui.bordered(a, Ui.removeTint, Ui.alpha(Ui.removeInk, 0x55), 14));
+            w.setPadding(dp(14), dp(10), dp(14), dp(10));
             w.setContentDescription(w.getText().toString());
             Ui.add(previewBox, w, 8);
         }
@@ -733,19 +797,19 @@ public final class RuleEditScreen extends Screen {
 
     private View cell(final FileItem f) {
         FrameLayout root = new FrameLayout(a);
-        root.setBackgroundColor(0xFF101014);
+        root.setBackground(Ui.round(Ui.track, dp(10))); root.setClipToOutline(true);
         ImageView iv = new ImageView(a);
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
         iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         root.addView(iv, new FrameLayout.LayoutParams(-1, -1));
         if (Thumbs.canPreview(f)) Thumbs.load(iv, f, dp(140));
         else {
-            TextView ty = Ui.text(a, f.type != null ? f.type : "file", 14, 0xFFFFFFFF, true);
+            TextView ty = Ui.text(a, f.type != null ? f.type : "file", 14, Ui.text, true);
             ty.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             root.addView(ty, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         }
-        TextView cap = Ui.text(a, f.name() + " · " + Report.size(f.size), 11, 0xFFFFFFFF, false);
-        cap.setBackgroundColor(0x99000000);
+        TextView cap = Ui.text(a, f.name() + " · " + Report.size(f.size), 11, Ui.text, false);
+        cap.setBackgroundColor(Ui.alpha(Ui.bg, 0xCC));
         cap.setPadding(dp(4), dp(2), dp(4), dp(2));
         Ui.ellipsizeMiddle(cap);
         cap.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -761,10 +825,10 @@ public final class RuleEditScreen extends Screen {
         if (problemBox == null) return;
         problemBox.removeAllViews();
         if (!problems.isEmpty()) {
-            Ui.add(problemBox, Ui.text(a, "This rule cannot be saved yet:", 15, Ui.tier[4], true), 0);
-            for (String p : problems) Ui.add(problemBox, Ui.text(a, "• " + p, 14, Ui.tier[4], false), 4);
+            Ui.add(problemBox, Ui.text(a, "This rule cannot be saved yet:", 15, Ui.pink, true), 0);
+            for (String p : problems) Ui.add(problemBox, Ui.text(a, "• " + p, 14, Ui.pink, false), 4);
         }
-        if (broadAck && broadMsg.length() > 0) Ui.add(problemBox, Ui.text(a, broadMsg, 15, Ui.tier[4], true), 4);
+        if (broadAck && broadMsg.length() > 0) Ui.add(problemBox, Ui.text(a, broadMsg, 15, Ui.pink, true), 4);
     }
 
     private void save() {

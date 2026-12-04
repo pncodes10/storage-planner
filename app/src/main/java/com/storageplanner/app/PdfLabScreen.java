@@ -61,14 +61,20 @@ final class PdfLabScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(10), dp(14), dp(24));
+        root.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(root);
-        Ui.add(root, Ui.text(a, "Pick PDFs to see what the analysis makes of each: page 1 is drawn and read, then its kind (ticket, receipt, bill, "
+        LinearLayout hero = Ui.heroCard(a);
+        LinearLayout hr = Ui.row(a);
+        hr.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_pdf, Ui.lightBlue, 44));
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -2, 1); hl.leftMargin = dp(12);
+        hr.addView(Ui.heading(a, "PDF Lab", 20), hl);
+        hero.addView(hr);
+        Ui.add(hero, Ui.text(a, "Pick PDFs to see what the analysis makes of each: page 1 is drawn and read, then its kind (ticket, receipt, bill, "
                 + "one-time code, important paper) decides what the plan does, with your rules and today's date. "
-                + "The PDFs are copied into the app first; nothing on the phone changes.", 14, Ui.text2, false), 0);
+                + "The PDFs are copied into the app first; nothing on the phone changes.", 14, Ui.text2, false), 12);
         pick = Ui.button(a, "Pick PDFs", true);
         pick.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (!busy) a.pickFiles(PdfLabScreen.this, "application/pdf"); } });
-        add(root, pick, 12);
+        add(hero, pick, 14);
         areaBtn = Ui.button(a, "Treat as: " + AREA_LABEL[area], false);
         areaBtn.setContentDescription("Where to treat the PDFs as coming from: " + AREA_LABEL[area] + ". Double tap to change.");
         areaBtn.setOnClickListener(new View.OnClickListener() {
@@ -78,17 +84,20 @@ final class PdfLabScreen extends Screen {
                 areaBtn.setContentDescription("Where to treat the PDFs as coming from: " + AREA_LABEL[area] + ". Double tap to change.");
             }
         });
-        add(root, areaBtn, 6);
-        Ui.add(root, Ui.text(a, "Where it came from matters only for an old download (Download folder, over 6 months, 1 MB or more).", 12, Ui.text2, false), 4);
+        add(hero, areaBtn, 8);
+        Ui.add(hero, Ui.text(a, "Where it came from matters only for an old download (Download folder, over 6 months, 1 MB or more).", 12, Ui.text2, false), 8);
+        add(root, hero, 0);
+        LinearLayout st = LabKit.section(a, root, com.storageplanner.R.drawable.ic_doc, Ui.amber, "What it found", 14);
         spinner = new ProgressBar(a);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.accent));
         spinner.setVisibility(View.GONE);
-        add(root, spinner, 8);
+        add(st, spinner, 10);
         status = Ui.text(a, "No PDFs picked yet.", 14, Ui.text2, false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        Ui.add(root, status, 8);
+        Ui.add(st, status, 10);
         results = new LinearLayout(a);
         results.setOrientation(LinearLayout.VERTICAL);
-        add(root, results, 6);
+        add(st, results, 4);
         return sv;
     }
 
@@ -103,7 +112,7 @@ final class PdfLabScreen extends Screen {
     void picked(final List<Uri> uris) {
         if (busy) return;
         busy = true;
-        pick.setEnabled(false);
+        pick.setEnabled(false); pick.setAlpha(0.5f);
         spinner.setVisibility(View.VISIBLE);
         results.removeAllViews();
         status.setText("Reading " + uris.size() + (uris.size() == 1 ? " PDF…" : " PDFs…"));
@@ -128,7 +137,7 @@ final class PdfLabScreen extends Screen {
                 }
                 ui.post(new Runnable() {
                     public void run() {
-                        busy = false; pick.setEnabled(true); spinner.setVisibility(View.GONE);
+                        busy = false; pick.setEnabled(true); pick.setAlpha(1f); spinner.setVisibility(View.GONE);
                         a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                         status.setText(uris.size() + (uris.size() == 1 ? " PDF read." : " PDFs read.") + " Details are in the Lab log.");
                         status.announceForAccessibility("PDFs read");
@@ -252,13 +261,17 @@ final class PdfLabScreen extends Screen {
     }
 
     private void card(Bitmap thumb, String text) {
-        LinearLayout c = Ui.card(a);
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(Ui.bordered(a, Ui.track, Ui.cardBorder, 16));
         c.setPadding(dp(12), dp(12), dp(12), dp(12));
         LinearLayout row = Ui.row(a);
         if (thumb != null) {
             ImageView iv = new ImageView(a);
             iv.setImageBitmap(thumb);
             iv.setAdjustViewBounds(true);
+            iv.setBackground(Ui.round(Ui.surface2, dp(8)));
+            iv.setClipToOutline(true);
             iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(96), -2); il.rightMargin = dp(12);
             row.addView(iv, il);

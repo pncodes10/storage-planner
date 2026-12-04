@@ -99,79 +99,101 @@ public final class LabScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(10), dp(14), dp(24));
+        root.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(root);
-        Ui.add(root, Ui.text(a, "Developer tools. Pick one or more pictures, then run any algorithm the app uses. Results are the same as in a scan; "
-                + "everything is written to a log you can save and send.", 14, Ui.text2, false), 0);
+
+        LinearLayout hero = Ui.heroCard(a);
+        LinearLayout hr = Ui.row(a);
+        hr.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_lab, Ui.lightBlue, 48));
+        LinearLayout ht = new LinearLayout(a);
+        ht.setOrientation(LinearLayout.VERTICAL);
+        ht.addView(Ui.heading(a, "Algorithm Lab", 22));
+        ht.addView(Ui.medium(Ui.text(a, "Developer tools", 14, Ui.text2, false)));
+        LinearLayout.LayoutParams htl = new LinearLayout.LayoutParams(0, -2, 1); htl.leftMargin = dp(14);
+        hr.addView(ht, htl);
+        hero.addView(hr);
+        Ui.add(hero, Ui.text(a, "Pick one or more pictures, then run any algorithm the app uses. Results are the same as in a scan; "
+                + "everything is written to a log you can save and send.", 14, Ui.text2, false), 12);
+        Ui.addView(root, hero, 0);
 
         MirageCard.addTo(a, root);
 
         // videos, zips and Motion Photos have their own screens: no pictures need to be picked for them
-        Button videoLab = Ui.button(a, "Videos: pick one for the video verdict, or test copies at 5 levels", true);
-        videoLab.setContentDescription("Open the Video Lab: see what the analysis finds in a video and whether the plan would delete it, or compress test copies at each of the five levels");
-        videoLab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new VideoLabScreen(a)); } });
-        add(root, videoLab, 10);
-        Button zipLab = Ui.button(a, "Zip compression: pick files (test archives at 4 levels)", true);
-        zipLab.setContentDescription("Open the Zip Lab: put picked files into a test zip archive at each of the four levels");
-        zipLab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new ZipLabScreen(a)); } });
-        add(root, zipLab, 6);
-        Button motionLab = Ui.button(a, "Motion Photos: remove the short video, keep the photo", true);
-        motionLab.setContentDescription("Open the Motion Photo Lab: make test copies of Motion Photos without their video, or survey the camera folder");
-        motionLab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new MotionLabScreen(a)); } });
-        add(root, motionLab, 6);
-        Button pdfLab = Ui.button(a, "PDFs: pick some to see what the analysis makes of them", true);
-        pdfLab.setContentDescription("Open the PDF Lab: pick PDFs and see page 1, the text read from it, its kind, and what the plan would do with it");
-        pdfLab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new PdfLabScreen(a)); } });
-        add(root, pdfLab, 6);
-        Button sample = Ui.button(a, "Try on my pictures: N at random from each folder", true);
-        sample.setContentDescription("Open Try on my pictures: run the sorting and your rules on a number of pictures picked at random from camera, screenshots, downloads and WhatsApp");
-        sample.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new SampleScreen(a)); } });
-        add(root, sample, 6);
-        Button versus = Ui.button(a, "v2 vs v3: compare the current sorting with Mirage's, card by card", true);
-        versus.setContentDescription("Open v2 versus v3: run both sorting algorithms on your pictures and mark which one is right");
-        versus.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new VersusScreen(a)); } });
-        add(root, versus, 6);
-        Button classic = Ui.button(a, "Classic plan view (recommendations, swipe review, report)", false);
-        classic.setContentDescription("Open the classic plan view: recommendations by technique, swipe review, report");
-        classic.setOnClickListener(new View.OnClickListener() {
+        Ui.addView(root, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_sparkle, Ui.accent, "Tools", 22, Ui.text, null, null), 24);
+        View.OnClickListener openVideo = new View.OnClickListener() { public void onClick(View v) { a.push(new VideoLabScreen(a)); } };
+        View.OnClickListener openZip = new View.OnClickListener() { public void onClick(View v) { a.push(new ZipLabScreen(a)); } };
+        View.OnClickListener openMotion = new View.OnClickListener() { public void onClick(View v) { a.push(new MotionLabScreen(a)); } };
+        View.OnClickListener openPdf = new View.OnClickListener() { public void onClick(View v) { a.push(new PdfLabScreen(a)); } };
+        View.OnClickListener openSample = new View.OnClickListener() { public void onClick(View v) { a.push(new SampleScreen(a)); } };
+        View.OnClickListener openVersus = new View.OnClickListener() { public void onClick(View v) { a.push(new VersusScreen(a)); } };
+        View.OnClickListener openClassic = new View.OnClickListener() {
             public void onClick(View v) { if (Session.hasResults()) a.push(new OverviewScreen(a)); else a.toast("Analyse your storage first."); }
-        });
-        add(root, classic, 6);
+        };
+        View[] tiles = {
+            tile(com.storageplanner.R.drawable.ic_video, Ui.pink, "Videos", "Video verdict, or test copies at 5 levels",
+                "Open the Video Lab: see what the analysis finds in a video and whether the plan would delete it, or compress test copies at each of the five levels", openVideo),
+            tile(com.storageplanner.R.drawable.ic_compress, Ui.amber, "Zip files", "Test archives at 4 levels",
+                "Open the Zip Lab: put picked files into a test zip archive at each of the four levels", openZip),
+            tile(com.storageplanner.R.drawable.ic_photo, Ui.purple, "Motion Photos", "Remove the short video, keep the photo",
+                "Open the Motion Photo Lab: make test copies of Motion Photos without their video, or survey the camera folder", openMotion),
+            tile(com.storageplanner.R.drawable.ic_pdf, Ui.lightBlue, "PDFs", "See what the analysis makes of them",
+                "Open the PDF Lab: pick PDFs and see page 1, the text read from it, its kind, and what the plan would do with it", openPdf),
+            tile(com.storageplanner.R.drawable.ic_search, Ui.green, "Try on my pictures", "N at random from each folder",
+                "Open Try on my pictures: run the sorting and your rules on a number of pictures picked at random from camera, screenshots, downloads and WhatsApp", openSample),
+            tile(com.storageplanner.R.drawable.ic_chart, Ui.blue, "v2 vs v3", "Current sorting against Mirage's",
+                "Open v2 versus v3: run both sorting algorithms on your pictures and mark which one is right", openVersus),
+            tile(com.storageplanner.R.drawable.ic_doc, Ui.lavender, "Classic plan view", "Recommendations, swipe review, report",
+                "Open the classic plan view: recommendations by technique, swipe review, report", openClassic),
+        };
+        for (int t = 0; t < tiles.length; t += 2) {
+            LinearLayout tr = new LinearLayout(a);
+            tr.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -1, 1); l1.rightMargin = dp(6);
+            LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(0, -1, 1); l2.leftMargin = dp(6);
+            tr.addView(tiles[t], l1);
+            if (t + 1 < tiles.length) tr.addView(tiles[t + 1], l2);
+            else tr.addView(new View(a), l2);
+            Ui.addView(root, tr, 12);
+        }
 
-        Ui.add(root, Ui.heading(a, "Pictures", 17), 14);
+        LinearLayout pics1 = Ui.card(a);
+        pics1.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_photo, Ui.purple, "Pictures", 18, Ui.text, null, null));
+        Ui.addView(root, pics1, 24);
         LinearLayout pickRow = Ui.row(a);
-        Button pick = Ui.button(a, "Pick pictures", true);
+        LinearLayout pick = Ui.pill(a, "Pick pictures", com.storageplanner.R.drawable.ic_photo, true);
         pick.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.pickImages(LabScreen.this); } });
-        Button clear = Ui.button(a, "Clear", false);
+        LinearLayout clear = Ui.pill(a, "Clear", com.storageplanner.R.drawable.ic_trash, false);
         clear.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { pics.clear(); current = 0; compressed.clear(); showCompared(); showPics(); }   // slots are reused by the next picks
         });
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, -2, 1); pl.rightMargin = dp(8);
         pickRow.addView(pick, pl); pickRow.addView(clear, new LinearLayout.LayoutParams(-2, -2));
-        add(root, pickRow, 10);
+        add(pics1, pickRow, 12);
 
         HorizontalScrollView hs = new HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
         strip = Ui.row(a);
         hs.addView(strip);
-        add(root, hs, 8);
+        add(pics1, hs, 12);
         info = Ui.text(a, "", 13, Ui.text2, false);
-        add(root, info, 4);
+        add(pics1, info, 6);
 
         FrameLayout box = new FrameLayout(a);
-        box.setBackground(Ui.round(0xFF101014, dp(12)));
+        box.setBackground(Ui.bordered(a, Ui.track, Ui.cardBorder, 16));
         box.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         box.setClipToOutline(true);
         preview = new ZoomImageView(a);
         box.addView(preview, new FrameLayout.LayoutParams(-1, -1));
         spinner = new ProgressBar(a);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.accent));
         spinner.setVisibility(View.GONE);
         box.addView(spinner, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(340)); bl.topMargin = dp(8);
-        root.addView(box, bl);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(340)); bl.topMargin = dp(10);
+        pics1.addView(box, bl);
         HorizontalScrollView ps = new HorizontalScrollView(a);
         patchRow = Ui.row(a);
         ps.addView(patchRow);
-        add(root, ps, 6);
+        add(pics1, ps, 8);
 
         areaBtn = Ui.button(a, "Treat as: " + AREA_LABEL[area], false);
         areaBtn.setContentDescription("How to treat the picture when sorting: " + AREA_LABEL[area] + ". Double tap to change.");
@@ -183,12 +205,14 @@ public final class LabScreen extends Screen {
                 for (Lab.Pic p : pics) p.area = AREAS[area];
             }
         });
-        add(root, areaBtn, 10);
+        add(pics1, areaBtn, 10);
 
-        Ui.add(root, Ui.heading(a, "Run on the selected picture", 17), 14);
+        LinearLayout runCard = Ui.card(a);
+        runCard.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_lab, Ui.lightBlue, "Run on the selected picture", 18, Ui.text, null, null));
+        Ui.addView(root, runCard, 14);
         buttons = new LinearLayout(a);
         buttons.setOrientation(LinearLayout.VERTICAL);
-        root.addView(buttons, new LinearLayout.LayoutParams(-1, -2));
+        runCard.addView(buttons, new LinearLayout.LayoutParams(-1, -2));
         addRun("Run everything", true, new Job() { public void run(Lab.Out o) throws Exception { everything(o); } });
         addRun("Face detection", false, new Job() { public void run(Lab.Out o) throws Exception { show(Lab.faces(pf(), pic(), o)); } });
         addRun("Faces: other sizes and tilts", false, new Job() { public void run(Lab.Out o) throws Exception { show(Lab.facesDetailed(pf(), pic(), o)); } });
@@ -205,10 +229,12 @@ public final class LabScreen extends Screen {
             public void run(Lab.Out o) throws Exception { show(Lab.mirageVerdict(pf(), pic(), RulesStore.get(a).copy(), System.currentTimeMillis(), o)); }
         });
         addRun("Compress (test copy)", false, new Job() { public void run(Lab.Out o) throws Exception { compress(pic(), o); } });
-        Ui.add(root, Ui.heading(a, "Run on all picked pictures", 17), 14);
+        LinearLayout allCard = Ui.card(a);
+        allCard.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_apps, Ui.green, "Run on all picked pictures", 18, Ui.text, null, null));
+        Ui.addView(root, allCard, 14);
         LinearLayout groupButtons = new LinearLayout(a);
         groupButtons.setOrientation(LinearLayout.VERTICAL);
-        root.addView(groupButtons, new LinearLayout.LayoutParams(-1, -2));
+        allCard.addView(groupButtons, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout keep = buttons;
         buttons = groupButtons;
         addRun("Best shot among them", true, new Job() { public void run(Lab.Out o) throws Exception { show(Lab.best(pf(), new ArrayList<Lab.Pic>(pics), o)); } });
@@ -237,43 +263,62 @@ public final class LabScreen extends Screen {
         });
         buttons = keep;
 
-        Ui.add(root, Ui.heading(a, "Results", 17), 14);
+        LinearLayout resCard = Ui.card(a);
+        resCard.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_chart, Ui.amber, "Results", 18, Ui.text, null, null));
+        Ui.addView(root, resCard, 14);
         out = Ui.text(a, "Pick a picture and run an algorithm.", 12, Ui.text, false);
         out.setTypeface(Typeface.MONOSPACE);
         out.setTextIsSelectable(true);
-        out.setBackground(Ui.round(Ui.surface, dp(8)));
-        out.setPadding(dp(10), dp(8), dp(10), dp(8));
+        out.setBackground(Ui.bordered(a, Ui.track, Ui.cardBorder, 14));
+        out.setPadding(dp(12), dp(10), dp(12), dp(10));
         out.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        add(root, out, 6);
+        add(resCard, out, 12);
         compareBox = new LinearLayout(a);
         compareBox.setOrientation(LinearLayout.VERTICAL);
-        add(root, compareBox, 6);
+        add(resCard, compareBox, 8);
         showCompared();
 
-        Ui.add(root, Ui.heading(a, "Log", 17), 14);
+        LinearLayout logCard = Ui.card(a);
+        logCard.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_history, Ui.pink, "Log", 18, Ui.text, null, null));
+        Ui.addView(root, logCard, 14);
         logInfo = Ui.text(a, "", 13, Ui.text2, false);
-        add(root, logInfo, 2);
+        add(logCard, logInfo, 8);
         LinearLayout logRow = Ui.row(a);
-        Button save = Ui.button(a, "Save log", true);
+        LinearLayout save = Ui.pill(a, "Save log", com.storageplanner.R.drawable.ic_download, true);
         save.setContentDescription("Save the log to Download/StoragePlanner");
         save.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { saveLog(false); } });
-        Button share = Ui.button(a, "Share log", false);
+        LinearLayout share = Ui.pill(a, "Share log", 0, false);
         share.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { saveLog(true); } });
-        Button clearLog = Ui.button(a, "Clear log", false);
+        LinearLayout clearLog = Ui.pill(a, "Clear log", com.storageplanner.R.drawable.ic_trash, false);
         clearLog.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { LabLog.clear(a); headerWritten = false; updateLogInfo(); } });
-        Button copy = Ui.button(a, "Copy log", false);
+        LinearLayout copy = Ui.pill(a, "Copy log", 0, false);
         copy.setContentDescription("Copy the log to the clipboard, to paste it into a message");
         copy.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { copyLog(); } });
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1); l1.rightMargin = dp(8);
         logRow.addView(save, l1); logRow.addView(share, new LinearLayout.LayoutParams(0, -2, 1));
-        add(root, logRow, 6);
+        add(logCard, logRow, 12);
         LinearLayout logRow2 = Ui.row(a);
         LinearLayout.LayoutParams l3 = new LinearLayout.LayoutParams(0, -2, 1); l3.rightMargin = dp(8);
         logRow2.addView(copy, l3); logRow2.addView(clearLog, new LinearLayout.LayoutParams(0, -2, 1));
-        add(root, logRow2, 6);
+        add(logCard, logRow2, 8);
         showPics();
         updateLogInfo();
         return sv;
+    }
+
+    /** A hub tile: icon, title and a short line, like the "What gets cleaned?" tiles on the home screen. */
+    private View tile(int icon, int tint, String title, String sub, String desc, View.OnClickListener open) {
+        LinearLayout t = new LinearLayout(a);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 18));
+        t.setPadding(dp(14), dp(14), dp(14), dp(14));
+        t.setMinimumHeight(dp(132));
+        t.addView(Ui.iconTile(a, icon, tint, 44));
+        Ui.add(t, Ui.text(a, title, 15, Ui.text, true), 10);
+        Ui.add(t, Ui.text(a, sub, 12, Ui.text2, false), 2);
+        t.setContentDescription(desc);
+        t.setOnClickListener(open);
+        return Ui.pressable(t);
     }
 
     private void add(LinearLayout p, View v, int top) {
@@ -446,7 +491,7 @@ public final class LabScreen extends Screen {
         if (compareBox == null) return;
         compareBox.removeAllViews();
         if (compressed.isEmpty()) return;
-        Ui.add(compareBox, Ui.text(a, "Compare original vs compressed", 15, Ui.text, true), 4);
+        Ui.add(compareBox, Ui.text(a, "Compare original vs compressed", 15, Ui.lightBlue, true), 4);
         for (int i = compressed.size() - 1; i >= 0; i--) {
             final Compressed c = compressed.get(i);
             Button b = Ui.button(a, (c.chosen ? "★ " : "") + c.pic.name + " · " + shortLabel(c.label) + " · " + com.storageplanner.core.Report.size(c.after)
@@ -490,7 +535,7 @@ public final class LabScreen extends Screen {
         return s.toString();
     }
 
-    private void setEnabled(boolean on) { for (Button b : runButtons) b.setEnabled(on); }
+    private void setEnabled(boolean on) { for (Button b : runButtons) { b.setEnabled(on); b.setAlpha(on ? 1f : 0.5f); } }
 
     private void updateLogInfo() {
         long n = LabLog.size(a);
@@ -671,13 +716,13 @@ public final class LabScreen extends Screen {
             final int k = i;
             Lab.Pic p = pics.get(i);
             FrameLayout fr = new FrameLayout(a);
-            fr.setBackground(Ui.round(0xFF101014, dp(8)));
+            fr.setBackground(Ui.round(Ui.track, dp(8)));
             ImageView iv = new ImageView(a);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             fr.addView(iv, new FrameLayout.LayoutParams(-1, -1));
             Thumbs.load(iv, item(p), dp(96));
-            TextView n = Ui.text(a, String.valueOf(i + 1), 12, 0xFFFFFFFF, true);
-            n.setBackground(Ui.round(0x99000000, dp(6)));
+            TextView n = Ui.text(a, String.valueOf(i + 1), 12, Ui.text, true);
+            n.setBackground(Ui.round(Ui.alpha(Ui.bg, 0xCC), dp(6)));
             n.setPadding(dp(5), 0, dp(5), 0);
             fr.addView(n, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
             if (i == current) fr.setForeground(Ui.outlineDrawable(a, Ui.accent, 3));
