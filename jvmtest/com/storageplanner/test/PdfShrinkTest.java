@@ -90,6 +90,18 @@ public final class PdfShrinkTest {
         for (int i = 0; i < 3; i++) mb.append(6 + i).append(" 0 obj\n<< /Type /Font /Subtype /TrueType /BaseFont /Example").append(i).append(" >>\nendobj\n");
         Files.write(mixed.toPath(), (mb + "%%EOF\n").getBytes(StandardCharsets.ISO_8859_1));
         check("PdfScan: several fonts is not a scan", !PdfScan.read(mixed).scanned());
+        // a magazine: big pictures and some real text (fonts) is mostly pictures, not a scan
+        File mag = new File(dir, "magazine.pdf");
+        java.io.ByteArrayOutputStream mo = new java.io.ByteArrayOutputStream();
+        PdfWriter mw = new PdfWriter(mo);
+        mw.addPage(jpeg(800, 1100, 7), 800, 1100, 595, 842, false);
+        mw.close();
+        String mag1 = new String(mo.toByteArray(), StandardCharsets.ISO_8859_1).replace("%%EOF\n", "");
+        for (int i = 0; i < 4; i++) mag1 += (100 + i) + " 0 obj\n<< /Type /Font /Subtype /TrueType /BaseFont /Mag" + i + " >>\nendobj\n";
+        Files.write(mag.toPath(), (mag1 + "%%EOF\n").getBytes(StandardCharsets.ISO_8859_1));
+        PdfScan.Info mi = PdfScan.read(mag);
+        check("PdfScan: a magazine (pictures + 4 fonts) is mostly pictures, not a scan (" + mi + ")", !mi.scanned() && mi.pictureHeavy() && mi.kind() == 2);
+        check("PdfScan: a scan is kind 1, a text PDF kind 0", si.kind() == 1 && ti.kind() == 0);
 
         // ---- not a PDF
         File junk = new File(dir, "junk.pdf");

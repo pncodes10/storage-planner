@@ -20,7 +20,7 @@ public final class PdfCheck {
     private PdfCheck() {}
 
     /** Bumped when the way PDFs are judged changes, so they are looked at again. 2: greyscale, page 2, unread, warranty, names. */
-    public static final int VERSION = 4;        // 3: ID words on bookings and receipts, hotel bookings; 4: reading material, pages, scans
+    public static final int VERSION = 5;        // 3: ID words on bookings and receipts, hotel bookings; 4: reading material, pages, scans; 5: picture-heavy PDFs, page 2 under 40 words, magazines
     /** Long edge of a drawn page (enough for the text reader to read body text). */
     public static final int EDGE = 1600;
     /** Category of an important paper (never removed); a PDF only. */
@@ -33,8 +33,8 @@ public final class PdfCheck {
     public static volatile long largeBytes = 10L << 20;
     /** PDFs smaller than this are not drawn or read (Settings, PDFs): their name alone decides. */
     public static final long SMALL_DEFAULT = 100L << 10;
-    /** Below this many clear words page 1 is read again in greyscale; below PAGE2_WORDS page 2 is read too. */
-    static final int FEW_WORDS = 8, PAGE2_WORDS = 15;
+    /** Below this many clear words page 1 is read again in greyscale; below PAGE2_WORDS page 2 is read too (a cover, a title page). */
+    static final int FEW_WORDS = 8, PAGE2_WORDS = 40;
 
     public static boolean worthy(FileItem f) { return "pdf".equals(f.type); }
 
@@ -68,7 +68,13 @@ public final class PdfCheck {
     static final String[] T_READING = {"table of contents", "contents", "chapter", "isbn", "edition", "all rights reserved", "copyright",
             "user manual", "owner's manual", "instruction manual", "instructions for use", "user guide", "quick start guide", "safety instructions",
             "brochure", "catalogue", "catalog", "price list", "magazine", "newsletter", "volume", "published by", "publisher", "foreword", "preface",
-            "appendix", "bibliography", "references", "syllabus", "lecture", "module", "course", "exercise", "exercises", "glossary"};
+            "appendix", "bibliography", "references", "syllabus", "lecture", "module", "course", "exercise", "exercises", "glossary",
+            // magazines and newsletters
+            "issue", "this issue", "inside this issue", "cover story", "editorial", "editor", "subscribe", "subscription", "monthly",
+            "weekly", "special edition", "advertisement", "advertorial", "vol", "e-paper", "epaper", "newspaper"};
+    /** Names of reading material (only when the page itself says nothing specific). */
+    static final String[] N_READING = {"magazine", "brochure", "catalogue", "catalog", "manual", "ebook", "e book", "book", "newsletter",
+            "guide", "handbook", "epaper", "e paper", "newspaper", "issue", "edition", "notes", "syllabus", "lookbook", "menu"};
     /** One of these alone makes a paper important (a warranty card reads like an invoice). */
     static final String[] T_WARRANTY = {"warranty", "guarantee card", "guarantee certificate", "warranty card", "warranty certificate"};
 
@@ -88,6 +94,7 @@ public final class PdfCheck {
         if (any(n, N_TICKET)) return PhotoCategory.TICKET;
         if (any(n, N_PAYMENT)) return PhotoCategory.PAYMENT;
         if (any(n, N_BILL)) return PhotoCategory.BILL;
+        if (any(n, N_READING)) return READING;
         return null;
     }
 
@@ -259,7 +266,7 @@ public final class PdfCheck {
         }
         Read r = read(pf, f.abs);
         if (r.drawn) { f.width = r.width; f.height = r.height; f.pdfPages = Math.max(0, r.pages); }
-        f.pdfScan = f.size >= SCAN_MIN ? (PdfScan.read(new java.io.File(f.abs)).scanned() ? 1 : 0) : 0;
+        f.pdfScan = f.size >= SCAN_MIN ? PdfScan.read(new java.io.File(f.abs)).kind() : 0;
         if (r.drawn && r.p1 == null) {                      // drawn, but no text reader here: the name decides for now
             apply(f, judge(f.name(), null, r.aspect(), now), null);
             f.pdfVersion = 0; f.textPending = true;

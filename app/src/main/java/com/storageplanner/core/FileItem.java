@@ -87,7 +87,7 @@ public final class FileItem {
     public int pdfVersion;
     /** Pages of a judged PDF (0 = not known). */
     public int pdfPages;
-    /** 1: a scan (its pages are pictures, PdfScan); 0: not; -1: not looked at (small PDFs are not). */
+    /** 1: a scan (its pages are pictures, PdfScan); 2: mostly pictures, with text (magazine, brochure); 0: neither; -1: not looked at. */
     public int pdfScan = -1;
 
     public String apkPackage;     // for .apk files: the package inside

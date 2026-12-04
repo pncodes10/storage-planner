@@ -337,7 +337,7 @@ public final class RulesTest {
         for (Rule r : l) {
             if (!ids.add(r.id) || !r.builtIn || r.problem() != null || !tech.contains(r.technique) || r.name == null || r.name.length() == 0) return false;
         }
-        return l.size() == 40;
+        return l.size() == 41;
     }
 
     // ---------------------------------------------------------------- file types: a rule is for one type of file

@@ -51,7 +51,8 @@ public final class PdfCheckTest {
         check("an invoice by name", PhotoCategory.BILL.equals(PdfCheck.fromName("Invoice-889.pdf")));
         check("a certificate by name is important", PdfCheck.IMPORTANT.equals(PdfCheck.fromName("Degree Certificate.pdf")));
         check("an insurance policy invoice is important (important wins)", PdfCheck.IMPORTANT.equals(PdfCheck.fromName("insurance_policy_invoice.pdf")));
-        check("a plain name says nothing", PdfCheck.fromName("notes_week3.pdf") == null);
+        check("a plain name says nothing", PdfCheck.fromName("week3_0091.pdf") == null);
+        check("a notes name is reading material", PdfCheck.READING.equals(PdfCheck.fromName("notes_week3.pdf")));
         check("words inside other words do not count ('panorama' is not PAN, 'billion' not a bill)",
                 PdfCheck.fromName("panorama billion.pdf") == null);
 
@@ -97,7 +98,10 @@ public final class PdfCheckTest {
         check("page 1 empty, greyscale reads: greyscale decides", PdfCheck.IMPORTANT.equals(PdfCheck.judgeRead("a.pdf", true, empty, clear, null, 0.71, NOW).kind));
         check("cover page, agreement on page 2: page 2 decides", PdfCheck.IMPORTANT.equals(PdfCheck.judgeRead("b.pdf", true, words("Cover"), null,
                 words("This rent agreement is made between the lessor and the lessee hereinafter called the tenant"), 0.71, NOW).kind));
-        check("page 2 is not used when page 1 says enough", PdfCheck.chosen(clear, null, words("anything")) == clear || TextRules.goodWords(clear) < 15);
+        StringBuilder longPage = new StringBuilder();
+        for (int i = 0; i < 50; i++) longPage.append("word").append(i).append(' ');
+        TextRules.Words full = words(longPage.toString());
+        check("page 2 is not used when page 1 says enough (50 clear words)", PdfCheck.chosen(full, null, words("anything")) == full);
         FileItem unread = pdf("Download/doc_2211.pdf", "download", 400, PdfCheck.UNREAD, 0);
         check("an unread PDF is never an old download", FinalPlan.KEEP.equals(PdfCheck.decide(unread, RuleSet.defaults(), NOW).action));
         TextRules.Verdict voucher = PdfCheck.judge("BookingVoucher-EX0000123.pdf", words("Booking Id: EX0000123 Booking Voucher PNR: 0000123456 "
@@ -185,6 +189,21 @@ public final class PdfCheckTest {
         PdfCheck.Decision sb = PdfCheck.decide(scanBig, RuleSet.defaults(), NOW);
         check("a large scan (even an important one) is made smaller, never removed (" + sb.action + ")",
                 FinalPlan.COMPRESS.equals(sb.action) && sb.why.contains("12 pages"));
+        FileItem mag = sized(pdf("Download/x.pdf", "download", 10, PhotoCategory.DOCUMENT, 0), 70L << 20);
+        mag.pdfScan = 2; mag.pdfPages = 16;
+        PdfCheck.Decision md = PdfCheck.decide(mag, RuleSet.defaults(), NOW);
+        check("a large picture-heavy magazine is made smaller, and says its text becomes pictures (" + md.action + ")",
+                FinalPlan.COMPRESS.equals(md.action) && md.why.contains("selected or searched") && md.why.contains("16 pages"));
+        FileItem impPics = sized(pdf("Documents/deed_scan.pdf", "document", 900, PdfCheck.IMPORTANT, 0), 40L << 20);
+        impPics.pdfScan = 2;
+        check("a large picture-heavy important paper is made smaller, never removed",
+                FinalPlan.COMPRESS.equals(PdfCheck.decide(impPics, RuleSet.defaults(), NOW).action));
+        TextRules.Verdict magText = PdfCheck.judge("x.pdf", words("Inside this issue: cover story, editorial and more. Subscribe today"), 0.71, NOW);
+        check("magazine words make reading material (" + magText.kind + ")", PdfCheck.READING.equals(magText.kind));
+        check("a magazine name is reading material when the page says nothing", PdfCheck.READING.equals(PdfCheck.judge("Travel_Magazine_Jan.pdf",
+                words("Escape to the hills"), 0.71, NOW).kind));
+        check("a ticket named 'guide' is still a ticket", PhotoCategory.TICKET.equals(PdfCheck.judge("trip_guide.pdf", words("Electronic Reservation Slip PNR 4412345678 "
+                + "Train No 12951 Date of Journey 12-Mar-2026 Coach B2 Berth 33"), 0.71, NOW).kind));
         FileItem scanSmall = pdf("Documents/scan2.pdf", "document", 10, PhotoCategory.DOCUMENT, 0);
         scanSmall.pdfScan = 1;
         check("a 2 MB scan is not large: left as it is", FinalPlan.KEEP.equals(PdfCheck.decide(scanSmall, RuleSet.defaults(), NOW).action));

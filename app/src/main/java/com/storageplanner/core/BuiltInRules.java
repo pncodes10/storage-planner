@@ -155,6 +155,10 @@ public final class BuiltInRules {
         l.add(re("shrink_scanned_pdf", "Shrink scanned PDF", Action.SHRINK_PDF, Techniques.PDF_SCANS, Option.R2, Saving.PDF_SCAN,
                 "Scanned pages saved again at 200 dpi ({pages} pages); each one checked to look the same")
                 .when(Tags.PDF_SCANNED, Op.IS_YES, "").when(Tags.PDF_LARGE, Op.IS_YES, ""));
+        // mostly pictures but with text (a magazine, a brochure): the same copy, and the text becomes part of the pictures
+        l.add(re("shrink_picture_pdf", "Shrink picture-heavy PDF", Action.SHRINK_PDF, Techniques.PDF_PICTURES, Option.R2, Saving.PDF_SCAN,
+                "Pages saved again at 200 dpi ({pages} pages), each checked to look the same; its text can no longer be selected or searched")
+                .when(Tags.PDF_PICTURES, Op.IS_YES, "").when(Tags.PDF_LARGE, Op.IS_YES, ""));
         l.add(re("reencode_music", "Music to 128 kbps", Action.REENCODE_AUDIO, Techniques.MUSIC, Option.R3, Saving.MUSIC,
                 "{kbps} kbps -> 128 kbps; small audible trade-off for some listeners")
                 .when(Tags.AREA, Op.EQ, "music").when(Tags.BITRATE_KBPS, Op.GT, "0").when(Tags.FILE_TYPE, Op.KNOWN, ""));
@@ -185,6 +189,7 @@ public final class BuiltInRules {
         FILE_TYPE.put("pdf_large_reading", "pdf");
         FILE_TYPE.put("pdf_large_old", "pdf");
         FILE_TYPE.put("shrink_scanned_pdf", "pdf");
+        FILE_TYPE.put("shrink_picture_pdf", "pdf");
         FILE_TYPE.put("installer_installed", Tags.APK);
         FILE_TYPE.put("installer_not_installed", Tags.APK);
         FILE_TYPE.put("reencode_camera_photo", "jpeg");

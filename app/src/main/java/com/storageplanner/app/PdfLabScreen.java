@@ -195,7 +195,7 @@ final class PdfLabScreen extends Screen {
         f.area = areaNow; f.type = "pdf";
         f.pdfPages = Math.max(0, rd.pages);
         com.storageplanner.core.PdfScan.Info si = com.storageplanner.core.PdfScan.read(dst);
-        f.pdfScan = si.scanned() ? 1 : 0;
+        f.pdfScan = si.kind();
         boolean large = size >= PdfCheck.largeBytes;
         f.category = v.kind; f.catDate = v.date; f.pdfVersion = PdfCheck.VERSION;
         boolean secret = PdfCheck.IMPORTANT.equals(v.kind) || PhotoCategory.ID.equals(v.kind) || PdfCheck.UNREAD.equals(v.kind);
@@ -203,7 +203,8 @@ final class PdfLabScreen extends Screen {
         s.append("From the name alone: ").append(byName == null ? "nothing" : PhotoCategory.label(byName)).append('\n');
         if (v.why != null && !v.why.isEmpty()) s.append("Because of: ").append(v.why).append('\n');
         if (v.date > 0) s.append("Date found: ").append(Ui.date(v.date)).append(String.format(Locale.US, " (%d days ago)", Math.round((now - v.date) / 86400000.0))).append('\n');
-        s.append("Scan: ").append(si.scanned() ? "yes, the pages are pictures" : "no").append(" (").append(si).append(")")
+        s.append("Scan: ").append(si.scanned() ? "yes, the pages are pictures" : si.pictureHeavy() ? "mostly pictures, with some text" : "no")
+                .append(" (").append(si).append(")")
                 .append(large ? "; large (" + PlanStore.largePdfMb(a) + " MB or more)" : "; not large").append('\n');
         PdfCheck.Decision d = PdfCheck.decide(f, RulesStore.get(a).copy(), now);
         s.append("\nThe plan: ");
@@ -218,7 +219,7 @@ final class PdfLabScreen extends Screen {
             else if (!text.isEmpty()) s.append("\n\nText (start): ").append(text.length() > 300 ? text.substring(0, 300) + "…" : text);
         }
         // a scan: make a test smaller copy, as Clean up would (the original pick is untouched; the copy goes to Download/StoragePlanner/compressed)
-        if (si.scanned()) {
+        if (si.kind() >= 1) {
             File outDir = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
                     "StoragePlanner/compressed/pdf-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new java.util.Date()));
             outDir.mkdirs();

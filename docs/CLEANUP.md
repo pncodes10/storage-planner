@@ -80,12 +80,19 @@ Two sizes in Settings › PDFs:
   little space, and a whole scan saves the time of reading them.
 - **A large PDF is at least** 10 MB (default; 0 turns it off). The plan updates at once.
 
-What happens to a large PDF depends on what's in it:
+What happens to a large PDF depends on what's in it. How much of it is pictures only says how it was made, not
+whether it matters. So pictures decide shrinking, and content decides removing.
+
+A PDF counts as reading material when either:
+- two of its words appear on page 1, or on page 2 when page 1 has under 40 clear words (a cover). For example
+  "table of contents", "ISBN", "user manual", "inside this issue", "editorial" or "subscribe";
+- its name says so (magazine, brochure, catalogue, manual, guide, book…) and the page says nothing more specific.
 
 | What it is | What the plan does |
 |---|---|
 | A scan: at least 85% of the file is pictures, at most 2 fonts (`PdfScan`) | **Made smaller** (any kind, important papers too) |
-| Book, manual, brochure, catalogue or course material (two of their words, e.g. "table of contents", "ISBN", "user manual") | **Removed** after 30 days |
+| Mostly pictures (95% or more) but with some text: a magazine, brochure or photo book (2.7) | **Made smaller**; the plan says its text can no longer be selected or searched |
+| Book, manual, brochure, catalogue, magazine or course material | **Removed** after 30 days |
 | Any other plain PDF in Download, chat documents or Telegram | **Removed** after 180 days, if nothing else applies |
 | Important paper, ID, unreadable | Never removed; a scan of one is still made smaller |
 

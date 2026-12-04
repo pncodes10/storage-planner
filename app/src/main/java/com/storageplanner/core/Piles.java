@@ -108,6 +108,8 @@ public final class Piles {
             if (Techniques.VIDEOS.equals(t)) return "Saved again in a smaller video format. It looks the same.";
             if (Techniques.MUSIC.equals(t)) return "Saved again in a smaller audio format. It sounds the same.";
             if (Techniques.PDF_SCANS.equals(t)) return "A scanned PDF: its pages are saved again as smaller pictures. Every page is checked to look the same.";
+            if (Techniques.PDF_PICTURES.equals(t)) return "A PDF made mostly of pictures: its pages are saved again as smaller pictures and look the same, "
+                    + "but its text can no longer be selected or searched.";
             return "Saved again in a smaller format. It looks the same.";
         }
         if (e.chosen && !FinalPlan.DELETE.equals(e.suggestedAction)) return "You chose to remove this.";

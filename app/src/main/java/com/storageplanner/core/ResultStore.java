@@ -289,7 +289,7 @@ public final class ResultStore {
             if (v >= 15) { f.pdfVersion = in.readInt(); if (f.pdfVersion < 0) throw new IOException("results file damaged (PDF)"); }
             if (v >= 16) {
                 f.pdfPages = in.readInt(); f.pdfScan = in.readByte();
-                if (f.pdfPages < 0 || f.pdfScan < -1 || f.pdfScan > 1) throw new IOException("results file damaged (PDF pages)");
+                if (f.pdfPages < 0 || f.pdfScan < -1 || f.pdfScan > 2) throw new IOException("results file damaged (PDF pages)");
             }
             r.files.add(f);
         }

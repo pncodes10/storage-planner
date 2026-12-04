@@ -42,6 +42,7 @@ public final class Techniques {
     public static final String PDF_CODES = "Old one-time codes (PDF)";
     public static final String PDF_IMPORTANT = "Important papers (never deleted)";
     public static final String PDF_SCANS = "Scanned PDFs made smaller";
+    public static final String PDF_PICTURES = "Picture-heavy PDFs made smaller";
     public static final String PDF_LARGE_READING = "Large books, manuals and brochures (PDF)";
     public static final String PDF_LARGE_OLD = "Large old PDFs from downloads and chats";
     /** Deletions the user picked while browsing pictures (recorded as Review.CHOSEN + PICKED). */
@@ -119,6 +120,8 @@ public final class Techniques {
         put(PDF_IMPORTANT, "PDFs that read like an ID, a certificate, a mark sheet, a policy, an agreement, a medical report, a statement, a pay slip or a warranty, and PDFs that could not be opened or read. They are never suggested for deletion, except an identical copy.",
             "Nothing to do: these are kept.");
         put(PDF_SCANS, "Large PDFs made of scanned pages. Each page is saved again as a 200 dpi picture; every page is checked to look the same.",
+            "Nothing to do: Clean up makes the smaller copy (NAME_sp.pdf) and moves the original to the Recycle bin.");
+        put(PDF_PICTURES, "Large PDFs made mostly of pictures (magazines, brochures, photo books, scans with a text layer). Each page is saved again as a 200 dpi picture and checked to look the same; its text can no longer be selected or searched.",
             "Nothing to do: Clean up makes the smaller copy (NAME_sp.pdf) and moves the original to the Recycle bin.");
         put(PDF_LARGE_READING, "Large e-books, manuals, brochures, catalogues and course material, more than a month old. Most can be downloaded again.",
             "Check each one, then delete it.");

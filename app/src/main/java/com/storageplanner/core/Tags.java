@@ -44,7 +44,7 @@ public final class Tags {
             VIDEO_WORDS = "video_text_words", ACCIDENTAL_CLIP = "accidental_clip", FORWARD_VIDEO = "forward_like_video",
             VIDEO_SILENT = "silent_video", VIDEO_JUNK = "video_junk_score",
             // PDFs: large (at least PdfCheck.largeBytes, set in Settings), a scan (PdfScan), and their pages
-            PDF_LARGE = "large_pdf", PDF_SCANNED = "scanned_pdf", PDF_PAGES = "pdf_pages";
+            PDF_LARGE = "large_pdf", PDF_SCANNED = "scanned_pdf", PDF_PICTURES = "pictures_pdf", PDF_PAGES = "pdf_pages";
 
     public static final int UNKNOWN = -1;
 
@@ -150,7 +150,7 @@ public final class Tags {
         public double daysSinceDate = UNKNOWN;          // days since that date (0 if it lies ahead); UNKNOWN without a date
         public String apkPackage;                       // package inside an .apk file
         public Boolean favourite;                       // a favourite in the gallery; null = the phone cannot say (before Android 11)
-        public Boolean pdfLarge, pdfScanned;            // PDFs only: at least the large size in Settings; a scan (null = not looked at)
+        public Boolean pdfLarge, pdfScanned, pdfPictures; // PDFs only: at least the large size in Settings; a scan; mostly pictures (null = not looked at)
         public double pdfPages = UNKNOWN;               // PDFs only
         public double takenDays = UNKNOWN;              // days since the photo was taken (EXIF); UNKNOWN when the file has no such date
         public String screenshotApp;                    // the app a screenshot shows, from its file name; null when the name does not say
@@ -247,6 +247,7 @@ public final class Tags {
             l.add(num(VIDEO_JUNK, "Video junk score", videoJunk, String.format(Locale.US, "%.0f of 100", videoJunk)));
             l.add(flag(PDF_LARGE, "Large PDF (Settings)", pdfLarge, null));
             l.add(flag(PDF_SCANNED, "Scanned PDF (pages are pictures)", pdfScanned, null));
+            l.add(flag(PDF_PICTURES, "PDF mostly pictures (95% or more)", pdfPictures, null));
             l.add(num(PDF_PAGES, "PDF pages", pdfPages, String.format(Locale.US, "%.0f", pdfPages)));
             l.add(text(CODE_TYPE, "Code type", codeType));
             l.add(text(SCENE, "Scene (what the photo shows)", scene));
@@ -358,6 +359,7 @@ public final class Tags {
                 case VIDEO_SILENT: return videoSilent;
                 case PDF_LARGE: return pdfLarge;
                 case PDF_SCANNED: return pdfScanned;
+                case PDF_PICTURES: return pdfPictures;
                 default: return null;
             }
         }
@@ -403,7 +405,7 @@ public final class Tags {
         for (String id : new String[] {HAS_CODE, DUPLICATE, BURST_EXTRA, BURST_KEEPER, SENT_COPY, BLURRY, INSTALLER_INSTALLED, INSTALLER_NOT_INSTALLED,
                 ID_DOCUMENT, EYES_CLOSED, SCREENSHOT, CHAT_MEDIA, CAMERA_PHOTO, DATE_IN_PICTURE, LOOKS_LIKE_PAGE, FAVOURITE, MOTION_PHOTO,
                 MIRAGE_LOOKED, MIRAGE_SEES, REFERENCE_PHOTO, VIDEO_VERTICAL, VIDEO_LOOKED, VIDEO_DARK, VIDEO_BLURRY, VIDEO_STILL,
-                ACCIDENTAL_CLIP, FORWARD_VIDEO, VIDEO_SILENT, PDF_LARGE, PDF_SCANNED}) TYPES.put(id, Type.FLAG);
+                ACCIDENTAL_CLIP, FORWARD_VIDEO, VIDEO_SILENT, PDF_LARGE, PDF_SCANNED, PDF_PICTURES}) TYPES.put(id, Type.FLAG);
     }
 
     /** The type of the tag with this id; null if there is no such tag. */
@@ -445,7 +447,7 @@ public final class Tags {
         {VIDEO_STILL, "", "has nothing moving in it"}, {VIDEO_PEOPLE, "", "number of faces in the video"}, {VIDEO_WORDS, "", "number of words in the video"},
         {ACCIDENTAL_CLIP, "", "is a clip taken by mistake"}, {FORWARD_VIDEO, "", "is a forwarded-looking video"},
         {VIDEO_SILENT, "", "is silent or has no sound"}, {VIDEO_JUNK, "of 100", "video junk score"},
-        {PDF_LARGE, "", "is a large PDF"}, {PDF_SCANNED, "", "is a scanned PDF"}, {PDF_PAGES, "", "number of pages"}};
+        {PDF_LARGE, "", "is a large PDF"}, {PDF_SCANNED, "", "is a scanned PDF"}, {PDF_PICTURES, "", "is a PDF made mostly of pictures"}, {PDF_PAGES, "", "number of pages"}};
 
     private static List<Info> LIST;
 
@@ -647,7 +649,7 @@ public final class Tags {
         }
         if ("pdf".equals(f.type)) {
             t.pdfLarge = f.size >= PdfCheck.largeBytes;
-            if (f.pdfScan >= 0) t.pdfScanned = f.pdfScan == 1;
+            if (f.pdfScan >= 0) { t.pdfScanned = f.pdfScan == 1; t.pdfPictures = f.pdfScan >= 1; }
             if (f.pdfPages > 0) t.pdfPages = f.pdfPages;
         }
         return t;

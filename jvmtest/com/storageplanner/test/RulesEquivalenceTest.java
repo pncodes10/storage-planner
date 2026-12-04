@@ -231,7 +231,7 @@ public final class RulesEquivalenceTest {
         int untested = 0;
         for (Rule rule : RuleSet.defaults().rules) {
             if (rule.id.equals("keep_favourites")) continue;           // new since the old code: checked on its own below
-            if (rule.id.startsWith("pdf_") || rule.id.equals("protect_important_pdf") || rule.id.equals("shrink_scanned_pdf")) continue;   // new since the old code: PdfCheckTest
+            if (rule.id.startsWith("pdf_") || rule.id.equals("protect_important_pdf") || rule.id.startsWith("shrink_")) continue;   // new since the old code: PdfCheckTest
             boolean differs = false;
             for (int seed = 0; seed < 80 && !differs; seed++) {
                 Scanner.Result r = scan(new Random(seed));

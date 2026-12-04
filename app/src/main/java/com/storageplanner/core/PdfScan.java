@@ -29,6 +29,13 @@ public final class PdfScan {
          * unused page resource). A text PDF keeps its fonts and text outside pictures, so it stays well below that share.
          */
         public boolean scanned() { return readable && images > 0 && fonts <= 2 && imageBytes >= 0.85 * size; }
+        /**
+         * Mostly pictures (95% of the file or more), with or without text: a scan, a magazine, a brochure, a photo book.
+         * Shrinking turns its pages into pictures, so any text in it can no longer be selected or searched.
+         */
+        public boolean pictureHeavy() { return readable && images > 0 && imageBytes >= 0.95 * size; }
+        /** FileItem.pdfScan: 1 a scan, 2 mostly pictures with text, 0 neither. */
+        public int kind() { return scanned() ? 1 : pictureHeavy() ? 2 : 0; }
         @Override public String toString() {
             return String.format(java.util.Locale.US, "%d images (%.0f%% of the file), %d fonts%s", images, size > 0 ? 100.0 * imageBytes / size : 0, fonts,
                     readable ? "" : ", not read to the end");
