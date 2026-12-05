@@ -138,7 +138,10 @@ final class PlanStore {
 
     /** The learner (main thread only); its weights are trained off the main thread (trainLater). */
     static Learner learner(Context c) {
-        if (learner == null) learner = Learner.fromText(read(new File(c.getFilesDir(), LEARN_FILE)));
+        if (learner == null) {
+            File f = new File(c.getFilesDir(), LEARN_FILE);
+            learner = Learner.fromText(readAtomic(f));
+        }
         return learner;
     }
 
@@ -237,13 +240,21 @@ final class PlanStore {
         MAIN.postDelayed(pendingLearnerSave, 1500);
     }
 
+    /** AtomicFile, as the other stores: a crash mid-write leaves the previous file intact. */
     private static void writeAtomic(File f, String text) {
-        File tmp = new File(f.getPath() + ".tmp");
+        android.util.AtomicFile af = new android.util.AtomicFile(f);
+        FileOutputStream o = null;
         try {
-            FileOutputStream o = new FileOutputStream(tmp, false);
-            try { o.write(text.getBytes(UTF8)); o.getFD().sync(); } finally { o.close(); }
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f); }
-        } catch (Throwable ignored) {}
+            o = af.startWrite();
+            o.write(text.getBytes(UTF8));
+            af.finishWrite(o);
+        } catch (Throwable t) {
+            if (o != null) af.failWrite(o);
+        }
+    }
+
+    private static String readAtomic(File f) {
+        try { return new String(new android.util.AtomicFile(f).readFully(), UTF8); } catch (Throwable t) { return ""; }
     }
 
     // ---- finalized
