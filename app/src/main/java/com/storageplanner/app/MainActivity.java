@@ -85,6 +85,7 @@ public final class MainActivity extends Activity {
         setup.refresh();
         Updater.cleanUp(this);
         if (b == null && Updater.autoCheck(this)) checkForUpdates(false);       // on every start (not on a rotation or restore)
+        if (b == null && Updater.autoCheck(this)) TrainedModel.check(this, false, null);   // and a newer trained model
     }
 
     @Override protected void onResume() {

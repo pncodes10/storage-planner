@@ -48,7 +48,12 @@ final class PlanStore {
         if (entries == null || builtFor != Session.ub) {
             // a finalized plan never changes by what was learned since
             Learner l = learning(c) && finalized(c) == 0 ? learner(c) : null;
-            entries = FinalPlan.build(Session.result.files, Session.unitById, choices(c), Session.kept, Session.accepted, l, l == null ? null : FEATURES);
+            java.util.Map<String, com.storageplanner.core.TasteModel.Says> said = finalized(c) == 0 ? modelSays(c) : null;
+            entries = FinalPlan.build(Session.result.files, Session.unitById, choices(c), Session.kept, Session.accepted, l, l == null ? null : FEATURES, said);
+            if (said != null) {
+                int m = 0; for (FinalPlan.Entry e : entries) if (e.byModel) m++;
+                android.util.Log.i("StoragePlanner", "Trained model: answers for " + said.size() + " pictures; changed " + m + " suggestions");
+            }
             builtFor = Session.ub;
             builtLearned = l == null ? -1 : l.trainedVersion();
             if (l != null && l.trainedVersion() != l.version()) trainLater(c);
@@ -173,7 +178,7 @@ final class PlanStore {
         if (!learning(c) || !Session.hasResults() || entries == null) return;
         int n = 0;
         for (FinalPlan.Entry e : entries) {
-            if (e.chosen || e.learned != null || FinalPlan.KEEP.equals(e.suggestedAction) || !seen.contains(e.type)) continue;
+            if (e.chosen || e.learned != null || e.byModel || FinalPlan.KEEP.equals(e.suggestedAction) || !seen.contains(e.type)) continue;
             teach(c, e, e.suggestedAction, Learner.IMPLICIT);
             if (++n >= 2000) break;
         }
@@ -191,6 +196,51 @@ final class PlanStore {
         if (l.trainedVersion() != l.version()) trainLater(c);
         if (entries != null && l.trainedVersion() != builtLearned) invalidate();
     }
+
+    // ---- the trained model (TrainedModel): what it says for each picture, worked out off the main thread
+    private static java.util.Map<String, com.storageplanner.core.TasteModel.Says> said;
+    private static Object saidFor;                        // the UnitBuilder those answers belong to
+    private static int saidVersion;
+    private static boolean saying;
+
+    /** What the model says, by path; null while it is being worked out (the plan is rebuilt when it is ready) or off. */
+    static java.util.Map<String, com.storageplanner.core.TasteModel.Says> modelSays(Context ctx) {
+        final Context c = ctx.getApplicationContext();
+        final com.storageplanner.core.TasteModel m = TrainedModel.use(c) ? TrainedModel.get(c) : null;
+        if (m == null || !Session.hasResults()) return null;
+        if (said != null && saidFor == Session.ub && saidVersion == m.version) return said;
+        if (saying) return null;
+        final Tags.Context ctx2 = Session.tags();
+        if (ctx2 == null) return null;
+        saying = true;
+        final Object ub = Session.ub;
+        final java.util.List<FileItem> files = new ArrayList<FileItem>(Session.result.files);
+        final long now = Session.result.now;
+        new Thread(new Runnable() {
+            public void run() {
+                long t0 = System.currentTimeMillis();
+                java.util.Map<String, com.storageplanner.core.TasteModel.Says> r = null;
+                try { r = com.storageplanner.core.TasteModel.sayAll(m, files, ctx2, now); }
+                catch (Throwable t) { android.util.Log.w("StoragePlanner", "Trained model: could not work out its answers", t); }
+                final java.util.Map<String, com.storageplanner.core.TasteModel.Says> fr = r;
+                final long ms = System.currentTimeMillis() - t0;
+                MAIN.post(new Runnable() {
+                    public void run() {
+                        saying = false;
+                        if (fr == null || ub != Session.ub) return;
+                        said = fr; saidFor = ub; saidVersion = m.version;
+                        android.util.Log.i("StoragePlanner", "Trained model: " + fr.size() + " pictures in " + ms + " ms");
+                        invalidate();
+                        MainActivity.planChanged();
+                    }
+                });
+            }
+        }, "model-says").start();
+        return null;
+    }
+
+    /** A new model, or its switch changed: work its answers out again. */
+    static void modelChanged(Context c) { said = null; saidFor = null; invalidate(); MainActivity.planChanged(); }
 
     private static boolean training;
 

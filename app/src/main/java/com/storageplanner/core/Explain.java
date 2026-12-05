@@ -28,7 +28,7 @@ public final class Explain {
         FileItem f = e.file;
 
         Section v = new Section("Verdict");
-        v.add("Final action", FinalPlan.actionLabel(e.action) + (e.chosen ? " (your choice)" : e.learned != null ? " (learned from your choices)" : " (suggested)"));
+        v.add("Final action", FinalPlan.actionLabel(e.action) + (e.chosen ? " (your choice)" : e.learned != null ? " (learned from your choices)" : e.byModel ? " (suggested by the trained model)" : " (suggested)"));
         if (e.suggested != null) {
             v.add("Suggested", FinalPlan.actionLabel(e.suggestedAction) + ": " + e.suggested.technique);
             if (e.suggested.why != null && !e.suggested.why.isEmpty()) v.add("Why", e.suggested.why);
@@ -37,6 +37,7 @@ public final class Explain {
         } else v.add("Suggested", "Keep: no rule has anything for this file");
         if (e.chosen && !e.action.equals(e.suggestedAction)) v.add("Note", "You changed the suggestion");
         if (!e.chosen && e.learned != null) v.add("Learned", e.learned);
+        if (e.model != null) v.add("Trained model", e.model.why + (e.byModel && !e.chosen ? " It changed the suggestion." : e.model.decides ? "" : " Not sure enough to change anything."));
         out.add(v);
 
         if (e.unit != null && e.unit.options.size() > 0) {

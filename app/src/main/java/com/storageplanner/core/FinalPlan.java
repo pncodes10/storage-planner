@@ -50,6 +50,8 @@ public final class FinalPlan {
         public Option option;                   // what the action does (null for keep)
         public boolean chosen;                  // you set it (not just the suggestion)
         public String learned;                  // why the learner changed the suggestion (Learner); null = it did not
+        public TasteModel.Says model;           // what the trained model says for it (TasteModel); null = nothing
+        public boolean byModel;                 // the trained model changed the suggestion
 
         Entry(FileItem f, Unit u) {
             file = f; unit = u; type = Tags.kind(f);
@@ -92,6 +94,16 @@ public final class FinalPlan {
      */
     public static List<Entry> build(Collection<FileItem> files, Map<String, Unit> units, Map<String, String> choices,
                                     Set<String> kept, Map<String, String> approved, Learner learner, Learner.Features features) {
+        return build(files, units, choices, kept, approved, learner, features, null);
+    }
+
+    /**
+     * As above, and what the trained model says (by path, see TasteModel.sayAll) is shown on each file; where you made
+     * no choice and the learner changed nothing, a sure and safe answer of the model replaces the suggestion.
+     */
+    public static List<Entry> build(Collection<FileItem> files, Map<String, Unit> units, Map<String, String> choices,
+                                    Set<String> kept, Map<String, String> approved, Learner learner, Learner.Features features,
+                                    Map<String, TasteModel.Says> model) {
         boolean learn = learner != null && features != null && learner.corrections() >= Learner.MIN_CORRECTIONS;
         List<Entry> out = new ArrayList<Entry>();
         for (FileItem f : files) {
@@ -108,6 +120,14 @@ public final class FinalPlan {
             if (c == null && learn && !KEEP.equals(e.suggestedAction)) {
                 Learner.Prediction p = learner.predict(e, features.of(e));
                 if (p != null && possible(e, p.action)) { set(e, p.action); e.learned = p.why; }
+            }
+            e.model = model == null ? null : model.get(f.rel);
+            if (c == null && e.learned == null && e.model != null && e.model.decides && !e.model.action.equals(e.action) && possible(e, e.model.action)) {
+                if (DELETE.equals(e.model.action) && (e.unit == null || Review.deleteOption(e.unit) == null)) {
+                    e.action = DELETE;
+                    e.option = new Option("delete", MODEL, f.size, Option.R4, true, e.model.why);
+                } else set(e, e.model.action);
+                e.byModel = true;
             }
             out.add(e);
         }
@@ -196,16 +216,21 @@ public final class FinalPlan {
     }
 
     public static final String LEARNED_KEEP = "Kept: learned from your choices", LEARNED_COMPRESS = "Compress instead: learned from your choices";
+    /** The trained model's changes: their group in each tab, and the reason of a delete no rule suggested. */
+    public static final String MODEL = "Suggested by the trained model", MODEL_KEEP = "Kept: suggested by the trained model",
+            MODEL_COMPRESS = "Compress: suggested by the trained model", MODEL_DELETE = "Delete: suggested by the trained model";
 
     /** The group an entry is shown under in a tab: its reason, or for keep where it comes from. */
     public static String group(Entry e, String action) {
         if (KEEP.equals(action)) {
             if (e.learned != null && !e.chosen) return LEARNED_KEEP;
+            if (e.byModel && !e.chosen) return MODEL_KEEP;
             if (!KEEP.equals(e.suggestedAction)) return "You chose to keep";       // only a choice keeps what the rules would change
             return "Nothing to do";
         }
         if (e.suggested != null && action.equals(e.suggestedAction)) return e.suggested.technique;
         if (e.learned != null && !e.chosen) return LEARNED_COMPRESS;
+        if (e.byModel && !e.chosen && action.equals(e.action)) return DELETE.equals(action) ? MODEL_DELETE : MODEL_COMPRESS;
         return "You chose to " + actionLabel(action).toLowerCase(java.util.Locale.ROOT);
     }
 

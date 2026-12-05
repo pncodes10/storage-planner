@@ -165,6 +165,44 @@ public final class SettingsScreen extends Screen {
             le.addView(forget, fl);
         }
 
+        // ---- the trained model (downloaded from GitHub, see TrainedModel)
+        LinearLayout tm = section("Trained model", com.storageplanner.R.drawable.ic_sparkle, Ui.purple);
+        LinearLayout trow = Ui.row(a);
+        LinearLayout tcol = new LinearLayout(a);
+        tcol.setOrientation(LinearLayout.VERTICAL);
+        tcol.addView(Ui.text(a, "Use the trained model", 16, Ui.text, true));
+        tcol.addView(Ui.text(a, "A model trained on pictures labelled with Train the model, downloaded from this app's GitHub page. Where it "
+                + "is sure, it changes a picture's suggestion (shown as \"suggested by the trained model\"); it never deletes pictures with "
+                + "people, favourites or ID documents, and never overrides your own choices. Nothing is deleted until you clean up.", 13, Ui.text2, false));
+        trow.addView(tcol, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch tsw = new Switch(a);
+        tsw.setChecked(TrainedModel.use(a));
+        tsw.setContentDescription("Use the trained model");
+        int[][] tst = {{android.R.attr.state_checked}, {}};
+        tsw.setThumbTintList(new android.content.res.ColorStateList(tst, new int[]{Ui.accent, Ui.text2}));
+        tsw.setTrackTintList(new android.content.res.ColorStateList(tst, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
+        tsw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); }
+        });
+        trow.addView(tsw);
+        LinearLayout.LayoutParams trl = new LinearLayout.LayoutParams(-1, -2); trl.topMargin = dp(8);
+        tm.addView(trow, trl);
+        com.storageplanner.core.TasteModel model = TrainedModel.get(a);
+        Ui.add(tm, Ui.text(a, model == null ? "No model downloaded yet."
+                : "Version " + model.version + " (" + model.trained + "), from " + model.examples + " labelled pictures. In testing it agreed with the labels "
+                + Math.round(model.accuracy * 100) + "% of the time (the rules " + Math.round(model.rulesAccuracy * 100) + "%); it changes a suggestion only when at least "
+                + Math.round(model.threshold * 100) + "% sure.", 13, Ui.text2, false), 8);
+        final TextView tstatus = Ui.add(tm, Ui.text(a, TrainedModel.status, 13, Ui.text2, false), 6);
+        LinearLayout tcheck = Ui.pill(a, "Check for a new model", com.storageplanner.R.drawable.ic_download, false);
+        tcheck.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                tstatus.setText("Checking for a new model…");
+                TrainedModel.check(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); a.toast(m); } });
+            }
+        });
+        LinearLayout.LayoutParams tcl = new LinearLayout.LayoutParams(-2, -2); tcl.topMargin = dp(12);
+        tm.addView(tcheck, tcl);
+
         // ---- rules
         LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple);
         Ui.add(ru, Ui.text(a, "Why files are suggested. Switch a rule off, change its numbers, or write your own.", 13, Ui.text2, false), 6);
