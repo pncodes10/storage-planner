@@ -24,7 +24,7 @@ public final class AnalysisScreen extends Screen {
     private RingView ring;
     private LinearLayout ready;
     private LinearLayout pause, stop;
-    private TextView pauseText;
+    private TextView pauseText, keepNote;
 
     public AnalysisScreen(MainActivity a) { super(a); }
 
@@ -85,11 +85,35 @@ public final class AnalysisScreen extends Screen {
         now.addView(nr);
         card(L, now, 12);
 
+        // keep the screen on: Android slows the analysis down to about a third once the app is not on screen
+        LinearLayout keep = Ui.card(a);
+        LinearLayout kr = Ui.row(a);
+        LinearLayout kc = new LinearLayout(a);
+        kc.setOrientation(LinearLayout.VERTICAL);
+        kc.addView(Ui.text(a, "Keep the screen on", 16, Ui.text, true));
+        keepNote = Ui.text(a, "", 13, Ui.text2, false);
+        kc.addView(keepNote);
+        kr.addView(kc, new LinearLayout.LayoutParams(0, -2, 1));
+        android.widget.Switch sw = new android.widget.Switch(a);
+        sw.setChecked(Perf.keepScreenOn(a));
+        sw.setContentDescription("Keep the screen on while analysing");
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
+        sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) { Perf.setKeepScreenOn(a, on); refresh(); }
+        });
+        LinearLayout.LayoutParams swl = new LinearLayout.LayoutParams(-2, -2); swl.leftMargin = dp(12);
+        kr.addView(sw, swl);
+        keep.addView(kr);
+        card(L, keep, 12);
+
         Ui.addView(L, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_chart, "Ready so far", null, null), 20);
         ready = Ui.card(a);
         card(L, ready, 10);
         Ui.add(L, Ui.text(a, "Biggest files first, every check on each file before the next. Pause any time: the plan is made from "
-                + "the files done, and the rest are left alone until you carry on. It runs in the background too.", 13, Ui.text2, false), 14);
+                + "the files done, and the rest are left alone until you carry on. It runs in the background too, but Android gives it "
+                + "only about a third of the speed while the app is not on screen.", 13, Ui.text2, false), 14);
 
         LinearLayout bottom = Ui.row(a);
         bottom.setPadding(dp(16), dp(10), dp(16), dp(14));
@@ -140,6 +164,10 @@ public final class AnalysisScreen extends Screen {
 
     @Override public void refresh() {
         if (freed == null) return;
+        a.updateKeepScreenOn();
+        keepNote.setText(Perf.keepScreenOn(a)
+                ? "About 3 times faster than with the phone locked or another app open. The screen dims after 30 seconds; touch it to brighten it."
+                : "Off: the screen turns off as usual, and the analysis carries on at about a third of the speed.");
         boolean stopping = AnalysisState.cancelled;
         String note = AnalysisState.resumeNote;
         sub.setText(note != null ? note : "Biggest files first. Pause any time to use what is ready.");
