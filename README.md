@@ -79,8 +79,11 @@ analysis, **Your plan** opens:
 wanted to delete, compress instead of delete...), the file's tags and your choice are kept as an example; at **Finalize
 plan**, the files you left as suggested in the types you opened count as "the rules were right". A small model trained
 on the phone (logistic regression over the tags: source, folder, faces, scene, what Mirage saw, size, age...) then
-predicts what you would choose for the other files, and changes a suggestion when it is sure (80%) **and** you made at
-least 3 changes of that kind yourself (same reason, same new action). It only makes a suggestion milder (delete →
+predicts what you would choose for the other files, and changes a suggestion when it is sure (80%), you made at
+least 3 changes of that kind yourself (same reason, same new action), **and** at least 3 files of that reason were left as
+suggested (without those it cannot tell which of them you would change). Only your own taps teach it: files the clean-up
+keeps because they could not be made smaller do not, and files moved to the Recycle bin keep teaching after they are gone.
+It trains in the background (never on the screen you are using) and saves its examples once, a moment after you stop. It only makes a suggestion milder (delete →
 compress or keep, compress → keep), never adds a delete; your own choices always win. Learned changes are shown under
 **Kept: learned from your choices** (or **Compress instead**) with the reason in words on the card's analysis, and are
 applied when you come back to the plan overview (a finalized plan does not change). Settings → **Learning**: switch it

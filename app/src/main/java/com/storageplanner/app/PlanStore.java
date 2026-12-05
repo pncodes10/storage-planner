@@ -36,7 +36,6 @@ final class PlanStore {
     private static Object builtFor;                       // the UnitBuilder the entries were built from
 
     static Map<String, String> choices(Context c) {
-        if (appContext == null) appContext = c.getApplicationContext();
         if (choices == null) choices = FinalPlan.fromText(read(new File(c.getFilesDir(), FILE)));
         return choices;
     }
@@ -47,10 +46,12 @@ final class PlanStore {
     static List<FinalPlan.Entry> entries(Context c) {
         if (!Session.hasResults()) return new ArrayList<FinalPlan.Entry>();
         if (entries == null || builtFor != Session.ub) {
-            Learner l = learning(c) ? learner(c) : null;
+            // a finalized plan never changes by what was learned since
+            Learner l = learning(c) && finalized(c) == 0 ? learner(c) : null;
             entries = FinalPlan.build(Session.result.files, Session.unitById, choices(c), Session.kept, Session.accepted, l, l == null ? null : FEATURES);
             builtFor = Session.ub;
-            builtLearned = l == null ? -1 : l.version();
+            builtLearned = l == null ? -1 : l.trainedVersion();
+            if (l != null && l.trainedVersion() != l.version()) trainLater(c);
             int n = 0;
             for (FinalPlan.Entry e : entries) if (e.learned != null) n++;
             if (l != null) android.util.Log.i("StoragePlanner", "Learner: " + l.size() + " examples, " + l.corrections() + " changes; changed " + n + " suggestions");
@@ -79,27 +80,35 @@ final class PlanStore {
         return k;
     }
 
-    /** Sets the final action of these entries (your choice) and saves. */
-    static void set(Context c, Collection<FinalPlan.Entry> l, String action) {
+    /** Sets the final action of these entries (your choice) and saves; the learner learns from it. */
+    static void set(Context c, Collection<FinalPlan.Entry> l, String action) { set(c, l, action, true); }
+
+    /**
+     * As above; teach false for actions the app takes itself (a file the clean-up could not make smaller is kept): those
+     * are not your choices and must not teach the learner.
+     */
+    static void set(Context c, Collection<FinalPlan.Entry> l, String action, boolean teach) {
         Map<String, String> m = choices(c);
-        boolean learn = learning(c);
+        boolean learn = teach && learning(c);
         for (FinalPlan.Entry e : l) {
             if (!FinalPlan.possible(e, action)) continue;
             FinalPlan.set(e, action);
             e.chosen = true;
             e.learned = null;
             m.put(e.file.rel, action);
-            if (learn) teach(e, action, Learner.EXPLICIT);
+            if (learn) teach(c, e, action, Learner.EXPLICIT);
         }
         save(c);
         if (learn) saveLearner(c);
     }
 
-    /** Forgets files that are gone (moved to the Recycle bin). */
+    /**
+     * Forgets files that are gone (moved to the Recycle bin). The learner keeps their examples: your decision on them
+     * still says what you want (dropping them would leave only the files you kept, and bias it toward keeping).
+     */
     static void forget(Context c, Collection<String> rels) {
         Map<String, String> m = choices(c);
-        for (String r : rels) { m.remove(r); learner(c).forget(r); }
-        saveLearner(c);
+        for (String r : rels) m.remove(r);
         entries = null; byRel = null;
         save(c);
     }
@@ -118,17 +127,16 @@ final class PlanStore {
     private static final String LEARN_FILE = "learner.tsv";
     private static Learner learner;
     private static int builtLearned = -1;
-    /** File types whose plan screen you opened since the last finalize: only their untouched files teach at finalize. */
-    private static final java.util.Set<String> seen = new java.util.HashSet<String>();
 
     static final Learner.Features FEATURES = new Learner.Features() {
         public String[] of(FinalPlan.Entry e) {
             Tags.Context ctx = Session.tags();
             if (ctx == null) return new String[0];
-            return Learner.features(e, Tags.of(e.file, ctx, Session.result.now));
+            return Learner.features(Tags.of(e.file, ctx, Session.result.now));
         }
     };
 
+    /** The learner (main thread only); its weights are trained off the main thread (trainLater). */
     static Learner learner(Context c) {
         if (learner == null) learner = Learner.fromText(read(new File(c.getFilesDir(), LEARN_FILE)));
         return learner;
@@ -141,52 +149,101 @@ final class PlanStore {
     /** Forgets everything learned; the plan goes back to the rules' suggestions (your choices stay). */
     static void forgetLearned(Context c) { learner(c).clear(); saveLearner(c); invalidate(); }
 
-    static void markSeen(String type) { seen.add(type); }
+    /**
+     * File types whose plan screen you opened since the last finalize: only their untouched files teach at finalize.
+     * Kept in preferences so that Android closing the app in between does not lose them.
+     */
+    static void markSeen(Context c, String type) {
+        java.util.Set<String> s = new java.util.HashSet<String>(prefs(c).getStringSet("seen_types", new java.util.HashSet<String>()));
+        if (s.add(type)) prefs(c).edit().putStringSet("seen_types", s).apply();
+    }
 
-    private static Context appContext;
-
-    private static void teach(FinalPlan.Entry e, String action, double weight) {
-        if (appContext == null || FinalPlan.KEEP.equals(e.suggestedAction) || Session.tags() == null) return;
-        learner(appContext).record(e.file.rel, action, weight, e.suggestedAction, e.reason(), FEATURES.of(e));
+    private static void teach(Context c, FinalPlan.Entry e, String action, double weight) {
+        if (FinalPlan.KEEP.equals(e.suggestedAction) || Session.tags() == null) return;
+        learner(c).record(e.file.rel, action, weight, e.suggestedAction, e.reason(), FEATURES.of(e));
     }
 
     /** At finalize: files you left as the rules suggested, in the types you looked at, teach that the rules were right. */
     private static void learnFromFinalize(Context c) {
-        if (!learning(c) || !Session.hasResults() || entries == null) { seen.clear(); return; }
+        java.util.Set<String> seen = prefs(c).getStringSet("seen_types", new java.util.HashSet<String>());
+        prefs(c).edit().remove("seen_types").apply();
+        if (!learning(c) || !Session.hasResults() || entries == null) return;
         int n = 0;
         for (FinalPlan.Entry e : entries) {
             if (e.chosen || e.learned != null || FinalPlan.KEEP.equals(e.suggestedAction) || !seen.contains(e.type)) continue;
-            teach(e, e.suggestedAction, Learner.IMPLICIT);
+            teach(c, e, e.suggestedAction, Learner.IMPLICIT);
             if (++n >= 2000) break;
         }
-        seen.clear();
         saveLearner(c);
         android.util.Log.i("StoragePlanner", "Learner: finalize added " + n + " agreements");
     }
 
     /**
-     * Applies what was learned since the plan was built (the overview calls it when it shows): only a draft plan
-     * changes, and only files you did not choose yourself.
+     * The overview calls this when it shows: applies weights trained since the plan was built (only a draft plan
+     * changes, and only files you did not choose yourself), and starts training if the examples changed.
      */
     static void relearn(Context c) {
-        if (entries == null || finalized(c) != 0) return;
-        int v = learning(c) ? learner(c).version() : -1;
-        if (v != builtLearned) invalidate();
+        if (!learning(c) || finalized(c) != 0) return;
+        Learner l = learner(c);
+        if (l.trainedVersion() != l.version()) trainLater(c);
+        if (entries != null && l.trainedVersion() != builtLearned) invalidate();
     }
 
-    private static void saveLearner(Context c) {
-        final File f = new File(c.getFilesDir(), LEARN_FILE);
-        final String text = learner(c).toText();
-        new Thread(new Runnable() {
+    private static boolean training;
+
+    /**
+     * Trains a copy of the examples on a background thread; when done, the overview (if showing) picks up the new
+     * weights. Training 5,000 examples takes about half a second on a desktop, longer on a phone: never on the main thread.
+     */
+    static void trainLater(Context ctx) {
+        if (training) return;
+        final Context c = ctx.getApplicationContext();
+        training = true;
+        final Learner.Snapshot snap = learner(c).snapshot();
+        IO.execute(new Runnable() {
             public void run() {
-                synchronized (PlanStore.class) {
-                    try {
-                        FileOutputStream o = new FileOutputStream(f, false);
-                        try { o.write(text.getBytes(UTF8)); } finally { o.close(); }
-                    } catch (Throwable ignored) {}
-                }
+                long t0 = System.currentTimeMillis();
+                snap.train();
+                final long ms = System.currentTimeMillis() - t0;
+                MAIN.post(new Runnable() {
+                    public void run() {
+                        training = false;
+                        boolean current = learner(c).adopt(snap);
+                        android.util.Log.i("StoragePlanner", "Learner: trained " + learner(c).size() + " examples in " + ms + " ms");
+                        if (!current) { trainLater(c); return; }
+                        MainActivity m = MainActivity.current;
+                        if (m != null && (m.showing(PlanScreen.class) || m.showing(CleanupScreen.class))) MainActivity.planChanged();
+                    }
+                });
             }
-        }, "save-learner").start();
+        });
+    }
+
+    // ---- saving: one writer thread, one save a moment after the changes stop, written to a temp file and renamed
+    private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static Runnable pendingLearnerSave;
+
+    private static void saveLearner(final Context c) {
+        if (pendingLearnerSave != null) MAIN.removeCallbacks(pendingLearnerSave);
+        pendingLearnerSave = new Runnable() {
+            public void run() {
+                pendingLearnerSave = null;
+                final String text = learner(c).toText();
+                final File f = new File(c.getFilesDir(), LEARN_FILE);
+                IO.execute(new Runnable() { public void run() { writeAtomic(f, text); } });
+            }
+        };
+        MAIN.postDelayed(pendingLearnerSave, 1500);
+    }
+
+    private static void writeAtomic(File f, String text) {
+        File tmp = new File(f.getPath() + ".tmp");
+        try {
+            FileOutputStream o = new FileOutputStream(tmp, false);
+            try { o.write(text.getBytes(UTF8)); o.getFD().sync(); } finally { o.close(); }
+            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f); }
+        } catch (Throwable ignored) {}
     }
 
     // ---- finalized
@@ -197,6 +254,7 @@ final class PlanStore {
 
     static void setFinalized(Context c, boolean on) {
         if (on && finalized(c) == 0) learnFromFinalize(c);
+        if (!on) invalidate();                             // a draft again: what was learned meanwhile applies
         if (on) prefs(c).edit().putLong("finalized", System.currentTimeMillis()).apply();
         else prefs(c).edit().remove("finalized").apply();
     }

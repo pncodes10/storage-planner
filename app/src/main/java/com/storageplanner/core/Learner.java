@@ -22,11 +22,14 @@ import java.util.Set;
  * Safety rails:
  *  - it only makes an action milder: delete -> compress or keep, compress -> keep. It never adds a delete or a compress
  *    the rules did not suggest;
- *  - it changes a suggestion only when it is confident (at least {@link #MIN_P}) and you made at least
- *    {@link #MIN_CORRECTIONS} changes of that same kind (same reason, same new action) yourself;
+ *  - it changes a suggestion only when it is confident (at least {@link #MIN_P}), you made at least
+ *    {@link #MIN_CORRECTIONS} changes of that same kind (same reason, same new action) yourself, and it has at least
+ *    {@link #MIN_AGREEMENTS} files of that reason you left as suggested: without those it cannot tell which of the
+ *    files with that reason you would change, and would change them all;
  *  - your own choices always win; a learned change is labelled and can be flipped like any suggestion.
  *
- * Pure Java: the app keeps the examples in a file (toText / fromText) and asks predict() while building the plan.
+ * Pure Java: the app keeps the examples in a file (toText / fromText), trains a copy off the main thread
+ * (snapshot / train / adopt) and asks predict() while building the plan; predict() never trains.
  */
 public final class Learner {
     public static final String[] LABELS = {FinalPlan.DELETE, FinalPlan.COMPRESS, FinalPlan.KEEP};
@@ -34,9 +37,11 @@ public final class Learner {
     public static final double MIN_P = 0.8;
     /** Changes of the same kind (reason -> action) you must have made before the model may make one. */
     public static final int MIN_CORRECTIONS = 3;
+    /** Files of that reason you left as suggested (or set back to it) before the model may change one. */
+    public static final int MIN_AGREEMENTS = 3;
     /** Weight of an example you set yourself, and of one you left as suggested and finalized. */
     public static final double EXPLICIT = 1.0, IMPLICIT = 0.3;
-    /** At most this many examples are kept (oldest go first). */
+    /** At most this many examples are kept (the oldest you left as suggested go first, your own changes last). */
     public static final int MAX_EXAMPLES = 5000;
 
     static final int EPOCHS = 30;
@@ -46,12 +51,16 @@ public final class Learner {
     public static final class Example {
         public final String path, label, suggested, technique;
         public final double weight;
-        public final String[] feats;
-        Example(String path, String label, double weight, String suggested, String technique, String[] feats) {
-            this.path = path; this.label = label; this.weight = weight; this.suggested = suggested; this.technique = technique; this.feats = feats;
+        public final String[] base;          // the file's tags as "id=value"
+        final String[] feats;                // base crossed with the suggestion and the reason
+        Example(String path, String label, double weight, String suggested, String technique, String[] base) {
+            this.path = path; this.label = label; this.weight = weight; this.suggested = suggested; this.technique = technique; this.base = base;
+            this.feats = cross(base, suggested, technique);
         }
-        /** You set an action other than the rules' suggestion. */
-        public boolean correction() { return weight >= EXPLICIT && !label.equals(suggested); }
+        /** You set an action milder than the rules' suggestion (keep or compress instead of delete, keep instead of compress). */
+        public boolean correction() { return weight >= EXPLICIT && index(label) > index(suggested); }
+        /** The rules' suggestion stood (you left it, or set it back). */
+        public boolean agreement() { return label.equals(suggested); }
     }
 
     /** A prediction for one file: the action, how sure, and why in words; null action = leave the suggestion. */
@@ -61,15 +70,18 @@ public final class Learner {
         public String why;
     }
 
-    /** Gives the features of a plan entry (the app computes the file's tags). */
+    /** Gives the tags of a plan entry as features ({@link #features(Tags.T)}; the app computes the file's tags). */
     public interface Features { String[] of(FinalPlan.Entry e); }
 
     private final LinkedHashMap<String, Example> examples = new LinkedHashMap<String, Example>();
-    private Map<String, double[]> w;                 // weights per feature, one per label; null = to train
-    private int version;
+    private Map<String, double[]> w;                 // weights per feature, one per label; null = not trained yet
+    private int version, trained = -1;
 
-    /** Changes each time the examples change (the app re-applies what was learned when it changed). */
+    /** Changes each time the examples change. */
     public int version() { return version; }
+
+    /** The version of the examples the weights come from (-1: none yet). Predictions use these weights. */
+    public int trainedVersion() { return trained; }
 
     public int size() { return examples.size(); }
 
@@ -81,48 +93,52 @@ public final class Learner {
 
     public List<Example> examples() { return new ArrayList<Example>(examples.values()); }
 
-    public void clear() { examples.clear(); w = null; version++; }
+    public void clear() { examples.clear(); w = null; trained = -1; version++; }
 
     /**
      * Keeps your action on a file. An implicit example (left as suggested at finalize) never replaces one you set
      * yourself. Labels other than delete / compress / keep, or a suggestion of keep, are ignored: the model only learns
      * about files the rules want to change.
      */
-    public void record(String path, String label, double weight, String suggested, String technique, String[] feats) {
-        if (path == null || path.indexOf('\t') >= 0 || path.indexOf('\n') >= 0 || feats == null) return;
+    public void record(String path, String label, double weight, String suggested, String technique, String[] base) {
+        if (path == null || path.indexOf('\t') >= 0 || path.indexOf('\n') >= 0 || base == null) return;
         if (index(label) < 0 || index(suggested) < 0 || FinalPlan.KEEP.equals(suggested)) return;
         Example old = examples.get(path);
         if (old != null && weight < old.weight) return;
         if (old != null && old.label.equals(label) && old.weight == weight) return;
         examples.remove(path);
-        examples.put(path, new Example(path, label, weight, suggested, technique == null ? "" : technique, feats));
-        while (examples.size() > MAX_EXAMPLES) { Iterator<String> it = examples.keySet().iterator(); it.next(); it.remove(); }
-        w = null;
+        examples.put(path, new Example(path, label, weight, suggested, technique == null ? "" : technique, base));
+        if (examples.size() > MAX_EXAMPLES) evict();
         version++;
     }
 
-    /** Forgets one file (it is gone). */
-    public void forget(String path) { if (examples.remove(path) != null) { w = null; version++; } }
+    /** Drops the oldest examples you left as suggested first; your own changes only when nothing else is left. */
+    private void evict() {
+        for (Iterator<Example> it = examples.values().iterator(); it.hasNext() && examples.size() > MAX_EXAMPLES; )
+            if (it.next().weight < EXPLICIT) it.remove();
+        for (Iterator<Example> it = examples.values().iterator(); it.hasNext() && examples.size() > MAX_EXAMPLES; ) { it.next(); it.remove(); }
+    }
 
     // ------------------------------------------------------------------ features
     /** Tags that say nothing about what you want (sizes in pixels and bytes are covered by megapixels and MB). */
     private static final Set<String> SKIP = new java.util.HashSet<String>(Arrays.asList(Tags.SIZE_BYTES, Tags.WIDTH, Tags.HEIGHT,
             Tags.MIRAGE_LOOKED, Tags.VIDEO_LOOKED));
 
+    /** The features of a file: each known tag as "id=value" (numbers in ranges). */
+    public static String[] features(Tags.T t) { return base(t).toArray(new String[0]); }
+
     /**
-     * The features of a file: each known tag as "id=value" (numbers in ranges), each crossed with the suggested action and
-     * with the reason, so the model learns both "you keep chat images with faces" and "you keep chat images with faces
-     * when they are suggested as old memes".
+     * The tags crossed with the suggested action and with the reason, plus a bias for each, so the model learns both
+     * "you keep chat images with faces" and "you keep chat images with faces when they are suggested as old memes".
      */
-    public static String[] features(FinalPlan.Entry e, Tags.T t) {
-        List<String> base = base(t);
-        String sa = e.suggestedAction.substring(0, 1).toUpperCase(Locale.ROOT);
-        String tech = "T:" + clean(e.reason());
-        List<String> out = new ArrayList<String>(base.size() * 2 + 2);
-        out.add(sa + "|");
-        out.add(tech + "|");
-        for (String b : base) { out.add(sa + "|" + b); out.add(tech + "|" + b); }
-        return out.toArray(new String[0]);
+    static String[] cross(String[] base, String suggested, String technique) {
+        String sa = suggested.substring(0, 1).toUpperCase(Locale.ROOT);
+        String tech = "T:" + clean(technique == null ? "" : technique);
+        String[] out = new String[base.length * 2 + 2];
+        out[0] = sa + "|";
+        out[1] = tech + "|";
+        for (int i = 0; i < base.length; i++) { out[2 + 2 * i] = sa + "|" + base[i]; out[3 + 2 * i] = tech + "|" + base[i]; }
+        return out;
     }
 
     static List<String> base(Tags.T t) {
@@ -179,7 +195,7 @@ public final class Learner {
         return ok;
     }
 
-    private double[] probs(String[] feats, boolean[] ok) {
+    private static double[] probs(Map<String, double[]> w, String[] feats, boolean[] ok) {
         double[] z = new double[3];
         for (String f : feats) {
             double[] wf = w.get(f);
@@ -194,11 +210,32 @@ public final class Learner {
         return p;
     }
 
-    /** Trains from scratch on every example (stochastic gradient descent, fixed order seed: same examples, same model). */
-    void train() {
-        w = new HashMap<String, double[]>();
-        List<Example> l = new ArrayList<Example>(examples.values());
-        if (l.isEmpty()) return;
+    /** The examples as they are now, to train on another thread (the examples themselves are main-thread only). */
+    public Snapshot snapshot() { return new Snapshot(new ArrayList<Example>(examples.values()), version); }
+
+    public static final class Snapshot {
+        final List<Example> examples;
+        final int version;
+        Map<String, double[]> w;
+        Snapshot(List<Example> l, int v) { examples = l; version = v; }
+        /** Trains from scratch on every example (SGD, fixed shuffle seed: same examples, same model). Any thread. */
+        public Snapshot train() { w = Learner.train(examples); return this; }
+    }
+
+    /** Takes the weights trained on a snapshot (main thread); false if the examples changed meanwhile (train again). */
+    public boolean adopt(Snapshot s) {
+        if (s.w == null) return false;
+        w = s.w; trained = s.version;
+        return s.version == version;
+    }
+
+    /** Trains on this thread (tests, and small sets of examples). */
+    public void trainNow() { adopt(snapshot().train()); }
+
+    static Map<String, double[]> train(List<Example> src) {
+        Map<String, double[]> w = new HashMap<String, double[]>();
+        List<Example> l = new ArrayList<Example>(src);
+        if (l.isEmpty()) return w;
         Random rnd = new Random(42);
         for (int ep = 0; ep < EPOCHS; ep++) {
             Collections.shuffle(l, rnd);
@@ -208,7 +245,7 @@ public final class Learner {
                 int y = index(ex.label);
                 if (!ok[y]) continue;
                 for (String f : ex.feats) if (!w.containsKey(f)) w.put(f, new double[3]);
-                double[] p = probs(ex.feats, ok);
+                double[] p = probs(w, ex.feats, ok);
                 for (String f : ex.feats) {
                     double[] wf = w.get(f);
                     for (int k = 0; k < 3; k++) {
@@ -219,6 +256,7 @@ public final class Learner {
                 }
             }
         }
+        return w;
     }
 
     /** How many times you changed a file with this reason and suggestion to this action. */
@@ -229,15 +267,24 @@ public final class Learner {
         return n;
     }
 
+    /** How many files with this reason and suggestion you left as suggested (or set back to it). */
+    int agreements(String suggested, String technique) {
+        int n = 0;
+        for (Example e : examples.values()) if (e.agreement() && e.suggested.equals(suggested) && e.technique.equals(technique)) n++;
+        return n;
+    }
+
     /**
      * What you would choose for this entry, or null to leave the rules' suggestion: only for files the rules suggest
-     * deleting or compressing, only milder, only when confident and backed by enough changes of yours of that kind.
+     * deleting or compressing, only milder, only when confident and backed by enough changes of yours of that kind and
+     * enough files of that reason you left. Uses the last trained weights; never trains (see snapshot()).
      */
-    public Prediction predict(FinalPlan.Entry e, String[] feats) {
-        if (FinalPlan.KEEP.equals(e.suggestedAction) || corrections() < MIN_CORRECTIONS) return null;
-        if (w == null) train();
+    public Prediction predict(FinalPlan.Entry e, String[] base) {
+        if (w == null || FinalPlan.KEEP.equals(e.suggestedAction) || corrections() < MIN_CORRECTIONS) return null;
+        if (agreements(e.suggestedAction, e.reason()) < MIN_AGREEMENTS) return null;
         boolean[] ok = allowed(e.suggestedAction, FinalPlan.possible(e, FinalPlan.COMPRESS));
-        double[] p = probs(feats, ok);
+        String[] feats = cross(base, e.suggestedAction, e.reason());
+        double[] p = probs(w, feats, ok);
         int best = 0;
         for (int k = 1; k < 3; k++) if (p[k] > p[best]) best = k;
         String label = LABELS[best];
@@ -251,19 +298,21 @@ public final class Learner {
         return out;
     }
 
-    /** In words: how many like it you changed, and the two tags that count most for it. */
+    /** In words: how many like it you changed, and the two tags that push most toward it (both crossings summed). */
     private String why(String[] feats, int to, int from, int n, String technique, String label) {
-        List<String[]> top = new ArrayList<String[]>();
-        Set<String> seen = new java.util.HashSet<String>();
+        Map<String, Double> sum = new LinkedHashMap<String, Double>();
         for (String f : feats) {
             int bar = f.indexOf('|');
             String b = f.substring(bar + 1);
             if (b.isEmpty()) continue;
             double[] wf = w.get(f);
             if (wf == null) continue;
-            double c = wf[to] - wf[from];
-            if (c > 0.05) top.add(new String[]{b, String.valueOf(c)});
+            Double old = sum.get(b);
+            sum.put(b, (old == null ? 0 : old) + wf[to] - wf[from]);
         }
+        List<String[]> top = new ArrayList<String[]>();
+        Set<String> seen = new java.util.HashSet<String>();
+        for (Map.Entry<String, Double> x : sum.entrySet()) if (x.getValue() > 0.05) top.add(new String[]{x.getKey(), String.valueOf(x.getValue())});
         Collections.sort(top, new java.util.Comparator<String[]>() {
             public int compare(String[] x, String[] y) { return Double.compare(Double.parseDouble(y[1]), Double.parseDouble(x[1])); }
         });
@@ -273,7 +322,7 @@ public final class Learner {
         int k = 0;
         for (String[] t : top) {
             if (!seen.add(t[0])) continue;
-            s.append(k == 0 ? "; most alike in " : ", ").append(describe(t[0]));
+            s.append(k == 0 ? "; mainly because of " : ", ").append(describe(t[0]));
             if (++k == 2) break;
         }
         return s.toString();
@@ -290,16 +339,23 @@ public final class Learner {
     }
 
     // ------------------------------------------------------------------ saved form, one example a line:
-    // label <TAB> weight <TAB> suggested <TAB> technique <TAB> path <TAB> features (space separated)
+    // label <TAB> weight <TAB> suggested <TAB> technique <TAB> path <TAB> tags (space separated, "id=value")
     public String toText() {
         StringBuilder b = new StringBuilder();
         for (Example e : examples.values()) {
             b.append(e.label).append('\t').append(e.weight).append('\t').append(e.suggested).append('\t').append(e.technique.replace('\t', ' '))
                     .append('\t').append(e.path).append('\t');
-            for (int i = 0; i < e.feats.length; i++) b.append(i == 0 ? "" : " ").append(e.feats[i]);
+            for (int i = 0; i < e.base.length; i++) b.append(i == 0 ? "" : " ").append(e.base[i]);
             b.append('\n');
         }
         return b.toString();
+    }
+
+    /** The tags of 3.2.0's crossed features ("D|faces=0" -> "faces=0"). */
+    private static String[] uncross(String[] feats) {
+        Set<String> out = new LinkedHashSet<String>();
+        for (String f : feats) { String b = f.substring(f.indexOf('|') + 1); if (!b.isEmpty()) out.add(b); }
+        return out.toArray(new String[0]);
     }
 
     public static Learner fromText(String s) {
@@ -310,7 +366,9 @@ public final class Learner {
             if (p.length != 6) continue;
             double weight;
             try { weight = Double.parseDouble(p[1]); } catch (NumberFormatException x) { continue; }
-            l.record(p[4], p[0], weight, p[2], p[3], p[5].isEmpty() ? new String[0] : p[5].split(" "));
+            String[] base = p[5].isEmpty() ? new String[0] : p[5].split(" ");
+            if (base.length > 0 && base[0].indexOf('|') >= 0) base = uncross(base);       // 3.2.0 saved the crossed features
+            l.record(p[4], p[0], weight, p[2], p[3], base);
         }
         l.version = 0;
         return l;
