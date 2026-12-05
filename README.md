@@ -74,7 +74,7 @@ analysis, **Your plan** opens:
   waiting for the owner's approval. The step is built (`TrashAction`) but contains no trash request until then; the
   button says so. Compressing is planned, not carried out, from these screens.
 
-**Learning from your changes (new in 3.1).** When you change what the app suggested for a file (untick a photo it
+**Learning from your changes (new in 3.2).** When you change what the app suggested for a file (untick a photo it
 wanted to delete, compress instead of delete...), the file's tags and your choice are kept as an example; at **Finalize
 plan**, the files you left as suggested in the types you opened count as "the rules were right". A small model trained
 on the phone (logistic regression over the tags: source, folder, faces, scene, what Mirage saw, size, age...) then
