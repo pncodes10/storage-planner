@@ -90,6 +90,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         current = this;
+        resumed = true;
         AnalysisState.listener = listener;
         if (AnalysisState.pendingOverview && !AnalysisState.running && Session.hasResults()) {
             AnalysisState.pendingOverview = false;       // finished while we were away
@@ -100,9 +101,12 @@ public final class MainActivity extends Activity {
             if (!stack.isEmpty()) top().refresh();
         }
         if (!AnalysisState.running) AnalysisService.clearResultNotification(this);
+        updateKeepScreenOn();
     }
 
     @Override protected void onPause() {
+        resumed = false;
+        updateKeepScreenOn();
         if (AnalysisState.listener == listener) AnalysisState.listener = null;
         if (!stack.isEmpty()) top().onHide();             // stop audio/video when the app goes to the background
         super.onPause();
@@ -312,7 +316,70 @@ public final class MainActivity extends Activity {
         frame.addView(v, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(frame);
         setTitle(s.title());                                   // announced by TalkBack on screen change
+        updateKeepScreenOn();
         v.post(new Runnable() { public void run() { getWindow().getDecorView().sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED); } });
+    }
+
+    // ------------------------------------------------------------------ keep the screen on while analysing
+    // Android gives an app that is not on screen much less speed (measured on an S23 FE: about 3 times slower, more with the
+    // phone locked), and no priority setting gets that back. So while the analysis screen is open and the analysis runs, the
+    // screen is kept on (if the user leaves that on), and dimmed after a while to save battery. The touch that brightens the
+    // dimmed screen does nothing else, so it cannot press Pause by accident.
+    private static final long DIM_AFTER_MS = 30000;
+    private static final float DIM_LEVEL = 0.02f;
+    private boolean resumed, keepOn, dimmed, swallowTouch;
+    private final Runnable dimLater = new Runnable() { public void run() { if (keepOn) setDim(true); } };
+
+    /** Turns keep-screen-on (and the dimming) on or off to match what is showing; call after anything that may change it. */
+    void updateKeepScreenOn() {
+        boolean want = resumed && !stack.isEmpty() && top() instanceof AnalysisScreen && AnalysisState.running && Perf.keepScreenOn(this);
+        if (want == keepOn) return;
+        keepOn = want;
+        if (want) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            dimSoon();
+        } else {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            AnalysisState.UI.removeCallbacks(dimLater);
+            setDim(false);
+        }
+    }
+
+    /** Whether the screen is being kept on right now (for the analysis screen's line). */
+    boolean keepingScreenOn() { return keepOn; }
+
+    private void dimSoon() {
+        AnalysisState.UI.removeCallbacks(dimLater);
+        AnalysisState.UI.postDelayed(dimLater, DIM_AFTER_MS);
+    }
+
+    private void setDim(boolean on) {
+        if (dimmed == on) return;
+        dimmed = on;
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = on ? DIM_LEVEL : android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        getWindow().setAttributes(lp);
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        int act = ev.getActionMasked();
+        if (dimmed && act == android.view.MotionEvent.ACTION_DOWN) {        // first touch on the dimmed screen: only brighten it
+            setDim(false);
+            swallowTouch = true;
+        }
+        if (swallowTouch) {
+            if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) swallowTouch = false;
+            if (keepOn) dimSoon();
+            return true;
+        }
+        if (keepOn) dimSoon();
+        return super.dispatchTouchEvent(ev);
+    }
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent ev) {
+        if (dimmed) setDim(false);
+        if (keepOn) dimSoon();
+        return super.dispatchKeyEvent(ev);
     }
 
     /** Changes the title in the compact bar (and the spoken one) of the screen on top, e.g. when a screen changes phase. */
