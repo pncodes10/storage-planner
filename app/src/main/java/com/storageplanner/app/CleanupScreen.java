@@ -69,6 +69,7 @@ public final class CleanupScreen extends Screen {
 
     @Override public void refresh() {
         if (content == null) return;
+        PlanStore.relearn(a);
         content.removeAllViews();
         pilesAnchor = null;
         AndroidPlatform pf = new AndroidPlatform(a);

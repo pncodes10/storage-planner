@@ -49,6 +49,7 @@ public final class FinalPlan {
         public String action;                   // the final action
         public Option option;                   // what the action does (null for keep)
         public boolean chosen;                  // you set it (not just the suggestion)
+        public String learned;                  // why the learner changed the suggestion (Learner); null = it did not
 
         Entry(FileItem f, Unit u) {
             file = f; unit = u; type = Tags.kind(f);
@@ -82,6 +83,16 @@ public final class FinalPlan {
      */
     public static List<Entry> build(Collection<FileItem> files, Map<String, Unit> units, Map<String, String> choices,
                                     Set<String> kept, Map<String, String> approved) {
+        return build(files, units, choices, kept, approved, null, null);
+    }
+
+    /**
+     * As above, and where you made no choice, what the learner predicts from your earlier changes replaces the
+     * suggestion (only milder; see Learner). learner / features null: suggestions only.
+     */
+    public static List<Entry> build(Collection<FileItem> files, Map<String, Unit> units, Map<String, String> choices,
+                                    Set<String> kept, Map<String, String> approved, Learner learner, Learner.Features features) {
+        boolean learn = learner != null && features != null && learner.corrections() >= Learner.MIN_CORRECTIONS;
         List<Entry> out = new ArrayList<Entry>();
         for (FileItem f : files) {
             if ("trash".equals(f.area)) continue;
@@ -94,6 +105,10 @@ public final class FinalPlan {
             }
             e.chosen = c != null;
             set(e, c == null ? e.suggestedAction : c);
+            if (c == null && learn && !KEEP.equals(e.suggestedAction)) {
+                Learner.Prediction p = learner.predict(e, features.of(e));
+                if (p != null && possible(e, p.action)) { set(e, p.action); e.learned = p.why; }
+            }
             out.add(e);
         }
         return out;
@@ -180,13 +195,17 @@ public final class FinalPlan {
         return out;
     }
 
+    public static final String LEARNED_KEEP = "Kept: learned from your choices", LEARNED_COMPRESS = "Compress instead: learned from your choices";
+
     /** The group an entry is shown under in a tab: its reason, or for keep where it comes from. */
     public static String group(Entry e, String action) {
         if (KEEP.equals(action)) {
+            if (e.learned != null && !e.chosen) return LEARNED_KEEP;
             if (!KEEP.equals(e.suggestedAction)) return "You chose to keep";       // only a choice keeps what the rules would change
             return "Nothing to do";
         }
         if (e.suggested != null && action.equals(e.suggestedAction)) return e.suggested.technique;
+        if (e.learned != null && !e.chosen) return LEARNED_COMPRESS;
         return "You chose to " + actionLabel(action).toLowerCase(java.util.Locale.ROOT);
     }
 

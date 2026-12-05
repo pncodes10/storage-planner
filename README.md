@@ -74,6 +74,18 @@ analysis, **Your plan** opens:
   waiting for the owner's approval. The step is built (`TrashAction`) but contains no trash request until then; the
   button says so. Compressing is planned, not carried out, from these screens.
 
+**Learning from your changes (new in 3.1).** When you change what the app suggested for a file (untick a photo it
+wanted to delete, compress instead of delete...), the file's tags and your choice are kept as an example; at **Finalize
+plan**, the files you left as suggested in the types you opened count as "the rules were right". A small model trained
+on the phone (logistic regression over the tags: source, folder, faces, scene, what Mirage saw, size, age...) then
+predicts what you would choose for the other files, and changes a suggestion when it is sure (80%) **and** you made at
+least 3 changes of that kind yourself (same reason, same new action). It only makes a suggestion milder (delete →
+compress or keep, compress → keep), never adds a delete; your own choices always win. Learned changes are shown under
+**Kept: learned from your choices** (or **Compress instead**) with the reason in words on the card's analysis, and are
+applied when you come back to the plan overview (a finalized plan does not change). Settings → **Learning**: switch it
+off, see how much it learned, or **Forget what was learned**. The examples are in `files/learner.tsv`; `LearnerTest`
+checks it.
+
 **Settings** (menu or ⚙ on the home screen): the target, measuring compression, sorting pictures, your rules,
 **Developer mode**, and about. Developer mode shows the **Algorithm Lab** on the home screen and in Settings; the Lab
 holds every developer tool (model tests, Mirage, v2 vs v3, Try on my pictures, Video/Zip/Motion Photo labs, and the

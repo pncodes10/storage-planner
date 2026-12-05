@@ -28,7 +28,7 @@ public final class Explain {
         FileItem f = e.file;
 
         Section v = new Section("Verdict");
-        v.add("Final action", FinalPlan.actionLabel(e.action) + (e.chosen ? " (your choice)" : " (suggested)"));
+        v.add("Final action", FinalPlan.actionLabel(e.action) + (e.chosen ? " (your choice)" : e.learned != null ? " (learned from your choices)" : " (suggested)"));
         if (e.suggested != null) {
             v.add("Suggested", FinalPlan.actionLabel(e.suggestedAction) + ": " + e.suggested.technique);
             if (e.suggested.why != null && !e.suggested.why.isEmpty()) v.add("Why", e.suggested.why);
@@ -36,6 +36,7 @@ public final class Explain {
             v.add(FinalPlan.DELETE.equals(e.suggestedAction) ? "Frees" : "Frees about", Report.size(e.suggested.saved));
         } else v.add("Suggested", "Keep: no rule has anything for this file");
         if (e.chosen && !e.action.equals(e.suggestedAction)) v.add("Note", "You changed the suggestion");
+        if (!e.chosen && e.learned != null) v.add("Learned", e.learned);
         out.add(v);
 
         if (e.unit != null && e.unit.options.size() > 0) {

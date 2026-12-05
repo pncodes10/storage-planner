@@ -56,6 +56,7 @@ public final class PlanTypeScreen extends Screen {
         super(a);
         this.type = type;
         this.action = action;
+        PlanStore.markSeen(type);
         this.cards = a.getSharedPreferences("finalplan", 0).getBoolean("cards", false);
     }
 
