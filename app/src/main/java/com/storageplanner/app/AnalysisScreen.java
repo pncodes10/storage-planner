@@ -20,8 +20,8 @@ import java.util.Locale;
  */
 public final class AnalysisScreen extends Screen {
     private TextView sub, freed, lookedAt, filesLine, looking, stage;
-    private BarView bar;
-    private RingView ring;
+    private ShimmerBar bar;
+    private ProgressRing ring;
     private LinearLayout ready;
     private LinearLayout pause, stop;
     private TextView pauseText, keepNote;
@@ -44,7 +44,7 @@ public final class AnalysisScreen extends Screen {
 
         LinearLayout hero = Ui.heroCard(a);
         LinearLayout top = Ui.row(a);
-        ring = new RingView(a, 104);
+        ring = new ProgressRing(a, 104);
         top.addView(ring, new LinearLayout.LayoutParams(dp(104), dp(104)));
         LinearLayout right = new LinearLayout(a);
         right.setOrientation(LinearLayout.VERTICAL);
@@ -57,7 +57,7 @@ public final class AnalysisScreen extends Screen {
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -2, 1); rl.leftMargin = dp(18);
         top.addView(right, rl);
         hero.addView(top);
-        bar = Ui.progress(a, 0f, Ui.gradBlue);
+        bar = new ShimmerBar(a, 6);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(16);
         hero.addView(bar, bl);
         LinearLayout nums = Ui.row(a);
@@ -177,14 +177,14 @@ public final class AnalysisScreen extends Screen {
         int fd = AnalysisState.filesDone, ft = AnalysisState.filesTotal;
         if (ft > 0) {
             float fr = (float) Math.min(1.0, bt > 0 ? bd / (double) bt : fd / (double) ft);
-            bar.set(fr, Ui.gradBlue);
+            bar.set(fr);
             int pct = Math.round(fr * 100);
-            ring.set(fr, String.valueOf(pct), "%", "Looked at", pct + " percent of your files looked at");
+            ring.set(fr, String.valueOf(pct), "%", "Looked at", "Analysis " + pct + " percent");
             lookedAt.setText(Report.gb(bd) + " of " + Report.gb(bt) + " looked at");
             filesLine.setText(String.format(Locale.US, "%,d of %,d files", fd, ft));
         } else {
-            bar.set(0.08f, Ui.gradBlue);
-            ring.set(0f, "…", "", "Listing", "Listing your files");
+            bar.set(0.08f);
+            ring.set(0f, "…", "", "Listing", "Analysis: listing your files");
             lookedAt.setText("Listing your files");
             filesLine.setText("");
         }
@@ -209,11 +209,20 @@ public final class AnalysisScreen extends Screen {
                 if (i < piles.size() - 1) ready.addView(Ui.divider(a));
             }
         }
+        boolean live = AnalysisState.running && !stopping;
+        ring.setActive(live);                    // the motion runs only while the analysis does
+        bar.setActive(live);
         pause.setEnabled(AnalysisState.running && !stopping);
         stop.setEnabled(AnalysisState.running && !stopping);
         pause.setAlpha(pause.isEnabled() ? 1f : 0.5f);
         stop.setAlpha(stop.isEnabled() ? 1f : 0.5f);
         pauseText.setText(stopping ? (AnalysisState.discard ? "Stopping…" : "Pausing…") : "Pause and see plan"); pause.setContentDescription(pauseText.getText());
+    }
+
+    /** Stops the motion while another screen is on top or the app is in the background; refresh() restarts it. */
+    @Override public void onHide() {
+        if (ring != null) ring.setActive(false);
+        if (bar != null) bar.setActive(false);
     }
 
     /** "Paused: 1,240 of 8,912 files done" for the plan screens; null after a finished analysis. */

@@ -9,6 +9,7 @@ An Android app that scans your phone and builds a plan to reach a storage target
    - **Grant all files access.** This is needed to read photos, videos, downloads and WhatsApp media.
    - **Grant usage access** (optional). This adds app sizes, caches, and apps you haven't opened in months. If the toggle is greyed out, go to Settings → Apps → Storage Planner → ⋮ → **Allow restricted settings**, then try again.
 3. Check the target (GB of used space) and tap **Analyse my storage**. With tens of thousands of photos this takes a few minutes. You can switch to other apps meanwhile (see below). On Android 13+ the app asks once whether it may show notifications; the scan runs either way.
+3a. While it runs, the progress screen shows a ring with the percentage that glides to each new value, a glow that keeps sweeping round it and a slim bar with a moving highlight, so you can see work goes on even when the percentage stands still. The motion stops when the analysis ends or pauses, or the screen is hidden, and is off when the system "remove animations" setting is on.
 4. **Your storage plan** (overview) shows:
    - **Mode:** *Reach my target* (the minimum steps needed) or *All safe steps* (everything that loses nothing visible).
    - **Storage bar:** used now, what the plan frees, and a marker at your target.
