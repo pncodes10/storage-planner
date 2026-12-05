@@ -196,6 +196,7 @@ public final class MainActivity extends Activity {
             return f == null ? null : item ? new ItemScreen(this, f) : new WhyScreen(this, f);
         }
         if (d.equals("settings")) return new SettingsScreen(this);
+        if (d.equals("train")) return new TrainScreen(this);
         if (d.startsWith("similar:")) {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(8));
             return f != null ? new SimilarScreen(this, f) : null;
@@ -543,6 +544,7 @@ public final class MainActivity extends Activity {
 
     /** sample: only the pictures picked on Try on my pictures; the start screen shows the progress, the overview the plan. */
     void startAnalysis(final double targetGb, final boolean measure, final boolean sample) {
+        if (TrainRun.running) { toast("Train the model is analysing its pictures. Pause it there first (Train the model > Pause analysis)."); return; }
         if (!AnalysisState.begin()) { showProgress(); return; }
         if (!sample) showProgress();
         // the scan runs whether or not this is granted; it only decides whether the notification shows

@@ -75,6 +75,8 @@ analysis, **Your plan** opens:
   waiting for the owner's approval. The step is built (`TrashAction`) but contains no trash request until then; the
   button says so. Compressing is planned, not carried out, from these screens.
 
+**Train the model (new in 3.4).** A *Train the model* row on the start screen opens a labelling screen: 1,000 of your pictures, the newest from each place (camera, screenshots, downloads, WhatsApp received and sent, Pictures; the same number from each, and what a place lacks goes to the others), shown one at a time with Keep, Compress and Delete. Meanwhile the normal analysis runs on those pictures in the background (it never touches your plan or saved results; pictures already analysed are reused), and the circle at the top counts the pictures analysed. *Download CSV* saves `Download/StoragePlanner/training-<time>.csv` with one line per picture that is both labelled and analysed: a short id made from the path (no file names), place, file type, size, your label, the rules' action and reason, and the tags (`id=value`, as the learner sees them). Labelled pictures still waiting for the analysis are left out until they are done. The set, your labels and the analysis are kept in the app's storage, so it carries on after a restart. While it analyses, the main analysis waits (and the other way round). It feeds the pre-training experiment in `tools/learner-lab/`.
+
 **Learning from your changes (new in 3.2).** When you change what the app suggested for a file (untick a photo it
 wanted to delete, compress instead of delete...), the file's tags and your choice are kept as an example; at **Finalize
 plan**, the files you left as suggested in the types you opened count as "the rules were right". A small model trained
