@@ -228,6 +228,9 @@ public final class LabScreen extends Screen {
         addRun("Mirage verdict: would the plan delete it?", false, new Job() {
             public void run(Lab.Out o) throws Exception { show(Lab.mirageVerdict(pf(), pic(), RulesStore.get(a).copy(), System.currentTimeMillis(), o)); }
         });
+        addRun("Trained model: keep, compress or delete?", false, new Job() {
+            public void run(Lab.Out o) throws Exception { show(Lab.trainedModel(pf(), pic(), TrainedModel.get(a), RulesStore.get(a).copy(), System.currentTimeMillis(), o)); }
+        });
         addRun("Compress (test copy)", false, new Job() { public void run(Lab.Out o) throws Exception { compress(pic(), o); } });
         LinearLayout allCard = Ui.card(a);
         allCard.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_apps, Ui.green, "Run on all picked pictures", 18, Ui.text, null, null));
@@ -249,6 +252,13 @@ public final class LabScreen extends Screen {
         });
         addRun("Mirage on each picture", false, new Job() {
             public void run(Lab.Out o) throws Exception { for (Lab.Pic p : new ArrayList<Lab.Pic>(pics)) { Lab.mirage(pf(), p, o); o.line(""); } }
+        });
+        addRun("Trained model on each picture", false, new Job() {
+            public void run(Lab.Out o) throws Exception {
+                com.storageplanner.core.RuleSet rs = RulesStore.get(a).copy();
+                com.storageplanner.core.TasteModel tm = TrainedModel.get(a);
+                for (Lab.Pic p : new ArrayList<Lab.Pic>(pics)) { Lab.trainedModel(pf(), p, tm, rs, System.currentTimeMillis(), o); o.line(""); }
+            }
         });
         addRun("Near-duplicate check", false, new Job() { public void run(Lab.Out o) throws Exception { Lab.nearDuplicates(pf(), new ArrayList<Lab.Pic>(pics), o); } });
         addRun("Rules on each picture", false, new Job() {

@@ -94,6 +94,24 @@ public final class TasteModel {
         return "; mainly because of " + best[0] + (best[1] != null ? ", " + best[1] : "");
     }
 
+    /** "area=wa_image (+2.1), size_mb=0-1 (+1.4)": the n tags pushing most toward (or, toward=false, against) action k. */
+    public String pushes(String[] tags, int k, boolean toward, int n) {
+        java.util.List<Object[]> l = new java.util.ArrayList<Object[]>();
+        for (String t : tags) {
+            double[] v = weights.get(t);
+            if (v == null) continue;
+            double x = (v[k] - (v[0] + v[1] + v[2] - v[k]) / 2) / temperature;
+            if (toward ? x > 0.01 : x < -0.01) l.add(new Object[] {t, x});
+        }
+        java.util.Collections.sort(l, new java.util.Comparator<Object[]>() {
+            public int compare(Object[] a, Object[] b) { return Double.compare(Math.abs((Double) b[1]), Math.abs((Double) a[1])); }
+        });
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < Math.min(n, l.size()); i++)
+            b.append(i == 0 ? "" : ", ").append(l.get(i)[0]).append(String.format(Locale.US, " (%+.2f)", (Double) l.get(i)[1]));
+        return b.length() == 0 ? "nothing" : b.toString();
+    }
+
     // ------------------------------------------------------------------ the file
 
     /** Reads a model file; throws with the reason when it is not a usable model. */

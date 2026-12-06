@@ -48,6 +48,9 @@ public final class TasteModelTest {
         TasteModel m = TasteModel.parse(text);
         double[] p = m.probs(new String[] {"area=screenshot", "faces=0", "unknown=tag"});
         check("probabilities: unknown tags ignored, sum to 1", Math.abs(p[0] + p[1] + p[2] - 1) < 1e-9 && p[2] > 0.99);
+        String push = m.pushes(new String[] {"area=screenshot", "faces=0", "area=camera"}, 2, true, 3);
+        check("the tags that push toward delete, strongest first", push.startsWith("area=screenshot (+") && push.contains("faces=0"));
+        check("and against", m.pushes(new String[] {"area=screenshot"}, 0, false, 3).startsWith("area=screenshot (-"));
         boolean refused = false;
         try { TasteModel.parse(text.replace("w\tarea=screenshot\t-2\t-2\t4", "w\tarea=screenshot\t-2\t-2\t1")); } catch (Exception e) { refused = true; }
         check("a file whose checks do not match is refused", refused);
