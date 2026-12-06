@@ -408,7 +408,11 @@ public final class Lab {
         int b = PhotoQuality.best(qs);
         o.line("  score parts: " + String.join(" | ", PhotoQuality.TERMS));
         for (int i = 0; i < pics.size(); i++)
-            o.line(f("  %s %-28s %6.3f = %6.3f %6.3f %6.3f %6.3f %6.3f", i == b ? "★" : " ", cut(pics.get(i).name, 28), s[i], t[i][0], t[i][1], t[i][2], t[i][3], t[i][4]));
+        {
+            StringBuilder parts = new StringBuilder();
+            for (double x : t[i]) parts.append(f(" %6.3f", x));
+            o.line(f("  %s %-28s %6.3f =%s", i == b ? "★" : " ", cut(pics.get(i).name, 28), s[i], parts));
+        }
         o.line("  => keep " + pics.get(b).name);
         for (int i = 0; i < pics.size(); i++) if (i != b) {
             List<String> r = PhotoQuality.reasons(qs.get(b), qs.get(i));
@@ -487,6 +491,10 @@ public final class Lab {
         o.line("  looks like a page of paper? " + (s.page() ? "yes (handwritten or printed page, no text reading needed)" : "no: " + s.pageFail()));
         o.line("  code: " + (f.code == null ? "none" : f.code) + "; faces counted: " + (f.faces < 0 ? "not checked" : String.valueOf(f.faces))
                 + (f.eyeFaces > 0 ? "; eyes open on " + f.eyesOpen + " of " + f.eyeFaces + " faces checked" : f.faces > 0 ? "; eyes not checked (faces too small or far in the background)" : ""));
+        if (f.faces > 0 || f.faceEdge > 0)
+            o.line("  faces not sure of (score below " + Faces.SURE + ", kept only because the bigger copy found them too): " + f.facesUnsure
+                    + "; cut off by the edge: " + (f.faceEdge < 0 ? "not known" : String.valueOf(f.faceEdge))
+                    + (f.facesUnsure > 0 && f.facesUnsure >= f.faces ? " (if Mirage names nobody, they are not counted)" : ""));
         o.line("  card or paper held up? " + (PhotoCategory.cardLike(f, s) ? "yes" + (f.faces > 0 ? " (with a face: only an ID document verdict from the text counts)" : " (three or more lines of print)")
                 : "no" + (PhotoCategory.cardCandidate(s) ? " (paper and print, but no face and fewer than 3 lines)" : f(" (needs paper-like 20%%+, 2+ lines, 8+ marks)"))));
         boolean read = PhotoCategory.worthReading(f, s);

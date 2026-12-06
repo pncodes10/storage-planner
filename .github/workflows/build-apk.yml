@@ -73,7 +73,7 @@ jobs:
             $T/MotionPhoto.java $T/CopyPaths.java $T/PdfWriter.java \
             jvmtest/com/storageplanner/test/JvmPlatform.java jvmtest/com/storageplanner/test/CategoryTest.java \
             jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java jvmtest/com/storageplanner/test/VersusTest.java \
-            jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/LearnerTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java \
+            jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/LearnerTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java jvmtest/com/storageplanner/test/FaceGuardTest.java \
             jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
             jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
             jvmtest/com/storageplanner/test/PdfShrinkTest.java
@@ -85,6 +85,7 @@ jobs:
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.LearnerTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TrainSetTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TasteModelTest models/taste-model.tsv
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.FaceGuardTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PilesTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.VideoCheckTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.AnalysisOrderTest

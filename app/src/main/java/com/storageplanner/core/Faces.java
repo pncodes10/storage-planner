@@ -67,6 +67,70 @@ public final class Faces {
         return o;
     }
 
+    /**
+     * Whether face i (at offset i) is cut off by the edge of a w x h picture: its box, estimated from the eyes (about
+     * 2.5 eye distances wide; from 1.3 above the eyes to 1.9 below), reaches past the frame by more than a quarter of
+     * the eye distance. A face only partly in the picture: someone at the side of a group, or a shot taken by mistake.
+     */
+    public static boolean cutOff(float[] f, int i, double w, double h) {
+        double cx = f[i], cy = f[i + 1], d = f[i + 2], m = 0.25 * d;
+        return cx - 1.25 * d < -m || cx + 1.25 * d > w + m || cy - 1.3 * d < -m || cy + 1.9 * d > h + m;
+    }
+
+    /**
+     * A counted face scoring below this is not sure: on a small copy the detector can take a shirt collar and a label
+     * for a face (0.72). The scan counts it only if the bigger copy finds it too (confirm), and not when Mirage looked
+     * and named nobody (dropUnsure). Clear faces always count.
+     */
+    public static final float SURE = 0.8f;
+
+    /** Whether face i (at offset i) counts: over the bar and big enough (eyes at least 6 px apart), as in count(). */
+    public static boolean counted(float[] f, int i) { return f[i + 3] >= PhotoQuality.MIN_FACE_CONFIDENCE && f[i + 2] >= 6; }
+
+    /** Counted faces that are not sure (below SURE). */
+    public static int unsure(float[] f) {
+        int n = 0;
+        for (int i = 0; i + F - 1 < f.length; i += F) if (counted(f, i) && f[i + 3] < SURE) n++;
+        return n;
+    }
+
+    /** Counted faces cut off by the edge of a w x h picture (cutOff). */
+    public static int cutOffCount(float[] f, double w, double h) {
+        int n = 0;
+        for (int i = 0; i + F - 1 < f.length; i += F) if (counted(f, i) && cutOff(f, i, w, h)) n++;
+        return n;
+    }
+
+    /**
+     * Unsure faces of a small copy checked against the faces found on a bigger copy (big, in its own pixels; kx, ky
+     * take them to the small copy's): one the bigger copy finds too (a face over the bar within one eye distance)
+     * keeps the better score; one it does not find drops below the bar and is not counted. Sure faces are kept as they are.
+     */
+    public static float[] confirm(float[] small, float[] big, double kx, double ky) {
+        float[] out = small.clone();
+        for (int i = 0; i + F - 1 < small.length; i += F) {
+            if (!counted(small, i) || small[i + 3] >= SURE) continue;
+            float best = 0;
+            for (int j = 0; j + F - 1 < big.length; j += F) {
+                double dx = big[j] * kx - small[i], dy = big[j + 1] * ky - small[i + 1];
+                if (Math.hypot(dx, dy) <= Math.max(small[i + 2], big[j + 2] * kx)) best = Math.max(best, big[j + 3]);
+            }
+            out[i + 3] = best >= PhotoQuality.MIN_FACE_CONFIDENCE ? Math.max(small[i + 3], best) : Math.min(small[i + 3], best);
+        }
+        return out;
+    }
+
+    /**
+     * Mirage looked and named nobody (people: its count of people named with a good score): when every counted face
+     * is an unsure one, nobody is in the picture (a price tag, a pattern), and the picture is no longer a photo of people.
+     */
+    public static void dropUnsure(FileItem f, int people) {
+        if (people != 0 || f.faces <= 0 || f.facesUnsure < f.faces) return;
+        f.faces = 0; f.facesUnsure = 0; f.faceEdge = 0;
+        f.eyeFaces = -1; f.eyesOpen = -1; f.smiling = -1; f.looking = -1; f.faceSize = -1;
+        if (PhotoCategory.PEOPLE.equals(f.category)) f.category = PhotoCategory.PHOTO;
+    }
+
     /** Whether face i (at offset i) has nose and mouth positions. */
     public static boolean hasMouth(float[] f, int i) { return i + F <= f.length && !Float.isNaN(f[i + 10]) && !Float.isNaN(f[i + 12]) && !Float.isNaN(f[i + 8]); }
 
