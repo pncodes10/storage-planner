@@ -66,7 +66,8 @@ public final class Tags {
             {"wa_image", "chat image (received)"}, {"wa_sent", "chat image (sent)"}, {"wa_video", "chat video (received)"},
             {"wa_sent_video", "chat video (sent)"}, {"wa_voice", "chat audio"}, {"wa_doc", "chat document"}, {"wa_status", "chat status"},
             {"wa_sticker", "chat sticker"}, {"wa_gif", "chat GIF"}, {"wa_old_backup", "chat backup"}, {"wa_other", "chat file"},
-            {"telegram_media", "telegram"}, {"app_obb", "app asset"}, {"app_media", "app media"}, {"user_other", "other"}};
+            {"telegram_media", "telegram"}, {"pc_junk", "computer leftover"}, {"lost_dir", "recovered fragment"}, {"logs", "log file"},
+            {"ota", "system update"}, {"hidden_cache", "hidden cache"}, {"transfer_backup", "transfer backup"}, {"app_obb", "app asset"}, {"app_media", "app media"}, {"user_other", "other"}};
         for (String[] x : a) SOURCES.put(x[0], x[1]);
     }
 
@@ -483,7 +484,8 @@ public final class Tags {
     private static final String[] FILE_TYPES = {"jpeg", "png", "webp", "heic", "avif", "mp4", "mkv", "mp3", "flac", "m4a", "ogg", "pdf", "zip"};
     private static final String[] AREAS = {"camera", "screenshot", "pictures", "movies", "download", "music", "document", "trash", "thumbnails", "temp",
         "residue", "ext_cache", "ext_data", "wa_image", "wa_sent", "wa_video", "wa_sent_video", "wa_voice", "wa_doc", "wa_status", "wa_sticker", "wa_gif",
-        "wa_old_backup", "wa_other", "telegram_media", "app_obb", "app_media", "user_other"};
+        "wa_old_backup", "wa_other", "telegram_media", "pc_junk", "lost_dir", "logs", "ota", "hidden_cache", "transfer_backup", "app_obb", "app_media",
+        "user_other"};
 
     /**
      * Values the app itself knows for a text tag (source, area, kind, category, text status, text amount, file type); empty for tags

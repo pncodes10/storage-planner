@@ -34,6 +34,8 @@ public final class DetailScreen extends Screen {
             {"wa_sent_video", "WhatsApp video you sent"}, {"wa_voice", "WhatsApp voice note / audio"}, {"wa_doc", "WhatsApp document"},
             {"wa_status", "WhatsApp status"}, {"wa_sticker", "WhatsApp sticker"}, {"wa_gif", "WhatsApp GIF"},
             {"wa_old_backup", "Old WhatsApp chat backup"}, {"wa_other", "WhatsApp file"}, {"telegram_media", "Telegram media"},
+            {"pc_junk", "Left by a computer"}, {"lost_dir", "Recovered fragment (LOST.DIR)"}, {"logs", "Log or crash report"},
+            {"ota", "Downloaded system update"}, {"hidden_cache", "Hidden cache or work file"}, {"transfer_backup", "Phone-transfer or backup copy"},
             {"app_obb", "Game / app asset file"}, {"app_media", "App media"}, {"user_other", "Other"}};
         for (String[] x : a) AREA.put(x[0], x[1]);
     }
@@ -147,6 +149,8 @@ public final class DetailScreen extends Screen {
         fact(facts, "Installed", Ui.date(row.app.firstInstall));
         if (row.app.isGame) fact(facts, "Type", "Game");
         if (row.app.isSystem) fact(facts, "Type", "Pre-installed system app");
+        if (com.storageplanner.core.Streaming.hasDownloads(row.app))
+            fact(facts, "Offline downloads", "Probably about " + Report.size(row.app.dataBytes) + " (most of its data). Only the app can delete them.");
         addCard(facts, 12);
     }
 
@@ -300,6 +304,12 @@ public final class DetailScreen extends Screen {
             open.setContentDescription("Open Android settings for " + row.app.label + " to clear cache, archive or uninstall");
             open.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { MediaOpen.appSettings(a, row.app.pkg); } });
             add(btns, open);
+            if (com.storageplanner.core.Streaming.hasDownloads(row.app)) {
+                LinearLayout dl = Ui.pill(a, "Delete downloads in " + row.app.label, com.storageplanner.R.drawable.ic_video, false);
+                dl.setContentDescription("Open " + row.app.label + " to delete its offline downloads");
+                dl.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { AppSpace.downloadsDialog(a, row.app); } });
+                add(btns, dl);
+            }
         }
         if (row.flagged() && !row.anyKept()) {
             final boolean acc = row.anyAccepted();

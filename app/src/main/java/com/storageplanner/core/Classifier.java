@@ -3,6 +3,9 @@ package com.storageplanner.core;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -13,6 +16,24 @@ public final class Classifier {
     private static final Pattern WA_OLD_BACKUP =
         Pattern.compile("msgstore-\\d{4}-\\d{2}-\\d{2}\\.\\d+\\.db\\.crypt\\d+");
 
+    /** Recycle-bin folders of file managers and galleries (Samsung, Oppo/OnePlus/realme, Xiaomi, others), lower case. */
+    private static final Set<String> TRASH_DIRS = set(".trash", ".trashes", ".trashbin", ".recyclebin", ".recycle", ".recycled",
+            ".filemanagerrecycler", ".globaltrash");
+    /** Files a computer leaves when files are copied from it (macOS, Windows), lower case. */
+    private static final Set<String> PC_FILES = set(".ds_store", "thumbs.db", "desktop.ini", "ehthumbs.db");
+    /** Folders of logs and crash dumps, lower case. */
+    private static final Set<String> LOG_DIRS = set("log", "logs", "debug_log", "xlog", "crash", "crashes", "crashlog", "crashlogs",
+            "tombstones", "anr");
+    /** Hidden work and cache folders that apps (video editors among them) leave in shared storage, lower case. */
+    private static final Set<String> CACHE_DIRS = set(".cache", ".tmp", ".temp");
+    /** Top folders that hold the user's own files: a log-like name there is left alone. */
+    private static final Set<String> USER_TOPS = set("dcim", "pictures", "movies", "music", "documents", "download", "telegram",
+            "recordings", "audiobooks", "podcasts", "ringtones", "notifications", "alarms");
+    /** Top folders where phones keep downloaded system updates, lower case. */
+    private static final Set<String> OTA_TOPS = set("ota", ".ota", "fota", ".fota");
+
+    private static Set<String> set(String... s) { return new HashSet<String>(Arrays.asList(s)); }
+
     /** @return {area, pkg-or-null} */
     public static String[] classify(String rel, Set<String> installed) {
         String[] p = rel.split("/");
@@ -22,6 +43,15 @@ public final class Classifier {
         if (name.startsWith(".trashed-")) return a("trash", null);
         if (name.startsWith(".pending-") || lower.endsWith(".tmp") || lower.endsWith(".part")
                 || lower.endsWith(".crdownload")) return a("temp", null);
+
+        // recycle bins of other file managers and galleries, a computer's trash (.Trash-1000), and files a computer left behind
+        for (int i = 0; i < p.length - 1; i++) {
+            String d = p[i].toLowerCase(Locale.ROOT);
+            if (TRASH_DIRS.contains(d) || d.startsWith(".trash-")) return a("trash", null);
+            if (d.equals("__macosx")) return a("pc_junk", null);
+        }
+        if (PC_FILES.contains(lower) || (name.startsWith("._") && name.length() > 2)) return a("pc_junk", null);
+        if (p.length > 1 && p[0].equals("LOST.DIR")) return a("lost_dir", null);
 
         // WhatsApp / WhatsApp Business (Android 11+ location and the legacy one)
         int wa = -1;
@@ -64,6 +94,19 @@ public final class Classifier {
         for (String s : p) if (s.equals(".thumbnails") || s.equals(".Thumbnails")) return a("thumbnails", null);
 
         String top = p[0];
+        String topLower = top.toLowerCase(Locale.ROOT);
+        String second = p.length > 2 ? p[1].toLowerCase(Locale.ROOT) : "";
+        // copies made by phone-transfer and backup tools
+        if (p.length > 1 && (topLower.equals("smartswitch") || (topLower.equals("miui") && second.equals("backup"))
+                || (topLower.equals("huawei") && second.equals("backup")))) return a("transfer_backup", null);
+        // downloaded system updates
+        if ((p.length > 1 && OTA_TOPS.contains(topLower)) || (p.length == 1 && lower.equals("update.zip"))) return a("ota", null);
+        for (int i = 0; i < p.length - 1; i++) if (CACHE_DIRS.contains(p[i].toLowerCase(Locale.ROOT))) return a("hidden_cache", null);
+        if (!USER_TOPS.contains(topLower)) {
+            if (lower.endsWith(".log") || lower.endsWith(".trace") || (lower.startsWith("bugreport-") && lower.endsWith(".zip")))
+                return a("logs", null);
+            for (int i = 0; i < p.length - 1; i++) if (LOG_DIRS.contains(p[i].toLowerCase(Locale.ROOT))) return a("logs", null);
+        }
         if ((top.equals("DCIM") || top.equals("Pictures")) && p.length > 2 && p[1].equals("Screenshots"))
             return a("screenshot", null);
         if (top.equals("DCIM")) return a("camera", null);

@@ -31,6 +31,43 @@ public final class ClassifierTest {
             {"Movies/clip.mp4", "movies"},
             {"Documents/a.docx", "document"},
             {".pending-1791000000-IMG.jpg", "temp"},
+            // other recycle bins, a computer's trash and leftovers
+            {"Android/.Trash/com.sec.android.gallery3d/1700000000000/IMG_1.jpg", "trash"},
+            {".FileManagerRecycler/doc.pdf", "trash"},
+            {"MIUI/Gallery/cloud/.trashBin/IMG_2.jpg", "trash"},
+            {".RecycleBin/a.mp4", "trash"},
+            {".Trash-1000/files/movie.mkv", "trash"},
+            {"Download/__MACOSX/photos/._IMG_1.jpg", "pc_junk"},
+            {"DCIM/Camera/.DS_Store", "pc_junk"},
+            {"Pictures/Thumbs.db", "pc_junk"},
+            {"Music/desktop.ini", "pc_junk"},
+            {"Movies/._clip.mp4", "pc_junk"},
+            {"LOST.DIR/12345", "lost_dir"},
+            // logs and crash dumps (but not in the user's own folders)
+            {"MIUI/debug_log/common/a.zip", "logs"},
+            {"Tencent/MicroMsg/xlog/1.xlog", "logs"},
+            {"someapp/logs/2026.txt", "logs"},
+            {"crash.log", "logs"},
+            {"bugreport-2026-01-01.zip", "logs"},
+            {"Documents/server.log", "document"},
+            {"Download/install.log", "download"},
+            // downloaded system updates
+            {"update.zip", "ota"},
+            {"ota/full_update.zip", "ota"},
+            {"fota/delta.bin", "ota"},
+            {"Download/update.zip", "download"},
+            // hidden caches (video editors and others)
+            {"Movies/.cache/proxy1.mp4", "hidden_cache"},
+            {"InShot/.temp/clip.mp4", "hidden_cache"},
+            {".cache/fonts/a.ttf", "hidden_cache"},
+            // phone-transfer and backup copies
+            {"SmartSwitch/backup/Photo/IMG_1.jpg", "transfer_backup"},
+            {"MIUI/backup/AllBackup/20260101/a.bak", "transfer_backup"},
+            {"Huawei/Backup/backupFiles/x.tar", "transfer_backup"},
+            {"MIUI/Gallery/cloud/IMG_3.jpg", "user_other"},
+            // must stay as they were
+            {"DCIM/Camera/.nomedia", "camera"},
+            {"Download/Nearby Share/photo.jpg", "download"},
         };
         int bad = 0;
         for (String[] c : cases) {
@@ -38,5 +75,6 @@ public final class ClassifierTest {
             if (!got.equals(c[1])) { bad++; System.out.println("FAIL " + c[0] + " -> " + got + " (want " + c[1] + ")"); }
         }
         System.out.println((cases.length - bad) + "/" + cases.length + " classifier cases pass");
+        if (bad > 0) System.exit(1);
     }
 }
