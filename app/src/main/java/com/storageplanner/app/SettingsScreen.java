@@ -202,6 +202,16 @@ public final class SettingsScreen extends Screen {
         });
         LinearLayout.LayoutParams tcl = new LinearLayout.LayoutParams(-2, -2); tcl.topMargin = dp(12);
         tm.addView(tcheck, tcl);
+        final com.storageplanner.core.Decisions dec = PlanStore.decisions(a);
+        Ui.add(tm, Ui.text(a, "Your plan decisions on pictures, to train the next model: " + dec.yours() + " you set yourself, "
+                + (dec.size() - dec.yours()) + " you left as suggested when you finalized. Save them as a CSV and share it to retrain the model "
+                + "(no file names in it).", 13, Ui.text2, false), 12);
+        LinearLayout texp = Ui.pill(a, "Export my plan decisions (CSV)", com.storageplanner.R.drawable.ic_download, false);
+        texp.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { a.toast(PlanStore.exportDecisions(a)); }
+        });
+        LinearLayout.LayoutParams tel = new LinearLayout.LayoutParams(-2, -2); tel.topMargin = dp(8);
+        tm.addView(texp, tel);
 
         // ---- rules
         LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple);

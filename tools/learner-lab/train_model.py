@@ -8,7 +8,9 @@ The model is multinomial logistic regression over the tags (id=value, as core/Le
 in fewer than MIN_COUNT pictures are dropped (they are memorised, not learned). Its confidence is calibrated with a
 temperature fitted on cross-validated predictions, and the threshold is the lowest confidence at which the
 cross-validated predictions are right at least TARGET of the time. A later export of the same picture (same id)
-replaces the earlier one.
+replaces the earlier one, except that a picture you only left as suggested (source "accepted", from "Export my plan
+decisions", weight 0.3) never replaces one labelled or decided by you. Rows are weighted by their weight column (1 when
+there is none); accuracy, the temperature and the threshold are measured on your own labels only.
 
 The file (UTF-8, tab-separated) is read by core/TasteModel:
   format 1 / version N / trained date / examples n / places a,b,.. / temperature T / threshold P / accuracy cv,rules
@@ -22,11 +24,22 @@ A = ['keep', 'compress', 'delete']
 MIN_COUNT, TARGET, EPOCHS, RATE, L2, SEED = 5, 0.90, 30, 0.2, 0.002, 42
 
 
+def weight(r):
+    try:
+        return float(r.get('weight') or 1)
+    except ValueError:
+        return 1.0
+
+
 def load(paths):
     by = collections.OrderedDict()
     for p in paths:
         for r in csv.DictReader(open(p, encoding='utf-8')):
             if r.get('label') in A and r.get('tags'):
+                old = by.get(r['id'])
+                if old is not None and weight(r) < weight(old):
+                    continue
+                by.pop(r['id'], None)
                 by[r['id']] = r
     return list(by.values())
 
@@ -48,7 +61,8 @@ def softmax(z, temp=1.0):
     return [q / s for q in e]
 
 
-def train(xs, ys):
+def train(xs, ys, ws=None):
+    ws = ws or [1.0] * len(xs)
     w, b = {}, [0.0] * 3
     idx = list(range(len(xs)))
     rnd = random.Random(SEED)
@@ -58,7 +72,7 @@ def train(xs, ys):
         for i in idx:
             p = softmax(logits(w, b, xs[i]))
             for k in range(3):
-                g = p[k] - (1 if k == ys[i] else 0)
+                g = ws[i] * (p[k] - (1 if k == ys[i] else 0))
                 b[k] -= lr * g
                 for t in xs[i]:
                     v = w.setdefault(t, [0.0] * 3)
@@ -73,8 +87,10 @@ def main():
     X = [[t for t in r['tags'].split() if count[t] >= MIN_COUNT] for r in rows]
     Y = [A.index(r['label']) for r in rows]
     R = [A.index(r['rules_action']) if r['rules_action'] in A else 0 for r in rows]
+    W = [weight(r) for r in rows]
     n = len(rows)
-    print(f"{n} labelled pictures: " + ", ".join(f"{a} {Y.count(i)}" for i, a in enumerate(A)))
+    mine = sum(1 for x in W if x >= 1)
+    print(f"{n} labelled pictures ({mine} yours, {n - mine} left as suggested): " + ", ".join(f"{a} {Y.count(i)}" for i, a in enumerate(A)))
 
     # cross-validated logits (5 folds x 4 repeats)
     cv = []  # (logits, true, rules)
@@ -82,8 +98,8 @@ def main():
         order = list(range(n)); random.Random(100 + rep).shuffle(order)
         for f in range(5):
             test = set(order[f::5]); tr = [i for i in order if i not in test]
-            w, b = train([X[i] for i in tr], [Y[i] for i in tr])
-            cv += [(logits(w, b, X[i]), Y[i], R[i]) for i in test]
+            w, b = train([X[i] for i in tr], [Y[i] for i in tr], [W[i] for i in tr])
+            cv += [(logits(w, b, X[i]), Y[i], R[i]) for i in test if W[i] >= 1]
 
     def nll(t): return -sum(math.log(max(1e-12, softmax(z, t)[y])) for z, y, _ in cv) / len(cv)
     temp = min([0.5 + 0.1 * i for i in range(46)], key=nll)
@@ -103,7 +119,7 @@ def main():
         bk = [(p, y) for p, y, _ in preds if lo <= max(p) < hi]
         if bk: print(f"  says {lo:.2f}-{min(hi, 1):.2f}: {len(bk)}, right {sum(max(range(3), key=lambda k: p[k]) == y for p, y in bk) / len(bk):.0%}")
 
-    w, b = train(X, Y)
+    w, b = train(X, Y, W)
     places = sorted(set(r['place'] for r in rows))
     lines = ["format\t1", f"version\t{version}", f"trained\t{datetime.date.today().isoformat()}", f"examples\t{n}",
              "places\t" + ",".join(places), f"temperature\t{temp:.3f}", f"threshold\t{threshold:.2f}",

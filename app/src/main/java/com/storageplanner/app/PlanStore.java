@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.FileItem;
+import com.storageplanner.core.Decisions;
 import com.storageplanner.core.Learner;
 import com.storageplanner.core.Tags;
 
@@ -102,9 +103,11 @@ final class PlanStore {
             e.learned = null;
             m.put(e.file.rel, action);
             if (learn) teach(c, e, action, Learner.EXPLICIT);
+            if (teach) decide(c, e, action, Decisions.YOU);
         }
         save(c);
         if (learn) saveLearner(c);
+        if (teach) saveDecisions(c);
     }
 
     /**
@@ -175,6 +178,14 @@ final class PlanStore {
     private static void learnFromFinalize(Context c) {
         java.util.Set<String> seen = prefs(c).getStringSet("seen_types", new java.util.HashSet<String>());
         prefs(c).edit().remove("seen_types").apply();
+        if (Session.hasResults() && entries != null) {               // training data for the trained model: pictures you saw and left
+            int k = 0;
+            for (FinalPlan.Entry e : entries) {
+                if (e.chosen || e.learned != null || e.byModel || !seen.contains(e.type)) continue;
+                if (decide(c, e, e.action, Decisions.ACCEPTED) && ++k >= 5000) break;
+            }
+            saveDecisions(c);
+        }
         if (!learning(c) || !Session.hasResults() || entries == null) return;
         int n = 0;
         for (FinalPlan.Entry e : entries) {
@@ -195,6 +206,50 @@ final class PlanStore {
         Learner l = learner(c);
         if (l.trainedVersion() != l.version()) trainLater(c);
         if (entries != null && l.trainedVersion() != builtLearned) invalidate();
+    }
+
+    // ---- your decisions on pictures, as training data for the trained model (core/Decisions): files/decisions.tsv
+    private static final String DECISIONS_FILE = "decisions.tsv";
+    private static Decisions decisions;
+    private static Runnable pendingDecisionsSave;
+
+    static Decisions decisions(Context c) {
+        if (decisions == null) decisions = Decisions.fromText(readAtomic(new File(c.getFilesDir(), DECISIONS_FILE)));
+        return decisions;
+    }
+
+    private static boolean decide(Context c, FinalPlan.Entry e, String action, double weight) {
+        if (Session.tags() == null || Session.result == null) return false;
+        return decisions(c).record(e.file, action, weight, e.suggestedAction, e.reason(), FEATURES.of(e), System.currentTimeMillis());
+    }
+
+    private static void saveDecisions(final Context c) {
+        if (pendingDecisionsSave != null) MAIN.removeCallbacks(pendingDecisionsSave);
+        pendingDecisionsSave = new Runnable() {
+            public void run() {
+                pendingDecisionsSave = null;
+                final String text = decisions(c).toText();
+                final File f = new File(c.getFilesDir(), DECISIONS_FILE);
+                IO.execute(new Runnable() { public void run() { writeAtomic(f, text); } });
+            }
+        };
+        MAIN.postDelayed(pendingDecisionsSave, 1500);
+    }
+
+    /** Saves your decisions on pictures as a CSV in Download/StoragePlanner, for training the model; says what it did. */
+    static String exportDecisions(Context c) {
+        Decisions d = decisions(c);
+        if (d.size() == 0) return "No decisions on pictures yet: change some in your plan, or finalize it after looking through the pictures.";
+        try {
+            File dir = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "StoragePlanner");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("cannot create " + dir);
+            String name = "plan-decisions-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".csv";
+            FileOutputStream out = new FileOutputStream(new File(dir, name));
+            try { out.write(d.csv().getBytes(UTF8)); } finally { out.close(); }
+            return "Saved " + d.size() + " pictures (" + d.yours() + " you decided, " + (d.size() - d.yours()) + " you left as suggested) to Download/StoragePlanner/" + name;
+        } catch (Throwable t) {
+            return "Could not save: " + t.getMessage();
+        }
     }
 
     // ---- the trained model (TrainedModel): what it says for each picture, worked out off the main thread
