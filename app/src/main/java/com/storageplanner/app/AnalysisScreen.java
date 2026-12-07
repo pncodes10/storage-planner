@@ -20,11 +20,11 @@ import java.util.Locale;
  */
 public final class AnalysisScreen extends Screen {
     private TextView sub, freed, lookedAt, filesLine, looking, stage;
-    private BarView bar;
-    private RingView ring;
+    private ShimmerBar bar;
+    private ProgressRing ring;
     private LinearLayout ready;
     private LinearLayout pause, stop;
-    private TextView pauseText;
+    private TextView pauseText, keepNote;
 
     public AnalysisScreen(MainActivity a) { super(a); }
 
@@ -44,7 +44,7 @@ public final class AnalysisScreen extends Screen {
 
         LinearLayout hero = Ui.heroCard(a);
         LinearLayout top = Ui.row(a);
-        ring = new RingView(a, 104);
+        ring = new ProgressRing(a, 104);
         top.addView(ring, new LinearLayout.LayoutParams(dp(104), dp(104)));
         LinearLayout right = new LinearLayout(a);
         right.setOrientation(LinearLayout.VERTICAL);
@@ -57,7 +57,7 @@ public final class AnalysisScreen extends Screen {
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -2, 1); rl.leftMargin = dp(18);
         top.addView(right, rl);
         hero.addView(top);
-        bar = Ui.progress(a, 0f, Ui.gradBlue);
+        bar = new ShimmerBar(a, 6);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(16);
         hero.addView(bar, bl);
         LinearLayout nums = Ui.row(a);
@@ -85,11 +85,35 @@ public final class AnalysisScreen extends Screen {
         now.addView(nr);
         card(L, now, 12);
 
+        // keep the screen on: Android slows the analysis down to about a third once the app is not on screen
+        LinearLayout keep = Ui.card(a);
+        LinearLayout kr = Ui.row(a);
+        LinearLayout kc = new LinearLayout(a);
+        kc.setOrientation(LinearLayout.VERTICAL);
+        kc.addView(Ui.text(a, "Keep the screen on", 16, Ui.text, true));
+        keepNote = Ui.text(a, "", 13, Ui.text2, false);
+        kc.addView(keepNote);
+        kr.addView(kc, new LinearLayout.LayoutParams(0, -2, 1));
+        android.widget.Switch sw = new android.widget.Switch(a);
+        sw.setChecked(Perf.keepScreenOn(a));
+        sw.setContentDescription("Keep the screen on while analysing");
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
+        sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) { Perf.setKeepScreenOn(a, on); refresh(); }
+        });
+        LinearLayout.LayoutParams swl = new LinearLayout.LayoutParams(-2, -2); swl.leftMargin = dp(12);
+        kr.addView(sw, swl);
+        keep.addView(kr);
+        card(L, keep, 12);
+
         Ui.addView(L, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_chart, "Ready so far", null, null), 20);
         ready = Ui.card(a);
         card(L, ready, 10);
         Ui.add(L, Ui.text(a, "Biggest files first, every check on each file before the next. Pause any time: the plan is made from "
-                + "the files done, and the rest are left alone until you carry on. It runs in the background too.", 13, Ui.text2, false), 14);
+                + "the files done, and the rest are left alone until you carry on. It runs in the background too, but Android gives it "
+                + "only about a third of the speed while the app is not on screen.", 13, Ui.text2, false), 14);
 
         LinearLayout bottom = Ui.row(a);
         bottom.setPadding(dp(16), dp(10), dp(16), dp(14));
@@ -140,6 +164,10 @@ public final class AnalysisScreen extends Screen {
 
     @Override public void refresh() {
         if (freed == null) return;
+        a.updateKeepScreenOn();
+        keepNote.setText(Perf.keepScreenOn(a)
+                ? "About 3 times faster than with the phone locked or another app open. The screen dims after 30 seconds; touch it to brighten it."
+                : "Off: the screen turns off as usual, and the analysis carries on at about a third of the speed.");
         boolean stopping = AnalysisState.cancelled;
         String note = AnalysisState.resumeNote;
         sub.setText(note != null ? note : "Biggest files first. Pause any time to use what is ready.");
@@ -149,14 +177,14 @@ public final class AnalysisScreen extends Screen {
         int fd = AnalysisState.filesDone, ft = AnalysisState.filesTotal;
         if (ft > 0) {
             float fr = (float) Math.min(1.0, bt > 0 ? bd / (double) bt : fd / (double) ft);
-            bar.set(fr, Ui.gradBlue);
+            bar.set(fr);
             int pct = Math.round(fr * 100);
-            ring.set(fr, String.valueOf(pct), "%", "Looked at", pct + " percent of your files looked at");
+            ring.set(fr, String.valueOf(pct), "%", "Looked at", "Analysis " + pct + " percent");
             lookedAt.setText(Report.gb(bd) + " of " + Report.gb(bt) + " looked at");
             filesLine.setText(String.format(Locale.US, "%,d of %,d files", fd, ft));
         } else {
-            bar.set(0.08f, Ui.gradBlue);
-            ring.set(0f, "…", "", "Listing", "Listing your files");
+            bar.set(0.08f);
+            ring.set(0f, "…", "", "Listing", "Analysis: listing your files");
             lookedAt.setText("Listing your files");
             filesLine.setText("");
         }
@@ -181,11 +209,20 @@ public final class AnalysisScreen extends Screen {
                 if (i < piles.size() - 1) ready.addView(Ui.divider(a));
             }
         }
+        boolean live = AnalysisState.running && !stopping;
+        ring.setActive(live);                    // the motion runs only while the analysis does
+        bar.setActive(live);
         pause.setEnabled(AnalysisState.running && !stopping);
         stop.setEnabled(AnalysisState.running && !stopping);
         pause.setAlpha(pause.isEnabled() ? 1f : 0.5f);
         stop.setAlpha(stop.isEnabled() ? 1f : 0.5f);
         pauseText.setText(stopping ? (AnalysisState.discard ? "Stopping…" : "Pausing…") : "Pause and see plan"); pause.setContentDescription(pauseText.getText());
+    }
+
+    /** Stops the motion while another screen is on top or the app is in the background; refresh() restarts it. */
+    @Override public void onHide() {
+        if (ring != null) ring.setActive(false);
+        if (bar != null) bar.setActive(false);
     }
 
     /** "Paused: 1,240 of 8,912 files done" for the plan screens; null after a finished analysis. */

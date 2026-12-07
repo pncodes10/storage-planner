@@ -56,6 +56,7 @@ public final class PlanTypeScreen extends Screen {
         super(a);
         this.type = type;
         this.action = action;
+        PlanStore.markSeen(a, type);
         this.cards = a.getSharedPreferences("finalplan", 0).getBoolean("cards", false);
     }
 
@@ -303,7 +304,14 @@ public final class PlanTypeScreen extends Screen {
         Object[] u = undo.pop();
         List<FinalPlan.Entry> l = (List<FinalPlan.Entry>) u[0];
         String[] before = (String[]) u[1];
-        for (int i = 0; i < l.size(); i++) PlanStore.set(a, Collections.singletonList(l.get(i)), before[i]);
+        // one set per action, not per file (a 200-file undo is three saves, not 200)
+        java.util.Map<String, List<FinalPlan.Entry>> byAction = new java.util.LinkedHashMap<String, List<FinalPlan.Entry>>();
+        for (int i = 0; i < l.size(); i++) {
+            List<FinalPlan.Entry> g = byAction.get(before[i]);
+            if (g == null) byAction.put(before[i], g = new ArrayList<FinalPlan.Entry>());
+            g.add(l.get(i));
+        }
+        for (java.util.Map.Entry<String, List<FinalPlan.Entry>> g : byAction.entrySet()) PlanStore.set(a, g.getValue(), g.getKey());
         if (cards && cardAt > 0) cardAt--;
         drawTabs();
         if (FinalPlan.KEEP.equals(action)) load(); else { adapter.notifyDataSetChanged(); show(); updateSummary(); }

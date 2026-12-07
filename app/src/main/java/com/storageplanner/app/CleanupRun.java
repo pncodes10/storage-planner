@@ -193,7 +193,7 @@ final class CleanupRun {
                 FinalPlan.Entry e = PlanStore.entry(m, it.f.rel);
                 if (e != null) keep.add(e);
             }
-            if (!keep.isEmpty()) PlanStore.set(m, keep, FinalPlan.KEEP);
+            if (!keep.isEmpty()) PlanStore.set(m, keep, FinalPlan.KEEP, false);   // the app's doing, not yours: teaches nothing
         }
         MainActivity.planChanged();          // the clean-up screen, if open, asks for the bin step (once)
     }

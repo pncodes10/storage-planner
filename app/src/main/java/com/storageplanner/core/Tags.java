@@ -31,7 +31,7 @@ public final class Tags {
             COLOURFULNESS = "colourfulness", GRAPHIC_SHARE = "graphic_share", PAPER_SHARE = "paper_share", INK_SHARE = "ink_share", LOOKS_LIKE_PAGE = "looks_like_page", TEXT_AMOUNT = "text_amount",
             DUPLICATE = "duplicate", BURST_EXTRA = "burst_extra", BURST_KEEPER = "burst_keeper", SENT_COPY = "sent_copy",
             BLURRY = "blurry_vs_your_photos", INSTALLER_INSTALLED = "installer_already_installed", INSTALLER_NOT_INSTALLED = "installer_not_installed",
-            ID_DOCUMENT = "id_document", EYES_CLOSED = "eyes_closed", SCREENSHOT = "screenshot", CHAT_MEDIA = "chat_media", CAMERA_PHOTO = "camera_photo",
+            ID_DOCUMENT = "id_document", EYES_CLOSED = "eyes_closed", FACE_CUT_OFF = "face_cut_off", SCREENSHOT = "screenshot", CHAT_MEDIA = "chat_media", CAMERA_PHOTO = "camera_photo",
             SIZE_MB = "size_mb", FILE_TYPE = "file_type", BITS_PER_PIXEL = "bits_per_pixel", VIDEO_CODEC = "video_codec",
             BITRATE_KBPS = "bitrate_kbps", DATE_IN_PICTURE = "date_in_picture", DAYS_SINCE_DATE = "days_since_date_in_picture",
             APK_PACKAGE = "apk_package",
@@ -141,6 +141,7 @@ public final class Tags {
                 idDocument, screenshot, chatMedia, cameraPhoto;
         public String duplicateOf, burstKeptShot, sentCopyOf;      // the other file, by path
         public Boolean eyesClosed;                      // null when the eyes were not looked at (no faces, or not sorted by this version yet)
+        public Boolean faceCutOff;                      // a face reaches past the edge of the picture; null when faces were not looked for (or before 3.7)
         public String installerFor;                     // package of an installer file
         public double sizeMb = UNKNOWN;                 // size in decimal MB, like Android Settings
         public String fileType;                         // as read from the first bytes: jpeg, png, mp4, ...; null = not known
@@ -220,6 +221,7 @@ public final class Tags {
             l.add(flag(INSTALLER_NOT_INSTALLED, "Installer, app not installed", installerNotInstalled, installerFor));
             l.add(flag(ID_DOCUMENT, "ID document", idDocument, null));
             l.add(flag(EYES_CLOSED, "Someone has eyes closed", eyesClosed, null));
+            l.add(flag(FACE_CUT_OFF, "A face is cut off by the edge", faceCutOff, null));
             l.add(num(SIZE_MB, "Size in MB", sizeMb, String.format(Locale.US, "%.1f MB", sizeMb)));
             l.add(text(FILE_TYPE, "File type", fileType));
             l.add(num(BITS_PER_PIXEL, "Bits per pixel", bitsPerPixel, String.format(Locale.US, "%.2f", bitsPerPixel)));
@@ -340,6 +342,7 @@ public final class Tags {
                 case INSTALLER_NOT_INSTALLED: return installerNotInstalled;
                 case ID_DOCUMENT: return idDocument;
                 case EYES_CLOSED: return eyesClosed;
+                case FACE_CUT_OFF: return faceCutOff;
                 case LOOKS_LIKE_PAGE: return looksLikePage;
                 case SCREENSHOT: return screenshot;
                 case CHAT_MEDIA: return chatMedia;
@@ -404,7 +407,7 @@ public final class Tags {
         for (String id : new String[] {SOURCE, AREA, KIND, CATEGORY, TEXT_READ, TEXT_AMOUNT, FILE_TYPE, VIDEO_CODEC, APK_PACKAGE, SCREENSHOT_APP, CODE_TYPE, SCENE,
                 MIRAGE_STYLE, MIRAGE_OBJECTS, MIRAGE_SCENE, V3_CATEGORY}) TYPES.put(id, Type.TEXT);
         for (String id : new String[] {HAS_CODE, DUPLICATE, BURST_EXTRA, BURST_KEEPER, SENT_COPY, BLURRY, INSTALLER_INSTALLED, INSTALLER_NOT_INSTALLED,
-                ID_DOCUMENT, EYES_CLOSED, SCREENSHOT, CHAT_MEDIA, CAMERA_PHOTO, DATE_IN_PICTURE, LOOKS_LIKE_PAGE, FAVOURITE, MOTION_PHOTO,
+                ID_DOCUMENT, EYES_CLOSED, FACE_CUT_OFF, SCREENSHOT, CHAT_MEDIA, CAMERA_PHOTO, DATE_IN_PICTURE, LOOKS_LIKE_PAGE, FAVOURITE, MOTION_PHOTO,
                 MIRAGE_LOOKED, MIRAGE_SEES, REFERENCE_PHOTO, VIDEO_VERTICAL, VIDEO_LOOKED, VIDEO_DARK, VIDEO_BLURRY, VIDEO_STILL,
                 ACCIDENTAL_CLIP, FORWARD_VIDEO, VIDEO_SILENT, PDF_LARGE, PDF_SCANNED, PDF_PICTURES}) TYPES.put(id, Type.FLAG);
     }
@@ -430,7 +433,7 @@ public final class Tags {
         {DUPLICATE, "", "is an exact duplicate"}, {BURST_EXTRA, "", "is an extra shot of a burst"}, {BURST_KEEPER, "", "is the best shot of a burst"},
         {SENT_COPY, "", "is a sent copy of a camera photo"}, {BLURRY, "", "is much blurrier than your other photos"},
         {INSTALLER_INSTALLED, "", "is an installer for an app that is already installed"}, {INSTALLER_NOT_INSTALLED, "", "is an installer for an app that is not installed"},
-        {ID_DOCUMENT, "", "is an ID document"}, {EYES_CLOSED, "", "has someone with eyes closed"}, {SCREENSHOT, "", "is a screenshot"},
+        {ID_DOCUMENT, "", "is an ID document"}, {EYES_CLOSED, "", "has someone with eyes closed"}, {FACE_CUT_OFF, "", "has a face cut off by the edge"}, {SCREENSHOT, "", "is a screenshot"},
         {CHAT_MEDIA, "", "is chat or Telegram media"}, {CAMERA_PHOTO, "", "is a camera photo"}, {SIZE_MB, "MB", "size"},
         {FILE_TYPE, "", "file type"}, {BITS_PER_PIXEL, "", "bits per pixel"}, {VIDEO_CODEC, "", "video codec"}, {BITRATE_KBPS, "kbit/s", "bitrate"},
         {DATE_IN_PICTURE, "", "has a date read in the picture"}, {DAYS_SINCE_DATE, "days", "time since the date in the picture"},
@@ -606,6 +609,10 @@ public final class Tags {
             t.eyesOpen = f.eyesOpen;
             t.eyesClosed = f.eyesOpen < f.eyeFaces;
         } else if (f.faces == 0) t.eyesClosed = false;
+        // a face cut off by the frame: from the near-identical shots' measurement when there is one, else the sorter's
+        if (f.quality != null && f.quality.cutOff >= 0) t.faceCutOff = f.quality.cutOff > 0;
+        else if (f.faces == 0) t.faceCutOff = false;
+        else if (f.faceEdge >= 0 && f.faces > 0) t.faceCutOff = f.faceEdge > 0;
         t.sizeMb = f.size / 1e6;
         t.fileType = f.type;
         if (f.width > 0 && f.height > 0) t.bitsPerPixel = Estimates.bpp(f);

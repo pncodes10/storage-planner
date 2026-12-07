@@ -408,7 +408,11 @@ public final class Lab {
         int b = PhotoQuality.best(qs);
         o.line("  score parts: " + String.join(" | ", PhotoQuality.TERMS));
         for (int i = 0; i < pics.size(); i++)
-            o.line(f("  %s %-28s %6.3f = %6.3f %6.3f %6.3f %6.3f %6.3f", i == b ? "★" : " ", cut(pics.get(i).name, 28), s[i], t[i][0], t[i][1], t[i][2], t[i][3], t[i][4]));
+        {
+            StringBuilder parts = new StringBuilder();
+            for (double x : t[i]) parts.append(f(" %6.3f", x));
+            o.line(f("  %s %-28s %6.3f =%s", i == b ? "★" : " ", cut(pics.get(i).name, 28), s[i], parts));
+        }
         o.line("  => keep " + pics.get(b).name);
         for (int i = 0; i < pics.size(); i++) if (i != b) {
             List<String> r = PhotoQuality.reasons(qs.get(b), qs.get(i));
@@ -487,6 +491,10 @@ public final class Lab {
         o.line("  looks like a page of paper? " + (s.page() ? "yes (handwritten or printed page, no text reading needed)" : "no: " + s.pageFail()));
         o.line("  code: " + (f.code == null ? "none" : f.code) + "; faces counted: " + (f.faces < 0 ? "not checked" : String.valueOf(f.faces))
                 + (f.eyeFaces > 0 ? "; eyes open on " + f.eyesOpen + " of " + f.eyeFaces + " faces checked" : f.faces > 0 ? "; eyes not checked (faces too small or far in the background)" : ""));
+        if (f.faces > 0 || f.faceEdge > 0)
+            o.line("  faces not sure of (score below " + Faces.SURE + ", kept only because the bigger copy found them too): " + f.facesUnsure
+                    + "; cut off by the edge: " + (f.faceEdge < 0 ? "not known" : String.valueOf(f.faceEdge))
+                    + (f.facesUnsure > 0 && f.facesUnsure >= f.faces ? " (if Mirage names nobody, they are not counted)" : ""));
         o.line("  card or paper held up? " + (PhotoCategory.cardLike(f, s) ? "yes" + (f.faces > 0 ? " (with a face: only an ID document verdict from the text counts)" : " (three or more lines of print)")
                 : "no" + (PhotoCategory.cardCandidate(s) ? " (paper and print, but no face and fewer than 3 lines)" : f(" (needs paper-like 20%%+, 2+ lines, 8+ marks)"))));
         boolean read = PhotoCategory.worthReading(f, s);
@@ -859,6 +867,76 @@ public final class Lab {
         sh.file = f;
         return sh;
     }
+
+    /**
+     * The trained model (TasteModel) on one picture: measures it as a scan does (sorting, then Mirage, whose tags the
+     * model leans on), then shows the model's probability for keep, compress and delete, the rules' suggestion, whether
+     * the model would change it in a plan (and if not, why not), and the tags that pushed it most each way. Tags that
+     * need your whole phone (duplicates, bursts, blur against your other photos, sent copies) stay unknown here.
+     */
+    public static Shown trainedModel(Platform pf, Pic p, TasteModel m, RuleSet rules, long now, Out o) {
+        o.line("TRAINED MODEL — " + p.name + " (treated as " + p.area + ")");
+        Shown sh = new Shown();
+        if (m == null) { o.line("  ! no trained model on this phone yet: Settings > Trained model > Check for a new model"); return sh; }
+        o.line(f("  model version %d (trained %s, from %d labelled pictures, %d tags); in a plan it changes a suggestion only when at least %.0f%% sure",
+                m.version, m.trained, m.examples, m.size(), 100 * m.threshold));
+        final List<String> quiet = new ArrayList<String>();
+        Shown c = category(pf, p, now, new Out() { public void line(String x) { quiet.add(x); } });
+        FileItem f = c.file;
+        if (f == null) { for (String x : quiet) o.line(x); return sh; }
+        // Mirage, as a scan records it
+        int[] d = new int[4];
+        int[] px = decode(pf, p.path, p.size, Sorter.TEXT_EDGE, d, "the picture for Mirage", o);
+        String json = null;
+        long t0 = System.nanoTime();
+        if (px != null) try { json = pf.mirage(px, d[2], d[3], Mirage.OPTIONS); } catch (Throwable t) { json = null; }
+        long ms = (System.nanoTime() - t0) / 1000000;
+        Mirage.Answer a = null;
+        if (json != null) try { a = Mirage.read(json); } catch (IllegalArgumentException e) { a = null; }
+        if (a != null && f.signals != null) {
+            double aspect = f.width > 0 && f.height > 0 ? f.width / (double) f.height : 1;
+            AlgorithmV3.record(f, AlgorithmV3.sort(f, f.signals, aspect, PhotoCategory.worthReading(f, f.signals), a, now), a);
+            o.line(f("  measured as a scan does: %s; Mirage %d ms (%s, people %d, things: %s)", PhotoCategory.label(f.category), ms, f.mirageStyle,
+                    f.miragePeople, f.mirageObjects == null || f.mirageObjects.isEmpty() ? "none" : f.mirageObjects));
+        } else o.line("  measured as a scan does: " + PhotoCategory.label(f.category) + "; ! Mirage gave nothing ("
+                + (pf.mirageNote() == null ? "not available" : pf.mirageNote()) + "), so its tags are missing and the answer may differ from a scan");
+        Scanner.Result one = new Scanner.Result();
+        one.files.add(f);
+        Tags.Context ctx = Tags.context(one, new UnitBuilder.Detections());
+        Tags.T t = Tags.of(f, ctx, now);
+        String[] tags = Learner.features(t);
+        int known = 0;
+        for (String x : tags) if (m.weights.containsKey(x)) known++;
+        o.line(f("  %d tags, %d of them known to the model", tags.length, known));
+
+        double[] pr = m.probs(tags);
+        o.line(f("  the model says: keep %.0f%%, compress %.0f%%, delete %.0f%%", 100 * pr[0], 100 * pr[1], 100 * pr[2]));
+        Unit u = Unit.forFile(f);
+        rules.compile().apply(u, f, t, ctx, new Estimates(), now);
+        sh.options.addAll(u.options);
+        Option sug = FinalPlan.suggestion(u);
+        String rulesSay = FinalPlan.actionOf(sug);
+        o.line("  the rules suggest: " + FinalPlan.actionLabel(rulesSay).toLowerCase(Locale.ROOT) + (sug == null ? " (no rule has anything for it)" : " (\"" + sug.technique + "\")"));
+        TasteModel.Says says = m.says(f, tags);
+        int best = 0;
+        for (int k = 1; k < 3; k++) if (pr[k] > pr[best]) best = k;
+        String answer = TasteModel.ACTIONS[best];
+        String verdict;
+        if (says == null) verdict = "it would not act: it was trained on " + String.join(", ", new java.util.TreeSet<String>(m.places)) + " pictures, not " + f.area;
+        else if (answer.equals(rulesSay)) verdict = "it agrees with the rules: nothing changes";
+        else if (pr[best] < m.threshold) verdict = f("it would leave the rules' suggestion: %.0f%% sure is below its %.0f%%", 100 * pr[best], 100 * m.threshold);
+        else if (!m.decides(says, tags)) verdict = "it would leave the rules' suggestion: it never deletes pictures with people, favourites or ID documents";
+        else if (FinalPlan.COMPRESS.equals(answer) && !hasCompress(u)) verdict = "it would leave the rules' suggestion: no way to compress this file";
+        else verdict = "it WOULD CHANGE the suggestion from " + FinalPlan.actionLabel(rulesSay).toLowerCase(Locale.ROOT) + " to "
+                + FinalPlan.actionLabel(answer).toLowerCase(Locale.ROOT) + " (labelled \"suggested by the trained model\")";
+        o.line("  => in a plan: " + verdict);
+        o.line("  pushed toward " + answer + ": " + m.pushes(tags, best, true, 6));
+        o.line("  pushed against it: " + m.pushes(tags, best, false, 4));
+        sh.file = f;
+        return sh;
+    }
+
+    private static boolean hasCompress(Unit u) { for (Option op : u.options) if (FinalPlan.compress(op)) return true; return false; }
 
     static void copyMirage(FileItem from, FileItem to) {
         to.mirageVersion = from.mirageVersion; to.mirageStyle = from.mirageStyle; to.miragePeople = from.miragePeople; to.mirageObjects = from.mirageObjects;

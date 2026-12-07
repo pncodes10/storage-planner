@@ -65,6 +65,8 @@ public final class FileItem {
     public float faceSize = -1;   // the biggest judged face: eye distance / the picture's short side; -1 = no face or not looked at
     public int smiling = -1;      // of the judged faces (as for eyes), how many smile; -1 = not looked at
     public int looking = -1;      // of the judged faces, how many look at the camera (head turned to it, eyes open); -1 = not looked at
+    public int faceEdge = -1;     // of the counted faces, how many are cut off by the picture's edge; -1 = not looked at (3.7)
+    public int facesUnsure;       // of the counted faces, how many the detector was not sure of (score below Faces.SURE) (3.7)
 
     // ---- what Mirage (AlgorithmV3) saw (1.11): only when it looked (mirageVersion > 0)
     public int mirageVersion;     // AlgorithmV3.VERSION when Mirage looked at this picture; 0 = not looked at

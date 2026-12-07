@@ -26,8 +26,13 @@ final class Sorter {
      * 4: a small sharp subject on a blurred background is not an accidental (shaken) shot.
      * 5: smiles, faces looking at the camera, and how close the biggest face is (selfies).
      * 6: faces are looked for on received, downloaded and saved photos too (they were all "Photos without faces").
+     * 7: a face the detector is not sure of is looked at again on the bigger copy (a price tag was a "face"); faces cut
+     *    off by the edge; with Mirage seeing nobody, unsure faces do not count.
      */
-    static final int VERSION = 6;
+    static final int VERSION = 7;
+    /** Mirage's answers from a picture sorted under at least this version are kept (see sort). */
+    static final int MIRAGE_SORT = 6;
+
 
     /** A picture this flat (share of flat screen-like areas) is a drawn or designed graphic, not looked at for faces. */
     static final double FLAT_GRAPHIC = 0.35;
@@ -66,7 +71,7 @@ final class Sorter {
         if (code == null && (s.flat >= 0.1 || s.paper >= 0.2)) code = Codes.read(l, w, h, true);
         f.code = code == null ? null : Codes.describe(code[0], code[1]);
         f.faces = -1;
-        f.eyeFaces = -1; f.eyesOpen = -1; f.smiling = -1; f.looking = -1; f.faceSize = -1;
+        f.eyeFaces = -1; f.eyesOpen = -1; f.smiling = -1; f.looking = -1; f.faceSize = -1; f.faceEdge = -1; f.facesUnsure = 0;
         // faces: on every picture that may be a photo. A page or a card too (someone holding it up is a person, an ID card
         // has a face on it); and photos whose text is read anyway (received in a chat, downloads, Pictures), which before
         // version 6 were never looked at for faces and all came out as "Photos without faces". Not on screenshots,
@@ -98,7 +103,9 @@ final class Sorter {
             FileItem f = picList.get(k);
             FileItem p = Scanner.same(f, opt.previous);
             if (p != null && p.sceneVersion == SCENE_VERSION) { f.scene = p.scene; f.aesthetic = p.aesthetic; f.sceneVersion = p.sceneVersion; }
-            if (p != null && p.mirageVersion == AlgorithmV3.VERSION && p.sortVersion >= VERSION) copyMirage(p, f);   // v3 builds on this sorting
+            // v3 builds on this sorting; version 7 changed only the faces, which do not change what Mirage saw, so its answers
+            // are kept (looking at every picture again would take Mirage hours); dropUnsure below applies the faces
+            if (p != null && p.mirageVersion == AlgorithmV3.VERSION && p.sortVersion >= MIRAGE_SORT) copyMirage(p, f);
             if (current(p)) {                                                  // unchanged and fully sorted last time, by the current rules
                 copyOver(p, f);
                 return;
@@ -114,15 +121,18 @@ final class Sorter {
                 m = measure(pf, f, px, dims);
             }
             ImageSignals.S s = m.s;
-            if (f.quality != null) f.faces = f.quality.faces;          // measured more carefully for near-identical shots
+            if (f.quality != null) fromQuality(f);                     // measured more carefully for near-identical shots
+            if (f.mirageVersion == AlgorithmV3.VERSION) Faces.dropUnsure(f, f.miragePeople);
             // sorted before by older rules: measured again, but a verdict that came from the text or a code stays,
             // and the text already read is not read again
             boolean again = p != null && p.category != null && !p.textPending;
             if (again && !PhotoCategory.PHOTO.equals(p.category) && !PhotoCategory.PEOPLE.equals(p.category) && !PhotoCategory.ACCIDENTAL.equals(p.category)) {
-                int ef = f.eyeFaces, eo = f.eyesOpen, sm = f.smiling, lk = f.looking;   // just measured: newer than what the older sort kept
+                int nf = f.faces, ef = f.eyeFaces, eo = f.eyesOpen, sm = f.smiling, lk = f.looking, fe = f.faceEdge, fu = f.facesUnsure;   // just measured: newer than what the older sort kept
                 float fs = f.faceSize;
                 copyOver(p, f);
                 f.signals = s; f.sortVersion = VERSION; f.eyeFaces = ef; f.eyesOpen = eo; f.smiling = sm; f.looking = lk; f.faceSize = fs;
+                f.faceEdge = fe; f.facesUnsure = fu;
+                if (nf >= 0) f.faces = nf;                                 // the faces too (version 7: unsure ones checked again)
                 return;
             }
             boolean read = PhotoCategory.worthReading(f, s);           // a receipt or ticket can carry a code too
@@ -289,6 +299,7 @@ final class Sorter {
             worked = true;
             try {
                 Mirage.Answer a = Mirage.read(json);
+                Faces.dropUnsure(f, Mirage.people(a, AlgorithmV3.PERSON_SCORE));
                 ImageSignals.S s = f.signals;
                 double aspect = f.width > 0 && f.height > 0 ? f.width / (double) f.height : dims[2] / (double) Math.max(1, dims[3]);
                 AlgorithmV3.Result v3 = AlgorithmV3.sort(f, s, aspect, s != null && PhotoCategory.worthReading(f, s), a, now);
@@ -371,8 +382,20 @@ final class Sorter {
     private static void copyOver(FileItem p, FileItem f) {
         f.category = p.category; f.code = p.code; f.catDate = p.catDate; f.text = p.text; f.faces = p.faces; f.signals = p.signals;
         f.sortVersion = p.sortVersion; f.textPending = p.textPending; f.eyeFaces = p.eyeFaces; f.eyesOpen = p.eyesOpen;
-        f.smiling = p.smiling; f.looking = p.looking; f.faceSize = p.faceSize;
+        f.smiling = p.smiling; f.looking = p.looking; f.faceSize = p.faceSize; f.faceEdge = p.faceEdge; f.facesUnsure = p.facesUnsure;
     }
+
+    /** Faces as measured for near-identical shots (bigger copy, PhotoQuality): count, unsure ones, cut off ones. */
+    static void fromQuality(FileItem f) {
+        PhotoQuality.Q q = f.quality;
+        f.faces = q.faces;
+        int st = PhotoQuality.stride(q), u = 0;
+        for (int k = 0; k < q.faces; k++) if (q.face[k * st + 4] < Faces.SURE) u++;
+        f.facesUnsure = u;
+        if (q.cutOff >= 0) f.faceEdge = q.cutOff;
+        else if (q.faces == 0) f.faceEdge = 0;
+    }
+
 
     /** Faces, looked for on a small copy (People vs. other photos only needs to know there is a face). */
     static int faces(Platform pf, String path, int[] px, int w, int h) {
@@ -391,7 +414,14 @@ final class Sorter {
         int[] small = s >= 1.0 ? px : shrink(px, w, h, sw, sh);
         float[] f;
         try { f = pf.faces(item.abs, small, sw, sh); } catch (Throwable t) { f = null; }
+        if (f != null && s < 1.0 && Faces.unsure(f) > 0) {        // an unsure face: looked for again on the bigger copy
+            float[] big;
+            try { big = pf.faces(item.abs, px, w, h); } catch (Throwable t) { big = null; }
+            if (big != null) f = Faces.confirm(f, big, sw / (double) w, sh / (double) h);
+        }
         item.faces = f == null ? -1 : Faces.count(f);
+        item.faceEdge = f == null ? -1 : Faces.cutOffCount(f, sw, sh);
+        item.facesUnsure = f == null ? 0 : Faces.unsure(f);
         if (item.faces <= 0 || luma == null) return;
         try {
             double kx = w / (double) sw, ky = h / (double) sh;

@@ -89,6 +89,7 @@ public final class PlanScreen extends Screen {
 
     @Override public void refresh() {
         if (content == null) return;
+        PlanStore.relearn(a);
         content.removeAllViews();
         if (!Session.hasResults()) {
             LinearLayout c = Ui.card(a);
