@@ -71,6 +71,11 @@ batch. A Sonnet agent is started only when a batch fails in a way the script can
 
 ### Step 0: build and check the tools (before the night run) — done 9 Dec 2026
 
+**How to run the analysis** (the app's storage algorithm on desktop): see
+[`tools/dataset/README.md`](../tools/dataset/README.md). In short: `tools/dataset/setup.sh` once, then
+`tools/dataset/analyze.sh <work folder> <batch csv>` writes each picture's tags and the rules' suggestion to
+`tags.jsonl`; `tools/dataset/run_batch.sh BB` runs it as part of a whole batch.
+
 Built and checked on 5 real pictures from Drive (1 camera photo, 4 WhatsApp group photos): download, prep (Mirage
 about 1.5 s a picture, text reader), tagger (52–53 tags each), a Haiku labeller with this prompt, and the batch Excel.
 Tags and labels agreed: the group photos were tagged people with 4–16 faces (rules: compress; Haiku: compress), the
@@ -82,6 +87,7 @@ photo of a handwritten note on a screen was tagged a reference photo (rules: del
 - `tools/dataset/Tagger.java`: a virtual phone (folders guessed from the file names) scanned with the app's own
   `Scanner`, `UnitBuilder`, `FinalPlan`, `Tags` and `Learner.features`; the desktop platform reads the sidecars.
   (`JvmPlatform` is no longer `final`, so the tagger can extend it.)
+- `tools/dataset/analyze.sh`: prep, then the tagger, on one batch: the analysis on its own.
 - `tools/dataset/make_batch.py` and `run_batch.sh BB [--no-commit]`: as below; exit 2 when labels are missing.
 
 The original plan for this step:
@@ -110,10 +116,10 @@ The tools live in `tools/` and `jvmtest/`, not `app/`, so the app doesn't change
 The pictures are picked **at random** from the whole Drive, not the first or newest 1,000 in a row, so the dataset
 covers every year, trip and kind of picture rather than one stretch of days.
 
-1. One Haiku agent lists **every** picture (JPEG, PNG, WebP, HEIC) the owner has in Drive, page by page, with
-   metadata only (no downloads), into `dataset/index/all-images.csv` (`file_id,file_name,mime_type,created_time,
+1. One Haiku agent ([`dataset/prompts/indexer.md`](prompts/indexer.md)) lists **every** picture (JPEG, PNG, WebP,
+   HEIC) the owner has in Drive, page by page, with metadata only (no downloads), into `dataset/index/all-images.csv` (`file_id,file_name,mime_type,created_time,
    modified_time,size_bytes,link`). It saves after every page, so a cut-off listing resumes from where it stopped.
-2. A script (`tools/dataset/make_index.py`), not the agent, does the random pick, because a language model can't
+2. A script ([`tools/dataset/make_index.py`](../tools/dataset/make_index.py)), not the agent, does the random pick, because a language model can't
    shuffle reliably:
    - it shuffles the full list with a fixed seed written in `progress.json`, so the same seed always gives the same
      pick and a resumed run doesn't pick different pictures;

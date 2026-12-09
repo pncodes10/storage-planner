@@ -8,12 +8,11 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$ROOT"
 BB=$(printf "%02d" "$((10#$1))"); COMMIT=1; [ "${2:-}" = "--no-commit" ] && COMMIT=0
 CSV=dataset/index/batch-$BB.csv; W=dataset/work/batch-$BB; OUT=dataset/batches/batch-$BB; PY=build/dataset/venv/bin/python
 [ -f "$CSV" ] || { echo "batch $BB: no $CSV" >&2; exit 1; }
-[ -x $PY ] && [ -d build/dataset/classes ] || tools/dataset/setup.sh >/dev/null
+[ -x $PY ] || tools/dataset/setup.sh >/dev/null
 # labels first: nothing else runs on a batch that is not fully labelled
 $PY tools/dataset/make_batch.py "$CSV" "$W" "/tmp/check-$BB" >/dev/null || { $PY tools/dataset/make_batch.py "$CSV" "$W" "/tmp/check-$BB"; exit 2; }
 rm -f /tmp/check-$BB.*
-$PY tools/dataset/prep.py "$W" "$CSV" build/dataset/mirage.cact > "$W/prep.log" 2>&1 || { tail -5 "$W/prep.log"; exit 1; }
-java -cp build/dataset/classes com.storageplanner.test.Tagger "$W" "$CSV" "$W/tags.jsonl" > "$W/tagger.log" 2>&1 || { tail -5 "$W/tagger.log"; exit 1; }
+tools/dataset/analyze.sh "$W" "$CSV" >/dev/null
 mkdir -p dataset/batches
 SUMMARY=$($PY tools/dataset/make_batch.py "$CSV" "$W" "$OUT")
 FIRST=$(awk -F, 'NR==2 {print $1}' "$CSV"); LAST=$(awk -F, 'END {print $1}' "$CSV")
