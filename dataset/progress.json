@@ -3,5 +3,11 @@
   "index_size": 1000,
   "batch_size": 50,
   "seed": 1751340476,
-  "batches": {}
+  "batches": {
+    "01": {
+      "rows": "1-50",
+      "status": "done",
+      "finished": "2026-12-09T20:58:17Z"
+    }
+  }
 }
