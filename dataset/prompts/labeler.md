@@ -7,7 +7,9 @@ a **part**, for example: "Batch 01, part 3". Follow these steps exactly, and kee
 
 - The batch's image list is `/home/user/storage-planner/dataset/index/batch-BB.csv` (BB = batch number, two digits).
   Its columns are `n,file_id,file_name,mime_type,created_time,modified_time,size_bytes,link`.
-- Part P covers rows `n` = 10·(P−1)+1 to 10·P of that file (part 1 = rows 1–10, part 2 = rows 11–20 and so on).
+- Part P covers the P-th block of 10 data rows of that file, counted from the top below the header (part 1 = the
+  first 10 rows, part 2 = rows 11–20 of the file and so on). The `n` column keeps counting across batches (batch 02
+  starts at `n` = 51), so go by position in the file, not by the value of `n`.
 - Your working folder is `/home/user/storage-planner/dataset/work/batch-BB/` (create it if missing).
 - Your label file is `/home/user/storage-planner/dataset/work/batch-BB/labels-partP.jsonl`. Write only to **your own**
   label file: other agents write the other parts at the same time.
