@@ -1,0 +1,5 @@
+{
+  "target_images": 500,
+  "batch_size": 50,
+  "batches": {}
+}
