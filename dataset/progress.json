@@ -8,6 +8,11 @@
       "rows": "1-50",
       "status": "done",
       "finished": "2026-12-09T20:58:17Z"
+    },
+    "02": {
+      "rows": "51-100",
+      "status": "done",
+      "finished": "2026-12-09T21:00:36Z"
     }
   }
 }
