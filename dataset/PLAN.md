@@ -107,9 +107,21 @@ The tools live in `tools/` and `jvmtest/`, not `app/`, so the app doesn't change
 
 ### Step 1: the index (once)
 
-One Haiku agent lists the first 1,000 pictures (JPEG, PNG, WebP, HEIC) in the owner's Drive, writes
-`dataset/index/images.xlsx` (20 tabs of 50) and `batch-01.csv` … `batch-20.csv`, and commits them. The rows are ordered
-so every batch has a mix of places (camera, WhatsApp, screenshots, other), like the app's "Train the model" set.
+The pictures are picked **at random** from the whole Drive, not the first or newest 1,000 in a row, so the dataset
+covers every year, trip and kind of picture rather than one stretch of days.
+
+1. One Haiku agent lists **every** picture (JPEG, PNG, WebP, HEIC) the owner has in Drive, page by page, with
+   metadata only (no downloads), into `dataset/index/all-images.csv` (`file_id,file_name,mime_type,created_time,
+   modified_time,size_bytes,link`). It saves after every page, so a cut-off listing resumes from where it stopped.
+2. A script (`tools/dataset/make_index.py`), not the agent, does the random pick, because a language model can't
+   shuffle reliably:
+   - it shuffles the full list with a fixed seed written in `progress.json`, so the same seed always gives the same
+     pick and a resumed run doesn't pick different pictures;
+   - it takes the first 1,000 of the shuffled list (or all of them, if Drive has fewer);
+   - it drops bursts and duplicates by name and size before picking (the app handles those);
+   - it keeps the random order inside the batches, only checking that each batch of 50 has a mix of places
+     (camera, WhatsApp, screenshots, other) in about the same share as the whole Drive.
+3. It writes `dataset/index/images.xlsx` (20 tabs of 50) and `batch-01.csv` … `batch-20.csv`, and commits them.
 
 ### Step 2: the batch loop (batch BB = 01, 02, …)
 
