@@ -18,8 +18,8 @@ time and budget allow.
 | Label | Meaning |
 |---|---|
 | `delete` | no lasting purpose; won't be needed again |
-| `compress` | keep at full visible quality (HEIC: same quality, smaller file); pictures **with a person** |
-| `extra_compress` | keep, but small is enough (about 480p; a 5 MB picture becomes about 200 KB); pictures with **no person** |
+| `compress` | keep at full visible quality (HEIC: same quality, smaller file) |
+| `extra_compress` | keep, but small is enough (about 480p; a 5 MB picture becomes about 200 KB); **never for a picture with a person in it** |
 
 "Keep as it is" is not a label: compressing to HEIC keeps the same quality at a smaller size. The full rules are in
 `dataset/prompts/labeler.md`.
