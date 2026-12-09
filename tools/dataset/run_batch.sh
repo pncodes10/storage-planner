@@ -12,6 +12,9 @@ CSV=dataset/index/batch-$BB.csv; W=dataset/work/batch-$BB; OUT=dataset/batches/b
 # labels first: nothing else runs on a batch that is not fully labelled
 $PY tools/dataset/make_batch.py "$CSV" "$W" "/tmp/check-$BB" >/dev/null || { $PY tools/dataset/make_batch.py "$CSV" "$W" "/tmp/check-$BB"; exit 2; }
 rm -f /tmp/check-$BB.*
+# every row's picture must be in the work folder, or the tagger silently leaves it untagged
+NOIMG=$(awk -F, 'NR>1 {print $2}' "$CSV" | while read -r id; do compgen -G "$W/$id.*" >/dev/null || echo "$id"; done)
+[ -z "$NOIMG" ] || { echo "images not ready: $(echo $NOIMG | wc -w) labelled but not downloaded: $(echo $NOIMG)"; exit 2; }
 tools/dataset/analyze.sh "$W" "$CSV" >/dev/null
 mkdir -p dataset/batches
 SUMMARY=$($PY tools/dataset/make_batch.py "$CSV" "$W" "$OUT")
