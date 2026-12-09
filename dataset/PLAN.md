@@ -111,7 +111,12 @@ The original plan for this step:
 
 The tools live in `tools/` and `jvmtest/`, not `app/`, so the app doesn't change and no release is needed.
 
-### Step 1: the index (once)
+### Step 1: the index (once) — done 9 Dec 2026
+
+Drive listing: 38,084 pictures (36,561 JPEG, 1,523 PNG) in 381 pages; 12,331 after dropping repeated copies (about
+5,000 pictures are in Drive 6 times). 1,000 picked at random (seed in `progress.json`): 880 other, 119 WhatsApp,
+1 screenshot. Most camera photos are named like `20260726_135538.jpg`, which the file-name guess counts as "other".
+
 
 The pictures are picked **at random** from the whole Drive, not the first or newest 1,000 in a row, so the dataset
 covers every year, trip and kind of picture rather than one stretch of days.
@@ -177,6 +182,9 @@ Other savings:
   low-confidence count, any errors.
 
 ## 7. Decisions for the owner before "start"
+
+**Answered 9 Dec 2026:** commit the dataset to the public repository; index 1,000 and label 500 tonight; no owner
+pilot (the orchestrator checks batch 01 itself); Haiku labellers; the whole Drive, file names included.
 
 1. **Privacy: the repository is public.** Image links, file names and tags (for example `id_document=yes`, text
    amounts, people counts) would be visible to anyone; the pictures themselves are never committed, and Drive links

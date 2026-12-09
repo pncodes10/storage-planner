@@ -1,5 +1,7 @@
 {
   "target_images": 500,
+  "index_size": 1000,
   "batch_size": 50,
+  "seed": 1751340476,
   "batches": {}
 }
