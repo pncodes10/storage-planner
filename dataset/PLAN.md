@@ -69,7 +69,23 @@ batch. A Sonnet agent is started only when a batch fails in a way the script can
 
 ## 4. Steps
 
-### Step 0: build and check the tools (before the night run)
+### Step 0: build and check the tools (before the night run) — done 9 Dec 2026
+
+Built and checked on 5 real pictures from Drive (1 camera photo, 4 WhatsApp group photos): download, prep (Mirage
+about 1.5 s a picture, text reader), tagger (52–53 tags each), a Haiku labeller with this prompt, and the batch Excel.
+Tags and labels agreed: the group photos were tagged people with 4–16 faces (rules: compress; Haiku: compress), the
+photo of a handwritten note on a screen was tagged a reference photo (rules: delete; Haiku: delete). How it is built:
+- `tools/dataset/setup.sh`: venv in `build/dataset/` (cactus-compute 4.2.6, Pillow + pillow-heif, Playwright 1.63.0
+  to match the installed Chromium, openpyxl), the pinned Mirage model (sha256 checked), and the Java classes.
+- `tools/dataset/prep.py`: per picture, the upright picture (EXIF rotation applied, HEIC decoded), its size, Mirage's
+  answer and the text reader's words, as sidecars in the work folder.
+- `tools/dataset/Tagger.java`: a virtual phone (folders guessed from the file names) scanned with the app's own
+  `Scanner`, `UnitBuilder`, `FinalPlan`, `Tags` and `Learner.features`; the desktop platform reads the sidecars.
+  (`JvmPlatform` is no longer `final`, so the tagger can extend it.)
+- `tools/dataset/make_batch.py` and `run_batch.sh BB [--no-commit]`: as below; exit 2 when labels are missing.
+
+The original plan for this step:
+
 
 1. **Desktop tagger** (`tools/dataset/`, plus a Java program in `jvmtest/`): runs the app's own code (`Scanner`,
    `UnitBuilder`, `Tags.of`, `Learner.features`) on a folder of pictures:

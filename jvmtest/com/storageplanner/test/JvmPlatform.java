@@ -23,7 +23,7 @@ import javax.imageio.ImageIO;
  * Desktop stand-in for Android, pointed at the virtual phone from the research prototype
  * (vp2/device). Mimics what Android exposes: StorageStats-like app sizes, UsageStats last-use.
  */
-public final class JvmPlatform implements Platform {
+public class JvmPlatform implements Platform {
     final File dev;
     long now;
     List<AppItem> apps;
