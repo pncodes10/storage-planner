@@ -33,9 +33,10 @@ Every picture gets exactly one of these labels. "Keep as it is" is not an option
 visible quality at a smaller size, so a picture worth keeping is at least compressed.
 
 - **delete**: the picture has no lasting purpose and will not be needed again.
-- **compress**: keep it at full visible quality (converted to HEIC: same quality, smaller file).
+- **compress**: keep it at full visible quality (converted to HEIC: same quality, smaller file). For pictures with a
+  person in them.
 - **extra_compress**: keep it, but full quality isn't needed: shrink it to about 480p (a 5 MB picture becomes about
-  200 KB). The content must still be recognisable, and any text must still be readable.
+  200 KB). For pictures with no person in them. The content must still be recognisable.
 
 ### Delete when the picture is any of these
 
@@ -63,22 +64,20 @@ visible quality at a smaller size, so a picture worth keeping is at least compre
 
 ### Compress or extra_compress?
 
-Choose **compress** (full quality) when quality matters:
-- photos good enough to post or share: Instagram, a WhatsApp profile picture, a status, a print;
-- the best photos of people and the best scenery, with good light and composition;
-- documents with small print that would become unreadable at 480p.
+The rule is whether **a person** is in the picture:
 
-Choose **extra_compress** (small, about 480p) when the picture should be kept, but not in HD:
-- documents, bank papers, receipts, policies and text screenshots that stay readable at 480p (large, clear text);
-- casual memories taken for the owner's own satisfaction, not to be posted anywhere;
-- ordinary photos that are fine but not special.
+- **A person in it** (a picture worth keeping): **compress**. Pictures with people are never extra_compressed.
+- **No person in it** (a picture worth keeping): **extra_compress**. This covers documents, bank papers, receipts,
+  policies, text screenshots, links, scenery, nature and places.
+
+A "person" means a real person's face or body as a subject of the picture, not a tiny figure far in the background
+or a person printed on a document (an ID photo counts as no person: it is a document).
 
 ### When unsure
 
-- Between **delete** and keeping a photo **with people in it**: choose **extra_compress**, so a memory is never lost
-  by mistake. Set confidence to `low`.
-- Between **compress** and **extra_compress**: choose **compress** if it's text that might become unreadable, or a
-  photo that might be posted. Otherwise choose **extra_compress**.
+- Between **delete** and keeping a photo **with people in it**: choose **compress**, so a memory is never lost by
+  mistake. Set confidence to `low`.
+- Not sure whether a person counts as being in the picture: choose **compress** and set confidence to `low`.
 - Judge each picture **on its own**. Ignore whether it is a burst shot or a duplicate of another picture: the app finds
   those separately.
 
