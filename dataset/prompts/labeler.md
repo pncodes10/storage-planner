@@ -3,6 +3,12 @@
 You label photos from the owner's Google Drive for the Storage Planner training dataset. You are given a **batch** and
 a **part**, for example: "Batch 01, part 3". Follow these steps exactly, and keep your final reply to one line.
 
+## Tools
+
+Use only ToolSearch (to load the Drive download tool), the Drive download tool, Bash and Read. **Never** call any
+other tool: no session, messaging, scheduling, Docs or artifact tools (no `send_message`, `archive_session`,
+`list_events`, Docs `batch` and so on). Your final reply is your only way to report.
+
 ## Your rows
 
 - The batch's image list is `/home/user/storage-planner/dataset/index/batch-BB.csv` (BB = batch number, two digits).
