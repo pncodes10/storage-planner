@@ -106,5 +106,40 @@
   },
   "redact_id_documents": true,
   "source": "Drive folder \"Photos dataset\" (shared with the connected account)",
-  "seed": 1832165855
+  "seed": 1832165855,
+  "report": {
+    "finished": "2026-12-10T05:31:03Z",
+    "rows": 1000,
+    "labels": {
+      "compress": 600,
+      "delete": 309,
+      "extra_compress": 91
+    },
+    "confidence": {
+      "high": 579,
+      "medium": 344,
+      "low": 77
+    },
+    "untagged": 0,
+    "id_documents_redacted": 23,
+    "rules_action": {
+      "compress": 857,
+      "keep": 133,
+      "delete": 10
+    },
+    "label_vs_rules": {
+      "agree": 549,
+      "label delete, rules compress": 236,
+      "label extra_compress, rules compress": 78,
+      "label delete, rules keep": 67,
+      "label compress, rules keep": 55
+    },
+    "notes": [
+      "Source: the shared Drive folder 'Photos dataset' (1,153 pictures, 1,097 after dropping copies; 1,000 picked at random).",
+      "Drive paging was broken for that folder; the listing was made by stepping back through modified times.",
+      "Batch 02: one labeller did its neighbour's row; the missed picture was labelled by the orchestrator and the duplicate removed.",
+      "ID documents: the file name and reason are replaced for 23 rows (labeller flag, tagger flag or ID words); labels and tags are kept.",
+      "A few labellers made stray tool calls outside their allowed tools; all were refused or read-only, nothing changed."
+    ]
+  }
 }

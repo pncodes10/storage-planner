@@ -139,6 +139,12 @@ covers every year, trip and kind of picture rather than one stretch of days.
 All 20 batches done: 670 delete, 316 compress, 14 extra_compress; 225 low confidence;
 every row tagged. The report is in `progress.json` ("report").
 
+**v2 (10 Dec 2026), `dataset/v2/`:** a second set of 1,000 from the shared Drive folder "Photos dataset" (a more
+typical phone mix: WhatsApp, camera, screenshots). Same tools with `DS=dataset/v2`; ID documents have their file
+name and reason removed before publishing (`redact_id_documents` in `dataset/v2/progress.json`). All 20 batches
+done: 600 compress, 309 delete, 91 extra_compress; 77 low confidence; every row tagged; 23 rows redacted. The
+report is in `dataset/v2/progress.json` ("report").
+
 1. The orchestrator starts 5 labellers at the same time, each with one line:
    `Follow /home/user/storage-planner/dataset/prompts/labeler.md. Batch BB, part P.` (P = 1…5).
 2. Each labeller downloads its 10 pictures into `dataset/work/batch-BB/` (named by Drive file ID, so no two agents
