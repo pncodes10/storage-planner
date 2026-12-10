@@ -57,6 +57,11 @@
       "rows": "501-550",
       "status": "done",
       "finished": "2026-12-10T04:59:50Z"
+    },
+    "12": {
+      "rows": "551-600",
+      "status": "done",
+      "finished": "2026-12-10T05:03:27Z"
     }
   },
   "redact_id_documents": true,
