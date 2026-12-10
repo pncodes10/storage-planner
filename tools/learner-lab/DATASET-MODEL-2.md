@@ -37,3 +37,17 @@ Cross-validated on the training data: 76.6% (3 actions), 80.8% (delete or not); 
 - At its threshold, the deletes the app would act on went from 13 to 24, still 96% right: the target precision held.
 - WhatsApp is still the weak spot (57–58%): 165 phone labels against 1,282 from the labeller. Weighting the owner's
   labels more, or more WhatsApp labels from the phone, are the next steps.
+
+## Model 3: the same data, the owner's labels counted twice (`PHONE_WEIGHT=2`)
+| on the owner's 333 | model 2 (x1) | model 3 (x2) |
+|---|---|---|
+| delete or keep, right | 72.7% | 71.2% |
+| finds the owner's deletes | 58% | 53% |
+| model's deletes, right | 79% | 80% |
+| deletes the app would act on, right | 23 of 24 | 22 of 23 (P >= 0.90) |
+| ECE | 0.13 | 0.15 |
+| wa_image / wa_sent | 57% / 58% | 50% / 57% |
+
+No better: slightly worse on most measures, within noise (a few pictures of 333). With 165 phone labels, counting
+them twice mostly makes the model less sure (temperature 1.4, cross-validated log-loss 0.530 against 0.485), not
+closer to the owner. Model 2 stays the best; more phone labels would help more than weighting.

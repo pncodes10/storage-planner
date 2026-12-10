@@ -2,7 +2,7 @@
 """Trains one model on the labelled Drive datasets (v1 + v2 combined, from prepare_datasets.py) and tests it on the
 owner's own phone labels. Plain Python, no libraries.
 
-usage: [MODEL_VERSION=N] train_dataset_model.py OUT.tsv TEST.csv TRAIN.csv [TRAIN.csv ...]
+usage: [MODEL_VERSION=N] [PHONE_WEIGHT=w] train_dataset_model.py OUT.tsv TEST.csv TRAIN.csv [TRAIN.csv ...]
   e.g. train_dataset_model.py models/dataset-model-1.tsv dataset/train/test.csv dataset/train/v1.csv dataset/train/v2.csv
 
 The model: multinomial logistic regression over one-hot tags (id=value, as core/Learner.features gives them), the same
@@ -30,6 +30,7 @@ A = ['delete', 'compress', 'extra_compress']
 DROP_IDS = {'age_days', 'taken_days', 'text_read', 'mirage_scene', 'source'}
 CONF = {'high': 1.0, 'medium': 0.7, 'low': 0.3}
 MIN_COUNT, TARGET, EPOCHS, RATE, SEED = 5, 0.95, 30, 0.2, 42
+PHONE_WEIGHT = float(os.environ.get('PHONE_WEIGHT', '1'))   # the owner's own labels (dataset=phone) count this many times
 L2S = [0.002, 0.008, 0.03, 0.1, 0.3]
 TEMPS = [0.5 + 0.1 * i for i in range(46)]
 
@@ -126,7 +127,7 @@ def main():
     rows = [r for p in paths for r in csv.DictReader(open(p, encoding='utf-8')) if r['label'] in A]
     X = [clean(r['tags']) for r in rows]
     Y = [A.index(r['label']) for r in rows]
-    W = [CONF.get(r.get('confidence'), 1.0) for r in rows]
+    W = [CONF.get(r.get('confidence'), 1.0) * (PHONE_WEIGHT if r.get('dataset') == 'phone' else 1.0) for r in rows]
     G = [' '.join(sorted(t for t in x if not t.startswith('mirage_'))) for x in X]
     n = len(rows)
     print(f"training: {n} pictures from {', '.join(paths)}; " + ", ".join(f"{a} {Y.count(i)}" for i, a in enumerate(A))
