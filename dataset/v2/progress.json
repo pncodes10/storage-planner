@@ -2,7 +2,13 @@
   "target_images": 1000,
   "index_size": 1000,
   "batch_size": 50,
-  "batches": {},
+  "batches": {
+    "01": {
+      "rows": "1-50",
+      "status": "done",
+      "finished": "2026-12-10T04:26:52Z"
+    }
+  },
   "redact_id_documents": true,
   "source": "Drive folder \"Photos dataset\" (shared with the connected account)",
   "seed": 1832165855
