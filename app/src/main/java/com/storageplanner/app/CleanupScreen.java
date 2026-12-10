@@ -138,6 +138,8 @@ public final class CleanupScreen extends Screen {
             Ui.add(content, Ui.text(a, "Nothing to clean up: your phone looks tidy.", 16, Ui.text, false), 16);
         Ui.add(content, Ui.text(a, "Photos with people in them, your favourites and anything you tap to keep are never removed.", 13, Ui.text2, false), 14);
 
+        appSpace();
+
         // the rest, out of the way
         section("More");
         if (CleanupRun.busy())
@@ -152,6 +154,38 @@ public final class CleanupScreen extends Screen {
                         }).setNegativeButton("Cancel", null).show();
             }
         });
+    }
+
+    /**
+     * Space inside other apps that only Android or the app itself can free: every app's cache at once (Android's own
+     * screen) and offline downloads in video and music apps.
+     */
+    private void appSpace() {
+        if (Session.result == null || !Session.appStats) return;
+        long caches = 0;
+        for (com.storageplanner.core.AppItem ap : Session.result.apps) caches += ap.cacheBytes;
+        List<com.storageplanner.core.AppItem> streaming = com.storageplanner.core.Streaming.withDownloads(Session.result.apps);
+        if (caches <= 0 && streaming.isEmpty()) return;
+        section("Inside your apps");
+        if (caches > 0) {
+            LinearLayout r = Ui.listRow(a, R.drawable.ic_broom, Ui.accent, "Clear all app caches",
+                    android.os.Build.VERSION.SDK_INT >= 30 ? "Every app at once · Android asks you to confirm" : "Every app's cache, one by one",
+                    Report.size(caches), new View.OnClickListener() { public void onClick(View v) { AppSpace.clearAllCaches(a); } });
+            r.setContentDescription("Clear all app caches, " + Report.size(caches) + ". Apps rebuild them; you stay signed in. Double tap to clear.");
+            put(r, 8);
+        }
+        if (!streaming.isEmpty()) {
+            long sum = 0;
+            for (com.storageplanner.core.AppItem ap : streaming) sum += ap.dataBytes;
+            String names = streaming.get(0).label + (streaming.size() > 1 ? " and " + (streaming.size() - 1) + " more" : "");
+            LinearLayout r = Ui.listRow(a, R.drawable.ic_video, Ui.accent, "Downloads in video and music apps",
+                    names + " · delete them in each app", Report.size(sum), new View.OnClickListener() {
+                        public void onClick(View v) { a.push(new StreamingScreen(a)); }
+                    });
+            r.setContentDescription("Downloads in video and music apps, about " + Report.size(sum) + " in " + names + ". Double tap to see them.");
+            put(r, 8);
+        }
+        Ui.add(content, Ui.text(a, "Not part of the plan: Android lets only these screens and the apps themselves remove this.", 13, Ui.text2, false), 8);
     }
 
     /** {count, bytes} of the installed apps the rules would uninstall or archive. */

@@ -20,7 +20,8 @@ public final class RulesEquivalenceTest {
 
     static final String[] AREAS = {"camera", "screenshot", "pictures", "movies", "download", "music", "document", "trash", "thumbnails", "temp",
         "residue", "ext_cache", "ext_data", "wa_image", "wa_sent", "wa_video", "wa_sent_video", "wa_voice", "wa_doc", "wa_status", "wa_sticker",
-        "wa_gif", "wa_old_backup", "wa_other", "telegram_media", "app_obb", "app_media", "user_other"};
+        "wa_gif", "wa_old_backup", "wa_other", "telegram_media", "pc_junk", "lost_dir", "logs", "ota", "hidden_cache", "transfer_backup", "app_obb", "app_media",
+        "user_other"};
     static final String[] TYPES = {"jpeg", "jpeg", "jpeg", "png", "png", "mp4", "mp4", "mkv", "mp3", "flac", "m4a", "ogg", "pdf", "zip", "webp", "heic", "avif", null};
     static final String[] CODECS = {null, "video/avc", "video/avc", "video/hevc", "video/mp4v-es", "video/3gpp", "video/av01", "VIDEO/AVC"};
     static final double[] AGES = {-3, 0, 0.5, 1, 2, 3, 6.99, 7, 8, 30, 89.99, 90, 91, 179.99, 180, 181, 365, 1000};
@@ -272,5 +273,6 @@ public final class RulesEquivalenceTest {
             System.out.println("  virtual phone: " + (files - f0) + " files, " + (units - u0) + " units, " + (options - o0) + " options compared");
         } else System.out.println("  (no virtual phone folder given)");
         System.out.println(bad == 0 ? "RulesEquivalenceTest: all " + options + " options in " + units + " units identical" : "RulesEquivalenceTest: " + bad + " DIFFERENCES");
+        if (bad > 0) System.exit(1);
     }
 }

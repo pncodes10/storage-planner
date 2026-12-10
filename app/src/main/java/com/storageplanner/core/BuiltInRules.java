@@ -48,6 +48,18 @@ public final class BuiltInRules {
                 .when(Tags.AREA, Op.EQ, "temp").when(Tags.AGE_DAYS, Op.GT, "1"));
         l.add(del("app_residue", "Left behind by an uninstalled app", Techniques.JUNK, Option.R0, "Left behind by uninstalled {pkg}")
                 .when(Tags.AREA, Op.EQ, "residue"));
+        l.add(del("pc_leftover", "Left by a computer", Techniques.JUNK, Option.R0, "Left by a computer when files were copied (.DS_Store, Thumbs.db, ...)")
+                .when(Tags.AREA, Op.EQ, "pc_junk"));
+        l.add(del("log_file", "Log or crash report", Techniques.JUNK, Option.R0, "Log or crash report an app wrote")
+                .when(Tags.AREA, Op.EQ, "logs"));
+        l.add(del("hidden_cache", "Hidden cache or work file", Techniques.JUNK, Option.R1, "Cache or work file an app left in a hidden folder")
+                .when(Tags.AREA, Op.EQ, "hidden_cache"));
+        l.add(del("system_update", "Downloaded system update", Techniques.JUNK, Option.R1, "Downloaded system update; the phone fetches it again if it still needs it")
+                .when(Tags.AREA, Op.EQ, "ota"));
+        l.add(del("lost_dir", "Recovered fragment (LOST.DIR)", Techniques.JUNK, Option.R4, "Piece of a file recovered after a storage error; open it first if you lost something")
+                .when(Tags.AREA, Op.EQ, "lost_dir"));
+        l.add(del("transfer_backup", "Phone-transfer or backup copy", Techniques.JUNK, Option.R4, "Copy made by a phone-transfer or backup tool; check you no longer need it")
+                .when(Tags.AREA, Op.EQ, "transfer_backup"));
         l.add(del("ext_cache", "App cache on shared storage", Techniques.CACHE, Option.R0, "Cache of {pkg}")      // never matches: the scan skips Android/data
                 .when(Tags.AREA, Op.EQ, "ext_cache"));
         l.add(del("expired_status", "Expired chat status", Techniques.JUNK, Option.R0, "Expired WhatsApp status")

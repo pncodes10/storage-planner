@@ -220,6 +220,7 @@ public final class MainActivity extends Activity {
         if (d.equals("videolab")) return new VideoLabScreen(this);
         if (d.equals("ziplab")) return new ZipLabScreen(this);
         if (d.equals("motionlab")) return new MotionLabScreen(this);
+        if (d.equals("streaming")) return Session.result != null ? new StreamingScreen(this) : null;
         if (d.startsWith("pics:")) return Session.pictures.containsKey(d.substring(5)) ? PicturesScreen.category(this, d.substring(5)) : null;
         if (d.startsWith("search:")) return PicturesScreen.search(this, d.substring(7));
         if (d.startsWith("compare:")) {
@@ -616,6 +617,7 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == TrashAction.REQ) { TrashAction.onResult(this, res == RESULT_OK); return; }
+        if (req == AppSpace.REQ_CLEAR_CACHES) { AppSpace.onClearResult(this, res == RESULT_OK); return; }
         if (req == REQ_PICK_FILES) {
             Screen z = pickingFiles;
             if (z == null && !stack.isEmpty() && (top() instanceof ZipLabScreen || top() instanceof MotionLabScreen || top() instanceof PdfLabScreen)) z = top();   // the app was restarted meanwhile

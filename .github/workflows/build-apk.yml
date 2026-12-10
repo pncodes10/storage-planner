@@ -76,7 +76,9 @@ jobs:
             jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/LearnerTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java jvmtest/com/storageplanner/test/FaceGuardTest.java jvmtest/com/storageplanner/test/DecisionsTest.java \
             jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
             jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
-            jvmtest/com/storageplanner/test/PdfShrinkTest.java
+            jvmtest/com/storageplanner/test/PdfShrinkTest.java jvmtest/com/storageplanner/test/ClassifierTest.java \
+            jvmtest/com/storageplanner/test/StreamingTest.java jvmtest/com/storageplanner/test/RulesTest.java \
+            jvmtest/com/storageplanner/test/RulesEquivalenceTest.java jvmtest/com/storageplanner/test/LegacyUnitBuilder.java
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SceneTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.VersusTest
@@ -92,6 +94,10 @@ jobs:
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.AnalysisOrderTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PdfCheckTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PdfShrinkTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ClassifierTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.StreamingTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesEquivalenceTest
 
       - name: Android SDK parts
         run: |

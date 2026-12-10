@@ -43,6 +43,19 @@ Accessibility:
 
 Requirements: Android 8.0 or later (API 26+). Archiving apps while keeping their data needs Android 15. On older versions, idle apps can only be suggested for uninstall, which needs your confirmation.
 
+## Hidden space and space inside apps (new in 3.1)
+
+- **More hidden junk is found** and offered in *Leftovers and old backups*: recycle bins of Samsung, Oppo/OnePlus and
+  Xiaomi file managers and galleries, a computer's trash (`.Trash-1000`), files a computer leaves when copying
+  (`.DS_Store`, `Thumbs.db`, `desktop.ini`, `._*`, `__MACOSX`), log files and crash reports, downloaded system updates
+  (`ota/`, `fota/`, `update.zip`), hidden `.cache` / `.tmp` / `.temp` folders (video editors and others), `LOST.DIR`
+  fragments and copies made by phone-transfer tools (`SmartSwitch`, `MIUI/backup`, `Huawei/Backup`). The last two are
+  *Your call*: look before removing.
+- **Inside your apps** (Clean up): *Clear all app caches* opens Android's own screen that clears every app's cache at
+  once (Android 11+, you confirm in Android's dialog). *Downloads in video and music apps* lists YouTube, Netflix,
+  Prime Video, Hotstar, Spotify and similar apps holding more than 500 MB of data, which is almost all offline
+  downloads; Android lets only each app delete them, so a tap opens the app (or its Android settings).
+
 ## Your plan: every file, by type and action (new in 1.12)
 
 The home screen shows your storage, your plan (once you have analysed) and one **Analyse my storage** button. After an
