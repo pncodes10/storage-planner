@@ -3,12 +3,18 @@ dataset/batches/batch-BB.xlsx and .csv. Checks first that every row of the batch
 Columns: image_link, label, tags (JSON array), reason, confidence, file_name, file_id, place, file_type, size_kb,
 rules_action, rules_reason, then one column per tag (a tag given several times, like mirage_objects, joined with ", ").
 usage: make_batch.py <batch csv> <work dir> <out base (no extension)>   exit 2 = labels missing or wrong"""
-import csv, glob, json, os, sys
+import csv, glob, json, os, re, sys
 from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 
 LABELS = {"delete", "compress", "extra_compress"}
+# REDACT_IDS=1 (run_batch.sh sets it when the dataset's progress.json has "redact_id_documents": true): for an ID
+# document (the labeller's "id_document": true, the tagger's id_document=yes, or ID words in the name or reason) the
+# file name and reason are replaced, and in every row long digit runs in the reason are masked, so nothing from an
+# identity card ends up in a public file.
+REDACT = os.environ.get("REDACT_IDS") == "1"
+ID_WORDS = re.compile(r"(?i)a+dh?a+r|\bpan\b|pan.?card|passport|licen[cs]e|voter|identity|\bid\b.?card|\bkyc\b")
 FIXED = ["image_link", "label", "tags", "reason", "confidence", "file_name", "file_id", "place", "file_type", "size_kb",
          "rules_action", "rules_reason"]
 
@@ -44,9 +50,14 @@ def main(batch, work, out):
             if k in FIXED: continue
             if k not in cols: cols.append(k)
             per[k] = per[k] + ", " + v if k in per else v
+        name, reason = r["file_name"], lab.get("reason", "")
+        if REDACT:
+            reason = re.sub(r"\d[\d -]{4,}\d", "#", reason)
+            if lab.get("id_document") is True or "id_document=yes" in t.get("tags", []) or ID_WORDS.search(name + " " + reason):
+                name, reason = "(ID document)", "ID document (name and reason removed)"
         table.append(({
             "image_link": r["link"], "label": lab["label"], "tags": json.dumps(t.get("tags", [])),
-            "reason": lab.get("reason", ""), "confidence": lab.get("confidence", ""), "file_name": r["file_name"],
+            "reason": reason, "confidence": lab.get("confidence", ""), "file_name": name,
             "file_id": r["file_id"], "place": t.get("place", ""), "file_type": t.get("file_type", ""), "size_kb": t.get("size_kb", ""),
             "rules_action": t.get("rules_action", t.get("error", "not tagged")), "rules_reason": t.get("rules_reason", ""),
         }, per))

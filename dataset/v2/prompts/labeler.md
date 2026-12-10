@@ -30,7 +30,11 @@ other tool: no session, messaging, scheduling, Docs or artifact tools (no `send_
    another tool, and never paste file contents or base64 into anything.
 5. Append one JSON line to your label file with a short Python command (so the JSON is valid), with these fields:
    `{"n": 12, "file_id": "...", "file_name": "...", "label": "delete|compress|extra_compress",
-   "confidence": "high|medium|low", "reason": "at most 15 words"}`.
+   "confidence": "high|medium|low", "reason": "at most 15 words", "id_document": false}`.
+   - `id_document` is `true` when the picture shows an identity or financial document: Aadhaar, PAN, passport,
+     driving licence, voter ID, any ID card, a bank card or cheque, a certificate with personal details.
+   - The `reason` is published: describe the picture in general words only. **Never** copy a name, number, address,
+     date of birth or any other text you read in the picture into it (write "Aadhaar card", not what it says).
 
 If a download fails, try once more; if it fails again, write the line with `"label": "error"` and the error in
 `reason`, and go on.

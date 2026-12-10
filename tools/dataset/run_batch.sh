@@ -11,6 +11,7 @@ DS=${DS:-dataset}; export DS
 CSV=$DS/index/batch-$BB.csv; W=$DS/work/batch-$BB; OUT=$DS/batches/batch-$BB; PY=build/dataset/venv/bin/python
 [ -f "$CSV" ] || { echo "batch $BB: no $CSV" >&2; exit 1; }
 [ -x $PY ] || tools/dataset/setup.sh >/dev/null
+export REDACT_IDS=$($PY -c "import json,sys; print(1 if json.load(open(sys.argv[1])).get('redact_id_documents') else 0)" $DS/progress.json)
 # labels first: nothing else runs on a batch that is not fully labelled
 $PY tools/dataset/make_batch.py "$CSV" "$W" "/tmp/check-$BB" >/dev/null || { $PY tools/dataset/make_batch.py "$CSV" "$W" "/tmp/check-$BB"; exit 2; }
 rm -f /tmp/check-$BB.*
