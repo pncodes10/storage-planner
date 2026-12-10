@@ -55,8 +55,28 @@ public final class TasteModelTest {
         try { TasteModel.parse(text.replace("w\tarea=screenshot\t-2\t-2\t4", "w\tarea=screenshot\t-2\t-2\t1")); } catch (Exception e) { refused = true; }
         check("a file whose checks do not match is refused", refused);
         refused = false;
-        try { TasteModel.parse(text.replace("format\t1", "format\t2")); } catch (Exception e) { refused = true; }
+        try { TasteModel.parse(text.replace("format\t1", "format\t3")); } catch (Exception e) { refused = true; }
         check("a newer format is refused", refused);
+        refused = false;
+        try { TasteModel.parse(text.replace("format\t1", "format\t2")); } catch (Exception e) { refused = true; }
+        check("format 2 without an actions line is refused", refused);
+
+        // ---- format 2 (the dataset model): columns delete, compress, extra_compress
+        String w2 = "w\tarea=screenshot\t4\t-2\t-2\nw\tarea=camera\t0.1\t0.3\t0\nw\tpaper_share=60-80\t-2\t-2\t4\n";
+        String text2 = model(w2, "area=screenshot", new double[] {4, -2, -2}, 1.0, 0.8).replace("format\t1\n", "format\t2\nactions\tdelete,compress,extra_compress\n");
+        TasteModel m2 = TasteModel.parse(text2);
+        check("format 2 reads its columns", m2.labels[0].equals(FinalPlan.DELETE) && m2.labels[2].equals(TasteModel.EXTRA_COMPRESS)
+                && m2.action(0).equals(FinalPlan.DELETE) && m2.action(2).equals(FinalPlan.COMPRESS));
+        FileItem paper = pic("DCIM/Camera/IMG_9.jpg", "camera", 0, 2000000);
+        TasteModel.Says sp = m2.says(paper, new String[] {"area=camera", "paper_share=60-80"});
+        check("extra compress: compress in a plan, named in the reason", sp != null && sp.action.equals(FinalPlan.COMPRESS)
+                && sp.label.equals(TasteModel.EXTRA_COMPRESS) && sp.why.contains("extra compress"));
+        TasteModel.Says sd = m2.says(paper, new String[] {"area=screenshot"});
+        check("format 2 delete is delete", sd.action.equals(FinalPlan.DELETE) && sd.label.equals(FinalPlan.DELETE));
+        check("format 1 columns stay keep, compress, delete", m.labels[0].equals(FinalPlan.KEEP) && m.action(2).equals(FinalPlan.DELETE));
+        refused = false;
+        try { TasteModel.parse(text2.replace("delete,compress,extra_compress", "delete,shrink,extra_compress")); } catch (Exception e) { refused = true; }
+        check("an unknown action is refused", refused);
         refused = false;
         try { TasteModel.parse("hello"); } catch (Exception e) { refused = true; }
         check("not a model: refused", refused);

@@ -910,7 +910,8 @@ public final class Lab {
         o.line(f("  %d tags, %d of them known to the model", tags.length, known));
 
         double[] pr = m.probs(tags);
-        o.line(f("  the model says: keep %.0f%%, compress %.0f%%, delete %.0f%%", 100 * pr[0], 100 * pr[1], 100 * pr[2]));
+        o.line(f("  the model says: %s %.0f%%, %s %.0f%%, %s %.0f%%", TasteModel.word(m.labels[0]), 100 * pr[0],
+                TasteModel.word(m.labels[1]), 100 * pr[1], TasteModel.word(m.labels[2]), 100 * pr[2]));
         Unit u = Unit.forFile(f);
         rules.compile().apply(u, f, t, ctx, new Estimates(), now);
         sh.options.addAll(u.options);
@@ -920,7 +921,7 @@ public final class Lab {
         TasteModel.Says says = m.says(f, tags);
         int best = 0;
         for (int k = 1; k < 3; k++) if (pr[k] > pr[best]) best = k;
-        String answer = TasteModel.ACTIONS[best];
+        String answer = m.action(best);
         String verdict;
         if (says == null) verdict = "it would not act: it was trained on " + String.join(", ", new java.util.TreeSet<String>(m.places)) + " pictures, not " + f.area;
         else if (answer.equals(rulesSay)) verdict = "it agrees with the rules: nothing changes";
@@ -930,7 +931,7 @@ public final class Lab {
         else verdict = "it WOULD CHANGE the suggestion from " + FinalPlan.actionLabel(rulesSay).toLowerCase(Locale.ROOT) + " to "
                 + FinalPlan.actionLabel(answer).toLowerCase(Locale.ROOT) + " (labelled \"suggested by the trained model\")";
         o.line("  => in a plan: " + verdict);
-        o.line("  pushed toward " + answer + ": " + m.pushes(tags, best, true, 6));
+        o.line("  pushed toward " + TasteModel.word(m.labels[best]) + ": " + m.pushes(tags, best, true, 6));
         o.line("  pushed against it: " + m.pushes(tags, best, false, 4));
         sh.file = f;
         return sh;

@@ -11,11 +11,19 @@ import java.util.Map;
  * sure. Never for pictures with people, favourites or ID documents (when it would delete), never outside the places
  * it was trained on, never over your own choices.
  *
+ * Format 1 has the columns keep, compress, delete. Format 2 names its three columns on an "actions" line (the dataset
+ * model: delete, compress, extra_compress); extra_compress ("keep it, small is enough") counts as compress in a plan,
+ * which has no smaller-copy action yet.
+ *
  * The file is checked when read: its own "check" lines must give the same answers here as in the trainer, else it is
  * refused (a damaged or mismatched file never changes a plan).
  */
 public final class TasteModel {
     public static final String[] ACTIONS = {FinalPlan.KEEP, FinalPlan.COMPRESS, FinalPlan.DELETE};
+    public static final String EXTRA_COMPRESS = TrainSet.EXTRA_COMPRESS;
+
+    /** What each of the model's three columns means (format 1: ACTIONS; format 2: its "actions" line). */
+    public String[] labels = ACTIONS.clone();
 
     public int version, examples;
     public String trained = "";
@@ -26,7 +34,8 @@ public final class TasteModel {
 
     /** A decision: the action, how sure (0..1), and the tags that pushed it most, in words. */
     public static final class Says {
-        public String action, why;
+        /** action: what it means for the plan (keep / compress / delete); label: the model's own answer (may be extra_compress). */
+        public String action, label, why;
         public double p;
         /** Sure and safe enough to change the suggestion (see decides). */
         public boolean decides;
@@ -65,10 +74,19 @@ public final class TasteModel {
         int b = 0;
         for (int k = 1; k < 3; k++) if (p[k] > p[b]) b = k;
         Says s = new Says();
-        s.action = ACTIONS[b]; s.p = p[b];
+        s.action = action(b); s.label = labels[b]; s.p = p[b];
         s.why = String.format(Locale.US, "The trained model (version %d, from %d labelled pictures) says %s, %d%% sure", version, examples,
-                FinalPlan.actionLabel(s.action).toLowerCase(Locale.ROOT), Math.round(s.p * 100)) + because(tags, b) + ".";
+                word(labels[b]), Math.round(s.p * 100)) + because(tags, b) + ".";
         return s;
+    }
+
+    /** What column k means for a plan: extra_compress is compress (the plan has no smaller-copy action). */
+    public String action(int k) { return EXTRA_COMPRESS.equals(labels[k]) ? FinalPlan.COMPRESS : labels[k]; }
+
+    /** A column's answer in words: "keep", "compress", "extra compress (small is enough)", "delete". */
+    public static String word(String label) {
+        if (EXTRA_COMPRESS.equals(label)) return "extra compress (small is enough)";
+        return FinalPlan.actionLabel(label).toLowerCase(Locale.ROOT);
     }
 
     /** Whether the model may change this file's suggestion to what it says: sure enough, and safe. */
@@ -118,13 +136,23 @@ public final class TasteModel {
     public static TasteModel parse(String text) throws Exception {
         if (text == null || text.isEmpty()) throw new Exception("empty");
         TasteModel m = new TasteModel();
-        boolean format = false, hasBias = false;
+        boolean format = false, hasBias = false, named = false;
+        String fmt = "";
         java.util.List<String[]> checks = new java.util.ArrayList<String[]>();
         for (String ln : text.split("\n")) {
             String[] p = ln.split("\t");
             if (p.length < 2) continue;
             switch (p[0]) {
-                case "format": if (!p[1].equals("1")) throw new Exception("format " + p[1] + " is newer than this app"); format = true; break;
+                case "format":
+                    if (!p[1].equals("1") && !p[1].equals("2")) throw new Exception("format " + p[1] + " is newer than this app");
+                    format = true; fmt = p[1]; break;
+                case "actions": {
+                    String[] a = p[1].split(",");
+                    if (a.length != 3) throw new Exception("needs three actions");
+                    for (String x : a) if (!TrainSet.isLabel(x)) throw new Exception("unknown action " + x);
+                    m.labels = a; named = true;
+                    break;
+                }
                 case "version": m.version = Integer.parseInt(p[1]); break;
                 case "trained": m.trained = p[1]; break;
                 case "examples": m.examples = Integer.parseInt(p[1]); break;
@@ -142,6 +170,8 @@ public final class TasteModel {
             }
         }
         if (!format || !hasBias || m.version <= 0) throw new Exception("not a model file");
+        if (fmt.equals("2") && !named) throw new Exception("format 2 without its actions");
+        if (fmt.equals("1")) m.labels = ACTIONS.clone();
         if (!(m.temperature > 0) || !(m.threshold > 0.34 && m.threshold <= 1)) throw new Exception("bad settings");
         if (checks.isEmpty()) throw new Exception("no check lines");
         for (String[] c : checks) {
