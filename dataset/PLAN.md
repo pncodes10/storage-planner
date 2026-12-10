@@ -134,11 +134,10 @@ covers every year, trip and kind of picture rather than one stretch of days.
      (camera, WhatsApp, screenshots, other) in about the same share as the whole Drive.
 3. It writes `dataset/index/images.xlsx` (20 tabs of 50) and `batch-01.csv` … `batch-20.csv`, and commits them.
 
-### Step 2: the batch loop (batch BB = 01, 02, …) — 500 labelled 9 Dec 2026
+### Step 2: the batch loop (batch BB = 01, 02, …) — 1,000 labelled 10 Dec 2026
 
-Batches 01–10 done: 332 delete, 164 compress, 4 extra_compress; 117 low confidence;
-every row tagged. The report is in `progress.json` ("report"). Batches 11–20 are indexed and can be run the same way.
-
+All 20 batches done: 670 delete, 316 compress, 14 extra_compress; 225 low confidence;
+every row tagged. The report is in `progress.json` ("report").
 
 1. The orchestrator starts 5 labellers at the same time, each with one line:
    `Follow /home/user/storage-planner/dataset/prompts/labeler.md. Batch BB, part P.` (P = 1…5).

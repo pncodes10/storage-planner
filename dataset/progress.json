@@ -106,37 +106,38 @@
     }
   },
   "report": {
-    "finished": "2026-12-09",
-    "labelled": 500,
-    "batches_done": 10,
+    "finished": "2026-12-10",
+    "labelled": 1000,
+    "batches_done": 20,
     "labels": {
-      "delete": 332,
-      "compress": 164,
-      "extra_compress": 4
+      "delete": 670,
+      "compress": 316,
+      "extra_compress": 14
     },
     "confidence": {
-      "high": 268,
-      "medium": 115,
-      "low": 117
+      "high": 536,
+      "medium": 239,
+      "low": 225
     },
-    "low_confidence": 117,
+    "low_confidence": 225,
     "untagged": 0,
     "errors": 0,
     "rules_vs_label": {
-      "agree": 185,
-      "rules_compress_label_delete": 277
+      "agree": 368,
+      "rules_compress_label_delete": 543
     },
     "webcam_frames_img_NNNNN": {
-      "count": 366,
+      "count": 718,
       "labels": {
-        "delete": 244,
-        "compress": 122
+        "delete": 489,
+        "compress": 229
       }
     },
     "notes": [
       "batch 05: 1 image deleted by a labeller and 2 never saved; re-downloaded and tagged, run_batch.sh now refuses missing images",
       "labeller prompt: parts go by row position; only Drive download, Bash and Read tools",
-      "extra_compress is rare (4 of 500): the Drive is mostly webcam test frames, sample images and WhatsApp photos"
+      "extra_compress is rare (4 of 500): the Drive is mostly webcam test frames, sample images and WhatsApp photos",
+      "batch 16: 1 picture labelled but not saved; caught by the image check, re-downloaded"
     ]
   }
 }
