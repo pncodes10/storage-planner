@@ -67,6 +67,14 @@ public final class TrainSetTest {
         TrainSet back = TrainSet.fromText(s.filesText(), s.labelsText() + "junk\nx\tmaybe\n");
         check("round trip", back.files.size() == 20 && back.labels.equals(s.labels) && back.files.get(4).area.equals(s.files.get(4).area)
                 && back.files.get(4).mtime == s.files.get(4).mtime);
+        // extra compress: a training label, kept and exported; still not a plan action
+        s.labels.put(s.files.get(3).rel, TrainSet.EXTRA_COMPRESS);
+        check("extra_compress is a label, not a plan action", TrainSet.isLabel(TrainSet.EXTRA_COMPRESS) && !TrainSet.isAction(TrainSet.EXTRA_COMPRESS)
+                && TrainSet.isLabel(FinalPlan.KEEP) && TrainSet.isLabel(FinalPlan.DELETE) && !TrainSet.isLabel("maybe"));
+        check("extra_compress in the CSV", s.csv().contains(",extra_compress,compress,"));
+        TrainSet back2 = TrainSet.fromText(s.filesText(), s.labelsText());
+        check("extra_compress survives a restart", TrainSet.EXTRA_COMPRESS.equals(back2.labels.get(s.files.get(3).rel)));
+        check("labels saved by an older version still load", TrainSet.fromText(s.filesText(), s.files.get(0).rel + "\tkeep\n").labels.size() == 1);
         check("nothing saved: null", TrainSet.fromText(null, null) == null && TrainSet.fromText("", "") == null);
 
         System.out.println("TrainSetTest: " + (checks - fails) + "/" + checks + " checks passed");

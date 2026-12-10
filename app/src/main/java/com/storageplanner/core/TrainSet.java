@@ -11,17 +11,22 @@ import java.util.Map;
 
 /**
  * "Train the model": a fixed set of pictures (the newest from each place: camera, screenshots, downloads, WhatsApp...,
- * about the same number from each, 1,000 in all) that the user labels keep / compress / delete one by one while the
+ * about the same number from each, 1,000 in all) that the user labels keep / compress / extra compress / delete one by
+ * one while the
  * normal analysis measures them in the background. The labels with the pictures' tags are exported as a CSV to build a
  * real training dataset. Plain data and text here; the app part is TrainRun and TrainScreen.
  */
 public final class TrainSet {
     public static final int SIZE = 1000;
     public static final String[] ACTIONS = {FinalPlan.KEEP, FinalPlan.COMPRESS, FinalPlan.DELETE};
+    /** "Keep it, but small is enough" (about 480p): a training label only, not an action the plan carries out. */
+    public static final String EXTRA_COMPRESS = "extra_compress";
+    /** The answers "Train the model" takes: the plan's actions and extra_compress. */
+    public static final String[] LABELS = {FinalPlan.KEEP, FinalPlan.COMPRESS, EXTRA_COMPRESS, FinalPlan.DELETE};
 
     /** The pictures, in the order they are shown (the places taken in turn, newest first in each). */
     public final List<FileItem> files = new ArrayList<FileItem>();
-    /** Path -> keep / compress / delete, in the order given. */
+    /** Path -> keep / compress / extra_compress / delete, in the order given. */
     public final Map<String, String> labels = new LinkedHashMap<String, String>();
     /** Path -> what the analysis found (filled as pictures are analysed). */
     public final Map<String, Row> rows = new HashMap<String, Row>();
@@ -172,12 +177,15 @@ public final class TrainSet {
         if (s.files.isEmpty()) return null;
         if (labels != null) for (String ln : labels.split("\n")) {
             String[] p = ln.split("\t");
-            if (p.length == 2 && isAction(p[1])) s.labels.put(p[0], p[1]);
+            if (p.length == 2 && isLabel(p[1])) s.labels.put(p[0], p[1]);
         }
         return s;
     }
 
     public static boolean isAction(String a) { for (String x : ACTIONS) if (x.equals(a)) return true; return false; }
+
+    /** An answer "Train the model" takes (isAction, or extra_compress). */
+    public static boolean isLabel(String a) { for (String x : LABELS) if (x.equals(a)) return true; return false; }
 
     /** The rows for the analysed pictures of a scan: tags as the learner sees them, and the rules' suggestion. */
     public static Map<String, Row> rows(Scanner.Result r, Map<String, Unit> units, Tags.Context ctx) {
