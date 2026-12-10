@@ -5,8 +5,9 @@ and the owner's own "Train the model" export use (dataset/test-dataset/): one ro
 usage: prepare_datasets.py [OUT_DIR]      (default dataset/train)
 
 What it changes, and nothing else:
-- Labels, to match the owner's phone labels: compress -> keep, extra_compress -> compress, delete -> delete.
-  The labeller's own label stays in the `dataset_label` column.
+- Labels are kept as the labeller gave them: delete, compress (same quality, HEIC) and extra_compress (about 480p).
+  The models are trained on these three and tested on the owner's phone labels without their 6 "keep" pictures
+  (written here as test.csv, 333 rows).
 - Place (quick fix): Drive has no phone folders, so the tagger guessed the place from the file name and counted
   camera names like 20260726_135538.jpg as "pictures". Those rows get place/area=camera, source=camera_photo and
   camera_photo=yes. Tags that also depend on the place and the pixels (category, blur, motion_photo) are not redone:
@@ -18,7 +19,8 @@ import csv, glob, json, os, re, sys, collections
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SETS = [('v1', 'dataset'), ('v2', 'dataset/v2')]
-LABELS = {'compress': 'keep', 'extra_compress': 'compress', 'delete': 'delete'}
+LABELS = {'compress': 'compress', 'extra_compress': 'extra_compress', 'delete': 'delete'}
+TEST = 'dataset/test-dataset/training-20261205-2350.csv'
 CAMERA_NAME = re.compile(r'^\d{8}_\d{6}(\(\d+\)|~\d+)?\.(jpe?g|heic|png)$', re.I)
 WEBCAM_FRAME = re.compile(r'^img-\d+\.jpg$', re.I)
 COLS = ['n', 'id', 'place', 'file_type', 'size_kb', 'label', 'rules_action', 'rules_reason', 'tags',
@@ -56,13 +58,22 @@ def main():
                          'place_fixed': 'yes' if was else 'no'})
         path = os.path.join(out_dir, name + '.csv')
         with open(path, 'w', encoding='utf-8', newline='') as f:
-            w = csv.DictWriter(f, fieldnames=COLS)
+            w = csv.DictWriter(f, fieldnames=COLS, lineterminator='\n')
             w.writeheader()
             w.writerows(kept)
         print(f"{name}: {len(kept)} rows ({dropped} webcam frames left out, {fixed} places fixed to camera); labels "
               + ", ".join(f"{k} {v}" for k, v in sorted(collections.Counter(r['label'] for r in kept).items()))
               + "; places " + ", ".join(f"{k} {v}" for k, v in collections.Counter(r['place'] for r in kept).most_common())
               + f" -> {os.path.relpath(path, ROOT)}")
+    rows = [r for r in csv.DictReader(open(os.path.join(ROOT, TEST), encoding='utf-8')) if r['label'] != 'keep']
+    path = os.path.join(out_dir, 'test.csv')
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator='\n')
+        w.writeheader()
+        w.writerows(rows)
+    print(f"test: {len(rows)} rows (keep left out); labels "
+          + ", ".join(f"{k} {v}" for k, v in sorted(collections.Counter(r['label'] for r in rows).items()))
+          + f" -> {os.path.relpath(path, ROOT)}")
 
 
 if __name__ == '__main__':
