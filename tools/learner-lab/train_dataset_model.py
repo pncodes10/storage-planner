@@ -2,7 +2,7 @@
 """Trains one model on the labelled Drive datasets (v1 + v2 combined, from prepare_datasets.py) and tests it on the
 owner's own phone labels. Plain Python, no libraries.
 
-usage: train_dataset_model.py OUT.tsv TEST.csv TRAIN.csv [TRAIN.csv ...]
+usage: [MODEL_VERSION=N] train_dataset_model.py OUT.tsv TEST.csv TRAIN.csv [TRAIN.csv ...]
   e.g. train_dataset_model.py models/dataset-model-1.tsv dataset/train/test.csv dataset/train/v1.csv dataset/train/v2.csv
 
 The model: multinomial logistic regression over one-hot tags (id=value, as core/Learner.features gives them), the same
@@ -24,7 +24,7 @@ The file (UTF-8, tab-separated): format 2 / actions delete,compress,extra_compre
 places / temperature / threshold (delete) / bias d c x / w <tag> d c x / check p_d p_c p_x <tags>. The app reads only
 format 1 today (keep, compress, delete): using this model on the phone needs an app change.
 """
-import csv, sys, math, random, collections, datetime
+import csv, os, sys, math, random, collections, datetime
 
 A = ['delete', 'compress', 'extra_compress']
 DROP_IDS = {'age_days', 'taken_days', 'text_read', 'mirage_scene', 'source'}
@@ -196,7 +196,7 @@ def main():
                    f"your deletes {sum(e['r']['label'] == 'delete' for e in sub)}, model's {sum(e['said'] == 'delete' for e in sub)}")
     print("\n".join(rep))
 
-    lines = ["format\t2", "actions\t" + ",".join(A), "version\t1", f"trained\t{datetime.date.today().isoformat()}",
+    lines = ["format\t2", "actions\t" + ",".join(A), f"version\t{os.environ.get('MODEL_VERSION', '1')}", f"trained\t{datetime.date.today().isoformat()}",
              f"examples\t{n}", "places\t" + ",".join(places), f"temperature\t{temp:.3f}", f"threshold\t{threshold:.2f}",
              f"l2\t{l2}", f"accuracy\t{acc3:.3f}\t{acc2:.3f}", "bias\t" + "\t".join(f"{v:.6f}" for v in b)]
     for t in sorted(w):
