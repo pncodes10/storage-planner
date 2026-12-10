@@ -1,0 +1,6 @@
+{
+  "target_images": 1000,
+  "index_size": 1000,
+  "batch_size": 50,
+  "batches": {}
+}

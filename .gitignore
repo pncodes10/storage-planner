@@ -19,3 +19,4 @@ keystore/
 
 # Mirage model: downloaded by the app on the phone (MirageModel.java); WITH_MODEL=1 tools/mirage/fetch.sh puts a copy in build/
 dataset/work/
+dataset/v2/work/

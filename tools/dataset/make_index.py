@@ -14,7 +14,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-IDX, PROG = os.path.join(ROOT, "dataset", "index"), os.path.join(ROOT, "dataset", "progress.json")
+DS = os.path.join(ROOT, os.environ.get("DS", "dataset"))   # dataset folder: DS=dataset/v2 for the second account
+IDX, PROG = os.path.join(DS, "index"), os.path.join(DS, "progress.json")
 TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 COLS = ["n", "file_id", "file_name", "mime_type", "created_time", "modified_time", "size_bytes", "link"]
 
