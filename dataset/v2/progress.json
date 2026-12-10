@@ -12,6 +12,11 @@
       "rows": "101-150",
       "status": "done",
       "finished": "2026-12-10T04:30:20Z"
+    },
+    "02": {
+      "rows": "51-100",
+      "status": "done",
+      "finished": "2026-12-10T04:33:43Z"
     }
   },
   "redact_id_documents": true,
