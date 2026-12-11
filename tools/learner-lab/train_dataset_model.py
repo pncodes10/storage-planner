@@ -13,7 +13,9 @@ How it is trained (see dataset/TRAINING-PLAN notes in the report):
   "no_text" in the datasets), mirage_scene (not split into words by the app, so nearly every picture has its own),
   source (the same as area), tags with one value in all training pictures, and tags seen in fewer than MIN_COUNT
   training pictures (counted inside each cross-validation fold).
-- Each picture is weighted by the labeller's confidence: high 1.0, medium 0.7, low 0.3.
+- Each picture is weighted by the labeller's confidence: high 1.0, medium 0.7, low 0.3. Plan-decision exports
+  (Settings > Trained model > Export my plan decisions) can be given as training files too: their own weight (your
+  changes 1.0, pictures you left as suggested 0.3), and their "keep" counts as compress (see load).
 - The L2 strength is picked by grouped 5-fold cross-validation (pictures with exactly the same tags, Mirage aside, stay
   in one fold), repeated twice; then a temperature is fitted on those predictions.
 - Delete threshold: the lowest P(delete) at which the cross-validated deletes the app would allow (not with people,
@@ -33,6 +35,35 @@ MIN_COUNT, TARGET, EPOCHS, RATE, SEED = 5, 0.95, 30, 0.2, 42
 PHONE_WEIGHT = float(os.environ.get('PHONE_WEIGHT', '1'))   # the owner's own labels (dataset=phone) count this many times
 L2S = [0.002, 0.008, 0.03, 0.1, 0.3]
 TEMPS = [0.5 + 0.1 * i for i in range(46)]
+
+
+def is_decision(r):
+    """A row of "Export my plan decisions" (Settings > Trained model): it has source (you / accepted) and weight."""
+    return bool(r.get('source')) and bool(r.get('weight'))
+
+
+def weight(r):
+    """Plan decisions: their own weight (you 1.0, left as suggested 0.3), times PHONE_WEIGHT; Drive datasets: the
+    labeller's confidence; the owner's Train the model labels (dataset=phone): PHONE_WEIGHT."""
+    if is_decision(r):
+        try: return float(r['weight']) * PHONE_WEIGHT
+        except ValueError: return 0.3
+    return CONF.get(r.get('confidence'), 1.0) * (PHONE_WEIGHT if r.get('dataset') == 'phone' else 1.0)
+
+
+def load(paths):
+    """Rows with a label the model has. In plan decisions, keep (you untick a delete or a compress: "leave it as it
+    is") counts as compress, the model's "keep it" answer; a picture in several files keeps its last, strongest row."""
+    by = collections.OrderedDict()
+    for p in paths:
+        for r in csv.DictReader(open(p, encoding='utf-8')):
+            if is_decision(r) and r['label'] == 'keep': r['label'] = 'compress'
+            if r['label'] not in A: continue
+            old = by.get(r['id'])
+            if old is not None and weight(r) < weight(old): continue
+            by.pop(r['id'], None)
+            by[r['id']] = r
+    return list(by.values())
 
 
 def tag_id(t): return t.split('=', 1)[0]
@@ -124,10 +155,10 @@ def pct(a, b): return f"{100 * a / b:.1f}%" if b else "n/a"
 
 def main():
     out, test_path, paths = sys.argv[1], sys.argv[2], sys.argv[3:]
-    rows = [r for p in paths for r in csv.DictReader(open(p, encoding='utf-8')) if r['label'] in A]
+    rows = load(paths)
     X = [clean(r['tags']) for r in rows]
     Y = [A.index(r['label']) for r in rows]
-    W = [CONF.get(r.get('confidence'), 1.0) * (PHONE_WEIGHT if r.get('dataset') == 'phone' else 1.0) for r in rows]
+    W = [weight(r) for r in rows]
     G = [' '.join(sorted(t for t in x if not t.startswith('mirage_'))) for x in X]
     n = len(rows)
     print(f"training: {n} pictures from {', '.join(paths)}; " + ", ".join(f"{a} {Y.count(i)}" for i, a in enumerate(A))
