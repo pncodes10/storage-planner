@@ -161,6 +161,51 @@ public final class TrainSet {
         return b.toString();
     }
 
+    /** The analysed pictures, so the phone's trainer can read them without the Train screen: rel, type, rules, reason, tags per line. */
+    public static String rowsText(Map<String, Row> rows) {
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, Row> e : rows.entrySet()) {
+            Row r = e.getValue();
+            if (r == null || r.tags == null || e.getKey().indexOf('\t') >= 0 || e.getKey().indexOf('\n') >= 0) continue;
+            b.append(e.getKey()).append('\t').append(clean(r.type)).append('\t').append(clean(r.rules)).append('\t').append(clean(r.reason))
+                    .append('\t').append(join(r.tags)).append('\n');
+        }
+        return b.toString();
+    }
+
+    private static String clean(String s) { return s == null ? "" : s.replace('\t', ' ').replace('\n', ' '); }
+
+    /** Reads what rowsText wrote; bad lines are skipped. */
+    public static Map<String, Row> rowsFromText(String text) {
+        Map<String, Row> out = new LinkedHashMap<String, Row>();
+        if (text == null) return out;
+        for (String ln : text.split("\n")) {
+            String[] p = ln.split("\t", -1);
+            if (p.length != 5 || p[0].isEmpty()) continue;
+            Row r = new Row();
+            r.type = p[1]; r.rules = p[2]; r.reason = p[3]; r.tags = p[4].isEmpty() ? new String[0] : p[4].split(" ");
+            out.put(p[0], r);
+        }
+        return out;
+    }
+
+    /** Your Train the model labels (labelsText) with their pictures' tags, as training rows for the phone's trainer: yours, explicit. */
+    public static List<TasteTrainer.Row> trainingRows(String labelsText, Map<String, Row> rows) {
+        List<TasteTrainer.Row> out = new ArrayList<TasteTrainer.Row>();
+        if (labelsText == null) return out;
+        Map<String, String> labels = new LinkedHashMap<String, String>();
+        for (String ln : labelsText.split("\n")) {
+            String[] p = ln.split("\t");
+            if (p.length == 2 && isLabel(p[1])) { labels.remove(p[0]); labels.put(p[0], p[1]); }
+        }
+        for (Map.Entry<String, String> e : labels.entrySet()) {
+            Row r = rows.get(e.getKey());
+            if (r == null || r.tags == null) continue;
+            out.add(new TasteTrainer.Row(e.getValue(), 1.0, r.tags, true, true, id(e.getKey()), r.rules));
+        }
+        return out;
+    }
+
     /** Reads what filesText and labelsText wrote; bad lines are skipped. Null when there are no pictures. */
     public static TrainSet fromText(String files, String labels) {
         if (files == null) return null;

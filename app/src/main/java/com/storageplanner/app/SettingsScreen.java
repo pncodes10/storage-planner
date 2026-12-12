@@ -171,9 +171,10 @@ public final class SettingsScreen extends Screen {
         LinearLayout tcol = new LinearLayout(a);
         tcol.setOrientation(LinearLayout.VERTICAL);
         tcol.addView(Ui.text(a, "Use the trained model", 16, Ui.text, true));
-        tcol.addView(Ui.text(a, "A model trained on pictures labelled with Train the model, downloaded from this app's GitHub page. Where it "
-                + "is sure, it changes a picture's suggestion (shown as \"suggested by the trained model\"); it never deletes pictures with "
-                + "people, favourites or ID documents, and never overrides your own choices. Nothing is deleted until you clean up.", 13, Ui.text2, false));
+        tcol.addView(Ui.text(a, "A model trained on labelled pictures (yours from Train the model among them), downloaded from this app's GitHub "
+                + "page. Where it is sure, it changes a picture's suggestion (shown as \"suggested by the trained model\"); it never deletes "
+                + "pictures with people, favourites or ID documents, never spares copies the rules delete (duplicates, extra burst shots, sent "
+                + "copies), and never overrides your own choices. Nothing is deleted until you clean up.", 13, Ui.text2, false));
         trow.addView(tcol, new LinearLayout.LayoutParams(0, -2, 1));
         Switch tsw = new Switch(a);
         tsw.setChecked(TrainedModel.use(a));
@@ -190,9 +191,9 @@ public final class SettingsScreen extends Screen {
         com.storageplanner.core.TasteModel model = TrainedModel.get(a);
         Ui.add(tm, Ui.text(a, model == null ? "No model downloaded yet."
                 : "Version " + model.version + (TrainedModel.onPhone(a) ? " + trained on this phone" : "") + " (" + model.trained + "), from " + model.examples
-                + " labelled pictures." + (TrainedModel.onPhone(a) ? "" : " In testing it agreed with the labels " + Math.round(model.accuracy * 100)
-                + "% of the time (the rules " + Math.round(model.rulesAccuracy * 100) + "%).") + " It changes a suggestion only when at least "
-                + Math.round(model.threshold * 100) + "% sure.", 13, Ui.text2, false), 8);
+                + " labelled pictures." + (TrainedModel.onPhone(a) ? "" : " In testing, " + TrainedModel.accuracyText(model) + ".")
+                + " It deletes only when at least " + Math.round(model.threshold * 100) + "% sure, and spares a picture the rules would delete only when at least "
+                + Math.round(model.protectAt() * 100) + "% sure it is not one to delete.", 13, Ui.text2, false), 8);
         final TextView tstatus = Ui.add(tm, Ui.text(a, TrainedModel.status, 13, Ui.text2, false), 6);
         LinearLayout tcheck = Ui.pill(a, "Check for a new model", com.storageplanner.R.drawable.ic_download, false);
         tcheck.setOnClickListener(new View.OnClickListener() {
@@ -204,19 +205,22 @@ public final class SettingsScreen extends Screen {
         LinearLayout.LayoutParams tcl = new LinearLayout.LayoutParams(-2, -2); tcl.topMargin = dp(12);
         tm.addView(tcheck, tcl);
         final com.storageplanner.core.Decisions dec = PlanStore.decisions(a);
-        Ui.add(tm, Ui.text(a, "Your plan decisions on pictures, to train the next model: " + dec.yours() + " you set yourself, "
-                + (dec.size() - dec.yours()) + " you left as suggested when you finalized. Save them as a CSV and share it to retrain the model "
-                + "(no file names in it).", 13, Ui.text2, false), 12);
+        Ui.add(tm, Ui.text(a, "Your plan decisions on pictures, to train the model: " + dec.yours() + " you set yourself, "
+                + (dec.size() - dec.yours()) + " you looked at and left when you finalized (a picture counts as looked at when it stays "
+                + "on screen about a second in the gallery, or its card is shown; " + PlanStore.seenCount(a) + " files so far since the last finalize). "
+                + "Save them as a CSV and share it to retrain the model (no file names in it).", 13, Ui.text2, false), 12);
         // ---- training on this phone (TrainedModel.train, core/TasteTrainer)
         com.storageplanner.core.TasteModel pubm = TrainedModel.published(a);
         Ui.add(tm, Ui.text(a, "Train on this phone", 16, Ui.text, true), 16);
         Ui.add(tm, Ui.text(a, TrainedModel.onPhone(a)
                 ? "In use: trained on this phone on " + model.phoneTrained + ", from the published model's " + (model.examples - model.phoneRows)
-                  + " pictures and " + model.phoneRows + " pictures you reviewed. On your pictures it was right " + Math.round(model.accuracy * 100)
-                  + "% of the time, the published model " + Math.round(model.rulesAccuracy * 100) + "%."
-                : "Every picture you review in your plan (the ones you change, and the ones you leave as suggested when you finalize) "
+                  + " pictures and " + model.phoneRows + " pictures you reviewed. " + (model.accuracyOf > 0 ? "Tested on " + model.accuracyOf
+                  + " pictures you decided yourself, it said delete or keep right " + Math.round(model.accuracy * 100) + "% of the time, the rules "
+                  + Math.round(model.rulesAccuracy * 100) + "%." : "")
+                : "Every picture you review in your plan (the ones you change, and the ones you look at and leave when you finalize) "
                   + "and every Train the model label trains the model again on this phone, after each finalize. The new model is used "
-                  + "only if it does at least as well on your pictures. Nothing leaves the phone.", 13, Ui.text2, false), 4);
+                  + "only if, on the pictures you decided yourself, it does at least as well as the published one and its deletes are right. "
+                  + "Nothing leaves the phone.", 13, Ui.text2, false), 4);
         if (!TrainedModel.trainStatus.isEmpty()) Ui.add(tm, Ui.text(a, TrainedModel.trainStatus, 13, Ui.text2, false), 6);
         LinearLayout ttrain = Ui.pill(a, TrainedModel.training() ? "Training…" : "Train now on my reviewed pictures", com.storageplanner.R.drawable.ic_sparkle, false);
         ttrain.setEnabled(!TrainedModel.training() && pubm != null);

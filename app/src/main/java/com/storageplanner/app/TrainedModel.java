@@ -18,10 +18,12 @@ import java.nio.charset.StandardCharsets;
  * files/taste-model.tsv. Settings can switch its suggestions off. Main thread.
  *
  * Trained on this phone (core/TasteTrainer): after you finalize a plan, and from Settings, the published model's own
- * training pictures plus every picture you reviewed (your plan decisions and Train the model labels) train a new model in
- * the background. It is kept in files/taste-model-phone.tsv and used instead of the published one only when it does at
- * least as well on your pictures (TasteTrainer's gate). A newer published model replaces it (and the phone trains again
- * on top of it); "Use the published model" goes back.
+ * training pictures plus every picture you reviewed (your plan decisions, the pictures you looked at and left, and your
+ * Train the model labels, read from their files) train a new model in the background. It is kept in
+ * files/taste-model-phone.tsv and used instead of the published one only when it does at least as well on your own
+ * decisions (TasteTrainer's gate). A newer published model replaces it (and the phone trains again on top of it, when
+ * the model is switched on); "Use the published model" goes back. A training that finishes after either of those is
+ * thrown away (generation).
  */
 final class TrainedModel {
     private TrainedModel() {}
@@ -33,6 +35,8 @@ final class TrainedModel {
 
     static final String PHONE_FILE = "taste-model-phone.tsv";
     private static TasteModel published;
+    /** Changes whenever the published model or the choice of model changes: a training started before is not used. */
+    private static int generation;
     private static AtomicFile file(Context c) { return new AtomicFile(new File(c.getFilesDir(), Updater.MODEL_FILE)); }
     private static AtomicFile phoneFile(Context c) { return new AtomicFile(new File(c.getFilesDir(), PHONE_FILE)); }
 
@@ -64,7 +68,7 @@ final class TrainedModel {
     static int version(Context c) { TasteModel m = get(c); return m == null ? 0 : m.version; }
 
     static boolean use(Context c) { return prefs(c).getBoolean("use", true); }
-    static void setUse(Context c, boolean on) { prefs(c).edit().putBoolean("use", on).apply(); PlanStore.modelChanged(c); }
+    static void setUse(Context c, boolean on) { prefs(c).edit().putBoolean("use", on).apply(); generation++; PlanStore.modelChanged(c); }
 
     private static android.content.SharedPreferences prefs(Context c) { return c.getSharedPreferences("trained_model", Context.MODE_PRIVATE); }
 
@@ -86,13 +90,13 @@ final class TrainedModel {
                         if (m.version != v) throw new Exception("it says version " + m.version + ", the release is " + v);
                         save(c, text);
                         phoneFile(c).delete();                       // trained on the old model's data: train again on the new one
-                        model = m; published = m; loaded = true;
+                        model = m; published = m; loaded = true; generation++;
                         msg = "New model installed: version " + m.version + ", from " + m.examples + " labelled pictures.";
                         Log.i(TAG, "Trained model: installed version " + m.version + " (" + m.size() + " tags, threshold " + m.threshold + ")");
                         LabLog.line(c, "--- " + LabLog.now() + "  Trained model version " + m.version + " installed (" + m.examples + " pictures, "
-                                + m.size() + " tags, cross-validated " + Math.round(m.accuracy * 100) + "% against the rules' " + Math.round(m.rulesAccuracy * 100) + "%)");
+                                + m.size() + " tags; " + accuracyText(m) + ")");
                         PlanStore.modelChanged(c);
-                        if (!m.data.isEmpty()) train(c, false, null);
+                        if (!m.data.isEmpty() && use(c)) train(c, false, null);
                     } catch (Throwable t) {
                         msg = "The downloaded model was not used (" + t.getMessage() + ").";
                         Log.w(TAG, "Trained model: refused", t);
@@ -102,6 +106,13 @@ final class TrainedModel {
                 if (done != null) done.done(msg);
             }
         });
+    }
+
+    /** "on 333 of your labelled pictures it said delete or keep right 71% of the time, the rules 45%" (or the older models' wording). */
+    static String accuracyText(TasteModel m) {
+        if (m.accuracyOf > 0) return String.format(java.util.Locale.US, "on %d of your own labelled pictures it said delete or keep right %d%% of the time, the rules %d%%",
+                m.accuracyOf, Math.round(m.accuracy * 100), Math.round(m.rulesAccuracy * 100));
+        return String.format(java.util.Locale.US, "cross-validated: %d%% right, %d%% right on delete or not", Math.round(m.accuracy * 100), Math.round(m.rulesAccuracy * 100));
     }
 
     // ------------------------------------------------------------------ training on this phone
@@ -126,25 +137,20 @@ final class TrainedModel {
             if (done != null) done.done(manual ? msg : "");
             return;
         }
-        final java.util.List<TasteTrainer.Row> rows = TasteTrainer.base(pub);        // on the main thread: a snapshot
-        int mine = 0;
-        for (TasteTrainer.Row r : PlanStore.decisions(c).rows()) { rows.add(r); mine++; }
+        // on the main thread, a snapshot: the starting data, your plan decisions, the Train labels the Train screen has
+        final java.util.List<TasteTrainer.Row> rows = TasteTrainer.base(pub);
+        rows.addAll(PlanStore.decisions(c).rows());
+        final java.util.List<TasteTrainer.Row> shown = new java.util.ArrayList<TasteTrainer.Row>();
         TrainSet ts = TrainRun.set;
         if (ts != null) for (java.util.Map.Entry<String, String> e : ts.labels.entrySet()) {
             TrainSet.Row r = ts.rows.get(e.getKey());
-            if (r != null && r.tags != null) { rows.add(new TasteTrainer.Row(e.getValue(), 1.0, r.tags, true)); mine++; }
-        }
-        if (mine < TasteTrainer.MIN_MINE) {
-            String msg = "Review at least " + TasteTrainer.MIN_MINE + " pictures in your plan first (" + mine + " so far): the phone trains on the pictures you reviewed.";
-            if (manual) trainStatus = msg;
-            if (done != null) done.done(manual ? msg : "");
-            return;
+            if (r != null && r.tags != null) shown.add(new TasteTrainer.Row(e.getValue(), 1.0, r.tags, true, true, TrainSet.id(e.getKey()), r.rules));
         }
         training = true;
-        trainStatus = "Training on " + mine + " pictures you reviewed…";
+        trainStatus = "Training on the pictures you reviewed…";
         MainActivity.planChanged();
         final String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
-        final int n = mine;
+        final int gen = generation;
         new Thread(new Runnable() {
             public void run() {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
@@ -152,6 +158,8 @@ final class TrainedModel {
                 TasteTrainer.Result r = null; Throwable err = null;
                 TasteModel m = null;
                 try {
+                    rows.addAll(TrainRun.trainingRows(c));          // your Train labels from their files (also when the screen was never opened)
+                    rows.addAll(shown);                             // and what the screen has that is not saved yet (one row per picture: TasteTrainer)
                     r = TasteTrainer.train(rows, pub, pub.version, today, null);
                     if (r.text != null) m = TasteModel.parse(r.text);
                 } catch (Throwable t) { err = t; }
@@ -161,21 +169,33 @@ final class TrainedModel {
                     public void run() {
                         training = false;
                         String msg;
+                        if (gen != generation) {
+                            msg = "A new model came while training: the training was not used.";
+                            Log.i(TAG, "Trained model: " + msg);
+                            trainStatus = msg;
+                            MainActivity.planChanged();
+                            if (done != null) done.done(manual ? msg : "");
+                            if (use(c) && published != null && !published.data.isEmpty()) train(c, false, null);   // again, on the new one
+                            return;
+                        }
                         if (fe != null || fr == null) {
                             msg = "Training failed: " + (fe == null ? "no result" : fe.getMessage());
                             LabLog.error(c, "Trained model: training on this phone", fe);
                         } else if (fm != null) {
                             try { saveTo(phoneFile(c), fr.text); } catch (Exception e) { Log.w(TAG, "Trained model: could not save", e); }
                             model = fm;
-                            msg = String.format(java.util.Locale.US, "Trained on %d pictures you reviewed: on them it is right %.0f%% of the time, "
-                                    + "the published model %.0f%%. Now in use.", n, 100 * fr.mineNew, 100 * fr.mineOld);
+                            msg = String.format(java.util.Locale.US, "Trained on %d pictures you reviewed. On %d you decided yourself (and the published model "
+                                    + "had not learned from) it said delete or keep right %.0f%% of the time, the published model %.0f%%, the rules %.0f%%. Now in use.",
+                                    fr.mine, fr.tested, 100 * fr.mineNew, 100 * fr.mineOld, 100 * fr.mineRules);
                             PlanStore.modelChanged(c);
-                        } else msg = "Trained on " + n + " pictures you reviewed, but kept the " + (onPhone(c) ? "current" : "published") + " model: " + fr.why + ".";
+                        } else msg = "Trained on " + fr.mine + " pictures you reviewed, but kept the " + (onPhone(c) ? "current" : "published") + " model: " + fr.why + ".";
                         trainStatus = msg;
                         if (fr != null) LabLog.line(c, "--- " + LabLog.now() + String.format(java.util.Locale.US,
-                                "  Trained model on this phone (%d ms): %d pictures, %d reviewed by you; L2 %s, temperature %.1f, delete threshold %.2f, "
-                                + "cross-validated %.1f%%; on your pictures new %.1f%% vs published %.1f%%, deletes %d right %d -> %s",
-                                ms, fr.rows, fr.mine, fr.l2, fr.temperature, fr.threshold, 100 * fr.cvAccuracy, 100 * fr.mineNew, 100 * fr.mineOld,
+                                "  Trained model on this phone (%d ms): %d pictures, %d reviewed by you (%d your own decisions, seen ones weighted x%.2f); "
+                                + "L2 %s, temperature %.1f, delete threshold %.2f, protect %.2f, cross-validated %.1f%%; on %d of your decisions new %.1f%% "
+                                + "vs published %.1f%% vs rules %.1f%%, deletes %d right %d -> %s",
+                                ms, fr.rows, fr.mine, fr.explicit, fr.seenScale, fr.l2, fr.temperature, fr.threshold, fr.protect, 100 * fr.cvAccuracy,
+                                fr.tested, 100 * fr.mineNew, 100 * fr.mineOld, 100 * fr.mineRules,
                                 fr.mineDeletes, fr.mineDeletesRight, fm != null ? "in use" : "not used (" + fr.why + ")"));
                         Log.i(TAG, "Trained model: phone training " + msg);
                         MainActivity.planChanged();
@@ -188,6 +208,7 @@ final class TrainedModel {
 
     /** Back to the published model: forgets the one trained on this phone. */
     static void usePublished(Context c) {
+        generation++;
         phoneFile(c).delete();
         model = published(c);
         trainStatus = "Using the published model again.";

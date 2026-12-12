@@ -122,7 +122,9 @@ public final class FinalPlan {
                 if (p != null && possible(e, p.action)) { set(e, p.action); e.learned = p.why; }
             }
             e.model = model == null ? null : model.get(f.rel);
-            if (c == null && e.learned == null && e.model != null && e.model.decides && !e.model.action.equals(e.action) && possible(e, e.model.action)) {
+            // a rules' delete is spared only when the model is protect-sure it is not a delete, and never a copy (spares)
+            boolean may = e.model != null && (DELETE.equals(e.action) ? e.model.spares : e.model.decides);
+            if (c == null && e.learned == null && may && !e.model.action.equals(e.action) && possible(e, e.model.action)) {
                 if (DELETE.equals(e.model.action) && (e.unit == null || Review.deleteOption(e.unit) == null)) {
                     e.action = DELETE;
                     e.option = new Option("delete", MODEL, f.size, Option.R4, true, e.model.why);

@@ -77,6 +77,20 @@ public final class TrainSetTest {
         check("labels saved by an older version still load", TrainSet.fromText(s.filesText(), s.files.get(0).rel + "\tkeep\n").labels.size() == 1);
         check("nothing saved: null", TrainSet.fromText(null, null) == null && TrainSet.fromText("", "") == null);
 
+        // the rows file (3.13): the phone's trainer reads your labels and their tags without the Train screen
+        java.util.Map<String, TrainSet.Row> rf = new java.util.LinkedHashMap<String, TrainSet.Row>();
+        TrainSet.Row ra = new TrainSet.Row(); ra.type = "jpeg"; ra.rules = "delete"; ra.reason = "Old\tchat"; ra.tags = new String[] {"area=wa_image", "faces=0"};
+        TrainSet.Row rb = new TrainSet.Row(); rb.type = "png"; rb.rules = "keep"; rb.reason = ""; rb.tags = new String[] {"area=screenshot"};
+        rf.put("WhatsApp/a.jpg", ra); rf.put("Pictures/Screenshots/b.png", rb); rf.put("bad\tpath.jpg", rb);
+        java.util.Map<String, TrainSet.Row> rback = TrainSet.rowsFromText(TrainSet.rowsText(rf) + "junk\n");
+        check("rows file reads back (tabs in reasons cleaned, bad paths left out)", rback.size() == 2 && rback.get("WhatsApp/a.jpg").rules.equals("delete")
+                && rback.get("WhatsApp/a.jpg").tags.length == 2 && rback.get("WhatsApp/a.jpg").reason.equals("Old chat"));
+        java.util.List<TasteTrainer.Row> tr = TrainSet.trainingRows("WhatsApp/a.jpg\tdelete\nPictures/Screenshots/b.png\tkeep\nmissing.jpg\tdelete\nWhatsApp/a.jpg\textra_compress\n", rback);
+        check("training rows: labelled and analysed only, the last label, keep as compress, yours and explicit, with ids and rules",
+                tr.size() == 2 && tr.get(0).label.equals(FinalPlan.COMPRESS) && tr.get(1).label.equals(TrainSet.EXTRA_COMPRESS)
+                && tr.get(1).explicit && tr.get(1).mine && tr.get(1).id.equals(TrainSet.id("WhatsApp/a.jpg")) && tr.get(1).rules.equals("delete"));
+        check("no labels: no rows", TrainSet.trainingRows(null, rback).isEmpty());
+
         System.out.println("TrainSetTest: " + (checks - fails) + "/" + checks + " checks passed");
         if (fails > 0) System.exit(1);
     }

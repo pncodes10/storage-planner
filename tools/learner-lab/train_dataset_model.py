@@ -53,7 +53,7 @@ def is_decision(r):
 
 
 def weight(r):
-    """Plan decisions: their own weight (you 1.0, left as suggested 0.3), times PHONE_WEIGHT; Drive datasets: the
+    """Plan decisions: their own weight (you 1.0; seen 1.0 or 0.3), times PHONE_WEIGHT; Drive datasets: the
     labeller's confidence; the owner's Train the model labels (dataset=phone): PHONE_WEIGHT."""
     if is_decision(r):
         try: return float(r['weight']) * PHONE_WEIGHT

@@ -39,7 +39,9 @@ final class TrainRun {
     private TrainRun() {}
 
     static final String TAG = "StoragePlanner";
-    private static final String FILES = "train_files.tsv", LABELS = "train_labels.tsv", RESULTS = "train_results.bin";
+    private static final String FILES = "train_files.tsv", LABELS = "train_labels.tsv", RESULTS = "train_results.bin", ROWS = "train_rows.tsv";
+    /** Worker thread: every analysed picture's row, as saved in ROWS (for the phone's trainer). */
+    private static Map<String, TrainSet.Row> savedRows;
 
     /** Main thread reads; the worker writes. */
     static volatile boolean running, cancelled, loaded;
@@ -81,7 +83,7 @@ final class TrainRun {
                 }
                 // pictures analysed before (by an earlier start)
                 ResultStore.Saved prev = loadResults(app);
-                if (prev != null) s.rows.putAll(rows(app, prev.result));
+                if (prev != null) { Map<String, TrainSet.Row> pr = rows(app, prev.result); s.rows.putAll(pr); saveRows(app, pr); }
             } catch (Throwable t) {
                 Log.e(TAG, "Train: could not get ready", t);
                 LabLog.error(app, "Train the model", t);
@@ -151,6 +153,7 @@ final class TrainRun {
     /** Worker thread: the tags of the pictures analysed so far, to the screen. */
     private static void publish(Context app, Scanner.Result r, int sdk) {
         final Map<String, TrainSet.Row> rows = rows(app, r, sdk);
+        saveRows(app, rows);
         post(new Runnable() { public void run() { if (set != null) set.rows.putAll(rows); if (listener != null) listener.changed(); } });
     }
 
@@ -161,6 +164,36 @@ final class TrainRun {
         Map<String, Unit> units = new HashMap<String, Unit>();
         for (Unit u : ub.units) units.put(u.id, u);
         return TrainSet.rows(r, units, Tags.context(r, ub.det));
+    }
+
+    /** Worker thread: adds these to the saved rows (ROWS), so the phone's trainer has their tags without this screen. */
+    private static void saveRows(final Context app, Map<String, TrainSet.Row> rows) {
+        if (savedRows == null) savedRows = TrainSet.rowsFromText(read(app, ROWS));
+        savedRows.putAll(rows);
+        final String text = TrainSet.rowsText(savedRows);
+        WRITER.execute(new Runnable() { public void run() { write(app, ROWS, text); } });
+    }
+
+    /**
+     * Any thread but the main one: your labels with their pictures' tags, read from the files (the Train screen need
+     * not be open), as training rows for the phone's trainer. Before 3.13 the tags were not saved: then they are worked
+     * out once from the saved analysis.
+     */
+    static List<com.storageplanner.core.TasteTrainer.Row> trainingRows(Context app) {
+        String labels = read(app, LABELS);
+        if (labels == null || labels.isEmpty()) return new java.util.ArrayList<com.storageplanner.core.TasteTrainer.Row>();
+        String text = read(app, ROWS);
+        Map<String, TrainSet.Row> rows = TrainSet.rowsFromText(text);
+        if (text == null) {
+            ResultStore.Saved prev = loadResults(app);
+            if (prev != null) {
+                rows = rows(app, prev.result);
+                final String t = TrainSet.rowsText(rows);
+                final Context c = app;
+                WRITER.execute(new Runnable() { public void run() { if (read(c, ROWS) == null) write(c, ROWS, t); } });
+            }
+        }
+        return TrainSet.trainingRows(labels, rows);
     }
 
     private static Scanner.Progress progress() {

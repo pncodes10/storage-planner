@@ -37,7 +37,7 @@ public final class Explain {
         } else v.add("Suggested", "Keep: no rule has anything for this file");
         if (e.chosen && !e.action.equals(e.suggestedAction)) v.add("Note", "You changed the suggestion");
         if (!e.chosen && e.learned != null) v.add("Learned", e.learned);
-        if (e.model != null) v.add("Trained model", e.model.why + (e.byModel && !e.chosen ? " It changed the suggestion." : e.model.decides ? "" : " Not sure enough to change anything."));
+        if (e.model != null) v.add("Trained model", e.model.why + (e.byModel && !e.chosen ? " It changed the suggestion." : e.chosen || e.model.action.equals(e.action) ? "" : " It left the suggestion: not sure enough, or not safe to change it."));
         out.add(v);
 
         if (e.unit != null && e.unit.options.size() > 0) {
