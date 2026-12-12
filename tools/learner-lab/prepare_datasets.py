@@ -13,7 +13,8 @@ What it changes, and nothing else:
   camera_photo=yes. Tags that also depend on the place and the pixels (category, blur, motion_photo) are not redone:
   that needs the pictures again.
 - v1's webcam test frames (img-NNNNN.jpg, 718 near-identical pictures of one scene) are left out.
-- phone.csv: the owner's later phone labels (PHONE) that are not in the test set, without keep, for training.
+- phone.csv: the owner's later phone labels (PHONE) that are not in the test set, for training; their keep ("leave it
+  as it is") counts as compress, the model's "keep it" answer, as in the app's own training.
 Everything else (tags, rules' suggestion, confidence) is copied as it is.
 """
 import csv, glob, json, os, re, sys, collections
@@ -74,13 +75,16 @@ def main():
         w.writeheader()
         w.writerows(rows)
     test_ids = {r['id'] for r in csv.DictReader(open(os.path.join(ROOT, TEST), encoding='utf-8'))}
-    phone = [r for r in csv.DictReader(open(os.path.join(ROOT, PHONE), encoding='utf-8')) if r['id'] not in test_ids and r['label'] in LABELS]
+    phone = [r for r in csv.DictReader(open(os.path.join(ROOT, PHONE), encoding='utf-8')) if r['id'] not in test_ids]
+    for r in phone:
+        if r['label'] == 'keep': r['label'] = 'compress'
+    phone = [r for r in phone if r['label'] in LABELS]
     for r in phone: r['dataset'], r['confidence'] = 'phone', 'high'
     with open(os.path.join(out_dir, 'phone.csv'), 'w', encoding='utf-8', newline='') as f:
         w = csv.DictWriter(f, fieldnames=list(phone[0].keys()), lineterminator='\n')
         w.writeheader()
         w.writerows(phone)
-    print(f"phone: {len(phone)} rows (not in the test, keep left out); labels "
+    print(f"phone: {len(phone)} rows (not in the test, keep counted as compress); labels "
           + ", ".join(f"{k} {v}" for k, v in sorted(collections.Counter(r['label'] for r in phone).items()))
           + "; places " + ", ".join(f"{k} {v}" for k, v in collections.Counter(r['place'] for r in phone).most_common()))
     print(f"test: {len(rows)} rows (keep left out); labels "
