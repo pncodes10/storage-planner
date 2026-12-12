@@ -45,17 +45,3 @@ Notes:
 - Never push to a branch other than the one you were asked to work on; tags are the one addition this file asks for.
 - The Mirage model (22 MB) is downloaded by the app on first use (Algorithm Lab box), not packed in the APK; when
   testing Mirage, download it once on the phone first.
-
-## Which model does which work: delegate to subagents
-
-The owner wants work split across models. Use the Agent tool with its `model` parameter:
-
-- **Sonnet** (`model: "sonnet"`): all coding and development work: writing or changing code, builds, fixing CI,
-  tests, scripts, design files.
-- **Opus** (`model: "opus"`): thinking and planning: designing an approach, architecture and trade-offs, breaking a
-  task into steps, reviewing a plan before the code is written.
-- **Haiku** (`model: "haiku"`): searching the repo, small quick tasks, and searching for or collecting information on
-  a specific topic.
-
-The main session coordinates: it talks with the owner, briefs each agent with the full context it needs (agents
-start cold), checks what they report, and passes the results on. It does not do the coding itself.
