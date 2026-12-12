@@ -23,7 +23,8 @@ How it is trained (see dataset/TRAINING-PLAN notes in the report):
 The test set is used once, at the end, for the report only: nothing is chosen on it.
 
 The file (UTF-8, tab-separated): format 2 / actions delete,compress,extra_compress / version / trained / examples /
-places / temperature / threshold (delete) / bias d c x / w <tag> d c x / check p_d p_c p_x <tags>. The app reads only
+places / temperature / threshold (delete) / bias d c x / w <tag> d c x / check p_d p_c p_x <tags> / d <label> <weight> <tags>
+(the training pictures, tags only, for core/TasteTrainer to train on again with the owner's reviewed pictures). The app reads only
 format 1 today (keep, compress, delete): using this model on the phone needs an app change.
 """
 import csv, os, sys, math, random, collections, datetime
@@ -238,6 +239,9 @@ def main():
     for i in rnd.sample(range(n), min(5, n)):
         p = softmax(logits(w, b, X[i]), temp)
         lines.append("check\t" + "\t".join(f"{v:.6f}" for v in p) + "\t" + " ".join(rows[i]['tags'].split()))
+    # the training pictures (tags and labels only), so the app can train again on them with your reviewed pictures
+    for i in range(n):
+        lines.append(f"d\t{A[Y[i]]}\t{W[i]:.2f}\t" + " ".join(X[i]))
     open(out, 'w', encoding='utf-8').write("\n".join(lines) + "\n")
     top = sorted(w, key=lambda t: -(w[t][0] - max(w[t][1], w[t][2])))
     print("tags pushing most to delete: " + ", ".join(f"{t} ({w[t][0] - max(w[t][1], w[t][2]):+.1f})" for t in top[:8]))

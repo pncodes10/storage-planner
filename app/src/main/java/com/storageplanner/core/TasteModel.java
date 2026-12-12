@@ -22,6 +22,12 @@ public final class TasteModel {
     public static final String[] ACTIONS = {FinalPlan.KEEP, FinalPlan.COMPRESS, FinalPlan.DELETE};
     public static final String EXTRA_COMPRESS = TrainSet.EXTRA_COMPRESS;
 
+    /** The pictures it was trained on, from its "d" lines (label, weight, tags): what the phone trains on again (TasteTrainer). */
+    public final java.util.List<String[]> data = new java.util.ArrayList<String[]>();
+    /** Trained on this phone: how many of your reviewed pictures it learned from (0 = as published), and when. */
+    public int phoneRows;
+    public String phoneTrained = "";
+
     /** What each of the model's three columns means (format 1: ACTIONS; format 2: its "actions" line). */
     public String[] labels = ACTIONS.clone();
 
@@ -75,7 +81,8 @@ public final class TasteModel {
         for (int k = 1; k < 3; k++) if (p[k] > p[b]) b = k;
         Says s = new Says();
         s.action = action(b); s.label = labels[b]; s.p = p[b];
-        s.why = String.format(Locale.US, "The trained model (version %d, from %d labelled pictures) says %s, %d%% sure", version, examples,
+        s.why = String.format(Locale.US, "The trained model (version %d, from %d labelled pictures%s) says %s, %d%% sure", version, examples,
+                phoneRows > 0 ? ", " + phoneRows + " of them reviewed by you on this phone" : "",
                 word(labels[b]), Math.round(s.p * 100)) + because(tags, b) + ".";
         return s;
     }
@@ -166,6 +173,8 @@ public final class TasteModel {
                     m.weights.put(p[1], new double[] {Double.parseDouble(p[2]), Double.parseDouble(p[3]), Double.parseDouble(p[4])});
                     break;
                 case "check": if (p.length >= 5) checks.add(p); break;
+                case "d": if (p.length >= 4 && TrainSet.isLabel(p[1])) m.data.add(new String[] {p[1], p[2], p[3]}); break;
+                case "phone": m.phoneRows = Integer.parseInt(p[1]); if (p.length > 2) m.phoneTrained = p[2]; break;
                 default: break;                                  // lines a later trainer adds are ignored
             }
         }

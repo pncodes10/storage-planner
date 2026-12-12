@@ -189,8 +189,9 @@ public final class SettingsScreen extends Screen {
         tm.addView(trow, trl);
         com.storageplanner.core.TasteModel model = TrainedModel.get(a);
         Ui.add(tm, Ui.text(a, model == null ? "No model downloaded yet."
-                : "Version " + model.version + " (" + model.trained + "), from " + model.examples + " labelled pictures. In testing it agreed with the labels "
-                + Math.round(model.accuracy * 100) + "% of the time (the rules " + Math.round(model.rulesAccuracy * 100) + "%); it changes a suggestion only when at least "
+                : "Version " + model.version + (TrainedModel.onPhone(a) ? " + trained on this phone" : "") + " (" + model.trained + "), from " + model.examples
+                + " labelled pictures." + (TrainedModel.onPhone(a) ? "" : " In testing it agreed with the labels " + Math.round(model.accuracy * 100)
+                + "% of the time (the rules " + Math.round(model.rulesAccuracy * 100) + "%).") + " It changes a suggestion only when at least "
                 + Math.round(model.threshold * 100) + "% sure.", 13, Ui.text2, false), 8);
         final TextView tstatus = Ui.add(tm, Ui.text(a, TrainedModel.status, 13, Ui.text2, false), 6);
         LinearLayout tcheck = Ui.pill(a, "Check for a new model", com.storageplanner.R.drawable.ic_download, false);
@@ -206,6 +207,36 @@ public final class SettingsScreen extends Screen {
         Ui.add(tm, Ui.text(a, "Your plan decisions on pictures, to train the next model: " + dec.yours() + " you set yourself, "
                 + (dec.size() - dec.yours()) + " you left as suggested when you finalized. Save them as a CSV and share it to retrain the model "
                 + "(no file names in it).", 13, Ui.text2, false), 12);
+        // ---- training on this phone (TrainedModel.train, core/TasteTrainer)
+        com.storageplanner.core.TasteModel pubm = TrainedModel.published(a);
+        Ui.add(tm, Ui.text(a, "Train on this phone", 16, Ui.text, true), 16);
+        Ui.add(tm, Ui.text(a, TrainedModel.onPhone(a)
+                ? "In use: trained on this phone on " + model.phoneTrained + ", from the published model's " + (model.examples - model.phoneRows)
+                  + " pictures and " + model.phoneRows + " pictures you reviewed. On your pictures it was right " + Math.round(model.accuracy * 100)
+                  + "% of the time, the published model " + Math.round(model.rulesAccuracy * 100) + "%."
+                : "Every picture you review in your plan (the ones you change, and the ones you leave as suggested when you finalize) "
+                  + "and every Train the model label trains the model again on this phone, after each finalize. The new model is used "
+                  + "only if it does at least as well on your pictures. Nothing leaves the phone.", 13, Ui.text2, false), 4);
+        if (!TrainedModel.trainStatus.isEmpty()) Ui.add(tm, Ui.text(a, TrainedModel.trainStatus, 13, Ui.text2, false), 6);
+        LinearLayout ttrain = Ui.pill(a, TrainedModel.training() ? "Training…" : "Train now on my reviewed pictures", com.storageplanner.R.drawable.ic_sparkle, false);
+        ttrain.setEnabled(!TrainedModel.training() && pubm != null);
+        ttrain.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                TrainedModel.train(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); if (!m.isEmpty()) a.toast(m); } });
+                refresh();
+            }
+        });
+        LinearLayout.LayoutParams ttl = new LinearLayout.LayoutParams(-2, -2); ttl.topMargin = dp(8);
+        tm.addView(ttrain, ttl);
+        if (TrainedModel.onPhone(a)) {
+            LinearLayout tpub = Ui.pill(a, "Use the published model", com.storageplanner.R.drawable.ic_history, false);
+            tpub.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { TrainedModel.usePublished(a); refresh(); a.toast("Using the published model again."); }
+            });
+            LinearLayout.LayoutParams tpl = new LinearLayout.LayoutParams(-2, -2); tpl.topMargin = dp(8);
+            tm.addView(tpub, tpl);
+        }
+
         LinearLayout texp = Ui.pill(a, "Export my plan decisions (CSV)", com.storageplanner.R.drawable.ic_download, false);
         texp.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { a.toast(PlanStore.exportDecisions(a)); }

@@ -178,10 +178,10 @@ final class PlanStore {
     private static void learnFromFinalize(Context c) {
         java.util.Set<String> seen = prefs(c).getStringSet("seen_types", new java.util.HashSet<String>());
         prefs(c).edit().remove("seen_types").apply();
-        if (Session.hasResults() && entries != null) {               // training data for the trained model: pictures you saw and left
-            int k = 0;
+        if (Session.hasResults() && entries != null) {               // training data for the trained model: every picture you saw and left
+            int k = 0;                                               // (also those the learner or the model suggested: you reviewed them too)
             for (FinalPlan.Entry e : entries) {
-                if (e.chosen || e.learned != null || e.byModel || !seen.contains(e.type)) continue;
+                if (e.chosen || !seen.contains(e.type)) continue;
                 if (decide(c, e, e.action, Decisions.ACCEPTED) && ++k >= 5000) break;
             }
             saveDecisions(c);
@@ -369,7 +369,10 @@ final class PlanStore {
     static long finalized(Context c) { return prefs(c).getLong("finalized", 0); }
 
     static void setFinalized(Context c, boolean on) {
-        if (on && finalized(c) == 0) learnFromFinalize(c);
+        if (on && finalized(c) == 0) {
+            learnFromFinalize(c);
+            if (TrainedModel.use(c)) TrainedModel.train(c, false, null);   // the trained model learns from what you reviewed
+        }
         if (!on) invalidate();                             // a draft again: what was learned meanwhile applies
         if (on) prefs(c).edit().putLong("finalized", System.currentTimeMillis()).apply();
         else prefs(c).edit().remove("finalized").apply();

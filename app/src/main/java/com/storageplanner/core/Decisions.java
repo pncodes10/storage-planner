@@ -62,6 +62,13 @@ public final class Decisions {
 
     public void clear() { by.clear(); version++; }
 
+    /** Every picture you reviewed, as training rows for the phone's trainer (TasteTrainer): label, weight, tags. */
+    public java.util.List<TasteTrainer.Row> rows() {
+        java.util.List<TasteTrainer.Row> out = new java.util.ArrayList<TasteTrainer.Row>();
+        for (D d : by.values()) out.add(new TasteTrainer.Row(d.label, d.weight, d.tags, true));
+        return out;
+    }
+
     /** The CSV: TrainSet's columns, then source ("you" or "accepted") and weight. Yours first, then the accepted ones. */
     public String csv() {
         StringBuilder b = new StringBuilder("n,id,place,file_type,size_kb,label,rules_action,rules_reason,tags,source,weight\n");
