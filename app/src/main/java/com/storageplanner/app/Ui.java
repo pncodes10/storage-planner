@@ -333,6 +333,30 @@ public final class Ui {
         return pressable(l);
     }
 
+    public interface OnPick { void pick(int index); }
+
+    /** A row of choices in one rounded bordered track (like "Grid | One by one"); the selected one is accent-filled. */
+    public static LinearLayout segmented(Context c, String[] labels, int selected, final OnPick onPick) {
+        LinearLayout track = row(c);
+        track.setBackground(bordered(c, btnDark, cardBorder, 22));
+        int pad = dp(c, 3);
+        track.setPadding(pad, pad, pad, pad);
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            boolean sel = i == selected;
+            TextView t = text(c, labels[i], 14, sel ? onAccent : text2, true);
+            t.setGravity(Gravity.CENTER);
+            t.setMinHeight(dp(c, 36));
+            t.setPadding(dp(c, 14), 0, dp(c, 14), 0);
+            if (sel) t.setBackground(round(accent, dp(c, 18)));
+            t.setContentDescription(labels[i] + (sel ? ", selected" : ""));
+            t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { onPick.pick(idx); } });
+            pressable(t);
+            track.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        return track;
+    }
+
     /** Small filter/tag chip. Selected = accent wash with accent text; else a dark chip. Set the click listener yourself. */
     public static TextView chip(Context c, String label, boolean selected) {
         TextView t = text(c, label, 13, selected ? accent : text2, true);

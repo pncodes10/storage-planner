@@ -105,14 +105,14 @@ public final class PlanScreen extends Screen {
         hero(t, fin);
 
         Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_folder, "By file type", null, null), 24);
-        Ui.add(content, Ui.text(a, "Tap a type to see its files by action. Untick anything you want to keep.", 14, Ui.text2, false), 6);
+        Ui.add(content, Ui.text(a, "Tap a type to review it, one group at a time.", 14, Ui.text2, false), 6);
         for (final String type : FinalPlan.TYPES) {
             FinalPlan.Totals tt = FinalPlan.totals(all, type);
             if (tt.files == 0) continue;
-            typeRow(type, tt);
+            typeRow(type, tt, all);
         }
         if (Session.appStats && !Session.result.apps.isEmpty()) {
-            LinearLayout c = row(com.storageplanner.R.drawable.ic_apps, Ui.green, "Installed apps", Session.result.apps.size() + " apps · unused apps and caches", null);
+            LinearLayout c = row(com.storageplanner.R.drawable.ic_apps, Ui.green, "Installed apps", Session.result.apps.size() + " apps · unused apps and caches", null, null, 0);
             c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ListScreen.apps(a)); } });
         }
 
@@ -221,14 +221,22 @@ public final class PlanScreen extends Screen {
         return l;
     }
 
-    private void typeRow(final String type, FinalPlan.Totals tt) {
+    private void typeRow(final String type, FinalPlan.Totals tt, List<FinalPlan.Entry> all) {
         String sub = count(tt.files, "file") + " · " + Report.size(tt.size);
-        LinearLayout c = row(iconRes(type), tint(type), FinalPlan.typeLabel(type), sub, tt);
-        c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new PlanTypeScreen(a, type, null)); } });
+        List<com.storageplanner.core.PlanSections.Section> secs = com.storageplanner.core.PlanSections.sections(all, type);
+        int reviewed = 0;
+        for (com.storageplanner.core.PlanSections.Section sc : secs) if (PlanStore.reviewed(a, type, sc.key)) reviewed++;
+        String extra = null; int extraColor = Ui.text2;
+        if (!secs.isEmpty()) {
+            if (reviewed == secs.size()) { extra = "All reviewed ✓"; extraColor = Ui.green; }
+            else extra = "Frees " + Report.size(tt.freed()) + " · " + reviewed + " of " + secs.size() + " reviewed";
+        }
+        LinearLayout c = row(iconRes(type), tint(type), FinalPlan.typeLabel(type), sub, tt, extra, extraColor);
+        c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new PlanSectionsScreen(a, type)); } });
     }
 
     /** A tappable card: icon tile, title, subtitle, chevron, and (for a type) the three action counts. */
-    private LinearLayout row(int iconRes, int tint, String title, String sub, FinalPlan.Totals tt) {
+    private LinearLayout row(int iconRes, int tint, String title, String sub, FinalPlan.Totals tt, String extra, int extraColor) {
         LinearLayout c = Ui.card(a);
         c.setPadding(dp(14), dp(14), dp(14), dp(14));
         LinearLayout top = Ui.row(a);
@@ -237,11 +245,12 @@ public final class PlanScreen extends Screen {
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.addView(Ui.text(a, title, 16, Ui.text, true));
         mid.addView(Ui.text(a, sub, 13, Ui.text2, false));
+        if (extra != null) mid.addView(Ui.text(a, extra, 13, extraColor, extraColor != Ui.text2));
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(14);
         top.addView(mid, ml);
         top.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_chevron_right, Ui.text2, 22));
         c.addView(top);
-        StringBuilder spoken = new StringBuilder(title + ", " + sub);
+        StringBuilder spoken = new StringBuilder(title + ", " + sub + (extra != null ? ", " + extra.replace("✓", "") : ""));
         if (tt != null) {
             LinearLayout chips = Ui.row(a);
             for (String act : FinalPlan.ACTIONS) {

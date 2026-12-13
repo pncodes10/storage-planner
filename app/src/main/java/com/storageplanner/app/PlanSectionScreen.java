@@ -19,6 +19,7 @@ import android.widget.TextView;
 
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
+import com.storageplanner.core.PlanSections;
 import com.storageplanner.core.Report;
 
 import java.util.ArrayDeque;
@@ -30,60 +31,87 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * One file type of your plan (photos, videos, installers...): tabs for Delete, Compress and Keep. Gallery view: the
- * files in a grid, grouped by why they are suggested, ticked when the action stays; tap to tick or untick, long-press
- * to look. Card view: one file at a time; swipe right (or tap the action) to confirm, left to keep. On Keep, pick files
- * to delete or compress instead. A finalized plan is read-only until you tap Edit plan.
+ * One section of your plan (one reason: duplicates, similar shots, smaller photos... or the kept files). Gallery view:
+ * the files in a grid, ticked when the action stays; tap to tick or untick, long-press to look. Card view ("One by
+ * one"): one file at a time; swipe right (or tap the action) to confirm, left to keep. In Kept files, pick files to
+ * delete or compress instead. A finalized plan is read-only until you tap Edit plan.
  */
-public final class PlanTypeScreen extends Screen {
-    private final String type;
+public final class PlanSectionScreen extends Screen {
+    private final String type, key;
+    private final boolean kept;
     private String action;
     private boolean cards;
     private List<FinalPlan.Entry> tab = new ArrayList<FinalPlan.Entry>();
-    private final Set<FinalPlan.Entry> picked = new HashSet<FinalPlan.Entry>();      // Keep tab: files picked to act on
+    private final Set<FinalPlan.Entry> picked = new HashSet<FinalPlan.Entry>();      // Kept files: files picked to act on
     private boolean picking;
     private int cardAt;
     private final ArrayDeque<Object[]> undo = new ArrayDeque<Object[]>();               // {entries, earlier actions}
 
-    private LinearLayout tabs, tools, banner, bottom;
+    private LinearLayout head, tools, banner, tipBox, bottom;
     private TextView summary;
     private FrameLayout body;
     private ListView grid;
     private Adapter adapter;
-    private final List<Object[]> rows = new ArrayList<Object[]>();                       // {"h", group, entries} or {"c", entries}
+    private final List<Object[]> rows = new ArrayList<Object[]>();                       // {"h", title, entries}, {"s", group, members, focus} or {"c", entries}
 
-    public PlanTypeScreen(MainActivity a, String type, String action) {
+    public PlanSectionScreen(MainActivity a, String type, String key) {
         super(a);
         this.type = type;
-        this.action = action;
+        this.key = key;
+        this.kept = PlanSections.KEPT.equals(key);
+        this.action = kept ? FinalPlan.KEEP : FinalPlan.DELETE;
         PlanStore.markSeen(a, type);
+        PlanStore.markReviewed(a, type, key);
         this.cards = a.getSharedPreferences("finalplan", 0).getBoolean("cards", false);
     }
 
-    public String title() { return FinalPlan.typeLabel(type); }
+    public String title() { return PlanSections.title(key); }
 
-    @Override public String descriptor() { return "plantype:" + type + ":" + (action == null ? "" : action); }
+    @Override public String descriptor() { return "plansection:" + type + ":" + key; }
 
     private boolean locked() { return PlanStore.finalized(a) != 0; }
+
+    /** The "The plan is final" banner with Edit plan, or null when the plan is a draft. Shared by the plan screens. */
+    static View lockBanner(final MainActivity a, final Runnable onEdit) {
+        if (PlanStore.finalized(a) == 0) return null;
+        LinearLayout banner = new LinearLayout(a);
+        banner.setOrientation(LinearLayout.HORIZONTAL);
+        banner.setGravity(Gravity.CENTER_VERTICAL);
+        banner.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 14));
+        banner.setPadding(Ui.dp(a, 14), Ui.dp(a, 6), Ui.dp(a, 8), Ui.dp(a, 6));
+        banner.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_check_circle, Ui.green, 22));
+        TextView bt = Ui.text(a, "The plan is final. Edit it to make changes.", 13, Ui.text, false);
+        LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(0, -2, 1); btl.leftMargin = Ui.dp(a, 10);
+        banner.addView(bt, btl);
+        Button edit = Ui.button(a, "Edit plan", false);
+        edit.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { onEdit.run(); } });
+        banner.addView(edit, new LinearLayout.LayoutParams(-2, -2));
+        return banner;
+    }
 
     protected View build() {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(12), dp(6), dp(12), dp(8));
-        tabs = Ui.row(a);
-        root.addView(tabs, new LinearLayout.LayoutParams(-1, -2));
-        tools = Ui.row(a);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2); tl.topMargin = dp(8);
-        root.addView(tools, tl);
+        head = new LinearLayout(a);
+        head.setOrientation(LinearLayout.VERTICAL);
+        root.addView(head, new LinearLayout.LayoutParams(-1, -2));
         summary = Ui.text(a, "", 13, Ui.text2, false);
         summary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(6);
         root.addView(summary, sl);
         banner = new LinearLayout(a);
-        banner.setOrientation(LinearLayout.HORIZONTAL);
-        banner.setGravity(Gravity.CENTER_VERTICAL);
+        banner.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams bnl = new LinearLayout.LayoutParams(-1, -2); bnl.topMargin = dp(6);
         root.addView(banner, bnl);
+        tools = new LinearLayout(a);
+        tools.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2); tl.topMargin = dp(8);
+        root.addView(tools, tl);
+        tipBox = new LinearLayout(a);
+        tipBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams tpl = new LinearLayout.LayoutParams(-1, -2); tpl.topMargin = dp(8);
+        root.addView(tipBox, tpl);
         body = new FrameLayout(a);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1); bl.topMargin = dp(8);
         root.addView(body, bl);
@@ -96,42 +124,74 @@ public final class PlanTypeScreen extends Screen {
         grid.setSelector(new android.graphics.drawable.ColorDrawable(0));
         adapter = new Adapter();
         grid.setAdapter(adapter);
-        if (action == null) {                                     // open on the first tab with files, delete first
-            FinalPlan.Totals t = FinalPlan.totals(PlanStore.entries(a), type);
-            action = t.count(FinalPlan.DELETE) > 0 || hasSuggested(FinalPlan.DELETE) ? FinalPlan.DELETE
-                    : t.count(FinalPlan.COMPRESS) > 0 || hasSuggested(FinalPlan.COMPRESS) ? FinalPlan.COMPRESS : FinalPlan.KEEP;
-        }
+        drawHead();
+        drawTip();
         load();
         return root;
     }
 
-    private boolean hasSuggested(String act) {
-        for (FinalPlan.Entry e : PlanStore.entries(a)) if (type.equals(e.type) && act.equals(e.suggestedAction)) return true;
-        return false;
-    }
-
     @Override public void refresh() { if (body != null) load(); }
 
-    /** Rebuilds the tab's list (after switching tabs or moving files out of Keep). */
+    /** The section's one-line explanation, with "More" for the full explanation of the reason. */
+    private void drawHead() {
+        head.removeAllViews();
+        String blurb = PlanSections.blurb(key);
+        if (!blurb.isEmpty()) head.addView(Ui.text(a, blurb, 14, Ui.text2, false));
+        final com.storageplanner.core.Techniques.Info info = kept ? null : com.storageplanner.core.Techniques.info(key);
+        if (info != null && (!info.what.isEmpty() || !info.how.isEmpty())) {
+            final TextView more = Ui.text(a, "More ▾", 13, Ui.accent, true);
+            more.setGravity(Gravity.END);
+            more.setPadding(0, dp(6), 0, dp(6));
+            final TextView full = Ui.text(a, info.what + (info.how.isEmpty() ? "" : "\n\nWhat to do: " + info.how), 13, Ui.text, false);
+            full.setVisibility(View.GONE);
+            more.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    boolean show = full.getVisibility() != View.VISIBLE;
+                    full.setVisibility(show ? View.VISIBLE : View.GONE);
+                    more.setText(show ? "Less ▴" : "More ▾");
+                }
+            });
+            more.setContentDescription("More about this");
+            head.addView(more, new LinearLayout.LayoutParams(-1, -2));
+            head.addView(full, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    /** A hint shown the first time any section is opened. */
+    private void drawTip() {
+        tipBox.removeAllViews();
+        if (a.getSharedPreferences("finalplan", 0).getBoolean("plan_tip_seen", false)) return;
+        View tip = Ui.tip(a, kept ? "Tap to look. Select to delete or compress some." : "Tap a photo to keep it. Hold to look closer.", new Runnable() {
+            public void run() { a.getSharedPreferences("finalplan", 0).edit().putBoolean("plan_tip_seen", true).apply(); tipBox.removeAllViews(); }
+        });
+        tipBox.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** Rebuilds the list (after opening, returning, or moving files out of Kept files). */
     private void load() {
-        tab = copiesTogether(FinalPlan.tab(PlanStore.entries(a), type, action));
+        List<FinalPlan.Entry> all = PlanStore.entries(a);
+        List<FinalPlan.Entry> mine = PlanSections.entries(all, type, key);
+        if (!kept) action = PlanSections.actionOf(all, type, key);
+        tab = kept ? mine : copiesTogether(mine);
         picked.retainAll(tab);
         if (cardAt >= tab.size()) cardAt = 0;
         rows.clear();
         String g = null, lastKey = null;
         List<FinalPlan.Entry> cur = null, group = null;
         for (FinalPlan.Entry e : tab) {
-            String eg = FinalPlan.group(e, action);
-            if (!eg.equals(g)) {
-                g = eg; group = new ArrayList<FinalPlan.Entry>();
-                rows.add(new Object[]{"h", eg, group});
-                cur = null; lastKey = null;
+            if (kept) {
+                String eg = FinalPlan.group(e, FinalPlan.KEEP);
+                if (!eg.equals(g)) {
+                    g = eg; group = new ArrayList<FinalPlan.Entry>();
+                    rows.add(new Object[]{"h", PlanSections.keepGroupTitle(eg), group});
+                    cur = null;
+                }
+                group.add(e);
             }
-            group.add(e);
             // copies of one photo or moment (a burst, duplicates, WhatsApp copies): their own sub-heading, ★ best shot first
-            String key = copyReason(e) ? PlanStore.groupKey(e.file) : null;
-            if (key != null && !key.equals(lastKey)) {
-                lastKey = key;
+            String ck = !kept && copyReason(e) ? PlanStore.groupKey(e.file) : null;
+            if (ck != null && !ck.equals(lastKey)) {
+                lastKey = ck;
                 Group gr = Group.of(e.file);
                 if (gr != null) {
                     List<FinalPlan.Entry> members = new ArrayList<FinalPlan.Entry>();
@@ -142,12 +202,11 @@ public final class PlanTypeScreen extends Screen {
                     continue;
                 }
             }
-            if (key != null && key.equals(lastKey)) continue;            // already shown with its group
+            if (ck != null && ck.equals(lastKey)) continue;            // already shown with its group
             lastKey = null;
             if (cur == null || cur.size() == 3) { cur = new ArrayList<FinalPlan.Entry>(); rows.add(new Object[]{"c", cur}); }
             cur.add(e);
         }
-        drawTabs();
         drawTools();
         drawBanner();
         show();
@@ -182,79 +241,69 @@ public final class PlanTypeScreen extends Screen {
     }
 
     // ------------------------------------------------------------------ header
-    private void drawTabs() {
-        tabs.removeAllViews();
-        FinalPlan.Totals t = FinalPlan.totals(PlanStore.entries(a), type);
-        for (final String act : FinalPlan.ACTIONS) {
-            boolean sel = act.equals(action);
-            int n = FinalPlan.KEEP.equals(act) ? t.count(act) : t.count(act);
-            Button b = Ui.button(a, FinalPlan.actionLabel(act) + "  " + String.format(Locale.US, "%,d", n), sel);
-            if (sel) { b.setBackground(Ui.round(PlanScreen.fill(act), dp(24))); Ui.pressable(b); b.setTextColor(0xFFFFFFFF); }
-            else b.setTextColor(PlanScreen.color(act));
-            b.setContentDescription(FinalPlan.actionLabel(act) + ", " + n + " files" + (sel ? ", selected" : ""));
-            b.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { if (!act.equals(action)) { action = act; picking = false; picked.clear(); cardAt = 0; undo.clear(); load(); } }
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); if (!act.equals(FinalPlan.KEEP)) lp.rightMargin = dp(6);
-            tabs.addView(b, lp);
-        }
-    }
-
     private void drawTools() {
         tools.removeAllViews();
-        final Button view = Ui.button(a, cards ? "▦  Gallery" : "▭  Cards", false);
-        view.setContentDescription(cards ? "Switch to the gallery view" : "Switch to the card view, one file at a time");
-        view.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { cards = !cards; a.getSharedPreferences("finalplan", 0).edit().putBoolean("cards", cards).apply(); drawTools(); show(); updateSummary(); }
-        });
-        tools.addView(view, new LinearLayout.LayoutParams(-2, -2));
-        tools.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
-        if (cards) return;
-        if (FinalPlan.KEEP.equals(action)) {
+        if (!cards && !kept) {
+            int on = 0;
+            for (FinalPlan.Entry e : tab) if (action.equals(e.action)) on++;
+            LinearLayout r1 = Ui.row(a);
+            final Button all = Ui.button(a, FinalPlan.actionLabel(action) + " all " + String.format(Locale.US, "%,d", tab.size()), true);
+            all.setBackground(Ui.round(PlanScreen.fill(action), dp(24))); Ui.pressable(all); all.setTextColor(0xFFFFFFFF);
+            all.setContentDescription(FinalPlan.actionLabel(action) + " all " + tab.size() + " files in this section");
+            all.setEnabled(on < tab.size()); all.setAlpha(all.isEnabled() ? 1f : 0.5f);
+            all.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setAll(tab, true); } });
+            Button none = Ui.button(a, "Keep all", false);
+            none.setContentDescription("Keep all files in this section as they are");
+            none.setEnabled(on > 0); none.setAlpha(none.isEnabled() ? 1f : 0.5f);
+            none.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setAll(tab, false); } });
+            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1); l1.rightMargin = dp(8);
+            r1.addView(all, l1);
+            r1.addView(none, new LinearLayout.LayoutParams(0, -2, 1));
+            tools.addView(r1, new LinearLayout.LayoutParams(-1, -2));
+        }
+        LinearLayout r2 = Ui.row(a);
+        r2.addView(Ui.segmented(a, new String[]{"Grid", "One by one"}, cards ? 1 : 0, new Ui.OnPick() {
+            public void pick(int i) {
+                boolean c = i == 1;
+                if (c == cards) return;
+                cards = c;
+                a.getSharedPreferences("finalplan", 0).edit().putBoolean("cards", cards).apply();
+                drawTools(); show(); updateSummary();
+            }
+        }), new LinearLayout.LayoutParams(-2, -2));
+        r2.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
+        if (kept && !cards) {
             Button sel = Ui.button(a, picking ? "Done" : "Select", false);
             sel.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { if (locked()) { lockedToast(); return; } picking = !picking; if (!picking) picked.clear(); drawTools(); adapter.notifyDataSetChanged(); updateSummary(); }
             });
-            tools.addView(sel, new LinearLayout.LayoutParams(-2, -2));
-        } else {
-            Button all = Ui.button(a, "All", false), none = Ui.button(a, "None", false);
-            all.setContentDescription("Tick every file in this tab");
-            none.setContentDescription("Untick every file in this tab: they are kept");
-            all.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setAll(tab, true); } });
-            none.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setAll(tab, false); } });
-            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(-2, -2); l1.rightMargin = dp(6);
-            tools.addView(all, l1);
-            tools.addView(none, new LinearLayout.LayoutParams(-2, -2));
+            r2.addView(sel, new LinearLayout.LayoutParams(-2, -2));
         }
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(-1, -2);
+        p2.topMargin = tools.getChildCount() > 0 ? dp(8) : 0;
+        tools.addView(r2, p2);
     }
 
     private void drawBanner() {
         banner.removeAllViews();
-        if (!locked()) { banner.setVisibility(View.GONE); return; }
-        banner.setVisibility(View.VISIBLE);
-        banner.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 14));
-        banner.setPadding(dp(14), dp(6), dp(8), dp(6));
-        banner.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_check_circle, Ui.green, 22));
-        TextView bt = Ui.text(a, "The plan is final. Edit it to make changes.", 13, Ui.text, false);
-        LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(0, -2, 1); btl.leftMargin = dp(10);
-        banner.addView(bt, btl);
-        Button edit = Ui.button(a, "Edit plan", false);
-        edit.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { PlanStore.setFinalized(a, false); load(); } });
-        banner.addView(edit, new LinearLayout.LayoutParams(-2, -2));
+        View b = lockBanner(a, new Runnable() { public void run() { PlanStore.setFinalized(a, false); load(); } });
+        if (b != null) banner.addView(b, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void updateSummary() {
-        int ticked = 0; long bytes = 0, saved = 0;
-        for (FinalPlan.Entry e : tab) if (action.equals(e.action)) { ticked++; bytes += e.file.size; saved += e.saved(); }
+        int ticked = 0; long bytes = 0, saved = 0, tickedBytes = 0;
+        for (FinalPlan.Entry e : tab) { bytes += e.file.size; if (action.equals(e.action)) { ticked++; tickedBytes += e.file.size; saved += e.saved(); } }
+        String noun = PlanSections.noun(type);
         String s;
-        if (tab.isEmpty()) s = FinalPlan.KEEP.equals(action) ? "No files kept here." : "Nothing to " + FinalPlan.actionLabel(action).toLowerCase(Locale.ROOT) + " here.";
-        else if (FinalPlan.DELETE.equals(action)) s = ticked + " of " + tab.size() + " ticked · frees " + Report.size(saved) + (cards ? "" : " · tap to untick, long-press to look");
-        else if (FinalPlan.COMPRESS.equals(action)) s = ticked + " of " + tab.size() + " ticked · frees about " + Report.size(saved) + (cards ? "" : " · tap to untick, long-press to look");
-        else s = String.format(Locale.US, "%,d", tab.size()) + " files kept · " + Report.size(bytes)
-                + (picking ? " · " + picked.size() + " picked" : cards ? "" : " · tap to look, Select to delete or compress some");
+        if (tab.isEmpty()) s = "Nothing left here.";
+        else if (kept) s = String.format(Locale.US, "%,d", tab.size()) + " files kept · " + Report.size(bytes) + (picking ? " · " + picked.size() + " picked" : "");
+        else if (FinalPlan.DELETE.equals(action)) s = PlanScreen.count(tab.size(), noun) + " · " + Report.size(bytes) + " · " + ticked + " deleted · frees " + Report.size(saved);
+        else s = PlanScreen.count(tab.size(), noun) + " · " + Report.size(bytes) + " · " + ticked + " compressed · frees about " + Report.size(saved);
         summary.setText(s);
         bottom.removeAllViews();
-        if (FinalPlan.KEEP.equals(action) && picking && !picked.isEmpty()) {
+        boolean actions = false;
+        if (kept && picking && !picked.isEmpty()) {
+            actions = true;
             Button del = Ui.button(a, "Delete " + picked.size(), true);
             del.setBackground(Ui.round(PlanScreen.DELETE_COLOR, dp(24))); Ui.pressable(del); del.setTextColor(0xFFFFFFFF);
             del.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { movePicked(FinalPlan.DELETE); } });
@@ -270,7 +319,14 @@ public final class PlanTypeScreen extends Screen {
         if (!undo.isEmpty() && !cards) {
             Button u = Ui.button(a, "Undo", false);
             u.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { undoLast(); } });
-            bottom.addView(u, new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(-2, -2); ul.leftMargin = dp(8);
+            bottom.addView(u, ul);
+        }
+        if (!actions && !cards) {
+            Button done = Ui.button(a, "Done", true);
+            done.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.onBackPressed(); } });
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, -2, 1); dl.leftMargin = dp(8);
+            bottom.addView(done, dl);
         }
     }
 
@@ -293,7 +349,7 @@ public final class PlanTypeScreen extends Screen {
         undo.push(new Object[]{new ArrayList<FinalPlan.Entry>(ch), before});
         while (undo.size() > 50) undo.removeLast();
         PlanStore.set(a, ch, to);
-        drawTabs();
+        drawTools();
         adapter.notifyDataSetChanged();
         updateSummary();
     }
@@ -313,7 +369,7 @@ public final class PlanTypeScreen extends Screen {
         }
         for (java.util.Map.Entry<String, List<FinalPlan.Entry>> g : byAction.entrySet()) PlanStore.set(a, g.getValue(), g.getKey());
         if (cards && cardAt > 0) cardAt--;
-        drawTabs();
+        drawTools();
         if (FinalPlan.KEEP.equals(action)) load(); else { adapter.notifyDataSetChanged(); show(); updateSummary(); }
     }
 
@@ -342,10 +398,17 @@ public final class PlanTypeScreen extends Screen {
     private void show() {
         body.removeAllViews();
         if (tab.isEmpty()) {
-            TextView t = Ui.text(a, FinalPlan.KEEP.equals(action) ? "No files are kept here." : "The analysis suggests nothing to "
-                    + FinalPlan.actionLabel(action).toLowerCase(Locale.ROOT) + " for " + FinalPlan.typeLabel(type).toLowerCase(Locale.ROOT) + ".", 15, Ui.text2, false);
+            LinearLayout box = new LinearLayout(a);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setGravity(Gravity.CENTER);
+            TextView t = Ui.text(a, "Nothing left here.", 15, Ui.text2, false);
             t.setGravity(Gravity.CENTER);
-            body.addView(t, new FrameLayout.LayoutParams(-1, -1));
+            box.addView(t);
+            Button back = Ui.button(a, "Back to sections", false);
+            back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.onBackPressed(); } });
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2); bl.topMargin = dp(12);
+            box.addView(back, bl);
+            body.addView(box, new FrameLayout.LayoutParams(-1, -1));
             return;
         }
         if (!cards) { body.addView(grid, new FrameLayout.LayoutParams(-1, -1)); adapter.notifyDataSetChanged(); return; }
@@ -384,8 +447,6 @@ public final class PlanTypeScreen extends Screen {
     private final class Header {
         final LinearLayout root = Ui.row(a);
         final TextView title = Ui.text(a, "", 15, Ui.text, true), sub = Ui.text(a, "", 12, Ui.text2, false);
-        final Button flip = Ui.button(a, "", false);
-        List<FinalPlan.Entry> group;
 
         Header() {
             root.setPadding(dp(2), dp(14), 0, dp(6));
@@ -393,49 +454,36 @@ public final class PlanTypeScreen extends Screen {
             col.setOrientation(LinearLayout.VERTICAL);
             col.addView(title); col.addView(sub);
             root.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-            flip.setMinHeight(dp(36)); flip.setMinimumHeight(dp(36));
-            flip.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    boolean anyOff = false; for (FinalPlan.Entry e : group) if (!action.equals(e.action)) anyOff = true;
-                    setAll(group, anyOff);
-                }
-            });
-            root.addView(flip, new LinearLayout.LayoutParams(-2, -2));
             root.setLayoutParams(new AbsListView.LayoutParams(-1, -2));
             root.setTag(this);
         }
 
         void bind(String g, List<FinalPlan.Entry> l) {
-            group = l;
-            long b = 0; int on = 0;
-            for (FinalPlan.Entry e : l) { b += e.file.size; if (action.equals(e.action)) on++; }
+            long b = 0;
+            for (FinalPlan.Entry e : l) b += e.file.size;
             title.setText(g);
-            boolean keepTab = FinalPlan.KEEP.equals(action);
-            sub.setText(keepTab ? PlanScreen.count(l.size(), "file") + " · " + Report.size(b) : on + " of " + l.size() + " ticked · " + Report.size(b));
-            flip.setVisibility(keepTab ? View.GONE : View.VISIBLE);
-            flip.setText(on < l.size() ? "Tick all" : "Untick all");
-            flip.setContentDescription((on < l.size() ? "Tick all in " : "Untick all in ") + g);
+            sub.setText(PlanScreen.count(l.size(), "file") + " · " + Report.size(b));
         }
     }
 
-    /** Sub-heading of one burst / set of copies: what they are, how many are ticked, and buttons to compare or see them all. */
+    /** Sub-heading of one burst / set of copies: what they are and how many are ticked; tap to see them all, or compare. */
     private final class Sub {
         final LinearLayout root = Ui.row(a);
         final TextView title = Ui.text(a, "", 13, Ui.text, true);
-        final Button cmp = Ui.button(a, "Compare", false), all = Ui.button(a, "Similar", false);
+        final Button cmp = Ui.button(a, "Compare", false);
         Group g; FileItem focus;
 
         Sub() {
             root.setPadding(dp(12), dp(8), dp(6), dp(8));
             root.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 14));
             root.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-            for (Button b : new Button[]{cmp, all}) { b.setMinHeight(dp(36)); b.setMinimumHeight(dp(36)); b.setTextSize(13); }
+            cmp.setMinHeight(dp(36)); cmp.setMinimumHeight(dp(36)); cmp.setTextSize(13);
             cmp.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (g != null) SimilarScreen.compare(a, g, focus); } });
-            all.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (focus != null) a.push(new SimilarScreen(a, focus)); } });
             LinearLayout.LayoutParams c1 = new LinearLayout.LayoutParams(-2, -2); c1.leftMargin = dp(6);
             root.addView(cmp, c1);
-            LinearLayout.LayoutParams c2 = new LinearLayout.LayoutParams(-2, -2); c2.leftMargin = dp(6);
-            root.addView(all, c2);
+            root.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_chevron_right, Ui.text2, 22));
+            root.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (focus != null) a.push(new SimilarScreen(a, focus)); } });
+            Ui.pressable(root);
             AbsListView.LayoutParams lp = new AbsListView.LayoutParams(-1, -2);
             root.setLayoutParams(lp);
             root.setTag(this);
@@ -443,9 +491,10 @@ public final class PlanTypeScreen extends Screen {
 
         void bind(Group gr, List<FinalPlan.Entry> members, FileItem f) {
             g = gr; focus = f;
-            int del = 0; for (FinalPlan.Entry e : members) if (FinalPlan.DELETE.equals(e.action)) del++;
-            title.setText(gr.relation() + " · ★ best first · " + del + " to delete");
-            root.setContentDescription(gr.relation() + ", " + members.size() + " photos, " + del + " to delete. The first one is the best shot.");
+            int done = 0; for (FinalPlan.Entry e : members) if (action.equals(e.action)) done++;
+            String what = FinalPlan.COMPRESS.equals(action) ? " compressed" : " deleted";
+            title.setText(gr.relation() + " · " + done + what);
+            root.setContentDescription(gr.relation() + ", " + members.size() + " photos, " + done + what + ". The first one is the best shot. Double tap to see all similar.");
         }
     }
 
@@ -510,9 +559,10 @@ public final class PlanTypeScreen extends Screen {
             if (preview) { ext.setText(""); Thumbs.load(iv, f, cell()); }
             else { iv.setImageDrawable(null); iv.setTag(null); String n = f.name(); int dot = n.lastIndexOf('.'); ext.setText(dot > 0 ? n.substring(dot + 1).toUpperCase(Locale.ROOT) : "FILE"); }
             boolean best = copyReason(en) || PlanStore.groupKey(f) != null ? f.rel.equals(PlanStore.groupKey(f)) : false;
-            caption.setText((best ? "★ Best · " : "") + (preview ? Report.size(f.size) : f.name() + " · " + Report.size(f.size)));
-            boolean keepTab = FinalPlan.KEEP.equals(action);
+            boolean keepTab = kept;
             boolean on = keepTab ? picked.contains(en) : action.equals(en.action);
+            String other = !keepTab && !on && !FinalPlan.KEEP.equals(en.action) ? " · " + FinalPlan.actionLabel(en.action) : "";
+            caption.setText((best ? "★ Best · " : "") + (preview ? Report.size(f.size) : f.name() + " · " + Report.size(f.size)) + other);
             tick.setVisibility(keepTab && !picking ? View.GONE : View.VISIBLE);
             if (keepTab) tick.style(PlanScreen.DELETE_COLOR, "picked", "not picked");
             else if (FinalPlan.DELETE.equals(action)) tick.style(PlanScreen.DELETE_COLOR, "ticked, will be deleted", "not ticked, will be kept");
@@ -520,7 +570,8 @@ public final class PlanTypeScreen extends Screen {
             tick.setChecked(on);
             dim.setVisibility(!keepTab && !on ? View.VISIBLE : View.GONE);
             root.setContentDescription(f.name() + ", " + Report.size(f.size) + ", " + Ui.date(f.mtime)
-                    + (keepTab ? (picking ? (on ? ", picked" : ", not picked") : ", kept") : on ? ", will be " + (FinalPlan.DELETE.equals(action) ? "deleted" : "compressed") : ", kept")
+                    + (keepTab ? (picking ? (on ? ", picked" : ", not picked") : ", kept") : on ? ", will be " + (FinalPlan.DELETE.equals(action) ? "deleted" : "compressed")
+                    : FinalPlan.KEEP.equals(en.action) ? ", kept" : ", set to " + FinalPlan.actionLabel(en.action).toLowerCase(Locale.ROOT))
                     + ". Double tap to " + (keepTab && !picking ? "look at it" : "change") + ", long press to look at it.");
         }
     }
@@ -541,7 +592,7 @@ public final class PlanTypeScreen extends Screen {
             done.setOrientation(LinearLayout.VERTICAL);
             done.setGravity(Gravity.CENTER);
             done.addView(Ui.statusDisc(a, com.storageplanner.R.drawable.ic_check_circle, Ui.green, 64));
-            TextView t = Ui.text(a, "You've gone through all " + PlanScreen.count(tab.size(), "file") + " here.", 16, Ui.text, true);
+            TextView t = Ui.text(a, "You've gone through all " + tab.size() + " here.", 16, Ui.text, true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, dp(12), 0, 0);
             done.addView(t);
@@ -549,6 +600,10 @@ public final class PlanTypeScreen extends Screen {
             again.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { cardAt = 0; showCard(); } });
             LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-2, -2); al.topMargin = dp(12);
             done.addView(again, al);
+            Button backBtn = Ui.button(a, "Back to sections", true);
+            backBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.onBackPressed(); } });
+            LinearLayout.LayoutParams bkl = new LinearLayout.LayoutParams(-2, -2); bkl.topMargin = dp(8);
+            done.addView(backBtn, bkl);
             body.addView(done, new FrameLayout.LayoutParams(-1, -1));
             updateCardBottom();
             return;
@@ -765,7 +820,7 @@ public final class PlanTypeScreen extends Screen {
                     PlanStore.set(a, Collections.singletonList(e), to);
                 } else undo.push(new Object[]{new ArrayList<FinalPlan.Entry>(), new String[0]});
                 cardAt++;
-                drawTabs();
+                drawTools();
                 showCard();
             }
         };

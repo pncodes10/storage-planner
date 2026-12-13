@@ -202,9 +202,14 @@ public final class MainActivity extends Activity {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(8));
             return f != null ? new SimilarScreen(this, f) : null;
         }
-        if (d.startsWith("plantype:")) {
+        if (d.startsWith("plansections:")) return new PlanSectionsScreen(this, d.substring(13));
+        if (d.startsWith("plansection:")) {
+            String[] p = d.split(":", 3);                           // the key may contain ':'
+            return p.length == 3 ? new PlanSectionScreen(this, p[1], p[2]) : null;
+        }
+        if (d.startsWith("plantype:")) {                            // stacks saved by older versions
             String[] p = d.split(":", -1);
-            return p.length >= 3 ? new PlanTypeScreen(this, p[1], p[2].isEmpty() ? null : p[2]) : null;
+            return p.length >= 2 ? new PlanSectionsScreen(this, p[1]) : null;
         }
         if (d.equals("list:APPS")) return ListScreen.apps(this);
         if (d.equals("list:KEPT")) return ListScreen.kept(this);

@@ -126,8 +126,21 @@ final class PlanStore {
         choices(c).clear();
         entries = null;
         prefs(c).edit().remove("finalized").apply();
+        clearReviewed(c);
         save(c);
     }
+
+    // ---- sections you have looked at (core/PlanSections): a set of "type<TAB>key" in the prefs
+    static boolean reviewed(Context c, String type, String key) {
+        return prefs(c).getStringSet("reviewed_sections", java.util.Collections.<String>emptySet()).contains(type + "\t" + key);
+    }
+
+    static void markReviewed(Context c, String type, String key) {
+        java.util.Set<String> s = new java.util.HashSet<String>(prefs(c).getStringSet("reviewed_sections", new java.util.HashSet<String>()));
+        if (s.add(type + "\t" + key)) prefs(c).edit().putStringSet("reviewed_sections", s).apply();
+    }
+
+    static void clearReviewed(Context c) { prefs(c).edit().remove("reviewed_sections").apply(); }
 
     static void invalidate() { entries = null; byRel = null; }
 

@@ -122,6 +122,39 @@ public final class FinalPlanTest {
         String d3 = ""; for (Explain.Section sct : exDoc) for (String[] ln : sct.lines) d3 += ln[0] + ": " + ln[1] + "\n";
         check("analysis of a file with no suggestion", d3.contains("Suggested: Keep: no rule has anything for this file") && exDoc.size() == 4);
 
+        // ---- sections (one screen per reason)
+        List<FinalPlan.Entry> ls = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), new HashMap<String, String>());
+        FinalPlan.Entry sDup = find(ls, p1b) != null && FinalPlan.DELETE.equals(find(ls, p1b).action) ? find(ls, p1b) : find(ls, p1);
+        FinalPlan.Entry sMeme = find(ls, meme), sCam = find(ls, cam), sDoc = find(ls, doc);
+        check("section: a duplicate and an old meme are in different sections", PlanSections.section(sDup).equals(Techniques.DUPLICATES)
+                && PlanSections.section(sMeme).equals(Techniques.FORWARDS) && !PlanSections.section(sDup).equals(PlanSections.section(sMeme)));
+        FinalPlan.set(sMeme, FinalPlan.KEEP);
+        check("section: an unticked file stays in its section", PlanSections.section(sMeme).equals(Techniques.FORWARDS)
+                && PlanSections.entries(ls, Tags.IMAGE, Techniques.FORWARDS).contains(sMeme));
+        check("section: a file you unticked is also in the kept files", PlanSections.entries(ls, Tags.IMAGE, PlanSections.KEPT).contains(sMeme));
+        FinalPlan.set(sDoc, FinalPlan.DELETE); sDoc.chosen = true;
+        check("section: a chosen delete with no rule is in 'You chose to delete'", PlanSections.section(sDoc).equals("You chose to delete")
+                && PlanSections.title("You chose to delete").equals("Your picks to delete"));
+        FinalPlan.set(sDoc, FinalPlan.KEEP);
+        check("section: a file nothing suggests and kept is in the kept files", PlanSections.KEPT.equals(PlanSections.section(sDoc))
+                && PlanSections.entries(ls, Tags.OTHER, PlanSections.KEPT).contains(sDoc));
+        List<PlanSections.Section> secs = PlanSections.sections(ls, Tags.IMAGE);
+        boolean ordered = true; int lastBand = -1;
+        for (PlanSections.Section s : secs) {
+            int bi = Arrays.asList(PlanSections.BANDS).indexOf(s.band);
+            if (bi < lastBand) ordered = false;
+            lastBand = bi;
+        }
+        check("sections: ordered safe, look, smaller, own", ordered && secs.size() >= 3 && PlanSections.SAFE.equals(secs.get(0).band)
+                && PlanSections.SMALLER.equals(secs.get(secs.size() - 1).band));
+        PlanSections.Section sForwards = null;
+        for (PlanSections.Section s : secs) if (s.key.equals(Techniques.FORWARDS)) sForwards = s;
+        check("sections: the unticked meme counts as not done", sForwards != null && sForwards.entries.size() == 1 && sForwards.done == 0
+                && FinalPlan.DELETE.equals(sForwards.action));
+        check("sections: an unknown technique is its own title", PlanSections.title("My own rule").equals("My own rule")
+                && PlanSections.blurb("My own rule").isEmpty() && PlanSections.title(Techniques.BURSTS).equals("Similar shots")
+                && !PlanSections.blurb(Techniques.JUNK).isEmpty());
+
         check("words", FinalPlan.typeLabel(Tags.APK).contains("APK") && FinalPlan.actionLabel(FinalPlan.COMPRESS).equals("Compress") && FinalPlan.TYPES.length == 6);
 
         System.out.println("FinalPlanTest: " + (checks - fails) + "/" + checks + " checks passed");
