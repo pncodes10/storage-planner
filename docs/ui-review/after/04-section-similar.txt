@@ -1,0 +1,36 @@
+Screen #337  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Similar shots" @613,192
+[3] TextView "Photos taken seconds apart that look almost the same. The best one is kept." @540,349
+[4] TextView "More ▾" desc="More about this" @540,447 [click]
+[5] TextView "990 photos · 4.85 GB · 988 deleted · frees 4.84 GB" @540,530
+[6] Button "Delete all 990" desc="Delete all 990 files in this section" @281,661 [click]
+[7] Button "Keep all" desc="Keep all files in this section as they are" @799,661 [click]
+[8] TextView "Grid" desc="Grid, selected" @148,812 [click]
+[9] TextView "One by one" @362,813 [click]
+[10] TextView "Tap a photo to keep it. Hold to look closer." @540,991
+[11] FrameLayout "Dismiss tip" @957,991 [click]
+[12] ListView @540,1570 [scroll]
+[13] LinearLayout "Two shots of the same moment, 2 photos, 1 deleted. The first one is the best ..." @540,1180 [click]
+[14] TextView "Two shots of the same moment · 1 deleted" @385,1180
+[15] Button "Compare" @845,1180 [click]
+[16] FrameLayout "20250728_182135.jpg, 12.6 MB, 28 Jul 2025, set to compress. Double tap to cha..." @198,1418 [click,long]
+[17] CheckBox @301,1314 [unchecked]
+[18] TextView "★ Best · 12.6 MB · Compress" @198,1556
+[19] FrameLayout "20250728_182134.jpg, 11.8 MB, 28 Jul 2025, will be deleted. Double tap to cha..." @539,1418 [click,long]
+[20] CheckBox @642,1314 [checked]
+[21] TextView "11.8 MB" @539,1556
+[22] LinearLayout "4 shots of the same moment, 4 photos, 1 deleted. The first one is the best sh..." @540,1666 [click]
+[23] TextView "4 shots of the same moment · 1 deleted" @385,1666
+[24] Button "Compare" @845,1666 [click]
+[25] FrameLayout "20250730_114259.jpg, 10.6 MB, 30 Jul 2025, set to compress. Double tap to cha..." @198,1885 [click,long]
+[26] CheckBox @301,1800 [unchecked]
+[27] TextView "★ Best · 10.6 MB · Compress" @198,2023
+[28] FrameLayout "20250730_114305.jpg, 10.9 MB, 30 Jul 2025, kept. Double tap to change, long p..." @539,1885 [click,long]
+[29] CheckBox @642,1800 [unchecked]
+[30] TextView "10.9 MB" @539,2024
+[31] FrameLayout "20250730_114304.jpg, 10.8 MB, 30 Jul 2025, will be deleted. Double tap to cha..." @880,1885 [click,long]
+[32] CheckBox @983,1800 [checked]
+[33] TextView "10.8 MB" @880,2024
+[34] Button "Done" @551,2115 [click]
+

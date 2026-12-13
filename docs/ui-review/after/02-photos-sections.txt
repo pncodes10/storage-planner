@@ -1,0 +1,23 @@
+Screen #322  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Photos & images" @613,192
+[3] ScrollView @540,1240 [scroll]
+[4] LinearLayout "You can free 13.55 GB here. 0 of 12 reviewed" @540,548
+[5] TextView "19,317 files · 25.58 GB" @540,368
+[6] TextView "You can free 13.55 GB here" @540,432
+[7] TextView "0 of 12 reviewed" @540,572
+[8] LinearLayout "Review next: Sent on WhatsApp" @540,692 [click]
+[9] TextView "SAFE TO REMOVE" @540,883
+[10] LinearLayout "Sent on WhatsApp, 185 photos, 281.9 MB, all deleted. Double tap to open." @540,1190 [click]
+[11] TextView "Sent on WhatsApp" @509,1003
+[12] TextView "Smaller copies WhatsApp made of photos you sent; the originals stay." @540,1091
+[13] TextView "185 photos · 281.9 MB · all deleted" @540,1382
+[14] LinearLayout "Duplicates, 19 photos, 60.9 MB, all deleted. Double tap to open." @540,1704 [click]
+[15] TextView "Duplicates" @509,1544
+[16] TextView "Exact copies of the same file; one copy is always kept." @540,1605
+[17] TextView "19 photos · 60.9 MB · all deleted" @540,1869
+[18] TextView "WORTH A LOOK" @540,2018
+[19] LinearLayout "Similar shots, 990 photos, 4.85 GB, 988 of 990 deleted. Double tap to open." @540,2137 [click]
+[20] TextView "Similar shots" @509,2138
+[21] TextView "Photos taken seconds apart that look almost the same. The best one is kept." @540,2189
+

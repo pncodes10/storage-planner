@@ -1,0 +1,30 @@
+Screen #343  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Similar shots" @613,192
+[3] TextView "Photos taken seconds apart that look almost the same. The best one is kept." @540,349
+[4] TextView "More ▾" desc="More about this" @540,447 [click]
+[5] TextView "990 photos · 4.85 GB · 988 deleted · frees 4.84 GB" @540,530
+[6] TextView "Grid" @148,655 [click]
+[7] TextView "One by one" desc="One by one, selected" @362,656 [click]
+[8] TextView "Tap a photo to keep it. Hold to look closer." @540,834
+[9] FrameLayout "Dismiss tip" @957,834 [click]
+[10] FrameLayout "20250728_182134.jpg, 11.8 MB. Burst near-duplicates: Near-duplicate of 202507..." @540,1559
+[11] ScrollView @540,1559 [scroll]
+[12] TextView "20250728_182134.jpg" @540,1099
+[13] TextView "11.8 MB · 28 Jul 2025 · camera photo" @540,1153
+[14] TextView "Burst near-duplicates: Near-duplicate of 20250728_182135.jpg, practically the..." @540,1242
+[15] TextView "Now: Delete" @540,1319
+[16] TextView "Two shots of the same moment" @540,1390
+[17] FrameLayout "Best shot, to keep. Double tap to look at it." @156,1521 [click]
+[18] TextView "★ KEEP" @127,1589
+[19] FrameLayout "to delete. Double tap to look at it." @352,1521 [click]
+[20] TextView "DEL" @298,1590
+[21] Button "Compare side by side" @299,1694 [click]
+[22] Button "View similar (2)" @781,1694 [click]
+[23] TextView "Swipe up for the full analysis" @540,1807
+[24] TextView "Analysis" @540,1920
+[25] TextView "WHY THE ★ BEST SHOT IS KEPT INSTEAD" @540,2016
+[26] LinearLayout "★ Best shot · Sharpest: Practically the same shot" @540,2103
+[27] TextView "★ Best shot · Sharpest" @540,2082
+[28] TextView "Practically the same shot" @540,2135
+

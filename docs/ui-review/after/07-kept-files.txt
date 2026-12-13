@@ -1,0 +1,32 @@
+Screen #352  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Kept files" @613,192
+[3] TextView "These stay as they are. Pick any to delete or compress instead." @540,349
+[4] TextView "12,005 files kept · 4.26 GB" @540,447
+[5] TextView "Grid" desc="Grid, selected" @148,577 [click]
+[6] TextView "One by one" @362,578 [click]
+[7] Button "Select" @923,578 [click]
+[8] TextView "Tap to look. Select to delete or compress some." @540,762
+[9] FrameLayout "Dismiss tip" @957,762 [click]
+[10] ListView @540,1455 [scroll]
+[11] LinearLayout "Nothing suggested | 12,003 files · 4.25 GB" @540,958 [click]
+[12] FrameLayout "IMG_6637.JPEG, 18.5 MB, 20 Oct 2026, kept. Double tap to look at it, long pre..." @198,1203 [click,long]
+[13] TextView "18.5 MB" @198,1341
+[14] FrameLayout "IMG20250824091113.jpg, 11.6 MB, 25 Aug 2025, kept. Double tap to look at it, ..." @539,1203 [click,long]
+[15] TextView "11.6 MB" @539,1341
+[16] FrameLayout "IMG20250824084716.jpg, 11.4 MB, 25 Aug 2025, kept. Double tap to look at it, ..." @880,1203 [click,long]
+[17] TextView "11.4 MB" @880,1341
+[18] FrameLayout "IMG20250824084710.jpg, 11.4 MB, 25 Aug 2025, kept. Double tap to look at it, ..." @198,1544 [click,long]
+[19] TextView "11.4 MB" @198,1682
+[20] FrameLayout "IMG20250824084713.jpg, 11.4 MB, 25 Aug 2025, kept. Double tap to look at it, ..." @539,1544 [click,long]
+[21] TextView "11.4 MB" @539,1682
+[22] FrameLayout "IMG20250824091118.jpg, 11.3 MB, 25 Aug 2025, kept. Double tap to look at it, ..." @880,1544 [click,long]
+[23] TextView "11.3 MB" @880,1682
+[24] FrameLayout "IMG20250824084717_01.jpg, 11.3 MB, 25 Aug 2025, kept. Double tap to look at i..." @198,1876 [click,long]
+[25] TextView "11.3 MB" @198,2014
+[26] FrameLayout "IMG20250824091230.jpg, 11.3 MB, 25 Aug 2025, kept. Double tap to look at it, ..." @539,1876 [click,long]
+[27] TextView "11.3 MB" @539,2014
+[28] FrameLayout "IMG20250824084717.jpg, 11.3 MB, 25 Aug 2025, kept. Double tap to look at it, ..." @880,1876 [click,long]
+[29] TextView "11.3 MB" @880,2014
+[30] Button "Done" @551,2115 [click]
+

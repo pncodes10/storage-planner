@@ -1,0 +1,20 @@
+Screen #347  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Photos & images" @613,192
+[3] ScrollView @540,1240 [scroll]
+[4] LinearLayout "Duplicates, 19 photos, 60.9 MB, all deleted. Double tap to open." @540,395 [click]
+[5] TextView "19 photos · 60.9 MB · all deleted" @540,449
+[6] TextView "WORTH A LOOK" @540,598
+[7] LinearLayout "Similar shots, 990 photos, 4.85 GB, 988 of 990 deleted, reviewed. Double tap ..." @540,905 [click]
+[8] TextView "Similar shots" @473,718
+[9] TextView "Photos taken seconds apart that look almost the same. The best one is kept." @540,806
+[10] TextView "990 photos · 4.85 GB · 988 of 990 deleted" @540,1097
+[11] LinearLayout "Blurry photos, 237 photos, 747.2 MB, all deleted. Double tap to open." @540,1446 [click]
+[12] TextView "Blurry photos" @509,1259
+[13] TextView "Much softer than your other photos. Some may be on purpose." @540,1347
+[14] TextView "237 photos · 747.2 MB · all deleted" @540,1638
+[15] LinearLayout "Photos to remember something, 93 photos, 368.1 MB, all deleted. Double tap to..." @540,1960 [click]
+[16] TextView "Photos to remember something" @509,1800
+[17] TextView "Signs, labels and screens snapped months ago." @540,1861
+[18] TextView "93 photos · 368.1 MB · all deleted" @540,2125
+

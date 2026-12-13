@@ -1,0 +1,22 @@
+Screen #327  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Photos & images" @613,192
+[3] ScrollView @540,1240 [scroll]
+[4] LinearLayout "Smaller chat images, 324 photos, 966.0 MB, 273 of 324 compressed. Double tap ..." @540,492 [click]
+[5] TextView "Smaller chat images" @509,319
+[6] TextView "Same look, less space." @540,380
+[7] TextView "324 photos · 966.0 MB · 273 of 324 compressed" @540,644
+[8] TextView "YOUR OWN PICKS" @540,793
+[9] LinearLayout "Suggested from your habits, 2,586 photos, 827.5 MB, all deleted. Double tap t..." @540,1073 [click]
+[10] TextView "Suggested from your habits" @509,913
+[11] TextView "The app learned this from your past choices." @540,974
+[12] TextView "2,586 photos · 827.5 MB · all deleted" @540,1238
+[13] LinearLayout "Your picks to delete, 2 photos, 2.4 MB, all deleted. Double tap to open." @540,1560 [click]
+[14] TextView "Your picks to delete" @509,1400
+[15] TextView "Files you chose yourself." @540,1461
+[16] TextView "2 photos · 2.4 MB · all deleted" @540,1725
+[17] TextView "NOT CHANGING" @540,1874
+[18] LinearLayout "Kept files, 12,005 files · 4.26 GB · nothing changes. Double tap to open." @540,2020 [click]
+[19] TextView "Kept files" @509,1994
+[20] TextView "12,005 files · 4.26 GB · nothing changes" @509,2050
+

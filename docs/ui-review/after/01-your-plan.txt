@@ -1,0 +1,36 @@
+Screen #320  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Your plan" @545,192
+[3] FrameLayout "Settings" @967,192 [click]
+[4] ScrollView @540,1240 [scroll]
+[5] LinearLayout "You can free up 24.35 GB. 11,615 files to delete, 4,126 files to compress, 15..." @540,706
+[6] TextView "DRAFT · review and finalize" @453,399
+[7] TextView "You can free up" @540,503
+[8] TextView "24.35 GB" @540,605
+[9] TextView "of 52.36 GB in 30,795 files. Compressing is an estimate." @540,737
+[10] TextView "Delete" @247,921
+[11] TextView "11,615" @247,979
+[12] TextView "9.09 GB" @247,1034
+[13] TextView "Compress" @539,921
+[14] TextView "4,126" @539,979
+[15] TextView "15.26 GB" @539,1034
+[16] TextView "Keep" @832,921
+[17] TextView "15,054" @832,979
+[18] TextView "7.79 GB" @832,1034
+[19] TextView "By file type" @590,1222
+[20] TextView "Tap a type to review it, one group at a time." @540,1307
+[21] LinearLayout "Photos & images, 19,317 files · 25.58 GB, Frees 13.55 GB · 0 of 12 reviewed, ..." @540,1601 [click]
+[22] TextView "Photos & images" @596,1437
+[23] TextView "19,317 files · 25.58 GB" @596,1493
+[24] TextView "Frees 13.55 GB · 0 of 12 reviewed" @596,1544
+[25] TextView "Delete 4,189" @382,1697
+[26] TextView "Compress 3,123" @680,1697
+[27] TextView "Keep 12,005" @914,1697
+[28] LinearLayout "Videos, 1,696 files · 23.78 GB, Frees 9.38 GB · 0 of 4 reviewed, 32 to delete..." @540,2036 [click]
+[29] TextView "Videos" @596,1937
+[30] TextView "1,696 files · 23.78 GB" @596,1993
+[31] TextView "Frees 9.38 GB · 0 of 4 reviewed" @596,2044
+[32] TextView "Delete 32" @358,2152
+[33] TextView "Compress 997" @619,2152
+[34] TextView "Keep 667" @877,2151
+
