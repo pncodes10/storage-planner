@@ -120,7 +120,7 @@ final class GPhotosRun {
     static void changed() {
         long now = System.currentTimeMillis();
         boolean end = !running;
-        if (!end && now - lastPost < 400) return;
+        if (!end && now - lastPost < 1000) return;
         lastPost = now;
         UI.post(new Runnable() {
             public void run() {
