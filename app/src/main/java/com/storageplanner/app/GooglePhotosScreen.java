@@ -104,12 +104,25 @@ public final class GooglePhotosScreen extends Screen {
         Takeout.Result r = GooglePhotos.result(a, GooglePhotos.TAKEOUT);
         if (r != null) summary(c, r, GooglePhotos.TAKEOUT);
         Ui.add(c, Ui.text(a, (r == null ? "" : "Check a newer export: ") + "1. On takeout.google.com choose only Google Photos and export as .zip. "
-                + "2. Download the zip files to this phone (or a folder). 3. Pick all of them here. Works without signing in; everything stays on this phone.",
+                + "2. Download the zip files to this phone. 3. Pick all of them here (or the folder you unzipped them into; not Download itself, Android doesn't allow that). Works without signing in; everything stays on this phone.",
                 14, Ui.text2, false), 10);
         button(c, "Pick the Takeout zip files", com.storageplanner.R.drawable.ic_folder, r == null, new View.OnClickListener() {
             public void onClick(View v) { a.pickTakeoutZips(); } }, 12);
         button(c, "Pick an extracted folder", com.storageplanner.R.drawable.ic_folder, false, new View.OnClickListener() {
             public void onClick(View v) { a.pickTakeoutFolder(); } }, 8);
+        if (PlanStore.developer(a)) button(c, "Make a sample export (developer)", com.storageplanner.R.drawable.ic_lab, false, new View.OnClickListener() {
+            public void onClick(View v) {
+                a.toast("Making Download/StoragePlanner/takeout-sample.zip…");
+                new Thread(new Runnable() {
+                    public void run() {
+                        String m;
+                        try { m = "Made " + GPhotosSample.make().getName() + " in Download/StoragePlanner. Pick it with Pick the Takeout zip files."; }
+                        catch (Throwable t) { m = "Could not make it: " + GoogleAccount.msg(t); LabLog.error(a, "Google Photos sample", t); }
+                        final String fm = m;
+                        GPhotosRun.UI.post(new Runnable() { public void run() { a.toast(fm); } });
+                    }
+                }, "gphotos-sample").start();
+            } }, 8);
         button(c, "Open Google Takeout", com.storageplanner.R.drawable.ic_download, false, new View.OnClickListener() {
             public void onClick(View v) {
                 try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://takeout.google.com/settings/takeout/custom/photos"))); }

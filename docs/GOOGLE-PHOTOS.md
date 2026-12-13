@@ -19,7 +19,14 @@ this screen: the export is opened read-only through Android's file picker.
 1. On [takeout.google.com](https://takeout.google.com/settings/takeout/custom/photos) choose only **Google Photos**,
    file type **.zip**, any size (2 GB parts are easiest to download on a phone).
 2. Download every part to the phone (or unzip them into a folder).
-3. Google Photos > **Pick the Takeout zip files** (select all parts at once) or **Pick an extracted folder**.
+3. Google Photos > **Pick the Takeout zip files** (select all parts at once) or **Pick an extracted folder** (the folder
+   you unzipped into: Android does not let apps open the whole Download folder).
+
+To try it without a real export: turn on developer mode, then Google Photos > **Make a sample export (developer)** writes
+`Download/StoragePlanner/takeout-sample.zip` (made-up photos with an album copy, an exact copy, two shots of the same
+moment, a blurry photo, a screenshot, a 120 MB video and Takeout's name quirks); pick it with Pick the Takeout zip files.
+Expected: 28 photos and 1 video; 1 exact copy, 1 similar shot, 1 blurry photo, 1 big video, 1 screenshot. The made-up
+items' links open Google Photos, which will not find them.
 
 The check runs in the background with a notification (Stop is in the notification and on the screen). Zips are read as
 a stream, front to back, one file at a time (`core/ZipStream`): nothing is unpacked to storage and only a few photos
