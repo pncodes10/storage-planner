@@ -464,7 +464,7 @@ public final class CleanupScreen extends Screen {
             case Piles.DOWNLOADS: return new int[]{R.drawable.ic_download, Ui.green};
             case Piles.JUNK: return new int[]{R.drawable.ic_database, Ui.amber};
             case Piles.PICKED: return new int[]{R.drawable.ic_star, Ui.amber};
-            case Piles.SMALLER: return new int[]{R.drawable.ic_compress, Ui.purple};
+            case Piles.SMALLER: return new int[]{Ui.actionIcon(FinalPlan.COMPRESS), Ui.purple};
             default: return new int[]{R.drawable.ic_folder, Ui.lavender};
         }
     }

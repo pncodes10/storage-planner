@@ -67,7 +67,7 @@ public final class ConfirmScreen extends Screen {
         LinearLayout box = Ui.card(a);
         int lines = 0;
         if (t.count(FinalPlan.DELETE) > 0) {
-            line(box, R.drawable.ic_trash, Ui.removeInk, Piles.count(t.count(FinalPlan.DELETE), "file"),
+            line(box, Ui.actionIcon(FinalPlan.DELETE), Ui.actionInk(FinalPlan.DELETE), Piles.count(t.count(FinalPlan.DELETE), "file"),
                     "go to the Recycle bin", Report.size(t.saved(FinalPlan.DELETE)), lines++ > 0);
         }
         if (apps[0] > 0) {
@@ -76,7 +76,7 @@ public final class ConfirmScreen extends Screen {
             r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ListScreen.apps(a)); } });
         }
         if (t.count(FinalPlan.COMPRESS) > 0)
-            line(box, R.drawable.ic_compress, Ui.smallerInk, Piles.count(t.count(FinalPlan.COMPRESS), "file") + " to make smaller",
+            line(box, Ui.actionIcon(FinalPlan.COMPRESS), Ui.actionInk(FinalPlan.COMPRESS), Piles.count(t.count(FinalPlan.COMPRESS), "file") + " to make smaller",
                     "a checked copy is saved next to each, named …" + CleanupRun.SUFFIX + "; the original goes to the Recycle bin",
                     "about " + Report.size(t.saved(FinalPlan.COMPRESS)), lines++ > 0);
         if (unreviewed > 0)

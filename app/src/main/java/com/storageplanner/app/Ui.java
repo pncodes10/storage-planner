@@ -471,4 +471,61 @@ public final class Ui {
         if (d < 730) return (d / 30) + " months ago";
         return (d / 365) + " years ago";
     }
+
+    // ------------------------------------------------------------------ the three actions, everywhere
+    // keep = blue tick, compress = purple arrow, delete = orange bin. Every place that shows what happens to a file uses these.
+
+    /** The icon (res/drawable) of an action: keep ic_check_circle, compress ic_compress, delete ic_trash. */
+    public static int actionIcon(String action) {
+        return com.storageplanner.core.FinalPlan.DELETE.equals(action) ? com.storageplanner.R.drawable.ic_trash
+                : com.storageplanner.core.FinalPlan.COMPRESS.equals(action) ? com.storageplanner.R.drawable.ic_compress
+                : com.storageplanner.R.drawable.ic_check_circle;
+    }
+
+    /** The colour of an action on the dark background (text and icons): orange, purple, blue. */
+    public static int actionInk(String action) {
+        return com.storageplanner.core.FinalPlan.DELETE.equals(action) ? removeInk : com.storageplanner.core.FinalPlan.COMPRESS.equals(action) ? smallerInk : keepInk;
+    }
+
+    /** The solid fill of an action (white text or icon on it). */
+    public static int actionFill(String action) {
+        return com.storageplanner.core.FinalPlan.DELETE.equals(action) ? REMOVE : com.storageplanner.core.FinalPlan.COMPRESS.equals(action) ? SMALLER : KEEP;
+    }
+
+    /** "Delete", "Compress", "Keep". */
+    public static String actionWord(String action) { return com.storageplanner.core.FinalPlan.actionLabel(action); }
+
+    /** The action's icon tinted in its colour, {@code sizeDp} square. */
+    public static ImageView actionIconView(Context c, String action, float sizeDp) { return icon(c, actionIcon(action), actionInk(action), sizeDp); }
+
+    /** A text view's look for an action: icon and word in white on its solid fill (a badge over a picture). */
+    public static TextView actionBadgeText(Context c, TextView t, String action, String word) {
+        t.setText(word);
+        t.setTextColor(0xFFFFFFFF);
+        t.setBackground(round(blend(actionFill(action), 0xFF000000, 0.15f), dp(c, 12)));
+        Drawable d = c.getDrawable(actionIcon(action)).mutate();
+        d.setTint(0xFFFFFFFF);
+        d.setBounds(0, 0, dp(c, 14), dp(c, 14));
+        t.setCompoundDrawablesRelative(d, null, null, null);
+        t.setCompoundDrawablePadding(dp(c, 4));
+        t.setPadding(dp(c, 8), dp(c, 3), dp(c, 9), dp(c, 3));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        return t;
+    }
+
+    /** A button for an action: its icon and word; {@code on} fills it with the action's colour, else a dark outline in it. */
+    public static LinearLayout actionChip(Context c, String action, String word, boolean on) {
+        LinearLayout l = row(c);
+        l.setGravity(Gravity.CENTER);
+        int ink = on ? 0xFFFFFFFF : actionInk(action);
+        l.setBackground(on ? round(actionFill(action), dp(c, 24)) : bordered(c, btnDark, alpha(actionInk(action), 0x66), 24));
+        l.setPadding(dp(c, 10), dp(c, 8), dp(c, 10), dp(c, 8));
+        l.setMinimumHeight(dp(c, 44));
+        ImageView i = icon(c, actionIcon(action), ink, 18);
+        ((LinearLayout.LayoutParams) i.getLayoutParams()).rightMargin = dp(c, 6);
+        l.addView(i);
+        l.addView(text(c, word, 14, ink, true), new LinearLayout.LayoutParams(-2, -2));
+        l.setContentDescription(word + (on ? ", selected" : ""));
+        return pressable(l);
+    }
 }

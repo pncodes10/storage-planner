@@ -1,0 +1,126 @@
+package com.storageplanner.test;
+
+import com.storageplanner.core.*;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** The review flow's counts: planned files (delete + compress + moved to keep), progress, sections, groups, "delete the others". Invented data. */
+public final class ReviewPlanTest {
+    static int checks, fails;
+    static final long NOW = 1795000000000L, DAY = 86400000L;
+
+    static void check(String what, boolean ok) {
+        checks++;
+        if (!ok) { fails++; System.out.println("FAIL " + what); }
+    }
+
+    static FileItem file(String rel, String area, String type, long size, double ageDays) {
+        FileItem f = new FileItem(rel, "/sd/" + rel, size, NOW - (long) (ageDays * DAY));
+        f.area = area; f.type = type; f.width = 4000; f.height = 3000;
+        return f;
+    }
+
+    static FinalPlan.Entry find(List<FinalPlan.Entry> l, FileItem f) { for (FinalPlan.Entry e : l) if (e.file == f) return e; return null; }
+
+    static List<FinalPlan.Entry> plan(List<FileItem> files, Map<String, String> choices) {
+        Scanner.Result r = new Scanner.Result();
+        r.now = NOW;
+        r.files.addAll(files);
+        UnitBuilder ub = new UnitBuilder(r, new Estimates(), 34, RuleSet.defaults());
+        Map<String, Unit> units = new HashMap<String, Unit>();
+        for (Unit u : ub.units) units.put(u.id, u);
+        return FinalPlan.build(r.files, units, choices, new HashSet<String>(), new HashMap<String, String>());
+    }
+
+    public static void main(String[] args) {
+        FileItem p1 = file("DCIM/Camera/IMG_1.jpg", "camera", "jpeg", 4000000, 30);
+        FileItem p1b = file("DCIM/Camera/IMG_1 (1).jpg", "camera", "jpeg", 4000000, 30);
+        p1.sha256 = p1b.sha256 = "same";
+        FileItem meme = file("WhatsApp/Media/WhatsApp Images/IMG-20261101-WA0001.jpg", "wa_image", "jpeg", 300000, 20);
+        meme.category = PhotoCategory.GRAPHIC; meme.faces = 0; meme.sortVersion = 6;
+        FileItem cam = file("DCIM/Camera/IMG_2.jpg", "camera", "jpeg", 5000000, 10);
+        FileItem apk = file("Download/old.apk", "download", "zip", 30000000, 400);
+        FileItem doc = file("Documents/notes.txt", "document", null, 2000, 5);
+        List<FileItem> files = Arrays.asList(p1, p1b, meme, cam, apk, doc);
+        List<FinalPlan.Entry> l = plan(files, new HashMap<String, String>());
+        FinalPlan.Entry eDoc = find(l, doc), eMeme = find(l, meme), eCam = find(l, cam);
+
+        check("a file with nothing suggested is not planned", !ReviewPlan.planned(eDoc));
+        check("a suggested delete is planned", ReviewPlan.planned(eMeme));
+        check("a suggested compress is planned", ReviewPlan.planned(eCam));
+
+        int planned = 0;
+        for (FinalPlan.Entry e : l) if (ReviewPlan.planned(e)) planned++;
+        Set<String> reviewed = new HashSet<String>();
+        ReviewPlan.Progress p = ReviewPlan.progress(l, null, reviewed);
+        check("progress counts planned files only", p.planned == planned && p.reviewed == 0 && !p.done());
+        reviewed.add(eMeme.file.rel);
+        reviewed.add(eDoc.file.rel);          // not planned: does not count
+        p = ReviewPlan.progress(l, null, reviewed);
+        check("reviewed counts planned files that were looked at", p.reviewed == 1 && p.percent() == 100 * 1 / planned);
+
+        // a planned file moved to keep still counts as planned
+        Map<String, String> ch = new HashMap<String, String>();
+        ch.put(meme.rel, FinalPlan.KEEP);
+        List<FinalPlan.Entry> l2 = plan(files, ch);
+        FinalPlan.Entry eMeme2 = find(l2, meme);
+        check("moved to keep: action keep", FinalPlan.KEEP.equals(eMeme2.action));
+        check("moved to keep: still planned", ReviewPlan.planned(eMeme2));
+        check("moved to keep: same planned count", ReviewPlan.progress(l2, null, new HashSet<String>()).planned == planned);
+        FinalPlan.Totals pt = ReviewPlan.plannedTotals(l2, null);
+        check("planned totals: kept ones are in the keep column", pt.count(FinalPlan.KEEP) == 1 && pt.files == planned);
+
+        // sections
+        List<ReviewPlan.Section> imgs = ReviewPlan.sections(l, Tags.IMAGE);
+        boolean copies = false, forwards = false, smaller = false;
+        for (ReviewPlan.Section s : imgs) {
+            if (s.id.equals("copies")) copies = true;
+            if (s.id.equals("forwards")) forwards = s.files.contains(eMeme);
+            if (s.id.equals("smaller")) smaller = s.files.contains(eCam);
+        }
+        check("exact copies section", copies);
+        check("memes section holds the meme", forwards);
+        check("make-smaller section holds the camera photo", smaller);
+        for (int i = 1; i < imgs.size(); i++) check("sections biggest first", imgs.get(i - 1).bytes >= imgs.get(i).bytes);
+        check("rest holds the untouched text file", ReviewPlan.rest(l, eDoc.type).contains(eDoc));
+        check("rest is not planned", ReviewPlan.section(l, eDoc.type, ReviewPlan.REST).contains(eDoc));
+        check("section by id", ReviewPlan.section(l, Tags.IMAGE, "forwards").contains(eMeme));
+        check("copy sections", ReviewPlan.copySection("copies") && ReviewPlan.copySection("bursts") && !ReviewPlan.copySection("blurry"));
+
+        // first open
+        String[] first = ReviewPlan.firstOpen(l, new HashSet<String>());
+        check("first open is the first type with a section", first != null && first[0].equals(Tags.IMAGE));
+        Set<String> all = new HashSet<String>();
+        for (FinalPlan.Entry e : l) all.add(e.file.rel);
+        check("nothing open when everything is reviewed", ReviewPlan.firstOpen(l, all) == null);
+        Set<String> most = new HashSet<String>(all);
+        most.remove(find(l, apk).file.rel);
+        String[] f2 = ReviewPlan.firstOpen(l, most);
+        check("first open skips fully reviewed sections", f2 == null || !ReviewPlan.planned(find(l, apk)) || f2[0].equals(find(l, apk).type));
+
+        // groups
+        final Map<String, String> key = new HashMap<String, String>();
+        key.put(p1.rel, "k"); key.put(p1b.rel, "k");
+        List<List<FinalPlan.Entry>> gs = ReviewPlan.groups(l, new ReviewPlan.Keyer() { public String of(FinalPlan.Entry e) { return key.get(e.file.rel); } });
+        int pair = 0;
+        for (List<FinalPlan.Entry> g : gs) if (g.size() == 2) pair++;
+        check("two copies form one group", pair == 1 && gs.size() == l.size() - 1);
+        check("all reviewed needs every entry", ReviewPlan.allReviewed(gs.get(0), all) && !ReviewPlan.allReviewed(l, new HashSet<String>()));
+
+        // delete the others never deletes the keeper
+        List<FinalPlan.Entry> grp = Arrays.asList(find(l, p1), find(l, p1b));
+        List<FinalPlan.Entry> o = ReviewPlan.others(grp, p1.rel);
+        check("others leaves the keeper", o.size() == 1 && o.get(0).file == p1b);
+        o = ReviewPlan.others(grp, "nothing");
+        check("others keeps one copy even with no keeper", o.size() == 1);
+        check("others of one copy is empty", ReviewPlan.others(Arrays.asList(find(l, p1)), p1.rel).isEmpty());
+
+        System.out.println(checks + " checks, " + fails + " failures");
+        if (fails > 0) System.exit(1);
+    }
+}

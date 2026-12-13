@@ -81,7 +81,6 @@ public final class MainActivity extends Activity {
             pendingStack = saved; awaitingLoad = true;
             loadSavedResults();
         }
-        if (AnalysisState.running) push(new AnalysisScreen(this));     // reopened while it runs: show the progress
         setup.refresh();
         Updater.cleanUp(this);
         if (b == null && Updater.autoCheck(this)) checkForUpdates(false);       // on every start (not on a rotation or restore)
@@ -175,7 +174,7 @@ public final class MainActivity extends Activity {
 
     /** Rebuilds the stack above the setup screen; null = fresh start (open the Overview). Stale entries are skipped. */
     private void restoreStack(List<String> descriptors) {
-        if (descriptors == null) { push(new CleanupScreen(this)); return; }
+        if (descriptors == null) return;                  // fresh start: the home screen shows the plan
         for (String d : descriptors) {
             Screen s = null;
             try { s = fromDescriptor(d); } catch (Throwable ignored) {}
@@ -188,7 +187,7 @@ public final class MainActivity extends Activity {
         if (d == null) return null;
         if (d.equals("overview")) return new OverviewScreen(this);
         if (d.equals("plan")) return new PlanScreen(this);
-        if (d.equals("cleanup")) return new CleanupScreen(this);
+        if (d.equals("cleanup")) return new PlanScreen(this);
         if (d.equals("confirm")) return new ConfirmScreen(this);
         if (d.startsWith("pile:")) return new PileScreen(this, d.substring(5));
         if (d.startsWith("item:") || d.startsWith("why:")) {
@@ -204,7 +203,11 @@ public final class MainActivity extends Activity {
         }
         if (d.startsWith("plantype:")) {
             String[] p = d.split(":", -1);
-            return p.length >= 3 ? new PlanTypeScreen(this, p[1], p[2].isEmpty() ? null : p[2]) : null;
+            return p.length >= 2 ? new TypeScreen(this, p[1]) : null;
+        }
+        if (d.startsWith("section:")) {
+            String[] p = d.split(":", -1);
+            return p.length >= 3 ? new SectionScreen(this, p[1], p[2]) : null;
         }
         if (d.equals("list:APPS")) return ListScreen.apps(this);
         if (d.equals("list:KEPT")) return ListScreen.kept(this);
@@ -259,8 +262,13 @@ public final class MainActivity extends Activity {
         if (!stack.isEmpty()) top().onHide();
         while (stack.size() > 1) stack.remove(stack.size() - 1);
         PlanStore.invalidate();
-        push(new CleanupScreen(this));
+        setup.refresh();
+        show(top());
+        if (reviewAfterPause) { reviewAfterPause = false; if (Session.hasResults()) push(new PlanScreen(this)); }
     }
+
+    /** Set when you tap Review plan while the analysis runs: it pauses, then the plan opens. */
+    static boolean reviewAfterPause;
 
     private Screen top() { return stack.get(stack.size() - 1); }
 
@@ -273,8 +281,7 @@ public final class MainActivity extends Activity {
 
     /** The analysis screen: opens the running analysis's progress. */
     void showProgress() {
-        if (!stack.isEmpty() && top() instanceof AnalysisScreen) { top().refresh(); return; }
-        push(new AnalysisScreen(this));
+        if (stack.size() > 1) showStart(); else if (!stack.isEmpty()) top().refresh();
     }
 
     /** Play: carries on a paused analysis (unchanged files done before are taken over in seconds). */
@@ -335,7 +342,7 @@ public final class MainActivity extends Activity {
 
     /** Turns keep-screen-on (and the dimming) on or off to match what is showing; call after anything that may change it. */
     void updateKeepScreenOn() {
-        boolean want = resumed && !stack.isEmpty() && top() instanceof AnalysisScreen && AnalysisState.running && Perf.keepScreenOn(this);
+        boolean want = resumed && !stack.isEmpty() && stack.size() == 1 && AnalysisState.running && Perf.keepScreenOn(this);
         if (want == keepOn) return;
         keepOn = want;
         if (want) {
@@ -548,6 +555,7 @@ public final class MainActivity extends Activity {
     void startAnalysis(final double targetGb, final boolean measure, final boolean sample) {
         if (TrainRun.running) { toast("Train the model is analysing its pictures. Pause it there first (Train the model > Pause analysis)."); return; }
         if (!AnalysisState.begin()) { showProgress(); return; }
+        if (!sample && AnalysisRunner.paused(this) == null) Reviews.clear(this);     // a new analysis: nothing is reviewed yet
         if (!sample) showProgress();
         // the scan runs whether or not this is granted; it only decides whether the notification shows
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

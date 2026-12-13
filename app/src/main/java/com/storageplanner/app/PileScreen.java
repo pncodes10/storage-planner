@@ -322,11 +322,8 @@ public final class PileScreen extends Screen {
 
     /** The small pill on a picture: "Remove", "✓ Keep", "★ Best · kept", "Smaller". */
     static TextView pill(MainActivity a, String action, boolean best) {
-        String w = FinalPlan.KEEP.equals(action) ? (best ? "★ Best · kept" : "✓ Keep") : FinalPlan.DELETE.equals(action) ? "✕ Remove" : "↘ Smaller";
-        TextView t = Ui.text(a, w, 12, 0xFFFFFFFF, true);
-        t.setBackground(Ui.round(Ui.blend(solid(action), 0xFF000000, 0.15f), Ui.dp(a, 12)));
-        t.setPadding(Ui.dp(a, 8), Ui.dp(a, 3), Ui.dp(a, 9), Ui.dp(a, 3));
-        return t;
+        String w = FinalPlan.KEEP.equals(action) ? (best ? "★ Best · kept" : "Keep") : FinalPlan.DELETE.equals(action) ? "Remove" : "Smaller";
+        return Ui.actionBadgeText(a, Ui.text(a, w, 12, 0xFFFFFFFF, true), action, w);
     }
 
     static String spoken(String action) {

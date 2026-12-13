@@ -140,8 +140,8 @@ public final class CleaningScreen extends Screen {
         content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout box = Ui.card(a);
         int lines = 0;
-        if (CleanupRun.removed > 0) lines += line(box, R.drawable.ic_trash, Ui.removeInk, Piles.count(CleanupRun.removed, "file") + " moved to the Recycle bin", "restore them there for 30 days", lines);
-        if (CleanupRun.madeSmaller > 0) lines += line(box, R.drawable.ic_compress, Ui.smallerInk, Piles.count(CleanupRun.madeSmaller, "file") + " made smaller",
+        if (CleanupRun.removed > 0) lines += line(box, Ui.actionIcon(com.storageplanner.core.FinalPlan.DELETE), Ui.actionInk(com.storageplanner.core.FinalPlan.DELETE), Piles.count(CleanupRun.removed, "file") + " moved to the Recycle bin", "restore them there for 30 days", lines);
+        if (CleanupRun.madeSmaller > 0) lines += line(box, Ui.actionIcon(com.storageplanner.core.FinalPlan.COMPRESS), Ui.actionInk(com.storageplanner.core.FinalPlan.COMPRESS), Piles.count(CleanupRun.madeSmaller, "file") + " made smaller",
                 "the new copies end in " + CleanupRun.SUFFIX + "; the originals are in the Recycle bin", lines);
         if (CleanupRun.copiesKept > 0) lines += line(box, R.drawable.ic_doc, Ui.text2, CleanupRun.copiesKept + (CleanupRun.copiesKept == 1 ? " smaller copy" : " smaller copies") + " made, originals still here",
                 "they were not moved to the bin, so both are on the phone now", lines);

@@ -56,6 +56,40 @@ Requirements: Android 8.0 or later (API 26+). Archiving apps while keeping their
   Prime Video, Hotstar, Spotify and similar apps holding more than 500 MB of data, which is almost all offline
   downloads; Android lets only each app delete them, so a tap opens the app (or its Android settings).
 
+## One way in to review your plan (new in 4.0)
+
+All reviewing happens in one flow: **Home, then Review plan, then a file type, then a section, then the pictures.** The
+design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `docs/copies-cards-mockup.html`).
+
+- **Home** has three states. Idle: your storage, a Start analysing card, what the analysis looks for, what you freed so
+  far and a tip. Running: progress with Pause and Stop, what is found so far, and a Review plan button (it pauses the
+  analysis and opens the plan made from what is done). Done: the plan card (frees X, reviewed X of Y, Review plan), the
+  biggest wins (each opens its section), what uses space, space inside your apps and what you freed so far.
+- **Review plan**: what the plan frees split into delete / compress / keep, "Reviewed X of Y" with a bar, Continue
+  reviewing (opens the first type and section not fully reviewed), a card per file type with a tick once reviewed, and
+  Finalize and clean up. A type card leads with the planned figures ("4 to delete, frees 12 MB") and shows the type's total
+  size second ("65 MB of music in all").
+- **Type screen**: its counts and progress, then one card per section (exact copies, shots of the same moment, sent copies,
+  blurry and accidental, memes and forwards, old screenshots and tickets, make smaller, ...), each with a tick when all its
+  planned files are reviewed. "Everything else, kept" lists the files nothing is planned for.
+- **Section screen**: Grid or Cards. In the grid, pinch (or the - and + buttons) to zoom between small, medium and large
+  tiles; copies stay together in a group with the best copy (star) first and a tick per group once seen; tap switches a file
+  between the suggestion and keep; long-press opens Keep / Compress / Delete. Scrolling past a file for a second (at least half
+  visible) counts as reviewed, and "Mark the rest of this section reviewed" does the rest.
+- **Copy cards**: one group per card. The best copy is large; the others sit in a row below, and tapping one swaps it into the
+  large window (the best copy then has a star, a gold outline and "best"). Each copy has Keep / Compress / Delete (Compress is
+  greyed out where it is not possible); the group has Keep all, Compress all and "Delete the N others", which never deletes the
+  star copy. In other sections a card is one picture.
+- **Planned files** are those the plan deletes or compresses plus the ones it suggested acting on that you moved to keep;
+  "Reviewed X of Y" counts over them. A file is reviewed when you looked at it (`PlanStore.saw`, kept in `seen.txt`) or decided
+  on it; the marks are cleared when a new analysis starts (not when you carry on a paused one).
+- **Standard action icons everywhere**: keep is a blue tick, compress a purple arrow, delete an orange bin
+  (`Ui.actionIcon`, `Ui.actionInk`, `Ui.actionChip`, `Ui.actionBadgeText`, `ActionBadge`).
+- The pure counting (planned files, progress, sections, groups, "delete the others") is `core/ReviewPlan.java`, tested by
+  `jvmtest/.../ReviewPlanTest.java`. Plan logic (`FinalPlan`, rules, the trained model, the guard) is unchanged.
+- Settings, Train the model, the Algorithm Lab, Rules and the full results page ("See all" under What's using space) stay
+  reachable from Home.
+
 ## Your plan: every file, by type and action (new in 1.12)
 
 The home screen shows your storage, your plan (once you have analysed) and one **Analyse my storage** button. After an

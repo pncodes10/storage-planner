@@ -84,12 +84,12 @@ public final class ItemScreen extends Screen {
         LinearLayout state = Ui.row(a);
         TextView p = PileScreen.pill(a, FinalPlan.DELETE.equals(e.action) ? FinalPlan.DELETE : FinalPlan.KEEP, false);
         p.setTextSize(14);
-        p.setText(FinalPlan.DELETE.equals(e.action) ? "✕ Will be removed" : "✓ Stays");
+        p.setText(FinalPlan.DELETE.equals(e.action) ? "Will be removed" : "Stays");
         state.addView(p);
         if (FinalPlan.COMPRESS.equals(e.action)) {                  // kept, and made smaller too
             TextView sm = PileScreen.pill(a, FinalPlan.COMPRESS, false);
             sm.setTextSize(14);
-            sm.setText("↘ Made smaller");
+            sm.setText("Made smaller");
             LinearLayout.LayoutParams sml = new LinearLayout.LayoutParams(-2, -2); sml.leftMargin = dp(6);
             state.addView(sm, sml);
         }
@@ -109,14 +109,7 @@ public final class ItemScreen extends Screen {
         for (int i = 0; i < acts.length; i++) {
             final String act = acts[i];
             boolean on = act.equals(e.action);
-            LinearLayout b = Ui.pill(a, (on ? "✓ " : "") + PileScreen.word(act), 0, false);
-            if (on) {
-                TextView bt = (TextView) b.getChildAt(0);
-                bt.setTextColor(0xFFFFFFFF);
-                b.setBackground(Ui.round(PileScreen.solid(act), dp(28)));
-                Ui.pressable(b);
-            }
-            b.setContentDescription(PileScreen.word(act) + (on ? ", selected" : ""));
+            LinearLayout b = Ui.actionChip(a, act, PileScreen.word(act), on);
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (act.equals(e.action)) return;

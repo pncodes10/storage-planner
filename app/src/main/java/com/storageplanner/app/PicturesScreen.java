@@ -280,9 +280,9 @@ public final class PicturesScreen extends Screen {
             String date = f.catDate > 0 ? Report.day(f.catDate) : Ui.date(f.mtime);
             caption.setText(f.code != null ? f.code : date + " · " + Report.size(f.size));
             String st = Session.pictureState(f);
-            if ("deleted".equals(st)) { state.setText("✕ approved"); state.setBackground(Ui.round(Ui.alpha(Ui.REMOVE, 0xE6), dp(8))); state.setVisibility(View.VISIBLE); }
-            else if ("kept".equals(st)) { state.setText("✓ kept"); state.setBackground(Ui.round(Ui.alpha(Ui.blend(Ui.green, 0xFF000000, 0.55f), 0xE6), dp(8))); state.setVisibility(View.VISIBLE); }
-            else if ("planned".equals(st)) { state.setText("in plan"); state.setBackground(Ui.round(Ui.alpha(Ui.KEEP, 0xCC), dp(8))); state.setVisibility(View.VISIBLE); }
+            if ("deleted".equals(st)) { Ui.actionBadgeText(a, state, com.storageplanner.core.FinalPlan.DELETE, "approved"); state.setVisibility(View.VISIBLE); }
+            else if ("kept".equals(st)) { Ui.actionBadgeText(a, state, com.storageplanner.core.FinalPlan.KEEP, "kept"); state.setVisibility(View.VISIBLE); }
+            else if ("planned".equals(st)) { state.setCompoundDrawablesRelative(null, null, null, null); state.setText("in plan"); state.setBackground(Ui.round(Ui.alpha(Ui.KEEP, 0xCC), dp(8))); state.setVisibility(View.VISIBLE); }
             else state.setVisibility(View.GONE);
             tick.setVisibility(selecting ? View.VISIBLE : View.GONE);
             tick.setChecked(picked.contains(f.rel));

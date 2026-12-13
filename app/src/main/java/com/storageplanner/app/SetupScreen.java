@@ -17,6 +17,7 @@ import android.widget.TextView;
 
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Report;
+import com.storageplanner.core.ReviewPlan;
 
 /**
  * Home: your storage at a glance, your plan (once there is one), and one button to analyse. Permissions show only
@@ -24,26 +25,21 @@ import com.storageplanner.core.Report;
  */
 public final class SetupScreen extends Screen {
     private TextView updateLine;
-    private LinearLayout L, permCard, planCard, devBox, howCard, analyzeBtn, cancelBtn;
-    private TextView usedLine, freeLine, filesStatus, usageStatus, progressText;
+    private LinearLayout L, permCard, devBox, stateBox;
+    private TextView usedLine, freeLine, filesStatus, usageStatus;
     private View filesBtn, usageBtn;
     private FrameLayout filesDisc, usageDisc;
     private MeterView meter;
     private RingView ring;
-    private BarView progressBar;
+    // the running state, updated in place while the analysis runs (a rebuild would drop a tap in progress)
+    private String shownState = "";
+    private TextView runTitle, runLine, runPct;
+    private BarView runBar;
+    private LinearLayout runFound, runReview, runPause;
 
     public SetupScreen(MainActivity a) { super(a); }
 
     public String title() { return "Storage Planner"; }
-
-    /** Sets the label of a {@link Ui#pill} (its text child) and its spoken description. */
-    private static void pillText(LinearLayout pill, String s) {
-        for (int i = 0; i < pill.getChildCount(); i++)
-            if (pill.getChildAt(i) instanceof TextView) { ((TextView) pill.getChildAt(i)).setText(s); break; }
-        pill.setContentDescription(s);
-    }
-
-    private static void enable(View v, boolean on) { v.setEnabled(on); v.setAlpha(on ? 1f : 0.5f); }
 
     protected View build() {
         ScrollView sv = new ScrollView(a);
@@ -83,32 +79,10 @@ public final class SetupScreen extends Screen {
         st.addView(meter, ml);
         card(st, 14);
 
-        // analyse: the big pill
-        LinearLayout row = Ui.row(a);
-        analyzeBtn = Ui.pill(a, "Analyse my storage", com.storageplanner.R.drawable.ic_sparkle, true);
-        analyzeBtn.setMinimumHeight(dp(56));
-        analyzeBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            if (AnalysisState.running) a.showProgress(); else startAnalysis();
-        } });
-        cancelBtn = Ui.pill(a, "Pause", com.storageplanner.R.drawable.ic_pause, false);
-        cancelBtn.setMinimumHeight(dp(56));
-        cancelBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            AnalysisState.cancelled = true;
-            refresh();
-            v.announceForAccessibility("Pausing");
-        } });
-        row.addView(analyzeBtn, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2); cl.leftMargin = dp(10);
-        row.addView(cancelBtn, cl);
-        card(row, 16);
-
-        progressBar = Ui.progress(a, 0f, Ui.gradBlue);
-        progressBar.setVisibility(View.GONE);
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2); pl.topMargin = dp(14);
-        L.addView(progressBar, pl);
-        progressText = Ui.add(L, Ui.text(a, "", 14, Ui.text2, false), 6);
-        progressText.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        Ui.add(L, Ui.text(a, "Runs in the background: you can use other apps and you'll get a notification when your plan is ready.", 13, Ui.text2, false), 4);
+        // the state of the analysis: idle, running or done (see renderState)
+        stateBox = new LinearLayout(a);
+        stateBox.setOrientation(LinearLayout.VERTICAL);
+        card(stateBox, 16);
 
         // permissions (only while missing)
         permCard = Ui.card(a);
@@ -136,18 +110,6 @@ public final class SetupScreen extends Screen {
         });
         add(permCard, usageBtn, 10);
         card(permCard, 16);
-
-        // your plan
-        planCard = Ui.card(a);
-        card(planCard, 16);
-
-        // what the app does
-        howCard = Ui.card(a);
-        howCard.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_sparkle, "What it does", null, null));
-        howRow(R.drawable.ic_search, Ui.blue, "Finds what you don't need", "Copies, blurry shots, memes, big videos, caches and apps you don't use.", 14);
-        howRow(R.drawable.ic_compress, Ui.purple, "Makes files smaller", "Videos, photos and music shrink and still look the same.", 14);
-        howRow(R.drawable.ic_shield, Ui.green, "You stay in charge", "Photos with people, favourites and anything you keep are never removed.", 14);
-        card(howCard, 16);
 
         // app updates
         LinearLayout upd = Ui.card(a);
@@ -181,20 +143,6 @@ public final class SetupScreen extends Screen {
         return sv;
     }
 
-    private void howRow(int icon, int tint, String title, String sub, int top) {
-        LinearLayout r = Ui.row(a);
-        r.setFocusable(true);
-        r.setContentDescription(title + ". " + sub);
-        r.addView(Ui.iconTile(a, icon, tint, 44));
-        LinearLayout mid = new LinearLayout(a);
-        mid.setOrientation(LinearLayout.VERTICAL);
-        mid.addView(Ui.text(a, title, 15, Ui.text, true));
-        mid.addView(Ui.text(a, sub, 13, Ui.text2, false));
-        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(12);
-        r.addView(mid, ml);
-        Ui.addView(howCard, r, top);
-    }
-
     private void add(LinearLayout p, View b, int top) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(top);
         p.addView(b, lp);
@@ -222,7 +170,7 @@ public final class SetupScreen extends Screen {
         updateLine.setVisibility(MainActivity.updateStatus.isEmpty() ? View.GONE : View.VISIBLE);
         boolean running = AnalysisState.running, loading = ResultFiles.loading;
         boolean results = Session.hasResults() && !running && !loading;
-        FinalPlan.Totals t = results ? FinalPlan.totals(PlanStore.entries(a), null) : null;
+        FinalPlan.Totals t = results ? ReviewPlan.plannedTotals(PlanStore.entries(a), null) : null;
         meter.set(total, used, t == null ? 0 : t.freed(), (long) (PlanStore.targetGb(a) * 1e9));
         meter.setContentDescription(Report.gb(used) + " used of " + Report.gb(total) + (t == null ? "" : ", your plan frees " + Report.size(t.freed())));
 
@@ -234,50 +182,7 @@ public final class SetupScreen extends Screen {
         usageBtn.setVisibility(usage ? View.GONE : View.VISIBLE);
         tintDisc(filesDisc, files); tintDisc(usageDisc, usage);
 
-        planCard.removeAllViews();
-        planCard.setVisibility(results ? View.VISIBLE : View.GONE);
-        howCard.setVisibility(results ? View.GONE : View.VISIBLE);
-        if (results) {
-            long fin = PlanStore.finalized(a);
-            String pz = AnalysisScreen.pausedLine(a);
-            LinearLayout h = Ui.row(a);
-            h.addView(Ui.statusDisc(a, pz != null ? com.storageplanner.R.drawable.ic_pause : com.storageplanner.R.drawable.ic_check_circle,
-                    pz != null ? Ui.amber : fin == 0 ? Ui.accent : Ui.green, 44));
-            LinearLayout mid = new LinearLayout(a);
-            mid.setOrientation(LinearLayout.VERTICAL);
-            TextView head = Ui.text(a, pz != null ? "YOUR PLAN · " + pz.toUpperCase(java.util.Locale.ROOT)
-                    : fin == 0 ? "YOUR PLAN · DRAFT" : "YOUR PLAN · FINALIZED", 12, pz != null ? Ui.amber : fin == 0 ? Ui.text2 : Ui.green, true);
-            head.setLetterSpacing(0.08f);
-            mid.addView(head);
-            mid.addView(Ui.text(a, "Free up " + Report.size(t.freed()), 26, Ui.lightBlue, true));
-            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(14);
-            h.addView(mid, ml);
-            planCard.addView(h);
-            Ui.add(planCard, Ui.text(a, PlanScreen.count(t.count(FinalPlan.DELETE), "file") + " to delete · " + PlanScreen.count(t.count(FinalPlan.COMPRESS), "file")
-                    + " to compress", 14, Ui.text2, false), 8);
-            LinearLayout open = Ui.pill(a, fin == 0 ? "See what gets cleaned" : "Open your clean-up", 0, com.storageplanner.R.drawable.ic_arrow_right, true);
-            open.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new CleanupScreen(a)); } });
-            Ui.addView(planCard, open, 14);
-            planCard.setContentDescription("Your plan: free up " + Report.size(t.freed()));
-            planCard.setFocusable(true);
-        }
-
-        int[] paused = AnalysisRunner.paused(a);
-        pillText(analyzeBtn, running ? "See the progress" : paused != null ? "Carry on analysing" : Session.hasResults() ? "Analyse again" : "Analyse my storage");
-        enable(analyzeBtn, !loading);
-        cancelBtn.setVisibility(running ? View.VISIBLE : View.GONE);
-        enable(cancelBtn, running && !AnalysisState.cancelled);
-        if (running) {
-            if (AnalysisState.cancelled) { progressBar.setVisibility(View.VISIBLE); progressBar.set(0.3f, Ui.gradBlue); progressText.setText("Pausing…"); }
-            else progress(AnalysisState.stage, AnalysisState.done, AnalysisState.total);
-        } else if (loading) {
-            progressBar.setVisibility(View.VISIBLE);
-            progressBar.set(0.3f, Ui.gradBlue);
-            progressText.setText("Loading your last plan…");
-        } else {
-            progressBar.setVisibility(View.GONE);
-            progressText.setText(AnalysisState.message != null ? AnalysisState.message : "");
-        }
+        renderState(running, loading, results);
 
         devBox.removeAllViews();
         LinearLayout settings = Ui.listRow(a, com.storageplanner.R.drawable.ic_settings, Ui.accent, "Settings", "Target, analysis and other options", null,
@@ -313,16 +218,354 @@ public final class SetupScreen extends Screen {
     }
 
     public void progress(String stage, int done, int total) {
-        if (progressText == null || AnalysisState.cancelled) return;
-        progressBar.setVisibility(View.VISIBLE);
-        String freed = AnalysisState.freed > 0 ? " · frees " + Report.size(AnalysisState.freed) + " so far" : "";
-        progressText.setText((total > 0 ? stage + "  " + done + " of " + total : (done > 0 ? stage + "  " + done : stage + "…")) + freed);
-        progressBar.set(total > 0 ? done / (float) total : 0.3f, Ui.gradBlue);
+        if (stateBox == null) return;
+        if ("running".equals(shownState) && AnalysisState.running) updateRunning(); else refresh();
     }
 
     public void finished(String msg) {
-        if (progressText == null) return;
-        progressText.setText(msg);
+        if (stateBox == null) return;
         refresh();
+    }
+
+    // ------------------------------------------------------------------ the three states
+    private static String num(long n) { return String.format(java.util.Locale.US, "%,d", n); }
+
+    private LinearLayout put(LinearLayout p, View v, int top) { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(top); p.addView(v, lp); return p; }
+
+    private void renderState(boolean running, boolean loading, boolean results) {
+        String sig = running ? "running" : loading ? "loading" : results ? "done" : "idle";
+        if (running && sig.equals(shownState)) { updateRunning(); return; }     // in place: a rebuild would drop a tap
+        shownState = sig;
+        stateBox.removeAllViews();
+        runTitle = null; runLine = null; runPct = null; runBar = null; runFound = null; runReview = null; runPause = null;
+        if (running) running();
+        else if (loading) {
+            LinearLayout c = Ui.card(a);
+            c.addView(Ui.heading(a, "Loading your last plan…", 18));
+            Ui.addView(c, Ui.progress(a, 0.3f, Ui.gradBlue), 12);
+            put(stateBox, c, 0);
+        } else if (results) done();
+        else idle();
+        history();
+        if (!tipDismissed()) {
+            put(stateBox, Ui.tip(a, "Tip: Keep at least 5–10% free space for better performance.", new Runnable() { public void run() { dismissTip(); refresh(); } }), 16);
+        }
+    }
+
+    private boolean tipDismissed() {
+        try { return a.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).getBoolean("tip_free_space_dismissed", false); }
+        catch (Throwable t) { return false; }
+    }
+
+    private void dismissTip() {
+        try { a.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("tip_free_space_dismissed", true).apply(); }
+        catch (Throwable ignored) {}
+    }
+
+    private LinearLayout startButton(String label) {
+        LinearLayout b = Ui.pill(a, label, com.storageplanner.R.drawable.ic_sparkle, true);
+        b.setMinimumHeight(dp(56));
+        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startAnalysis(); } });
+        return b;
+    }
+
+    private void lookRow(LinearLayout c, int icon, int tint, String title, String sub, int top) {
+        LinearLayout r = Ui.row(a);
+        r.setFocusable(true);
+        r.setContentDescription(title + ". " + sub);
+        r.addView(Ui.iconTile(a, icon, tint, 40));
+        LinearLayout mid = new LinearLayout(a);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.addView(Ui.text(a, title, 15, Ui.text, true));
+        mid.addView(Ui.text(a, sub, 13, Ui.text2, false));
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(12);
+        r.addView(mid, ml);
+        Ui.addView(c, r, top);
+    }
+
+    /** Idle: nothing analysed yet (or the analysis was stopped with nothing to show). */
+    private void idle() {
+        LinearLayout c = Ui.card(a);
+        c.addView(Ui.heading(a, "Find what you can free", 20));
+        String paused = AnalysisScreen.pausedLine(a);
+        Ui.add(c, Ui.text(a, paused != null ? paused + ". Carry on from where you stopped."
+                : "Nothing is deleted until you review the plan and confirm.", 14, Ui.text2, false), 4);
+        if (AnalysisState.message != null && !AnalysisState.message.isEmpty()) Ui.add(c, Ui.text(a, AnalysisState.message, 14, Ui.keepInk, false), 8);
+        Ui.addView(c, startButton(AnalysisRunner.paused(a) != null ? "Carry on analysing" : "Start analysing"), 14);
+        put(stateBox, c, 0);
+
+        LinearLayout how = Ui.card(a);
+        how.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_search, Ui.accent, "What it looks for", 18, Ui.text, null, null));
+        lookRow(how, com.storageplanner.R.drawable.ic_photo, Ui.purple, "Copies", "exact copies, shots of the same moment, sent copies", 12);
+        lookRow(how, com.storageplanner.R.drawable.ic_warning, Ui.amber, "Blurry and by mistake", "blurry, dark or accidental pictures and clips", 10);
+        lookRow(how, com.storageplanner.R.drawable.ic_sparkle, Ui.pink, "Forwards and memes", "greetings and forwards from chats", 10);
+        lookRow(how, Ui.actionIcon(FinalPlan.COMPRESS), Ui.purple, "Too big", "photos, videos and music that can be made smaller", 10);
+        lookRow(how, com.storageplanner.R.drawable.ic_doc, Ui.lightBlue, "Old papers", "past tickets, one-time codes, old bills", 10);
+        lookRow(how, com.storageplanner.R.drawable.ic_apps, Ui.green, "Leftovers", "installers (APK), old downloads and backups", 10);
+        put(stateBox, how, 16);
+    }
+
+    /** Running: progress, pause / stop, what is found so far, and Review plan. */
+    private void running() {
+        LinearLayout c = Ui.card(a);
+        LinearLayout head = Ui.row(a);
+        runTitle = Ui.text(a, "Analysing…", 20, Ui.text, true);
+        head.addView(runTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        runPct = Ui.text(a, "", 20, Ui.lightBlue, true);
+        head.addView(runPct);
+        c.addView(head);
+        runLine = Ui.text(a, "", 14, Ui.text2, false);
+        runLine.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        Ui.add(c, runLine, 4);
+        runBar = Ui.progress(a, 0f, Ui.gradBlue);
+        Ui.addView(c, runBar, 12);
+        LinearLayout btns = Ui.row(a);
+        runPause = Ui.pill(a, "Pause", com.storageplanner.R.drawable.ic_pause, false);
+        runPause.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            AnalysisState.cancelled = true;
+            refresh();
+            v.announceForAccessibility("Pausing");
+        } });
+        LinearLayout stop = Ui.pill(a, "Stop", com.storageplanner.R.drawable.ic_close, false);
+        stop.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { askStop(); } });
+        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, -2, 1); b1.rightMargin = dp(10);
+        btns.addView(runPause, b1);
+        btns.addView(stop, new LinearLayout.LayoutParams(0, -2, 1));
+        Ui.addView(c, btns, 14);
+        Ui.add(c, Ui.text(a, "Runs in the background: you can use other apps and you'll get a notification when your plan is ready.", 13, Ui.text2, false), 10);
+        put(stateBox, c, 0);
+
+        LinearLayout found = Ui.card(a);
+        found.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_chart, Ui.accent, "Found so far", 18, Ui.text, null, null));
+        runFound = new LinearLayout(a);
+        runFound.setOrientation(LinearLayout.VERTICAL);
+        Ui.addView(found, runFound, 8);
+        runReview = Ui.pill(a, "Review plan (found so far)", 0, com.storageplanner.R.drawable.ic_arrow_right, true);
+        runReview.setMinimumHeight(dp(52));
+        runReview.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            if (!AnalysisState.running || AnalysisState.cancelled) return;
+            MainActivity.reviewAfterPause = true;                  // the plan is made when it pauses; then it opens
+            AnalysisState.cancelled = true;
+            a.toast("Pausing, then your plan opens.");
+            refresh();
+        } });
+        Ui.addView(found, runReview, 12);
+        put(stateBox, found, 16);
+
+        LinearLayout keep = Ui.card(a);
+        LinearLayout kr = Ui.row(a);
+        LinearLayout kc = new LinearLayout(a);
+        kc.setOrientation(LinearLayout.VERTICAL);
+        kc.addView(Ui.text(a, "Keep the screen on", 16, Ui.text, true));
+        kc.addView(Ui.text(a, "About 3 times faster than with the phone locked or another app open. The screen dims after 30 seconds; touch it to brighten it.", 13, Ui.text2, false));
+        kr.addView(kc, new LinearLayout.LayoutParams(0, -2, 1));
+        android.widget.Switch sw = new android.widget.Switch(a);
+        sw.setChecked(Perf.keepScreenOn(a));
+        sw.setContentDescription("Keep the screen on while analysing");
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
+        sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) { Perf.setKeepScreenOn(a, on); a.updateKeepScreenOn(); }
+        });
+        LinearLayout.LayoutParams swl = new LinearLayout.LayoutParams(-2, -2); swl.leftMargin = dp(12);
+        kr.addView(sw, swl);
+        keep.addView(kr);
+        put(stateBox, keep, 16);
+        a.updateKeepScreenOn();
+        updateRunning();
+    }
+
+    private void updateRunning() {
+        if (runTitle == null) return;
+        boolean stopping = AnalysisState.cancelled;
+        long bd = AnalysisState.bytesDone, bt = AnalysisState.bytesTotal;
+        int fd = AnalysisState.filesDone, ft = AnalysisState.filesTotal;
+        float fr = ft > 0 ? (float) Math.min(1.0, bt > 0 ? bd / (double) bt : fd / (double) ft) : 0f;
+        runTitle.setText(stopping ? (AnalysisState.discard ? "Stopping…" : "Pausing…") : "Analysing…");
+        runPct.setText(ft > 0 ? Math.round(fr * 100) + "%" : "");
+        String l = AnalysisState.looking;
+        String line = ft > 0 ? num(fd) + " of " + num(ft) + " files · " + Report.gb(bd) + " of " + Report.gb(bt) : "Listing your files";
+        if (!stopping && l != null) line += " · " + l;
+        runLine.setText(line);
+        runBar.set(ft > 0 ? Math.max(0.02f, fr) : 0.08f, Ui.gradBlue);
+        runFound.removeAllViews();
+        java.util.List<Object[]> piles = AnalysisState.ready;
+        long f = AnalysisState.freed;
+        if (f >= 0) {
+            TextView big = Ui.text(a, Report.size(f), 28, Ui.text, true);
+            big.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            runFound.addView(big);
+        }
+        if (piles.isEmpty()) runFound.addView(Ui.text(a, f >= 0 ? "Nothing to free in the files done so far." : "The first files are being looked at.", 14, Ui.text2, false));
+        for (Object[] p : piles) {
+            LinearLayout row = Ui.row(a);
+            row.setMinimumHeight(dp(40));
+            row.addView(Ui.text(a, (String) p[0], 15, Ui.text, false), new LinearLayout.LayoutParams(0, -2, 1));
+            row.addView(Ui.text(a, Report.size((Long) p[1]), 15, Ui.lightBlue, true));
+            runFound.addView(row);
+        }
+        boolean usable = !piles.isEmpty() && !stopping;
+        runReview.setEnabled(usable); runReview.setAlpha(usable ? 1f : 0.5f);
+        runPause.setEnabled(!stopping); runPause.setAlpha(stopping ? 0.5f : 1f);
+    }
+
+    private void askStop() {
+        if (!AnalysisState.running) return;
+        String done = AnalysisState.filesTotal > 0 ? String.format(java.util.Locale.US, "%,d of %,d files are done", AnalysisState.filesDone, AnalysisState.filesTotal)
+                + (AnalysisState.freed > 0 ? ", with " + Report.size(AnalysisState.freed) + " that can be freed." : ".") : "Nothing is analysed yet.";
+        new android.app.AlertDialog.Builder(a).setTitle("Stop the analysis?").setMessage(done
+                        + "\n\nKeep the plan so far: you can carry on from here later.\nThrow it away: the next analysis starts from the beginning.")
+                .setPositiveButton("Stop and keep the plan", new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) { AnalysisState.cancelled = true; refresh(); }
+                })
+                .setNeutralButton("Throw it away", new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) { AnalysisState.discard = true; AnalysisState.cancelled = true; refresh(); }
+                })
+                .setNegativeButton("Keep analysing", null).show();
+    }
+
+    /** Done: the plan, biggest wins, what uses space, space inside apps. */
+    private void done() {
+        final java.util.List<FinalPlan.Entry> all = PlanStore.entries(a);
+        FinalPlan.Totals t = ReviewPlan.plannedTotals(all, null);
+        java.util.Set<String> reviewed = Reviews.set(a, all);
+        ReviewPlan.Progress pr = ReviewPlan.progress(all, null, reviewed);
+        long fin = PlanStore.finalized(a);
+        String pz = AnalysisScreen.pausedLine(a);
+
+        LinearLayout c = Ui.heroCard(a);
+        TextView state = Ui.text(a, pz != null ? "PAUSED · " + pz.toUpperCase(java.util.Locale.ROOT).replace("PAUSED · ", "") : fin == 0 ? "YOUR PLAN · DRAFT" : "YOUR PLAN · FINALIZED",
+                12, pz != null ? Ui.amber : fin == 0 ? Ui.lavender : Ui.green, true);
+        state.setLetterSpacing(0.06f);
+        c.addView(state);
+        Ui.add(c, Ui.text(a, "Your plan frees " + Report.size(t.freed()), 26, Ui.text, true), 6);
+        LinearLayout sub = Ui.row(a);
+        sub.addView(Ui.text(a, (Session.result != null && Session.result.now > 0 ? "Analysed " + Ui.date(Session.result.now) + " · " : ""), 13, Ui.text2, false));
+        TextView again = Ui.text(a, AnalysisRunner.paused(a) != null ? "Carry on analysing" : "Analyse again", 13, Ui.accent, true);
+        again.setMinHeight(dp(36)); again.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        again.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startAnalysis(); } });
+        sub.addView(again);
+        Ui.addView(c, sub, 4);
+        Ui.add(c, Ui.text(a, "Reviewed " + num(pr.reviewed) + " of " + num(pr.planned) + " files", 15, Ui.text, true), 14);
+        Ui.addView(c, Ui.progress(a, pr.planned == 0 ? 0f : pr.reviewed / (float) pr.planned, Ui.gradGreen), 8);
+        LinearLayout go = Ui.pill(a, "Review plan", 0, com.storageplanner.R.drawable.ic_arrow_right, true);
+        go.setMinimumHeight(dp(52));
+        go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new PlanScreen(a)); } });
+        Ui.addView(c, go, 14);
+        c.setContentDescription("Your plan frees " + Report.size(t.freed()) + ". Reviewed " + pr.reviewed + " of " + pr.planned + " files.");
+        put(stateBox, c, 0);
+
+        wins(all, reviewed);
+
+        // what uses space
+        if (!Session.breakdown.isEmpty()) {
+            LinearLayout sp = Ui.card(a);
+            sp.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_chart, Ui.accent, "What's using space", 18, Ui.text, "See all", new View.OnClickListener() {
+                public void onClick(View v) { a.push(new OverviewScreen(a)); }
+            }));
+            final java.util.Map<String, Long> bd = Session.breakdown;
+            java.util.List<String> cats = new java.util.ArrayList<String>(bd.keySet());
+            java.util.Collections.sort(cats, new java.util.Comparator<String>() { public int compare(String x, String y) { return Long.compare(bd.get(y), bd.get(x)); } });
+            int n = 0;
+            for (String cat : cats) {
+                if (bd.get(cat) <= 0 || n++ >= 5) continue;
+                LinearLayout r = Ui.row(a);
+                r.setMinimumHeight(dp(40));
+                r.addView(Ui.text(a, cat, 15, Ui.text, false), new LinearLayout.LayoutParams(0, -2, 1));
+                r.addView(Ui.text(a, Report.size(bd.get(cat)), 15, Ui.lightBlue, true));
+                Ui.addView(sp, r, n == 1 ? 8 : 0);
+            }
+            put(stateBox, sp, 16);
+        }
+        appSpace();
+    }
+
+    /** The biggest sections of the plan: each opens its section in the review. */
+    private void wins(java.util.List<FinalPlan.Entry> all, java.util.Set<String> reviewed) {
+        final java.util.List<Object[]> l = new java.util.ArrayList<Object[]>();      // {type, section, progress, size}
+        for (String type : FinalPlan.TYPES)
+            for (ReviewPlan.Section s : ReviewPlan.sections(all, type)) {
+                long worth = s.saved() > 0 ? s.saved() : s.bytes;
+                if (worth > 0) l.add(new Object[]{type, s, s.progress(reviewed), worth});
+            }
+        java.util.Collections.sort(l, new java.util.Comparator<Object[]>() {
+            public int compare(Object[] x, Object[] y) { return Long.compare((Long) y[3], (Long) x[3]); }
+        });
+        if (l.isEmpty()) return;
+        LinearLayout box = Ui.card(a);
+        box.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_star, Ui.accent, "Biggest wins", 18, Ui.text, "All", new View.OnClickListener() {
+            public void onClick(View v) { a.push(new PlanScreen(a)); }
+        }));
+        for (int i = 0; i < Math.min(3, l.size()); i++) {
+            final String type = (String) l.get(i)[0];
+            final ReviewPlan.Section s = (ReviewPlan.Section) l.get(i)[1];
+            ReviewPlan.Progress p = (ReviewPlan.Progress) l.get(i)[2];
+            LinearLayout r = Ui.row(a);
+            r.setMinimumHeight(dp(56));
+            LinearLayout mid = new LinearLayout(a);
+            mid.setOrientation(LinearLayout.VERTICAL);
+            mid.addView(Ui.text(a, s.title, 15, Ui.text, true));
+            mid.addView(Ui.text(a, num(s.files.size()) + (s.files.size() == 1 ? " file" : " files") + " · " + (p.done() ? "reviewed ✓" : p.percent() + "% reviewed"), 13, p.done() ? Ui.green : Ui.text2, false));
+            r.addView(mid, new LinearLayout.LayoutParams(0, -2, 1));
+            r.addView(Ui.text(a, Report.size((Long) l.get(i)[3]), 15, Ui.lightBlue, true));
+            r.setContentDescription(s.title + ", " + s.files.size() + " files, " + (p.done() ? "reviewed" : p.percent() + " percent reviewed") + ", " + Report.size((Long) l.get(i)[3]) + ". Double tap to review.");
+            r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new SectionScreen(a, type, s.id)); } });
+            Ui.pressable(r);
+            Ui.addView(box, r, 6);
+        }
+        put(stateBox, box, 16);
+    }
+
+    /** Space inside other apps that only Android or the app itself can free (not part of the plan). */
+    private void appSpace() {
+        if (Session.result == null || !Session.appStats) return;
+        long caches = 0;
+        for (com.storageplanner.core.AppItem ap : Session.result.apps) caches += ap.cacheBytes;
+        java.util.List<com.storageplanner.core.AppItem> streaming = com.storageplanner.core.Streaming.withDownloads(Session.result.apps);
+        long[] unused = CleanupScreen.unusedApps();
+        if (caches <= 0 && streaming.isEmpty() && unused[0] == 0) return;
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_apps, Ui.accent, "Inside your apps", 18, Ui.text, null, null));
+        Ui.add(box, Ui.text(a, "Not in the plan: only Android or the app can free this.", 13, Ui.text2, false), 2);
+        if (caches > 0) {
+            LinearLayout r = Ui.listRow(a, com.storageplanner.R.drawable.ic_broom, Ui.accent, "Clear all app caches",
+                    android.os.Build.VERSION.SDK_INT >= 30 ? "Every app at once · Android asks you to confirm" : "Every app's cache, one by one",
+                    Report.size(caches), new View.OnClickListener() { public void onClick(View v) { AppSpace.clearAllCaches(a); } });
+            Ui.addView(box, r, 8);
+        }
+        if (!streaming.isEmpty()) {
+            long sum = 0;
+            for (com.storageplanner.core.AppItem ap : streaming) sum += ap.dataBytes;
+            String names = streaming.get(0).label + (streaming.size() > 1 ? " and " + (streaming.size() - 1) + " more" : "");
+            LinearLayout r = Ui.listRow(a, com.storageplanner.R.drawable.ic_video, Ui.accent, "Downloads in video and music apps", names, Report.size(sum),
+                    new View.OnClickListener() { public void onClick(View v) { a.push(new StreamingScreen(a)); } });
+            Ui.addView(box, r, 8);
+        }
+        if (unused[0] > 0) {
+            LinearLayout r = Ui.listRow(a, com.storageplanner.R.drawable.ic_apps, Ui.green, "Apps you don't use", num(unused[0]) + (unused[0] == 1 ? " app" : " apps") + " · not opened in months",
+                    Report.size(unused[1]), new View.OnClickListener() { public void onClick(View v) { a.push(ListScreen.apps(a)); } });
+            Ui.addView(box, r, 8);
+        }
+        put(stateBox, box, 16);
+    }
+
+    /** "Freed so far": what past clean-ups freed, from the history. */
+    private void history() {
+        long freed = 0, last = 0;
+        java.util.Set<String> runs = new java.util.HashSet<String>();
+        for (HistoryStore.Record r : HistoryStore.all(a)) {
+            freed += r.freed();
+            if (r.run != null) runs.add(r.run);
+            last = Math.max(last, r.time);
+        }
+        if (freed <= 0) return;
+        LinearLayout c = Ui.card(a);
+        c.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_history, Ui.accent, "Freed so far", 18, Ui.text, "History", new View.OnClickListener() {
+            public void onClick(View v) { a.push(ChangesScreen.history(a)); }
+        }));
+        Ui.add(c, Ui.text(a, Report.size(freed) + " in " + num(Math.max(1, runs.size())) + (runs.size() <= 1 ? " clean-up" : " clean-ups") + (last > 0 ? " · last on " + Ui.date(last) : ""), 15, Ui.text, true), 8);
+        put(stateBox, c, 16);
     }
 }

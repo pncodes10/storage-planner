@@ -198,11 +198,14 @@ final class PlanStore {
         MAIN.postDelayed(pendingSeenSave, 2000);
     }
 
+    /** Whether you looked at this file since the last finalize or new analysis. */
+    static boolean seen(Context c, String rel) { return seenFiles(c).contains(rel); }
+
     /** How many files you looked at since the last finalize. */
     static int seenCount(Context c) { return seenFiles(c).size(); }
 
     /** Forgets what you looked at (after finalize). */
-    private static void clearSeen(Context c) {
+    static void clearSeen(Context c) {
         seenFiles(c).clear();
         if (pendingSeenSave != null) { MAIN.removeCallbacks(pendingSeenSave); pendingSeenSave = null; }
         final File f = new File(c.getFilesDir(), SEEN_FILE);

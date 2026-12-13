@@ -52,7 +52,17 @@ final class ReviewStore {
     }
 
     /** The files of the plan a clean-up acts on now: removed or made smaller, and reviewed. */
-    static List<FinalPlan.Entry> ready(Context c) { return Piles.ready(PlanStore.entries(c), keys(c)); }
+    static List<FinalPlan.Entry> ready(Context c) {
+        List<FinalPlan.Entry> out = new ArrayList<FinalPlan.Entry>();
+        for (FinalPlan.Entry e : PlanStore.entries(c)) if (!FinalPlan.KEEP.equals(e.action) && Reviews.is(c, e)) out.add(e);
+        return out;
+    }
+
+    /** Forgets every mark (a new analysis starts). */
+    static void clear(Context c) {
+        keys(c).clear();
+        scheduleSave(c);
+    }
 
     // ------------------------------------------------------------------ where you were on a pile's page
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("review_pos", Context.MODE_PRIVATE); }

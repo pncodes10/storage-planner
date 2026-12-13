@@ -151,10 +151,10 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
         choices.addView(row1, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(-1, -2); r2.topMargin = dp(8);
         choices.addView(row2, r2);
-        choice(row1, f, "Keep", FinalPlan.KEEP, com.storageplanner.R.drawable.ic_check_circle, mine);
-        choice(row1, f, "Compress", FinalPlan.COMPRESS, com.storageplanner.R.drawable.ic_compress, mine);
+        choice(row1, f, "Keep", FinalPlan.KEEP, Ui.actionIcon(FinalPlan.KEEP), mine);
+        choice(row1, f, "Compress", FinalPlan.COMPRESS, Ui.actionIcon(FinalPlan.COMPRESS), mine);
         choice(row2, f, "Extra compress", TrainSet.EXTRA_COMPRESS, com.storageplanner.R.drawable.ic_compress, mine);
-        choice(row2, f, "Delete", FinalPlan.DELETE, com.storageplanner.R.drawable.ic_trash, mine);
+        choice(row2, f, "Delete", FinalPlan.DELETE, Ui.actionIcon(FinalPlan.DELETE), mine);
     }
 
     /** "extra compress" for extra_compress in "you said ...". */
