@@ -288,7 +288,8 @@ public final class SettingsScreen extends Screen {
         String version = "";
         try { version = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Throwable ignored) {}
         Ui.add(ab, Ui.text(a, "Storage Planner " + version, 16, Ui.text, true), 4);
-        Ui.add(ab, Ui.text(a, "Everything runs on your phone: the app has no internet access. It never deletes a file by itself: files you choose to "
+        Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only to check for updates, to download the Mirage model if you use it, "
+                + "and, if you sign in with Google on the Google Photos screen, to talk to Google. It never deletes a file by itself: files you choose to "
                 + "delete go to your phone's Recycle bin, after you and Android confirm, and stay there for 30 days.", 13, Ui.text2, false), 4);
     }
 

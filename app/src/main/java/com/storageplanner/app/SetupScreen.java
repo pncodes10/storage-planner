@@ -114,8 +114,8 @@ public final class SetupScreen extends Screen {
         // app updates
         LinearLayout upd = Ui.card(a);
         upd.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_download, Ui.accent, "App updates", 18, Ui.text, null, null));
-        Ui.add(upd, Ui.text(a, "Version " + Updater.installedVersion(a) + ". The only thing this app ever sends over the internet is a request "
-                + "for the latest release on GitHub; nothing about your phone or files is sent. Updates are checked against a published "
+        Ui.add(upd, Ui.text(a, "Version " + Updater.installedVersion(a) + ". Over the internet this app only asks GitHub for the latest release "
+                + "(nothing about your phone or files is sent) and, if you sign in with Google on the Google Photos screen, talks to Google. Updates are checked against a published "
                 + "checksum, and Android asks you before installing.", 14, Ui.text2, false), 10);
         updateLine = Ui.add(upd, Ui.text(a, "", 15, Ui.text, false), 8);
         updateLine.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);

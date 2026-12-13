@@ -1,6 +1,6 @@
 # Storage Planner
 
-An Android app that scans your phone and builds a plan to reach a storage target (by default 70 GB on a 128 GB phone), using the lowest-risk steps first. It runs the same algorithm as the 128 → 70 GB study. It only **reads**: nothing is deleted or changed, and it never sends your data anywhere: its only internet use is the update check (see **App updates**). The only files it writes are the report, the Lab log and the Lab's test copies, all in `Download/StoragePlanner/`.
+An Android app that scans your phone and builds a plan to reach a storage target (by default 70 GB on a 128 GB phone), using the lowest-risk steps first. It runs the same algorithm as the 128 → 70 GB study. It only **reads**: nothing is deleted or changed, and it never sends your data anywhere: its only internet use is the update check (see **App updates**), plus, only if you sign in with Google on the optional **Google Photos** screen, requests to Google for your storage figures and the photos you pick there (see **Google Photos**). The only files it writes are the report, the Lab log and the Lab's test copies, all in `Download/StoragePlanner/`.
 
 ## Install
 
@@ -42,6 +42,30 @@ Accessibility:
 - Dark theme on Android 10+.
 
 Requirements: Android 8.0 or later (API 26+). Archiving apps while keeping their data needs Android 15. On older versions, idle apps can only be suggested for uninstall, which needs your confirmation.
+
+## Google Photos (new)
+
+Home > **Google Photos** finds what to delete in your Google Photos library. Google doesn't let any app delete from
+Google Photos (and since March 2025 apps can't even read a whole library), so each finding opens in Google Photos with
+**Open in Google Photos** and you delete it there; a **Done** tick tracks what you have dealt with, and the list
+"Delete these N in Google Photos (X MB)", with a link to each item, can be shared or saved. This screen never touches
+the phone's own files.
+
+- **Free up space on this phone** opens Google Photos' own Free up space (it removes the phone's copies of photos and
+  videos already backed up; Google Photos asks first). Without Google Photos it opens the Play Store.
+- **Check a Google Takeout export** (no setup, nothing sent): export Google Photos as .zip on takeout.google.com,
+  download the parts to the phone and pick them (or an extracted folder). The app reads them as a stream (nothing is
+  unpacked, so tens of GB are fine), matches each photo with Takeout's `.json` (its date and photos.google.com address,
+  with Takeout's shortened names and moved "(1)" handled), counts album copies once, and shows **Exact copies**,
+  **Similar shots**, **Blurry photos**, **Big videos** and **Screenshots** with small pictures, like the review of the
+  phone's files. It runs in the background with a notification.
+- **Your Google account (optional)**: after a one-time setup by whoever builds the app (a Google Cloud OAuth client;
+  until then it says "Needs setup"), **Sign in with Google** shows your Google storage (used of your 15 GB or more,
+  Drive vs Photos and Gmail) and **Check photos you pick**: pick photos in Google Photos, the app downloads them,
+  checks them on the phone the same way, and forgets them. Requests go only to Google, only after you sign in; the
+  sign-in stays on the phone and Sign out revokes it.
+
+Setup steps, what is sent where, and how the matching works: [docs/GOOGLE-PHOTOS.md](docs/GOOGLE-PHOTOS.md).
 
 ## Hidden space and space inside apps (new in 3.1)
 
@@ -450,7 +474,7 @@ The start screen has a switch to turn sorting off.
 with the English model from tessdata_fast. It runs in an invisible WebView that can only load files
 packed inside the app:
 - every other address gets an empty answer;
-- the text reader's WebView answers every request itself and fetches nothing (the app's only network code is the update check, see **App updates**);
+- the text reader's WebView answers every request itself and fetches nothing (the app's only network code is the update check, see **App updates**, the Mirage model download and the optional Google sign-in, see **Google Photos**);
 - the audit checks that the reader's files are the published releases, byte for byte (pinned SHA-256 hashes);
 - only the text-reader class uses the WebView, and it loads only the bundled page.
 
@@ -820,7 +844,7 @@ scan now (v2's category with Mirage's tags) and with Mirage (v3's category and t
 - **Settings: app updates** on the start screen shows the installed version, a **Check for updates** button, and a switch to stop the check at start-up.
 - **Update now** downloads the release's APK (only from this project's release address), compares its SHA-256 with the `.apk.sha256` file published beside it, confirms it is this app and a higher version code, and opens Android's installer. Android itself requires the same signing key as the installed app and asks you to confirm; an app cannot install silently. The first time, Android asks you to allow Storage Planner to install apps.
 - Pre-releases and drafts are ignored. A build from CI (`1.9.0-abc1234`) is not offered the release of the same version.
-- Only `app/.../Updater.java` touches the network; `tools/audit_apk.py` fails the build if any other class does, or if it can delete or rename files outside its known places.
+- Only `app/.../Updater.java` (and `MirageModel` and the optional Google sign-in, `GoogleAccount`, which may only reach Google's sign-in, Drive storage and Photos Picker addresses) touch the network; `tools/audit_apk.py` fails the build if any other class does, or if it can delete or rename files outside its known places.
 
 ### Making a release
 
@@ -839,7 +863,7 @@ The app also contains one private, read-only file provider. It isn't exported, a
 - **`POST_NOTIFICATIONS`** (new in 1.2, asked on Android 13+): show the progress and "plan is ready" notifications. Optional.
 - **`WAKE_LOCK`** (new in 1.2): keep the processor awake during the scan when the screen turns off (released when done, at most 60 minutes).
 - **`ACCESS_MEDIA_LOCATION`** (new with the Motion Photo Lab, asked on Android 10+ when the Lab opens): without it Android hides the GPS location inside photos from the app, so a Motion Photo copy would silently lose it. It only lets the app read the location already stored in your photos; nothing is sent anywhere. Optional: without it the Lab warns that copies may lack the location.
-- **`INTERNET`** (new in 1.9): only for the update check and download (see **App updates**). The audit fails if any class other than `Updater` uses the network.
+- **`INTERNET`** (new in 1.9): for the update check and download (see **App updates**), the Mirage model download, and, only after you sign in with Google, the Google Photos account features (see **Google Photos**). The audit fails if any other class uses the network.
 - **`REQUEST_INSTALL_PACKAGES`** (new in 1.9): lets the app open Android's installer for a downloaded update. Android still asks you to confirm, and the first time asks you to allow Storage Planner to install apps.
 
 ## What the plan contains
