@@ -1,0 +1,51 @@
+Screen #13  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Photos & images" @613,192
+[3] Button "Delete  4,189" desc="Delete, 4189 files, selected" @196,359 [click]
+[4] Button "Compress  3,123" desc="Compress, 3123 files" @539,359 [click]
+[5] Button "Keep  12,005" desc="Keep, 12005 files" @883,359 [click]
+[6] Button "▭  Cards" desc="Switch to the card view, one file at a time" @170,516 [click]
+[7] Button "All" desc="Tick every file in this tab" @659,516 [click]
+[8] Button "None" desc="Untick every file in this tab: they are kept" @923,516 [click]
+[9] TextView "4189 of 4191 ticked · frees 7.46 GB · tap to untick, long-press to look" @540,652
+[10] ListView @540,1447 [scroll]
+[11] FrameLayout "20250730_114258.jpg, 10.2 MB, 30 Jul 2025, kept. Double tap to change, long p..." @198,771 [click,long]
+[12] TextView "10.2 MB" @198,789
+[13] LinearLayout "Copies of the same photo, 12 photos, 11 to delete. The first one is the best ..." @540,901
+[14] TextView "Copies of the same photo · ★ best first · 11 to delete" @283,901
+[15] Button "Compare" @642,901 [click]
+[16] Button "Similar" @907,901 [click]
+[17] FrameLayout "20240922_170050.jpg, 10.5 MB, 22 Sept 2024, kept. Double tap to change, long ..." @198,1141 [click,long]
+[18] CheckBox @301,1037 [unchecked]
+[19] TextView "★ Best · 10.5 MB" @198,1279
+[20] FrameLayout "20240922_170049.jpg, 10.9 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @539,1141 [click,long]
+[21] CheckBox @642,1037 [checked]
+[22] TextView "10.9 MB" @539,1279
+[23] FrameLayout "IMG-20240922-WA0031.jpg, 1.2 MB, 22 Sept 2024, will be deleted. Double tap to..." @880,1141 [click,long]
+[24] CheckBox @983,1037 [checked]
+[25] TextView "1.2 MB" @880,1279
+[26] FrameLayout "IMG-20240922-WA0034.jpg, 1.2 MB, 22 Sept 2024, will be deleted. Double tap to..." @198,1482 [click,long]
+[27] CheckBox @301,1378 [checked]
+[28] TextView "1.2 MB" @198,1620
+[29] FrameLayout "20240922_170052.jpg, 10.9 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @539,1482 [click,long]
+[30] CheckBox @642,1378 [checked]
+[31] TextView "10.9 MB" @539,1620
+[32] FrameLayout "20240922_170042.jpg, 10.6 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @880,1482 [click,long]
+[33] CheckBox @983,1378 [checked]
+[34] TextView "10.6 MB" @880,1620
+[35] FrameLayout "20240922_170053.jpg, 10.6 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @198,1823 [click,long]
+[36] CheckBox @301,1719 [checked]
+[37] TextView "10.6 MB" @198,1961
+[38] FrameLayout "20240922_170056.jpg, 10.7 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @539,1823 [click,long]
+[39] CheckBox @642,1719 [checked]
+[40] TextView "10.7 MB" @539,1961
+[41] FrameLayout "20240922_170039.jpg, 10.5 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @880,1823 [click,long]
+[42] CheckBox @983,1719 [checked]
+[43] TextView "10.5 MB" @880,1961
+[44] FrameLayout "20240922_170043.jpg, 10.4 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @198,2083 [click,long]
+[45] CheckBox @301,2060 [checked]
+[46] FrameLayout "20240922_170040.jpg, 10.3 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @539,2083 [click,long]
+[47] CheckBox @642,2060 [checked]
+[48] FrameLayout "20240922_170055.jpg, 10.6 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @880,2083 [click,long]
+[49] CheckBox @983,2060 [checked]
+

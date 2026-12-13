@@ -1,0 +1,31 @@
+Screen #7  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Your plan" @545,192
+[3] FrameLayout "Settings" @967,192 [click]
+[4] ScrollView @540,1240 [scroll]
+[5] LinearLayout "Music & audio, 622 files · 75.7 MB, 4 to delete, 618 to keep. Double tap to o..." @540,312 [click]
+[6] TextView "Delete 4" @348,292
+[7] TextView "Keep 618" @560,292
+[8] LinearLayout "Documents, 417 files · 783.0 MB, 70 to delete, 6 to compress, 341 to keep. Do..." @540,532 [click]
+[9] TextView "Documents" @596,461
+[10] TextView "417 files · 783.0 MB" @596,517
+[11] TextView "Delete 70" @358,614
+[12] TextView "Compress 6" @600,614
+[13] TextView "Keep 341" @841,614
+[14] LinearLayout "App installers (APK), 10 files · 246.4 MB, 10 to delete. Double tap to open." @540,868 [click]
+[15] TextView "App installers (APK)" @596,797
+[16] TextView "10 files · 246.4 MB" @596,853
+[17] TextView "Delete 10" @358,950
+[18] LinearLayout "Other files, 8,733 files · 1.90 GB, 7310 to delete, 1423 to keep. Double tap ..." @540,1204 [click]
+[19] TextView "Other files" @596,1133
+[20] TextView "8,733 files · 1.90 GB" @596,1189
+[21] TextView "Delete 7,310" @382,1286
+[22] TextView "Keep 1,423" @641,1286
+[23] LinearLayout "Installed apps, 591 apps · unused apps and caches. Double tap to open." @540,1495 [click]
+[24] TextView "Installed apps" @596,1469
+[25] TextView "591 apps · unused apps and caches" @596,1525
+[26] LinearLayout "Finalize the plan: 11,615 files to delete, 4,126 files to compress" @540,1747 [click]
+[27] TextView "Finalize plan" @572,1747
+[28] TextView "Finalizing locks your choices. Nothing is deleted until you confirm the next ..." @540,1906
+[29] LinearLayout "Start over (back to the suggestions)" @540,2053 [click]
+

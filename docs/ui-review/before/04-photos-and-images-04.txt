@@ -1,0 +1,42 @@
+Screen #15  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Photos & images" @613,192
+[3] Button "Delete  4,189" desc="Delete, 4189 files, selected" @196,359 [click]
+[4] Button "Compress  3,123" desc="Compress, 3123 files" @539,359 [click]
+[5] Button "Keep  12,005" desc="Keep, 12005 files" @883,359 [click]
+[6] Button "▭  Cards" desc="Switch to the card view, one file at a time" @170,516 [click]
+[7] Button "All" desc="Tick every file in this tab" @659,516 [click]
+[8] Button "None" desc="Untick every file in this tab: they are kept" @923,516 [click]
+[9] TextView "4189 of 4191 ticked · frees 7.46 GB · tap to untick, long-press to look" @540,652
+[10] ListView @540,1447 [scroll]
+[11] FrameLayout "20240922_170043.jpg, 10.4 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @198,882 [click,long]
+[12] CheckBox @301,778 [checked]
+[13] TextView "10.4 MB" @198,1010
+[14] FrameLayout "20240922_170040.jpg, 10.3 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @539,882 [click,long]
+[15] CheckBox @642,778 [checked]
+[16] TextView "10.3 MB" @539,1010
+[17] FrameLayout "20240922_170055.jpg, 10.6 MB, 22 Sept 2024, will be deleted. Double tap to ch..." @880,882 [click,long]
+[18] CheckBox @983,778 [checked]
+[19] TextView "10.6 MB" @880,1010
+[20] TextView "Burst near-duplicates" @404,1115
+[21] TextView "283 of 283 ticked · 2.25 GB" @404,1167
+[22] Button "Untick all" desc="Untick all in Burst near-duplicates" @908,1138 [click]
+[23] LinearLayout "Two shots of the same moment, 2 photos, 1 to delete. The first one is the bes..." @540,1307
+[24] TextView "Two shots of the same moment · ★ best first · 1 to delete" @283,1307
+[25] Button "Compare" @642,1306 [click]
+[26] Button "Similar" @907,1306 [click]
+[27] FrameLayout "20250730_114419.jpg, 10.5 MB, 30 Jul 2025, kept. Double tap to change, long p..." @198,1572 [click,long]
+[28] CheckBox @301,1468 [unchecked]
+[29] TextView "★ Best · 10.5 MB" @198,1710
+[30] FrameLayout "20250730_114420.jpg, 10.7 MB, 30 Jul 2025, will be deleted. Double tap to cha..." @539,1572 [click,long]
+[31] CheckBox @642,1468 [checked]
+[32] TextView "10.7 MB" @539,1710
+[33] LinearLayout "Two shots of the same moment, 2 photos, 1 to delete. The first one is the bes..." @540,1848
+[34] TextView "Two shots of the same moment · ★ best first · 1 to delete" @283,1848
+[35] Button "Compare" @642,1847 [click]
+[36] Button "Similar" @907,1847 [click]
+[37] FrameLayout "20241103_110351.jpg, 9.9 MB, 3 Nov 2024, kept. Double tap to change, long pre..." @198,2057 [click,long]
+[38] CheckBox @301,2009 [unchecked]
+[39] FrameLayout "20241103_110349.jpg, 9.9 MB, 3 Nov 2024, will be deleted. Double tap to chang..." @539,2057 [click,long]
+[40] CheckBox @642,2009 [checked]
+

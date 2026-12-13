@@ -1,0 +1,36 @@
+Screen #5  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Your plan" @545,192
+[3] FrameLayout "Settings" @967,192 [click]
+[4] ScrollView @540,1240 [scroll]
+[5] LinearLayout "Photos & images, 19,317 files · 25.58 GB, 4189 to delete, 3123 to compress, 1..." @540,317 [click]
+[6] TextView "Keep 12,005" @914,297
+[7] LinearLayout "Videos, 1,696 files · 23.78 GB, 32 to delete, 997 to compress, 667 to keep. D..." @540,565 [click]
+[8] TextView "Videos" @596,471
+[9] TextView "1,696 files · 23.78 GB" @596,527
+[10] TextView "Delete 32" @358,647
+[11] TextView "Compress 997" @619,647
+[12] TextView "Keep 667" @877,647
+[13] LinearLayout "Music & audio, 622 files · 75.7 MB, 4 to delete, 618 to keep. Double tap to o..." @540,924 [click]
+[14] TextView "Music & audio" @596,853
+[15] TextView "622 files · 75.7 MB" @596,909
+[16] TextView "Delete 4" @348,1006
+[17] TextView "Keep 618" @560,1006
+[18] LinearLayout "Documents, 417 files · 783.0 MB, 70 to delete, 6 to compress, 341 to keep. Do..." @540,1260 [click]
+[19] TextView "Documents" @596,1189
+[20] TextView "417 files · 783.0 MB" @596,1245
+[21] TextView "Delete 70" @358,1342
+[22] TextView "Compress 6" @600,1342
+[23] TextView "Keep 341" @841,1342
+[24] LinearLayout "App installers (APK), 10 files · 246.4 MB, 10 to delete. Double tap to open." @540,1596 [click]
+[25] TextView "App installers (APK)" @596,1525
+[26] TextView "10 files · 246.4 MB" @596,1581
+[27] TextView "Delete 10" @358,1678
+[28] LinearLayout "Other files, 8,733 files · 1.90 GB, 7310 to delete, 1423 to keep. Double tap ..." @540,1932 [click]
+[29] TextView "Other files" @596,1861
+[30] TextView "8,733 files · 1.90 GB" @596,1917
+[31] TextView "Delete 7,310" @382,2014
+[32] TextView "Keep 1,423" @641,2014
+[33] LinearLayout "Installed apps, 591 apps · unused apps and caches. Double tap to open." @540,2161 [click]
+[34] TextView "Installed apps" @596,2186
+

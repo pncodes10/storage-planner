@@ -1,0 +1,40 @@
+Screen #12  app=com.storageplanner  size=1080x2340
+[1] FrameLayout "Back" @112,192 [click]
+[2] TextView "Photos & images" @613,192
+[3] Button "Delete  4,189" desc="Delete, 4189 files, selected" @196,359 [click]
+[4] Button "Compress  3,123" desc="Compress, 3123 files" @539,359 [click]
+[5] Button "Keep  12,005" desc="Keep, 12005 files" @883,359 [click]
+[6] Button "▭  Cards" desc="Switch to the card view, one file at a time" @170,516 [click]
+[7] Button "All" desc="Tick every file in this tab" @659,516 [click]
+[8] Button "None" desc="Untick every file in this tab: they are kept" @923,516 [click]
+[9] TextView "4189 of 4191 ticked · frees 7.46 GB · tap to untick, long-press to look" @540,652
+[10] ListView @540,1447 [scroll]
+[11] TextView "Burst near-duplicates" @418,794
+[12] TextView "11 of 12 ticked · 129.0 MB" @418,846
+[13] Button "Tick all" desc="Tick all in Burst near-duplicates" @923,817 [click]
+[14] LinearLayout "Two shots of the same moment, 2 photos, 1 to delete. The first one is the bes..." @540,986
+[15] TextView "Two shots of the same moment · ★ best first · 1 to delete" @283,986
+[16] Button "Compare" @642,985 [click]
+[17] Button "Similar" @907,985 [click]
+[18] FrameLayout "20250728_182135.jpg, 12.6 MB, 28 Jul 2025, kept. Double tap to change, long p..." @198,1251 [click,long]
+[19] CheckBox @301,1147 [unchecked]
+[20] TextView "★ Best · 12.6 MB" @198,1389
+[21] FrameLayout "20250728_182134.jpg, 11.8 MB, 28 Jul 2025, will be deleted. Double tap to cha..." @539,1251 [click,long]
+[22] CheckBox @642,1147 [checked]
+[23] TextView "11.8 MB" @539,1389
+[24] LinearLayout "4 shots of the same moment, 4 photos, 1 to delete. The first one is the best ..." @540,1527
+[25] TextView "4 shots of the same moment · ★ best first · 1 to delete" @283,1527
+[26] Button "Compare" @642,1526 [click]
+[27] Button "Similar" @907,1526 [click]
+[28] FrameLayout "20250730_114259.jpg, 10.6 MB, 30 Jul 2025, kept. Double tap to change, long p..." @198,1792 [click,long]
+[29] CheckBox @301,1688 [unchecked]
+[30] TextView "★ Best · 10.6 MB" @198,1930
+[31] FrameLayout "20250730_114305.jpg, 10.9 MB, 30 Jul 2025, kept. Double tap to change, long p..." @539,1792 [click,long]
+[32] CheckBox @642,1688 [unchecked]
+[33] TextView "10.9 MB" @539,1930
+[34] FrameLayout "20250730_114304.jpg, 10.8 MB, 30 Jul 2025, will be deleted. Double tap to cha..." @880,1792 [click,long]
+[35] CheckBox @983,1688 [checked]
+[36] TextView "10.8 MB" @880,1930
+[37] FrameLayout "20250730_114258.jpg, 10.2 MB, 30 Jul 2025, kept. Double tap to change, long p..." @198,2067 [click,long]
+[38] CheckBox @301,2029 [unchecked]
+
