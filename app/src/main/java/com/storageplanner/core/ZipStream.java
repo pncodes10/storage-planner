@@ -150,7 +150,6 @@ public final class ZipStream implements java.io.Closeable {
         if (cur == null) throw new IllegalStateException("no entry");
         if (data == null) {
             if (!cur.readable()) throw new IOException("cannot read " + cur.name + (cur.encrypted() ? " (encrypted)" : " (method " + cur.method + ")"));
-            if (cur.method == 0 && cur.compressedSize < 0) throw new IOException("cannot read " + cur.name + " (stored, size not given)");
             data = new EntryData(cur);
         }
         return data;
@@ -163,7 +162,7 @@ public final class ZipStream implements java.io.Closeable {
             skipRaw(e.compressedSize);                                   // never read: jump over it
         } else {
             if (data == null) {
-                if (!e.readable() || (e.method == 0 && e.compressedSize < 0)) throw new IOException("cannot find the end of " + e.name);
+                if (!e.readable()) throw new IOException("cannot find the end of " + e.name);
                 data = new EntryData(e);
             }
             data.drain();
@@ -192,20 +191,28 @@ public final class ZipStream implements java.io.Closeable {
         if (c >= 0) e.compressedSize = c;
     }
 
-    /** The next 4 bytes without taking them (0 at the end of the stream). */
-    private int peek32() throws IOException {
-        if (lim - pos < 4) {
+    /** Makes at least n bytes (n <= the buffer) readable from pos without taking them; returns how many are (fewer at the end). */
+    private int ensure(int n) throws IOException {
+        if (lim - pos < n) {
             int have = lim - pos;
             System.arraycopy(buf, pos, buf, 0, have);
             pos = 0; lim = have;
-            while (lim < 4) {
-                int n = in.read(buf, lim, buf.length - lim);
-                if (n <= 0) return 0;
-                lim += n; consumed += n;
+            while (lim < n) {
+                int k = in.read(buf, lim, buf.length - lim);
+                if (k <= 0) break;
+                lim += k; consumed += k;
             }
         }
-        return (buf[pos] & 0xFF) | ((buf[pos + 1] & 0xFF) << 8) | ((buf[pos + 2] & 0xFF) << 16) | ((buf[pos + 3] & 0xFF) << 24);
+        return lim - pos;
     }
+
+    /** The next 4 bytes without taking them (0 at the end of the stream). */
+    private int peek32() throws IOException {
+        if (ensure(4) < 4) return 0;
+        return le32(pos);
+    }
+
+    private int le32(int p) { return (buf[p] & 0xFF) | ((buf[p + 1] & 0xFF) << 8) | ((buf[p + 2] & 0xFF) << 16) | ((buf[p + 3] & 0xFF) << 24); }
 
     @Override public void close() throws IOException { in.close(); }
 
@@ -213,7 +220,8 @@ public final class ZipStream implements java.io.Closeable {
     private final class EntryData extends InputStream {
         final Entry e;
         final Inflater inf;
-        long left;                 // stored: bytes left
+        long left;                 // stored: bytes left (-1: not given, found by its descriptor)
+        final java.util.zip.CRC32 crc = new java.util.zip.CRC32();
         long rawRead, out;         // compressed bytes taken from the archive, bytes given out
         boolean eof;
         final byte[] one = new byte[1];
@@ -227,6 +235,7 @@ public final class ZipStream implements java.io.Closeable {
 
         @Override public int read(byte[] b, int off, int len) throws IOException {
             if (eof || len == 0) return eof ? -1 : 0;
+            if (inf == null && left < 0) return scan(b, off, len);
             if (inf == null) {
                 if (left <= 0) { eof = true; return -1; }
                 if (!fill()) throw new EOFException("zip ends inside " + e.name);
@@ -258,7 +267,49 @@ public final class ZipStream implements java.io.Closeable {
             }
         }
 
+        /**
+         * Stored data whose size comes only after it (some writers do this): the data ends where a descriptor follows
+         * whose size and CRC match the bytes so far, checked at each "PK 7 8" signature in the data.
+         */
+        private int scan(byte[] b, int off, int len) throws IOException {
+            if (eof) return -1;
+            if (ensure(16) == 0) throw new EOFException("zip ends inside " + e.name);
+            int n = 0, limit = Math.min(len, lim - pos);
+            while (n < limit) {
+                int q = pos + n;
+                if (buf[q] == 'P') {
+                    if (lim - q < 16) {                                  // too near the buffer's end to check
+                        if (n > 0) break;                                // give what is before it; check it after a refill
+                        if (ensure(16) < 16) throw new EOFException("zip ends inside " + e.name);
+                        limit = Math.min(len, lim - pos);
+                        continue;
+                    }
+                    if (le32(q) == DESCRIPTOR && (le32(q + 8) & 0xFFFFFFFFL) == ((out + n) & 0xFFFFFFFFL)) {
+                        crcUpTo(n);
+                        if ((le32(q + 4) & 0xFFFFFFFFL) == crc.getValue()) {
+                            if (n == 0) { eof = true; return -1; }
+                            break;
+                        }
+                    }
+                }
+                n++;
+            }
+            return emit(b, off, n);
+        }
+
+        private int checked;              // bytes from pos already added to crc
+
+        private void crcUpTo(int n) { if (n > checked) { crc.update(buf, pos + checked, n - checked); checked = n; } }
+
+        private int emit(byte[] b, int off, int n) {
+            crcUpTo(n);
+            System.arraycopy(buf, pos, b, off, n);
+            pos += n; out += n; rawRead += n; checked = 0;
+            return n;
+        }
+
         void drain() throws IOException {
+            if (inf == null && left < 0) { byte[] tmp = new byte[16384]; while (read(tmp, 0, tmp.length) >= 0) { } return; }
             if (inf == null) { if (left > 0) { long n = left; left = 0; rawRead += n; out += n; skipRaw(n); } eof = true; return; }
             byte[] tmp = new byte[16384];
             while (read(tmp, 0, tmp.length) >= 0) { /* inflate to the end */ }

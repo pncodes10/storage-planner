@@ -146,6 +146,9 @@ final class GPhotosRun {
         for (Input i : in) if (i.zip) zips++;
         LabLog.line(app, LabLog.now() + " Google Photos: Takeout, " + in.size() + " files (" + zips + " zip) · " + Report.size(total));
         if (in.isEmpty()) { error = "Nothing to read in what you picked."; return; }
+        boolean tgz = false;
+        for (Input i : in) { String n = i.name.toLowerCase(Locale.ROOT); if (n.endsWith(".tgz") || n.endsWith(".tar.gz")) tgz = true; }
+        if (tgz && zips == 0) { error = "This export is a .tgz file. Export again on takeout.google.com and choose .zip as the file type."; return; }
 
         final Takeout.Reader rd = new Takeout.Reader(new Measurer(app), null);
         Pipeline p = new Pipeline(rd);

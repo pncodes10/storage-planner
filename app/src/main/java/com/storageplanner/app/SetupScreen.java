@@ -207,7 +207,7 @@ public final class SetupScreen extends Screen {
     /** The Google Photos row's subtitle: a check that is running, the last check's findings, or what it does. */
     private String gphotosLine() {
         if (GPhotosRun.running) return "Checking… " + GPhotosRun.files + " photos and videos so far";
-        com.storageplanner.core.Takeout.Result r = GooglePhotos.result(a, GooglePhotos.TAKEOUT);
+        com.storageplanner.core.Takeout.Result r = GooglePhotos.cached(GooglePhotos.TAKEOUT);
         if (r != null) return Report.size(r.suggestedBytes()) + " to delete in Google Photos · Free up space";
         return "Copies, blurry shots and big videos in Google Photos · Free up space";
     }

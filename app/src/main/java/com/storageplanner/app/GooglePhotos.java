@@ -60,6 +60,9 @@ final class GooglePhotos {
         return r;
     }
 
+    /** The result if it is already in memory (null when not loaded yet or none): for places that must not wait. */
+    static synchronized Takeout.Result cached(String which) { return cache.get(which); }
+
     static synchronized void save(Context c, String which, Takeout.Result r) {
         try {
             write(new File(dir(c), which + ".tsv"), Takeout.save(r));

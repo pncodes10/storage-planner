@@ -123,6 +123,19 @@ public final class TakeoutTest {
         byte[] z64 = zip64Entry("big/one.bin", rnd);
         Map<String, byte[]> g64 = readAll(z64, true);
         check("zip64 sizes", g64.size() == 1 && java.util.Arrays.equals(g64.get("big/one.bin"), rnd));
+        // stored entries whose sizes come after the data (bit 3), one with a fake descriptor signature inside its data
+        byte[] tricky = new byte[70000]; r.nextBytes(tricky);
+        byte[] fake = {'P', 'K', 7, 8, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+        System.arraycopy(fake, 0, tricky, 65530, fake.length);        // also across the reader's 64 KiB buffer
+        System.arraycopy(fake, 0, tricky, 100, fake.length);
+        Map<String, byte[]> later = new LinkedHashMap<String, byte[]>();
+        later.put("s/one.bin", tricky);
+        later.put("s/empty.bin", new byte[0]);
+        later.put("s/two.txt", "second entry".getBytes(StandardCharsets.UTF_8));
+        byte[] sl = storedLater(later);
+        check("stored, sizes after the data", same(later, readAll(sl, true)));
+        check("stored, sizes after the data, trickling", same(later, readAll(new Trickle(sl), true)));
+        check("stored, sizes after the data, skipped", readAll(sl, false).keySet().equals(later.keySet()));
         // junk is not an archive: no entries, no exception
         check("not a zip", readAll("this is not a zip file".getBytes(StandardCharsets.UTF_8), true).isEmpty());
         // cut short in the middle of an entry: an error, not a hang
@@ -196,6 +209,22 @@ public final class TakeoutTest {
         le(o, 1, 2); le(o, 16, 2); le(o, data.length, 8); le(o, data.length, 8);
         o.write(data);
         le(o, 0x02014b50, 4);                                            // the start of a central directory: the end of the entries
+        return o.toByteArray();
+    }
+
+    /** Stored entries with bit 3: zero sizes in the local header, then the data, then a signed descriptor. */
+    static byte[] storedLater(Map<String, byte[]> files) throws IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        for (Map.Entry<String, byte[]> f : files.entrySet()) {
+            byte[] nb = f.getKey().getBytes(StandardCharsets.UTF_8), data = f.getValue();
+            CRC32 c = new CRC32(); c.update(data);
+            le(o, 0x04034b50, 4); le(o, 20, 2); le(o, 0x808, 2); le(o, 0, 2); le(o, 0, 4); le(o, 0, 4);
+            le(o, 0, 4); le(o, 0, 4); le(o, nb.length, 2); le(o, 0, 2);
+            o.write(nb);
+            o.write(data);
+            le(o, 0x08074b50, 4); le(o, c.getValue(), 4); le(o, data.length, 4); le(o, data.length, 4);
+        }
+        le(o, 0x02014b50, 4);
         return o.toByteArray();
     }
 
