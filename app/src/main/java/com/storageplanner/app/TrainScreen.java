@@ -16,7 +16,7 @@ import com.storageplanner.core.TrainSet;
 
 /**
  * Train the model: 1,000 of your pictures (the newest from each place) analysed in the background, and shown here one
- * by one for you to label keep, compress or delete. The circle counts the pictures analysed; Download CSV saves the
+ * by one for you to label keep, compress, extra compress or delete. The circle counts the pictures analysed; Download CSV saves the
  * pictures that are both labelled and analysed, with their tags and your label (see TrainSet.csv).
  */
 public final class TrainScreen extends Screen implements TrainRun.Listener {
@@ -74,7 +74,8 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
         card.addView(image, new LinearLayout.LayoutParams(-1, dp(380)));
         where = Ui.add(card, Ui.text(a, "", 14, Ui.text, true), 10);
         pos = Ui.add(card, Ui.text(a, "", 13, Ui.text2, false), 2);
-        choices = Ui.row(a);
+        choices = new LinearLayout(a);                // two rows of two answers
+        choices.setOrientation(LinearLayout.VERTICAL);
         Ui.addView(card, choices, 12);
         LinearLayout nav = Ui.row(a);
         TextView back = Ui.link(a, "‹ Previous", new View.OnClickListener() { public void onClick(View v) { show(index - 1); } });
@@ -145,13 +146,21 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
         where.setText(Sample.label(f.area) + " · " + Report.size(f.size) + " · " + new java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault()).format(new java.util.Date(f.mtime)));
         String mine = s.labels.get(f.rel);
         pos.setText("Picture " + (index + 1) + " of " + s.files.size() + (s.rows.containsKey(f.rel) ? " · analysed" : " · not analysed yet")
-                + (mine != null ? " · you said " + mine : ""));
-        choice(f, "Keep", FinalPlan.KEEP, com.storageplanner.R.drawable.ic_check_circle, mine);
-        choice(f, "Compress", FinalPlan.COMPRESS, com.storageplanner.R.drawable.ic_compress, mine);
-        choice(f, "Delete", FinalPlan.DELETE, com.storageplanner.R.drawable.ic_trash, mine);
+                + (mine != null ? " · you said " + said(mine) : ""));
+        LinearLayout row1 = Ui.row(a), row2 = Ui.row(a);
+        choices.addView(row1, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(-1, -2); r2.topMargin = dp(8);
+        choices.addView(row2, r2);
+        choice(row1, f, "Keep", FinalPlan.KEEP, com.storageplanner.R.drawable.ic_check_circle, mine);
+        choice(row1, f, "Compress", FinalPlan.COMPRESS, com.storageplanner.R.drawable.ic_compress, mine);
+        choice(row2, f, "Extra compress", TrainSet.EXTRA_COMPRESS, com.storageplanner.R.drawable.ic_compress, mine);
+        choice(row2, f, "Delete", FinalPlan.DELETE, com.storageplanner.R.drawable.ic_trash, mine);
     }
 
-    private void choice(final FileItem f, String label, final String action, int icon, String mine) {
+    /** "extra compress" for extra_compress in "you said ...". */
+    private static String said(String label) { return label.replace('_', ' '); }
+
+    private void choice(LinearLayout into, final FileItem f, String label, final String action, int icon, String mine) {
         LinearLayout b = Ui.pill(a, label, icon, action.equals(mine));
         b.setPadding(dp(8), dp(10), dp(8), dp(10));
         b.setMinimumHeight(dp(52));
@@ -162,7 +171,7 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
             changed();
         } });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-        if (choices.getChildCount() > 0) lp.leftMargin = dp(8);
-        choices.addView(b, lp);
+        if (into.getChildCount() > 0) lp.leftMargin = dp(8);
+        into.addView(b, lp);
     }
 }

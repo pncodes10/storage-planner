@@ -55,11 +55,61 @@ public final class TasteModelTest {
         try { TasteModel.parse(text.replace("w\tarea=screenshot\t-2\t-2\t4", "w\tarea=screenshot\t-2\t-2\t1")); } catch (Exception e) { refused = true; }
         check("a file whose checks do not match is refused", refused);
         refused = false;
-        try { TasteModel.parse(text.replace("format\t1", "format\t2")); } catch (Exception e) { refused = true; }
+        try { TasteModel.parse(text.replace("format\t1", "format\t4")); } catch (Exception e) { refused = true; }
         check("a newer format is refused", refused);
+        refused = false;
+        try { TasteModel.parse(text.replace("format\t1", "format\t2")); } catch (Exception e) { refused = true; }
+        check("format 2 without an actions line is refused", refused);
+
+        // ---- format 2 (the dataset model): columns delete, compress, extra_compress
+        String w2 = "w\tarea=screenshot\t4\t-2\t-2\nw\tarea=camera\t0.1\t0.3\t0\nw\tpaper_share=60-80\t-2\t-2\t4\n";
+        String text2 = model(w2, "area=screenshot", new double[] {4, -2, -2}, 1.0, 0.8).replace("format\t1\n", "format\t2\nactions\tdelete,compress,extra_compress\n");
+        TasteModel m2 = TasteModel.parse(text2);
+        check("format 2 reads its columns", m2.labels[0].equals(FinalPlan.DELETE) && m2.labels[2].equals(TasteModel.EXTRA_COMPRESS)
+                && m2.action(0).equals(FinalPlan.DELETE) && m2.action(2).equals(FinalPlan.COMPRESS));
+        FileItem paper = pic("DCIM/Camera/IMG_9.jpg", "camera", 0, 2000000);
+        TasteModel.Says sp = m2.says(paper, new String[] {"area=camera", "paper_share=60-80"});
+        check("extra compress: compress in a plan, named in the reason", sp != null && sp.action.equals(FinalPlan.COMPRESS)
+                && sp.label.equals(TasteModel.EXTRA_COMPRESS) && sp.why.contains("extra compress"));
+        TasteModel.Says sd = m2.says(paper, new String[] {"area=screenshot"});
+        check("format 2 delete is delete", sd.action.equals(FinalPlan.DELETE) && sd.label.equals(FinalPlan.DELETE));
+        check("format 1 columns stay keep, compress, delete", m.labels[0].equals(FinalPlan.KEEP) && m.action(2).equals(FinalPlan.DELETE));
+        refused = false;
+        try { TasteModel.parse(text2.replace("delete,compress,extra_compress", "delete,shrink,extra_compress")); } catch (Exception e) { refused = true; }
+        check("an unknown action is refused", refused);
         refused = false;
         try { TasteModel.parse("hello"); } catch (Exception e) { refused = true; }
         check("not a model: refused", refused);
+
+        // ---- format 3 (model 4 on): owner tags on every picture, a protect threshold, copies never spared
+        String w3 = "w\tarea=wa_image\t0\t0\t0\nw\towner=yes\t1\t0\t0\nw\towner_area=wa_image\t2\t0\t0\nw\tscene=pet\t-4\t3\t0\n";
+        // its check line gives the tags with the owner tags, as the trainer writes them: P(delete) from 1 + 2
+        String text3 = model(w3, "area=wa_image owner=yes owner_area=wa_image", new double[] {3, 0, 0}, 1.0, 0.8)
+                .replace("format\t1\n", "format\t3\nactions\tdelete,compress,extra_compress\nprotect\t0.7\nowner\tyes\n")
+                + "d\tdelete\t1.00\tarea=wa_image owner=yes owner_area=wa_image\tabc123\nd\tcompress\t0.70\tarea=camera\n";
+        TasteModel m3 = TasteModel.parse(text3);
+        check("format 3 reads: owner, protect, d lines with and without an id", m3.owner && Math.abs(m3.protect - 0.7) < 1e-9
+                && m3.data.size() == 2 && m3.data.get(0)[3].equals("abc123") && m3.data.get(1)[3].isEmpty());
+        double[] q = m3.probs(new String[] {"area=wa_image"});
+        double[] q2 = m3.probs(new String[] {"area=wa_image", "owner=yes", "owner_area=wa_image"});
+        check("owner tags are added once, from the picture's area", Math.abs(q[0] - q2[0]) < 1e-12 && q[0] > 0.9
+                && m3.withOwner(new String[] {"area=camera"}).length == 3 && m3.withOwner(new String[] {"owner=yes"}).length == 1);
+        FileItem chat = pic("WhatsApp/Media/WhatsApp Images/IMG-1.jpg", "wa_image", 0, 100000);
+        TasteModel.Says keepPet = m3.says(chat, new String[] {"area=wa_image", "scene=pet", "scene=pet", "scene=pet"});
+        // owner 3 - pet 12 = -9 delete vs 9 compress: sure it is not a delete
+        check("sure it is not a delete: spares a rules' delete", keepPet != null && !FinalPlan.DELETE.equals(keepPet.action)
+                && m3.spares(keepPet, new String[] {"area=wa_image", "scene=pet"}));
+        check("never spares a copy", !m3.spares(keepPet, new String[] {"area=wa_image", "scene=pet", "duplicate=yes"})
+                && !m3.spares(keepPet, new String[] {"burst_extra=yes"}) && !m3.spares(keepPet, new String[] {"sent_copy=yes"}));
+        TasteModel.Says half = m3.says(chat, new String[] {"area=wa_image", "scene=pet"});   // 3 - 4 = -1 delete, 3 compress
+        check("below protect: does not spare", half.pDelete > 0.01 && (1 - half.pDelete >= 0.7) == m3.spares(half, new String[] {"area=wa_image"}));
+        TasteModel.Says del = m3.says(chat, new String[] {"area=wa_image"});
+        check("a delete never spares", FinalPlan.DELETE.equals(del.action) && !m3.spares(del, new String[] {"area=wa_image"}));
+        TasteModel f2 = TasteModel.parse(text2 + "protect\t0.5\nowner\tyes\n");
+        check("format 2 ignores owner and protect: protect is its threshold", !f2.owner && Math.abs(f2.protectAt() - f2.threshold) < 1e-9);
+        refused = false;
+        try { TasteModel.parse(text3.replace("protect\t0.7", "protect\t1.5")); } catch (Exception e) { refused = true; }
+        check("a bad protect is refused", refused);
 
         // ---- in a plan
         FileItem shot = pic("Pictures/Screenshots/Screenshot_1.png", "screenshot", 0, 300000);

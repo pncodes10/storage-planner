@@ -103,7 +103,7 @@ final class PlanStore {
             e.learned = null;
             m.put(e.file.rel, action);
             if (learn) teach(c, e, action, Learner.EXPLICIT);
-            if (teach) decide(c, e, action, Decisions.YOU);
+            if (teach) decide(c, e, action, Decisions.YOU, true);
         }
         save(c);
         if (learn) saveLearner(c);
@@ -173,13 +173,53 @@ final class PlanStore {
     /** Forgets everything learned; the plan goes back to the rules' suggestions (your choices stay). */
     static void forgetLearned(Context c) { learner(c).clear(); saveLearner(c); invalidate(); }
 
-    /**
-     * File types whose plan screen you opened since the last finalize: only their untouched files teach at finalize.
-     * Kept in preferences so that Android closing the app in between does not lose them.
-     */
-    static void markSeen(Context c, String type) {
-        java.util.Set<String> s = new java.util.HashSet<String>(prefs(c).getStringSet("seen_types", new java.util.HashSet<String>()));
-        if (s.add(type)) prefs(c).edit().putStringSet("seen_types", s).apply();
+    // ---- the files you looked at in the plan since the last finalize (gallery: on screen about a second; card: shown):
+    // only those teach at finalize. files/seen.txt, so that Android closing the app in between does not lose them.
+    private static final String SEEN_FILE = "seen.txt";
+    private static java.util.Set<String> seenFiles;
+    private static Runnable pendingSeenSave;
+
+    private static java.util.Set<String> seenFiles(Context c) {
+        if (seenFiles == null) {
+            seenFiles = new java.util.HashSet<String>();
+            String t = readAtomic(new File(c.getFilesDir(), SEEN_FILE));
+            if (t != null) for (String ln : t.split("\n")) if (!ln.isEmpty()) seenFiles.add(ln);
+        }
+        return seenFiles;
+    }
+
+    /** You looked at these files (main thread). */
+    static void saw(final Context c, Collection<FinalPlan.Entry> l) {
+        java.util.Set<String> s = seenFiles(c);
+        boolean added = false;
+        for (FinalPlan.Entry e : l) if (s.add(e.file.rel)) added = true;
+        if (!added || pendingSeenSave != null) return;
+        pendingSeenSave = new Runnable() {
+            public void run() {
+                pendingSeenSave = null;
+                final java.util.List<String> copy = new ArrayList<String>(seenFiles(c));
+                final File f = new File(c.getFilesDir(), SEEN_FILE);
+                IO.execute(new Runnable() {
+                    public void run() {
+                        StringBuilder b = new StringBuilder();
+                        for (String r : copy) if (r.indexOf('\n') < 0) b.append(r).append('\n');
+                        writeAtomic(f, b.toString());
+                    }
+                });
+            }
+        };
+        MAIN.postDelayed(pendingSeenSave, 2000);
+    }
+
+    /** How many files you looked at since the last finalize. */
+    static int seenCount(Context c) { return seenFiles(c).size(); }
+
+    /** Forgets what you looked at (after finalize). */
+    private static void clearSeen(Context c) {
+        seenFiles(c).clear();
+        if (pendingSeenSave != null) { MAIN.removeCallbacks(pendingSeenSave); pendingSeenSave = null; }
+        final File f = new File(c.getFilesDir(), SEEN_FILE);
+        IO.execute(new Runnable() { public void run() { writeAtomic(f, ""); } });
     }
 
     private static void teach(Context c, FinalPlan.Entry e, String action, double weight) {
@@ -187,22 +227,32 @@ final class PlanStore {
         learner(c).record(e.file.rel, action, weight, e.suggestedAction, e.reason(), FEATURES.of(e));
     }
 
-    /** At finalize: files you left as the rules suggested, in the types you looked at, teach that the rules were right. */
+    /**
+     * At finalize: the files you looked at and left. For the trained model (Decisions), a picture you saw and left is
+     * your decision: weight SEEN where the model was unsure or said otherwise, SEEN_SURE where it already said the same
+     * and was sure. Not the pictures the model or the learner changed: keeping those would teach the model its own
+     * answers. For the learner, files left as the rules suggested teach that the rules were right.
+     */
     private static void learnFromFinalize(Context c) {
-        java.util.Set<String> seen = prefs(c).getStringSet("seen_types", new java.util.HashSet<String>());
-        prefs(c).edit().remove("seen_types").apply();
-        if (Session.hasResults() && entries != null) {               // training data for the trained model: pictures you saw and left
-            int k = 0;
+        java.util.Set<String> seen = new java.util.HashSet<String>(seenFiles(c));
+        clearSeen(c);
+        prefs(c).edit().remove("seen_types").apply();                // before 3.13: by type
+        if (Session.hasResults() && entries != null) {
+            com.storageplanner.core.TasteModel m = TrainedModel.use(c) ? TrainedModel.get(c) : null;
+            int k = 0, sure = 0;
             for (FinalPlan.Entry e : entries) {
-                if (e.chosen || e.learned != null || e.byModel || !seen.contains(e.type)) continue;
-                if (decide(c, e, e.action, Decisions.ACCEPTED) && ++k >= 5000) break;
+                if (e.chosen || e.byModel || e.learned != null || !seen.contains(e.file.rel)) continue;
+                boolean agreedSure = m != null && e.model != null && e.model.action.equals(e.action) && e.model.p >= m.threshold;
+                if (decide(c, e, e.action, agreedSure ? Decisions.SEEN_SURE : Decisions.SEEN, false)) { k++; if (agreedSure) sure++; }
+                if (k >= 5000) break;
             }
             saveDecisions(c);
+            android.util.Log.i("StoragePlanner", "Decisions: finalize added " + k + " pictures you saw (" + sure + " the model was already sure of), of " + seen.size() + " files seen");
         }
         if (!learning(c) || !Session.hasResults() || entries == null) return;
         int n = 0;
         for (FinalPlan.Entry e : entries) {
-            if (e.chosen || e.learned != null || e.byModel || FinalPlan.KEEP.equals(e.suggestedAction) || !seen.contains(e.type)) continue;
+            if (e.chosen || e.learned != null || e.byModel || FinalPlan.KEEP.equals(e.suggestedAction) || !seen.contains(e.file.rel)) continue;
             teach(c, e, e.suggestedAction, Learner.IMPLICIT);
             if (++n >= 2000) break;
         }
@@ -231,9 +281,9 @@ final class PlanStore {
         return decisions;
     }
 
-    private static boolean decide(Context c, FinalPlan.Entry e, String action, double weight) {
-        if (Session.tags() == null || Session.result == null) return false;
-        return decisions(c).record(e.file, action, weight, e.suggestedAction, e.reason(), FEATURES.of(e), System.currentTimeMillis());
+    private static boolean decide(Context c, FinalPlan.Entry e, String action, double weight, boolean you) {
+        if (Session.tags() == null || Session.result == null || !com.storageplanner.core.Tags.IMAGE.equals(com.storageplanner.core.Tags.kind(e.file))) return false;
+        return decisions(c).record(e.file, action, weight, you, e.suggestedAction, e.reason(), FEATURES.of(e), System.currentTimeMillis());
     }
 
     private static void saveDecisions(final Context c) {
@@ -241,9 +291,9 @@ final class PlanStore {
         pendingDecisionsSave = new Runnable() {
             public void run() {
                 pendingDecisionsSave = null;
-                final String text = decisions(c).toText();
+                final Decisions copy = decisions(c).copy();           // the text is made off the main thread (thousands of pictures)
                 final File f = new File(c.getFilesDir(), DECISIONS_FILE);
-                IO.execute(new Runnable() { public void run() { writeAtomic(f, text); } });
+                IO.execute(new Runnable() { public void run() { writeAtomic(f, copy.toText()); } });
             }
         };
         MAIN.postDelayed(pendingDecisionsSave, 1500);
@@ -259,7 +309,7 @@ final class PlanStore {
             String name = "plan-decisions-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".csv";
             FileOutputStream out = new FileOutputStream(new File(dir, name));
             try { out.write(d.csv().getBytes(UTF8)); } finally { out.close(); }
-            return "Saved " + d.size() + " pictures (" + d.yours() + " you decided, " + (d.size() - d.yours()) + " you left as suggested) to Download/StoragePlanner/" + name;
+            return "Saved " + d.size() + " pictures (" + d.yours() + " you decided, " + (d.size() - d.yours()) + " you looked at and left) to Download/StoragePlanner/" + name;
         } catch (Throwable t) {
             return "Could not save: " + t.getMessage();
         }
@@ -268,19 +318,18 @@ final class PlanStore {
     // ---- the trained model (TrainedModel): what it says for each picture, worked out off the main thread
     private static java.util.Map<String, com.storageplanner.core.TasteModel.Says> said;
     private static Object saidFor;                        // the UnitBuilder those answers belong to
-    private static int saidVersion;
-    private static boolean saying;
+    private static com.storageplanner.core.TasteModel saidModel, saying;   // the model they came from; the one being worked out
 
     /** What the model says, by path; null while it is being worked out (the plan is rebuilt when it is ready) or off. */
     static java.util.Map<String, com.storageplanner.core.TasteModel.Says> modelSays(Context ctx) {
         final Context c = ctx.getApplicationContext();
         final com.storageplanner.core.TasteModel m = TrainedModel.use(c) ? TrainedModel.get(c) : null;
         if (m == null || !Session.hasResults()) return null;
-        if (said != null && saidFor == Session.ub && saidVersion == m.version) return said;
-        if (saying) return null;
+        if (said != null && saidFor == Session.ub && saidModel == m) return said;
+        if (saying == m) return null;
         final Tags.Context ctx2 = Session.tags();
         if (ctx2 == null) return null;
-        saying = true;
+        saying = m;
         final Object ub = Session.ub;
         final java.util.List<FileItem> files = new ArrayList<FileItem>(Session.result.files);
         final long now = Session.result.now;
@@ -294,9 +343,10 @@ final class PlanStore {
                 final long ms = System.currentTimeMillis() - t0;
                 MAIN.post(new Runnable() {
                     public void run() {
-                        saying = false;
-                        if (fr == null || ub != Session.ub) return;
-                        said = fr; saidFor = ub; saidVersion = m.version;
+                        if (saying == m) saying = null;
+                        com.storageplanner.core.TasteModel now2 = TrainedModel.use(c) ? TrainedModel.get(c) : null;
+                        if (fr == null || ub != Session.ub || now2 != m) return;   // the plan or the model changed meanwhile
+                        said = fr; saidFor = ub; saidModel = m;
                         android.util.Log.i("StoragePlanner", "Trained model: " + fr.size() + " pictures in " + ms + " ms");
                         invalidate();
                         MainActivity.planChanged();
@@ -308,7 +358,7 @@ final class PlanStore {
     }
 
     /** A new model, or its switch changed: work its answers out again. */
-    static void modelChanged(Context c) { said = null; saidFor = null; invalidate(); MainActivity.planChanged(); }
+    static void modelChanged(Context c) { said = null; saidFor = null; saidModel = null; saying = null; invalidate(); MainActivity.planChanged(); }
 
     private static boolean training;
 
@@ -382,7 +432,10 @@ final class PlanStore {
     static long finalized(Context c) { return prefs(c).getLong("finalized", 0); }
 
     static void setFinalized(Context c, boolean on) {
-        if (on && finalized(c) == 0) learnFromFinalize(c);
+        if (on && finalized(c) == 0) {
+            learnFromFinalize(c);
+            if (TrainedModel.use(c)) TrainedModel.train(c, false, null);   // the trained model learns from what you reviewed
+        }
         if (!on) invalidate();                             // a draft again: what was learned meanwhile applies
         if (on) prefs(c).edit().putLong("finalized", System.currentTimeMillis()).apply();
         else prefs(c).edit().remove("finalized").apply();

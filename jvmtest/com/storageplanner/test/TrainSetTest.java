@@ -67,7 +67,29 @@ public final class TrainSetTest {
         TrainSet back = TrainSet.fromText(s.filesText(), s.labelsText() + "junk\nx\tmaybe\n");
         check("round trip", back.files.size() == 20 && back.labels.equals(s.labels) && back.files.get(4).area.equals(s.files.get(4).area)
                 && back.files.get(4).mtime == s.files.get(4).mtime);
+        // extra compress: a training label, kept and exported; still not a plan action
+        s.labels.put(s.files.get(3).rel, TrainSet.EXTRA_COMPRESS);
+        check("extra_compress is a label, not a plan action", TrainSet.isLabel(TrainSet.EXTRA_COMPRESS) && !TrainSet.isAction(TrainSet.EXTRA_COMPRESS)
+                && TrainSet.isLabel(FinalPlan.KEEP) && TrainSet.isLabel(FinalPlan.DELETE) && !TrainSet.isLabel("maybe"));
+        check("extra_compress in the CSV", s.csv().contains(",extra_compress,compress,"));
+        TrainSet back2 = TrainSet.fromText(s.filesText(), s.labelsText());
+        check("extra_compress survives a restart", TrainSet.EXTRA_COMPRESS.equals(back2.labels.get(s.files.get(3).rel)));
+        check("labels saved by an older version still load", TrainSet.fromText(s.filesText(), s.files.get(0).rel + "\tkeep\n").labels.size() == 1);
         check("nothing saved: null", TrainSet.fromText(null, null) == null && TrainSet.fromText("", "") == null);
+
+        // the rows file (3.13): the phone's trainer reads your labels and their tags without the Train screen
+        java.util.Map<String, TrainSet.Row> rf = new java.util.LinkedHashMap<String, TrainSet.Row>();
+        TrainSet.Row ra = new TrainSet.Row(); ra.type = "jpeg"; ra.rules = "delete"; ra.reason = "Old\tchat"; ra.tags = new String[] {"area=wa_image", "faces=0"};
+        TrainSet.Row rb = new TrainSet.Row(); rb.type = "png"; rb.rules = "keep"; rb.reason = ""; rb.tags = new String[] {"area=screenshot"};
+        rf.put("WhatsApp/a.jpg", ra); rf.put("Pictures/Screenshots/b.png", rb); rf.put("bad\tpath.jpg", rb);
+        java.util.Map<String, TrainSet.Row> rback = TrainSet.rowsFromText(TrainSet.rowsText(rf) + "junk\n");
+        check("rows file reads back (tabs in reasons cleaned, bad paths left out)", rback.size() == 2 && rback.get("WhatsApp/a.jpg").rules.equals("delete")
+                && rback.get("WhatsApp/a.jpg").tags.length == 2 && rback.get("WhatsApp/a.jpg").reason.equals("Old chat"));
+        java.util.List<TasteTrainer.Row> tr = TrainSet.trainingRows("WhatsApp/a.jpg\tdelete\nPictures/Screenshots/b.png\tkeep\nmissing.jpg\tdelete\nWhatsApp/a.jpg\textra_compress\n", rback);
+        check("training rows: labelled and analysed only, the last label, keep as compress, yours and explicit, with ids and rules",
+                tr.size() == 2 && tr.get(0).label.equals(FinalPlan.COMPRESS) && tr.get(1).label.equals(TrainSet.EXTRA_COMPRESS)
+                && tr.get(1).explicit && tr.get(1).mine && tr.get(1).id.equals(TrainSet.id("WhatsApp/a.jpg")) && tr.get(1).rules.equals("delete"));
+        check("no labels: no rows", TrainSet.trainingRows(null, rback).isEmpty());
 
         System.out.println("TrainSetTest: " + (checks - fails) + "/" + checks + " checks passed");
         if (fails > 0) System.exit(1);

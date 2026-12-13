@@ -906,11 +906,12 @@ public final class Lab {
         Tags.T t = Tags.of(f, ctx, now);
         String[] tags = Learner.features(t);
         int known = 0;
-        for (String x : tags) if (m.weights.containsKey(x)) known++;
-        o.line(f("  %d tags, %d of them known to the model", tags.length, known));
+        for (String x : m.withOwner(tags)) if (m.weights.containsKey(x)) known++;
+        o.line(f("  %d tags, %d of them known to the model", m.withOwner(tags).length, known));
 
         double[] pr = m.probs(tags);
-        o.line(f("  the model says: keep %.0f%%, compress %.0f%%, delete %.0f%%", 100 * pr[0], 100 * pr[1], 100 * pr[2]));
+        o.line(f("  the model says: %s %.0f%%, %s %.0f%%, %s %.0f%%", TasteModel.word(m.labels[0]), 100 * pr[0],
+                TasteModel.word(m.labels[1]), 100 * pr[1], TasteModel.word(m.labels[2]), 100 * pr[2]));
         Unit u = Unit.forFile(f);
         rules.compile().apply(u, f, t, ctx, new Estimates(), now);
         sh.options.addAll(u.options);
@@ -920,18 +921,21 @@ public final class Lab {
         TasteModel.Says says = m.says(f, tags);
         int best = 0;
         for (int k = 1; k < 3; k++) if (pr[k] > pr[best]) best = k;
-        String answer = TasteModel.ACTIONS[best];
+        String answer = m.action(best);
         String verdict;
         if (says == null) verdict = "it would not act: it was trained on " + String.join(", ", new java.util.TreeSet<String>(m.places)) + " pictures, not " + f.area;
         else if (answer.equals(rulesSay)) verdict = "it agrees with the rules: nothing changes";
-        else if (pr[best] < m.threshold) verdict = f("it would leave the rules' suggestion: %.0f%% sure is below its %.0f%%", 100 * pr[best], 100 * m.threshold);
-        else if (!m.decides(says, tags)) verdict = "it would leave the rules' suggestion: it never deletes pictures with people, favourites or ID documents";
+        else if (FinalPlan.DELETE.equals(rulesSay) && !m.spares(says, tags)) verdict = 1 - says.pDelete < m.protectAt()
+                ? f("it would leave the rules' delete: %.0f%% sure it is not a delete is below its %.0f%% to spare one", 100 * (1 - says.pDelete), 100 * m.protectAt())
+                : "it would leave the rules' delete: it never spares copies (exact duplicates, extra burst shots, sent copies)";
+        else if (!FinalPlan.DELETE.equals(rulesSay) && pr[best] < m.threshold) verdict = f("it would leave the rules' suggestion: %.0f%% sure is below its %.0f%%", 100 * pr[best], 100 * m.threshold);
+        else if (!FinalPlan.DELETE.equals(rulesSay) && !m.decides(says, tags)) verdict = "it would leave the rules' suggestion: it never deletes pictures with people, favourites or ID documents";
         else if (FinalPlan.COMPRESS.equals(answer) && !hasCompress(u)) verdict = "it would leave the rules' suggestion: no way to compress this file";
         else verdict = "it WOULD CHANGE the suggestion from " + FinalPlan.actionLabel(rulesSay).toLowerCase(Locale.ROOT) + " to "
                 + FinalPlan.actionLabel(answer).toLowerCase(Locale.ROOT) + " (labelled \"suggested by the trained model\")";
         o.line("  => in a plan: " + verdict);
-        o.line("  pushed toward " + answer + ": " + m.pushes(tags, best, true, 6));
-        o.line("  pushed against it: " + m.pushes(tags, best, false, 4));
+        o.line("  pushed toward " + TasteModel.word(m.labels[best]) + ": " + m.pushes(m.withOwner(tags), best, true, 6));
+        o.line("  pushed against it: " + m.pushes(m.withOwner(tags), best, false, 4));
         sh.file = f;
         return sh;
     }

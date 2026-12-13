@@ -47,7 +47,7 @@ public final class Scanner {
     private static final Set<String> NO_DEDUP = new HashSet<String>();
     static {
         String[] a = {"trash", "thumbnails", "temp", "wa_status", "ext_cache", "ext_data", "residue",
-                      "app_obb", "wa_old_backup", "telegram_media"};
+                      "app_obb", "wa_old_backup", "telegram_media", "pc_junk", "lost_dir", "logs", "ota", "hidden_cache"};
         for (String s : a) NO_DEDUP.add(s);
     }
 

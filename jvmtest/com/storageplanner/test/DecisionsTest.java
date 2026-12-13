@@ -39,7 +39,7 @@ public final class DecisionsTest {
         String[] lines = csv.split("\n");
         check("header: Train the model's columns, then source and weight",
                 lines[0].equals("n,id,place,file_type,size_kb,label,rules_action,rules_reason,tags,source,weight"));
-        check("one row per picture, yours first", lines.length == 4 && lines[1].contains(",you,1.0") && lines[2].contains(",you,1.0") && lines[3].contains(",accepted,0.3"));
+        check("one row per picture, yours first", lines.length == 4 && lines[1].contains(",you,1.0") && lines[2].contains(",you,1.0") && lines[3].contains(",seen,0.3"));
         check("no file names, the path's id instead", !csv.contains("IMG-1") && !csv.contains("IMG_2") && csv.contains(TrainSet.id(p1.rel)));
         check("a reason with commas and quotes is quoted", csv.contains("\"Old photo, with \"\"quotes\"\", and commas\""));
         check("the label is your last one", lines[1].contains(",keep,compress,") || lines[2].contains(",keep,compress,"));
@@ -47,6 +47,20 @@ public final class DecisionsTest {
         Decisions back = Decisions.fromText(d.toText());
         check("saved and read back the same", back.csv().equals(csv) && back.yours() == 2);
         check("bad lines are skipped", Decisions.fromText("hello\nx\ty\n" + d.toText()).size() == 3);
+
+        // seen pictures (3.13): weight 1 where the model was unsure, still never over yours; their source is kept
+        FileItem p5 = pic("DCIM/Camera/S5.jpg", "camera", "jpeg");
+        check("seen with weight 1 is not yours", d.record(p5, FinalPlan.DELETE, Decisions.SEEN, false, FinalPlan.DELETE, "", tags, 7) && d.yours() == 2);
+        check("seen never replaces yours, whatever its weight", !d.record(p1, FinalPlan.DELETE, Decisions.SEEN, false, FinalPlan.DELETE, "", tags, 8));
+        check("a later seen replaces a seen", d.record(p5, FinalPlan.KEEP, Decisions.SEEN_SURE, false, FinalPlan.KEEP, "", tags, 9));
+        Decisions back2 = Decisions.fromText(d.toText());
+        check("the source is saved", back2.yours() == 2 && back2.size() == 4 && back2.csv().equals(d.csv()));
+        java.util.List<TasteTrainer.Row> rows = back2.rows();
+        int ex = 0; for (TasteTrainer.Row r : rows) if (r.explicit && r.mine && !r.id.isEmpty()) ex++;
+        check("training rows: yours explicit, seen not, with ids", rows.size() == 4 && ex == 2);
+        String old = "DCIM/Camera/O.jpg\tcamera\tjpeg\t100\tdelete\t1.0\tkeep\t\t1\tarea=camera\nDCIM/Camera/Q.jpg\tcamera\tjpeg\t100\tkeep\t0.3\tkeep\t\t1\tarea=camera\n";
+        check("lines from before 3.13 (no source): weight 1 was yours", Decisions.fromText(old).size() == 2 && Decisions.fromText(old).yours() == 1);
+        check("a copy is the same", d.copy().csv().equals(d.csv()));
 
         Decisions big = new Decisions();
         for (int i = 0; i < Decisions.MAX + 10; i++)

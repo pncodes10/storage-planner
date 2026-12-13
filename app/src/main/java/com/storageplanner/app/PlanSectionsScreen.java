@@ -30,7 +30,6 @@ public final class PlanSectionsScreen extends Screen {
     public PlanSectionsScreen(MainActivity a, String type) {
         super(a);
         this.type = type;
-        PlanStore.markSeen(a, type);
     }
 
     public String title() { return FinalPlan.typeLabel(type); }

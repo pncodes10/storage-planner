@@ -60,7 +60,6 @@ public final class PlanSectionScreen extends Screen {
         this.key = key;
         this.kept = PlanSections.KEPT.equals(key);
         this.action = kept ? FinalPlan.KEEP : FinalPlan.DELETE;
-        PlanStore.markSeen(a, type);
         PlanStore.markReviewed(a, type, key);
         this.cards = a.getSharedPreferences("finalplan", 0).getBoolean("cards", false);
     }
@@ -124,6 +123,10 @@ public final class PlanSectionScreen extends Screen {
         grid.setSelector(new android.graphics.drawable.ColorDrawable(0));
         adapter = new Adapter();
         grid.setAdapter(adapter);
+        grid.setOnScrollListener(new AbsListView.OnScrollListener() {
+            public void onScrollStateChanged(AbsListView v, int state) { lookLater(); }
+            public void onScroll(AbsListView v, int first, int count, int total) { lookLater(); }
+        });
         drawHead();
         drawTip();
         load();
@@ -411,9 +414,36 @@ public final class PlanSectionScreen extends Screen {
             body.addView(box, new FrameLayout.LayoutParams(-1, -1));
             return;
         }
-        if (!cards) { body.addView(grid, new FrameLayout.LayoutParams(-1, -1)); adapter.notifyDataSetChanged(); return; }
+        if (!cards) { body.addView(grid, new FrameLayout.LayoutParams(-1, -1)); adapter.notifyDataSetChanged(); lookLater(); return; }
         showCard();
     }
+
+    // ---- what you looked at: pictures on screen for about a second (the gallery resting), or a card shown
+    private final Runnable look = new Runnable() {
+        public void run() {
+            if (grid == null || grid.getParent() == null || cards) return;
+            int first = grid.getFirstVisiblePosition(), h = grid.getHeight();
+            List<FinalPlan.Entry> l = new ArrayList<FinalPlan.Entry>();
+            for (int i = 0; i < grid.getChildCount(); i++) {
+                View ch = grid.getChildAt(i);
+                int shown = Math.min(ch.getBottom(), h) - Math.max(ch.getTop(), 0);
+                int pos = first + i;
+                if (ch.getHeight() <= 0 || shown * 2 < ch.getHeight() || pos < 0 || pos >= rows.size()) continue;   // at least half on screen
+                Object[] r = rows.get(pos);
+                if ("c".equals(r[0])) { @SuppressWarnings("unchecked") List<FinalPlan.Entry> es = (List<FinalPlan.Entry>) r[1]; l.addAll(es); }
+            }
+            if (!l.isEmpty()) PlanStore.saw(a, l);
+        }
+    };
+
+    /** Looks at what is on screen once the gallery has rested for a second (each scroll starts the second again). */
+    private void lookLater() {
+        if (grid == null) return;
+        grid.removeCallbacks(look);
+        grid.postDelayed(look, 1000);
+    }
+
+    @Override public void onHide() { if (grid != null) grid.removeCallbacks(look); }
 
     // ---- gallery
     private int cell() { return (a.getResources().getDisplayMetrics().widthPixels - dp(24) - dp(8)) / 3; }
@@ -609,6 +639,7 @@ public final class PlanSectionScreen extends Screen {
             return;
         }
         final FinalPlan.Entry e = tab.get(cardAt);
+        PlanStore.saw(a, java.util.Collections.singletonList(e));
         int pageH = body.getHeight() > dp(200) ? body.getHeight() : (int) (a.getResources().getDisplayMetrics().heightPixels * 0.6);
 
         final android.widget.ScrollView scroll = new android.widget.ScrollView(a);

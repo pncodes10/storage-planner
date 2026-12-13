@@ -283,7 +283,7 @@ public final class SetupScreen extends Screen {
         LinearLayout settings = Ui.listRow(a, com.storageplanner.R.drawable.ic_settings, Ui.accent, "Settings", "Target, analysis and other options", null,
                 new View.OnClickListener() { public void onClick(View v) { a.push(new SettingsScreen(a)); } });
         LinearLayout train = Ui.listRow(a, com.storageplanner.R.drawable.ic_sparkle, Ui.purple, "Train the model",
-                "Label 1,000 of your pictures keep, compress or delete", null,
+                "Label 1,000 of your pictures keep, compress, extra compress or delete", null,
                 new View.OnClickListener() { public void onClick(View v) { a.push(new TrainScreen(a)); } });
         devBox.addView(train);
         Ui.addView(devBox, settings, 10);
