@@ -54,8 +54,8 @@ jobs:
             $T/Mp4.java $T/FrameScore.java $T/VideoLevel.java $T/VideoSearch.java $T/ZipCompressor.java $T/MotionPhoto.java \
             jvmtest/com/storageplanner/test/CompressionTest.java jvmtest/com/storageplanner/test/VideoTest.java \
             jvmtest/com/storageplanner/test/ZipTest.java jvmtest/com/storageplanner/test/MotionPhotoTest.java \
-            jvmtest/com/storageplanner/test/UpdateTest.java
-          for t in CompressionTest VideoTest ZipTest MotionPhotoTest UpdateTest; do
+            jvmtest/com/storageplanner/test/UpdateTest.java jvmtest/com/storageplanner/test/TakeoutTest.java
+          for t in CompressionTest VideoTest ZipTest MotionPhotoTest UpdateTest TakeoutTest; do
             java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.$t
           done
 

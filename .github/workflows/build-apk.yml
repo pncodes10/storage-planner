@@ -57,12 +57,13 @@ jobs:
             $T/Mp4.java $T/FrameScore.java $T/VideoLevel.java $T/VideoSearch.java $T/ZipCompressor.java $T/MotionPhoto.java \
             jvmtest/com/storageplanner/test/CompressionTest.java jvmtest/com/storageplanner/test/VideoTest.java \
             jvmtest/com/storageplanner/test/ZipTest.java jvmtest/com/storageplanner/test/MotionPhotoTest.java \
-            jvmtest/com/storageplanner/test/UpdateTest.java
+            jvmtest/com/storageplanner/test/UpdateTest.java jvmtest/com/storageplanner/test/TakeoutTest.java
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.CompressionTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.VideoTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.ZipTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.MotionPhotoTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.UpdateTest
+          java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.TakeoutTest
 
       - name: Scene, smile and aesthetic models (same numbers as Keras; scan, saving, tags)
         run: |
@@ -155,6 +156,7 @@ jobs:
             echo "- version $VN-$SHA (code $VC)"
             echo "- signed with: $SIGNED"
             echo "- signing certificate SHA-256: \`$(sha256sum "$KEYSTORE_DIR/cert.der" | cut -d' ' -f1)\` (the same for every APK that installs as an update)"
+            echo "- signing certificate SHA-1 (for the Google Photos sign-in setup, docs/GOOGLE-PHOTOS.md): \`$(openssl x509 -inform der -in "$KEYSTORE_DIR/cert.der" -noout -fingerprint -sha1 | cut -d= -f2)\`"
             echo "- size: $(du -h "build/offline/$NAME" | cut -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
 
