@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Storage Planner: one review flow (mockup)</title>
+<style>
+  :root{--bg:#0B0F1F;--s:#161B33;--s2:#1E2442;--t:#F4F6FF;--t2:#A7AECB;--d:#262C4D;--ac:#8AB4FF;--g:#4ADE80;
+        --rm:#FFB68A;--rmT:#3A2418;--kp:#9DBBFF;--kpT:#17244D;--sm:#CDA5F5;--smT:#2A2358;--amb:#F5B544}
+  *{box-sizing:border-box}
+  body{margin:0;background:#05070F;color:var(--t);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px}
+  h1{font-size:22px;margin:0 0 6px} p.lead{color:var(--t2);max-width:900px;margin:0 0 22px}
+  .row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+  .shot{width:300px}
+  .cap{font-weight:700;margin:0 0 4px} .cap span{color:var(--ac);margin-right:6px}
+  .note{color:var(--t2);font-size:12.5px;margin:0 0 10px;min-height:52px}
+  .phone{width:300px;height:620px;background:var(--bg);border:8px solid #1b2035;border-radius:34px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .bar{display:flex;align-items:center;gap:10px;padding:14px 16px 8px;font-weight:700;font-size:17px}
+  .bar .back{color:var(--t2);font-size:20px} .bar .gear{margin-left:auto;color:var(--t2)}
+  .body{flex:1;overflow:hidden;padding:4px 14px 14px;display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--s);border:1px solid #252B4A;border-radius:16px;padding:12px}
+  .hero{background:linear-gradient(135deg,#1A2250,#2B3F8F);border:1px solid #3F5BD055;border-radius:18px;padding:14px;display:flex;gap:14px;align-items:center}
+  .ring{width:78px;height:78px;border-radius:50%;background:conic-gradient(var(--ac) 0 78%,#121733 78% 100%);display:grid;place-items:center;flex:none}
+  .ring div{width:60px;height:60px;border-radius:50%;background:#1d2758;display:grid;place-items:center;font-weight:800;font-size:18px}
+  .big{font-size:26px;font-weight:800} .mut{color:var(--t2);font-size:12.5px} .small{font-size:12px}
+  .prog{height:8px;border-radius:6px;background:#121733;overflow:hidden;margin-top:6px} .prog i{display:block;height:100%;background:linear-gradient(90deg,#5B8CFF,#8FC1FF)}
+  .prog.g i{background:linear-gradient(90deg,#2E9E62,#4ADE80)}
+  .btn{display:block;text-align:center;border-radius:14px;padding:11px;font-weight:700}
+  .btn.p{background:var(--ac);color:#0B1430} .btn.s{background:#1A1F35;border:1px solid #2a3157;color:var(--t)}
+  .btns{display:flex;gap:8px} .btns .btn{flex:1}
+  .split{display:flex;gap:6px;margin-top:8px}
+  .chip{flex:1;border-radius:10px;padding:6px 8px;font-size:11.5px} .chip b{display:block;font-size:14px}
+  .chip.rm{background:var(--rmT);color:var(--rm)} .chip.sm{background:var(--smT);color:var(--sm)} .chip.kp{background:var(--kpT);color:var(--kp)}
+  .tile{display:flex;align-items:center;gap:10px;background:var(--s);border:1px solid #252B4A;border-radius:14px;padding:10px 12px}
+  .tile .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--s2);font-size:17px;flex:none}
+  .tile .tx{flex:1;min-width:0} .tile .tx b{display:block;font-size:13.5px} .tile .tx span{color:var(--t2);font-size:11.5px}
+  .tick{width:22px;height:22px;border-radius:50%;border:2px solid #3a4270;flex:none;display:grid;place-items:center;font-size:12px}
+  .tick.on{background:var(--g);border-color:var(--g);color:#08240f;font-weight:900}
+  .tick.half{border-color:var(--ac);color:var(--ac);font-size:9.5px;font-weight:800}
+  .sec{font-weight:700;font-size:13px;color:var(--t2);margin-top:2px}
+  .seg{display:flex;background:#121733;border-radius:12px;padding:3px} .seg span{flex:1;text-align:center;padding:6px;border-radius:9px;font-size:12px;color:var(--t2)}
+  .seg span.on{background:var(--s2);color:var(--t);font-weight:700}
+  .grp{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;margin-top:4px}
+  .grp .mut{font-weight:400}
+  .grid{display:grid;gap:4px}
+  .ph{aspect-ratio:1;border-radius:8px;position:relative;overflow:hidden}
+  .ph .b{position:absolute;right:4px;top:4px;width:18px;height:18px;border-radius:50%;font-size:10px;display:grid;place-items:center;font-weight:900}
+  .ph .b.rm{background:var(--rm);color:#3a1405} .ph .b.kp{background:#0d1530;border:2px solid var(--kp);color:var(--kp)}
+  .ph .star{position:absolute;left:4px;top:3px;font-size:12px}
+  .ph .lab{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:10.5px;background:linear-gradient(transparent,#000a)}
+  .c1{background:linear-gradient(135deg,#6b8f71,#2f4a3a)} .c2{background:linear-gradient(135deg,#a07455,#4a2f22)}
+  .c3{background:linear-gradient(135deg,#5a6fb0,#232b55)} .c4{background:linear-gradient(135deg,#b08a5a,#5b3f22)}
+  .c5{background:linear-gradient(135deg,#7a5aa0,#2c1f45)} .c6{background:linear-gradient(135deg,#4f8f9f,#1c3d45)}
+  .dim{opacity:.55}
+  .pinch{position:absolute;right:10px;bottom:62px;background:#000a;border-radius:10px;padding:5px 8px;font-size:11px;color:var(--t2)}
+  .foot{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;background:linear-gradient(transparent,var(--bg) 30%)}
+  .bigcard{border-radius:14px;overflow:hidden;background:var(--s)}
+  .bigcard .ph{aspect-ratio:4/3;border-radius:0}
+  .bigcard .meta{padding:8px 10px;font-size:12px}
+  .phone.tall{height:auto;min-height:620px;padding-bottom:6px}
+  .stack{display:flex;height:12px;border-radius:7px;overflow:hidden;margin-top:8px}
+  .stack i{display:block;height:100%}
+  .leg{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;margin-top:8px;font-size:11.5px;color:var(--t2)}
+  .leg span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--c)}
+  .leg b{color:var(--t);font-weight:600;float:right}
+  .win{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--d)}
+  .win:first-of-type{border-top:0}
+  .win .th{width:34px;height:34px;border-radius:8px;flex:none}
+  .win .tx{flex:1} .win .tx b{display:block;font-size:12.5px} .win .tx span{font-size:11px;color:var(--t2)}
+  .win .sz{font-weight:700;font-size:12.5px;color:var(--rm)}
+  .looks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .looks div{background:var(--s2);border-radius:10px;padding:7px 8px;font-size:11.5px} .looks b{display:block;font-size:12px}
+  .link{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:8px 2px;color:var(--t)}
+  .link span{color:var(--t2)}
+  .hdr{display:flex;justify-content:space-between;align-items:baseline} .hdr a{color:var(--ac);font-size:12px}
+  .legend{background:#0e1328;border:1px solid #20264a;border-radius:14px;padding:14px 16px;max-width:1260px;margin-top:28px;color:var(--t2)}
+  .legend b{color:var(--t)} .legend li{margin:4px 0}
+</style>
+</head>
+<body>
+<h1>Cards for copies: one group per card</h1>
+<p class="lead">In copy sections (exact copies, shots of the same moment, sent copies) a card is a whole group, so you compare the copies side by side instead of seeing one picture at a time.</p>
+<div class="row">
+<div class="shot">
+  <p class="cap"><span>5a</span>Exact copies: group card</p>
+  <p class="note">The copy that stays (★) is big; the others below, each marked delete. Swipe right: keep ★, delete the rest. Swipe left: keep them all. Tap a small one to keep it as well, or long-press to make it the ★ instead.</p>
+  <div class="phone">
+    <div class="bar"><span class="back">←</span>Exact copies</div>
+    <div class="body">
+      <div class="seg"><span>Grid</span><span class="on">Cards</span></div>
+      <div class="mut small">Group 31 of 88 · Dinner · 4 copies</div>
+      <div class="bigcard"><div class="ph c2" style="aspect-ratio:4/3"><span class="star">★</span><span class="b kp">✓</span></div>
+        <div class="meta"><b>Stays</b> · 3.1 MB · Camera · 4000×3000 · 12 Nov</div></div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="ph c2"><span class="b rm">🗑</span><span class="lab">WhatsApp · 2.6 MB</span></div>
+        <div class="ph c2"><span class="b rm">🗑</span><span class="lab">Sent · 2.6 MB</span></div>
+        <div class="ph c2"><span class="b rm">🗑</span><span class="lab">Download · 2.6 MB</span></div>
+      </div>
+      <div class="mut small">Identical pixels: deleting 3 frees 7.8 MB</div>
+      <div class="btns"><a class="btn s">← Keep all</a><a class="btn p" style="background:var(--rm);color:#3a1405">Delete 3 →</a></div>
+    </div>
+  </div>
+</div>
+<div class="shot">
+  <p class="cap"><span>5b</span>Shots of the same moment: group card</p>
+  <p class="note">Bursts are not identical, so each shot shows why it lost (blurry, eyes closed). Tap any shot to switch it between keep and delete; the counts and the button follow.</p>
+  <div class="phone">
+    <div class="bar"><span class="back">←</span>Shots of the same moment</div>
+    <div class="body">
+      <div class="seg"><span>Grid</span><span class="on">Cards</span></div>
+      <div class="mut small">Burst 12 of 74 · 5 shots</div>
+      <div class="bigcard"><div class="ph c5" style="aspect-ratio:4/3"><span class="star">★</span><span class="b kp">✓</span></div>
+        <div class="meta"><b>Best shot</b> · sharpest, eyes open · 4.2 MB</div></div>
+      <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+        <div class="ph c5"><span class="b rm">🗑</span><span class="lab">blurry</span></div>
+        <div class="ph c5"><span class="b kp">✓</span><span class="lab">you kept</span></div>
+        <div class="ph c5"><span class="b rm">🗑</span><span class="lab">eyes shut</span></div>
+        <div class="ph c5"><span class="b rm">🗑</span><span class="lab">blurry</span></div>
+      </div>
+      <div class="mut small">Keeping 2 · deleting 3 frees 11.9 MB</div>
+      <div class="btns"><a class="btn s">← Keep all</a><a class="btn p" style="background:var(--rm);color:#3a1405">Delete 3 →</a></div>
+    </div>
+  </div>
+</div>
+<div class="shot">
+  <p class="cap"><span>5c</span>Other sections: one picture per card</p>
+  <p class="note">Blurry, memes, old screenshots, make smaller: no group to compare, so one picture per card as today.</p>
+  <div class="phone">
+    <div class="bar"><span class="back">←</span>Memes and forwards</div>
+    <div class="body">
+      <div class="seg"><span>Grid</span><span class="on">Cards</span></div>
+      <div class="mut small">58 of 274</div>
+      <div class="bigcard" style="flex:1;display:flex;flex-direction:column"><div class="ph c6" style="aspect-ratio:auto;flex:1"></div>
+        <div class="meta"><b style="color:var(--rm)">Delete</b> · 180 KB · WhatsApp<br><span class="mut">A forwarded greeting, received 8 months ago.</span></div></div>
+      <div class="btns"><a class="btn s">← Keep</a><a class="btn p" style="background:var(--rm);color:#3a1405">Delete →</a></div>
+    </div>
+  </div>
+</div>
+</div>
+</body></html>
