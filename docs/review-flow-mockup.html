@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Storage Planner: one review flow (mockup)</title>
+<style>
+  :root{--bg:#0B0F1F;--s:#161B33;--s2:#1E2442;--t:#F4F6FF;--t2:#A7AECB;--d:#262C4D;--ac:#8AB4FF;--g:#4ADE80;
+        --rm:#FFB68A;--rmT:#3A2418;--kp:#9DBBFF;--kpT:#17244D;--sm:#CDA5F5;--smT:#2A2358;--amb:#F5B544}
+  *{box-sizing:border-box}
+  body{margin:0;background:#05070F;color:var(--t);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px}
+  h1{font-size:22px;margin:0 0 6px} p.lead{color:var(--t2);max-width:900px;margin:0 0 22px}
+  .row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+  .shot{width:300px}
+  .cap{font-weight:700;margin:0 0 4px} .cap span{color:var(--ac);margin-right:6px}
+  .note{color:var(--t2);font-size:12.5px;margin:0 0 10px;min-height:52px}
+  .phone{width:300px;height:620px;background:var(--bg);border:8px solid #1b2035;border-radius:34px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .bar{display:flex;align-items:center;gap:10px;padding:14px 16px 8px;font-weight:700;font-size:17px}
+  .bar .back{color:var(--t2);font-size:20px} .bar .gear{margin-left:auto;color:var(--t2)}
+  .body{flex:1;overflow:hidden;padding:4px 14px 14px;display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--s);border:1px solid #252B4A;border-radius:16px;padding:12px}
+  .hero{background:linear-gradient(135deg,#1A2250,#2B3F8F);border:1px solid #3F5BD055;border-radius:18px;padding:14px;display:flex;gap:14px;align-items:center}
+  .ring{width:78px;height:78px;border-radius:50%;background:conic-gradient(var(--ac) 0 78%,#121733 78% 100%);display:grid;place-items:center;flex:none}
+  .ring div{width:60px;height:60px;border-radius:50%;background:#1d2758;display:grid;place-items:center;font-weight:800;font-size:18px}
+  .big{font-size:26px;font-weight:800} .mut{color:var(--t2);font-size:12.5px} .small{font-size:12px}
+  .prog{height:8px;border-radius:6px;background:#121733;overflow:hidden;margin-top:6px} .prog i{display:block;height:100%;background:linear-gradient(90deg,#5B8CFF,#8FC1FF)}
+  .prog.g i{background:linear-gradient(90deg,#2E9E62,#4ADE80)}
+  .btn{display:block;text-align:center;border-radius:14px;padding:11px;font-weight:700}
+  .btn.p{background:var(--ac);color:#0B1430} .btn.s{background:#1A1F35;border:1px solid #2a3157;color:var(--t)}
+  .btns{display:flex;gap:8px} .btns .btn{flex:1}
+  .split{display:flex;gap:6px;margin-top:8px}
+  .chip{flex:1;border-radius:10px;padding:6px 8px;font-size:11.5px} .chip b{display:block;font-size:14px}
+  .chip.rm{background:var(--rmT);color:var(--rm)} .chip.sm{background:var(--smT);color:var(--sm)} .chip.kp{background:var(--kpT);color:var(--kp)}
+  .tile{display:flex;align-items:center;gap:10px;background:var(--s);border:1px solid #252B4A;border-radius:14px;padding:10px 12px}
+  .tile .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--s2);font-size:17px;flex:none}
+  .tile .tx{flex:1;min-width:0} .tile .tx b{display:block;font-size:13.5px} .tile .tx span{color:var(--t2);font-size:11.5px}
+  .tick{width:22px;height:22px;border-radius:50%;border:2px solid #3a4270;flex:none;display:grid;place-items:center;font-size:12px}
+  .tick.on{background:var(--g);border-color:var(--g);color:#08240f;font-weight:900}
+  .tick.half{border-color:var(--ac);color:var(--ac);font-size:9.5px;font-weight:800}
+  .sec{font-weight:700;font-size:13px;color:var(--t2);margin-top:2px}
+  .seg{display:flex;background:#121733;border-radius:12px;padding:3px} .seg span{flex:1;text-align:center;padding:6px;border-radius:9px;font-size:12px;color:var(--t2)}
+  .seg span.on{background:var(--s2);color:var(--t);font-weight:700}
+  .grp{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;margin-top:4px}
+  .grp .mut{font-weight:400}
+  .grid{display:grid;gap:4px}
+  .ph{aspect-ratio:1;border-radius:8px;position:relative;overflow:hidden}
+  .ph .b{position:absolute;right:4px;top:4px;width:18px;height:18px;border-radius:50%;font-size:10px;display:grid;place-items:center;font-weight:900}
+  .ph .b.rm{background:var(--rm);color:#3a1405} .ph .b.kp{background:#0d1530;border:2px solid var(--kp);color:var(--kp)}
+  .ph .star{position:absolute;left:4px;top:3px;font-size:12px}
+  .ph .lab{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:10.5px;background:linear-gradient(transparent,#000a)}
+  .c1{background:linear-gradient(135deg,#6b8f71,#2f4a3a)} .c2{background:linear-gradient(135deg,#a07455,#4a2f22)}
+  .c3{background:linear-gradient(135deg,#5a6fb0,#232b55)} .c4{background:linear-gradient(135deg,#b08a5a,#5b3f22)}
+  .c5{background:linear-gradient(135deg,#7a5aa0,#2c1f45)} .c6{background:linear-gradient(135deg,#4f8f9f,#1c3d45)}
+  .dim{opacity:.55}
+  .pinch{position:absolute;right:10px;bottom:62px;background:#000a;border-radius:10px;padding:5px 8px;font-size:11px;color:var(--t2)}
+  .foot{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;background:linear-gradient(transparent,var(--bg) 30%)}
+  .bigcard{border-radius:14px;overflow:hidden;background:var(--s)}
+  .bigcard .ph{aspect-ratio:4/3;border-radius:0}
+  .bigcard .meta{padding:8px 10px;font-size:12px}
+  .legend{background:#0e1328;border:1px solid #20264a;border-radius:14px;padding:14px 16px;max-width:1260px;margin-top:28px;color:var(--t2)}
+  .legend b{color:var(--t)} .legend li{margin:4px 0}
+</style>
+</head>
+<body>
+<h1>One way to review your plan</h1>
+<p class="lead">The home screen does two things: analyse your storage, and open the review. All reviewing happens in one place: Review → file type → section → the pictures.
+"Reviewed" means you looked at a file: it stayed on screen about a second in the grid, or its card was shown. A tick appears when every file in a group, section or type has been looked at.</p>
+
+<div class="row">
+
+<!-- 1 HOME (idle) -->
+<div class="shot">
+  <p class="cap"><span>1a</span>Home: nothing analysed yet</p>
+  <p class="note">Only your storage and one button. Settings stay behind the gear.</p>
+  <div class="phone">
+    <div class="bar">Storage Planner <span class="gear">⚙</span></div>
+    <div class="body">
+      <div class="hero"><div class="ring"><div>78%</div></div>
+        <div><div class="mut">Storage used</div><div class="big">99.8 GB</div><div class="mut">of 128 GB · <span style="color:#7FB6FF">28.2 GB free</span></div></div></div>
+      <div class="card"><b>Find what you can free</b><div class="mut" style="margin-top:4px">The analysis looks at every file and suggests what to delete or make smaller. Nothing is deleted until you review and clean up.</div></div>
+      <a class="btn p">Analyse my storage</a>
+    </div>
+  </div>
+</div>
+
+<!-- 1b HOME (running) -->
+<div class="shot">
+  <p class="cap"><span>1b</span>Home: analysis running</p>
+  <p class="note">Progress, pause or stop. You can already review what is found so far.</p>
+  <div class="phone">
+    <div class="bar">Storage Planner <span class="gear">⚙</span></div>
+    <div class="body">
+      <div class="hero"><div class="ring"><div>78%</div></div>
+        <div><div class="mut">Storage used</div><div class="big">99.8 GB</div><div class="mut">of 128 GB · <span style="color:#7FB6FF">28.2 GB free</span></div></div></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between"><b>Analysing… 64%</b><span class="mut">about 6 min left</span></div>
+        <div class="prog"><i style="width:64%"></i></div>
+        <div class="mut" style="margin-top:6px">Looking at pictures · 8,412 of 13,100</div>
+        <div class="mut">Found so far: <b style="color:var(--t)">11.4 GB</b> you can free</div>
+        <div class="btns" style="margin-top:10px"><a class="btn s">Pause</a><a class="btn s">Stop</a></div>
+      </div>
+      <a class="btn p">Review plan (found so far)</a>
+      <div class="mut small" style="text-align:center">Reviewed 312 of 1,840 files</div>
+    </div>
+  </div>
+</div>
+
+<!-- 1c HOME (done) -->
+<div class="shot">
+  <p class="cap"><span>1c</span>Home: analysis done</p>
+  <p class="note">How much it frees, how far your review is, and the next step.</p>
+  <div class="phone">
+    <div class="bar">Storage Planner <span class="gear">⚙</span></div>
+    <div class="body">
+      <div class="hero"><div class="ring"><div>78%</div></div>
+        <div><div class="mut">Storage used</div><div class="big">99.8 GB</div><div class="mut">of 128 GB · <span style="color:#7FB6FF">28.2 GB free</span></div></div></div>
+      <div class="card">
+        <b>Your plan frees 18.6 GB</b><div class="mut">Analysed today, 14:02</div>
+        <div class="mut" style="margin-top:8px">Reviewed 312 of 1,840 files</div>
+        <div class="prog g"><i style="width:17%"></i></div>
+      </div>
+      <a class="btn p">Review plan</a>
+      <a class="btn s">Analyse again</a>
+    </div>
+  </div>
+</div>
+
+<!-- 2 REVIEW -->
+<div class="shot">
+  <p class="cap"><span>2</span>Review plan</p>
+  <p class="note">The single place to review. Continue reviewing opens the next file you have not looked at.</p>
+  <div class="phone">
+    <div class="bar"><span class="back">←</span>Review plan</div>
+    <div class="body">
+      <div class="card">
+        <div class="mut">This plan frees</div><div class="big">18.6 GB</div>
+        <div class="split"><div class="chip rm"><b>1,204</b>delete · 15.1 GB</div><div class="chip sm"><b>636</b>compress · 3.5 GB</div><div class="chip kp"><b>41</b>you keep</div></div>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between"><b>Reviewed 312 of 1,840</b><span class="mut">17%</span></div>
+        <div class="prog g"><i style="width:17%"></i></div>
+        <a class="btn p" style="margin-top:10px">Continue reviewing</a>
+      </div>
+      <div class="sec">By file type</div>
+      <div class="tile"><div class="ic">🖼</div><div class="tx"><b>Photos & images</b><span>1,512 files · 12.9 GB · 290 reviewed</span></div><div class="tick half">19%</div></div>
+      <div class="tile"><div class="ic">🎬</div><div class="tx"><b>Videos</b><span>96 files · 4.8 GB · all reviewed</span></div><div class="tick on">✓</div></div>
+      <div class="tile"><div class="ic">📦</div><div class="tx"><b>App installers (APK)</b><span>22 files · 0.6 GB</span></div><div class="tick"></div></div>
+      <div class="tile"><div class="ic">📄</div><div class="tx"><b>Documents</b><span>140 files · 0.2 GB</span></div><div class="tick"></div></div>
+      <div class="tile"><div class="ic">🎵</div><div class="tx"><b>Music & audio</b><span>70 files · 0.1 GB</span></div><div class="tick"></div></div>
+    </div>
+    <div class="foot"><a class="btn s">Finalize and clean up 18.6 GB</a></div>
+  </div>
+</div>
+
+<!-- 3 TYPE -->
+<div class="shot">
+  <p class="cap"><span>3</span>Photos & images</p>
+  <p class="note">This type's totals and review progress, then one card for each reason. A section gets a tick when all its pictures have been looked at.</p>
+  <div class="phone">
+    <div class="bar"><span class="back">←</span>Photos & images</div>
+    <div class="body">
+      <div class="card">
+        <div class="split" style="margin-top:0"><div class="chip rm"><b>1,040</b>delete</div><div class="chip sm"><b>460</b>compress</div><div class="chip kp"><b>12</b>keep</div></div>
+        <div class="mut" style="margin-top:8px">Reviewed 290 of 1,512</div>
+        <div class="prog g"><i style="width:19%"></i></div>
+        <a class="btn p" style="margin-top:10px">Continue reviewing</a>
+      </div>
+      <div class="sec">Sections</div>
+      <div class="tile"><div class="ic">⧉</div><div class="tx"><b>Exact copies</b><span>212 in 88 groups · delete · 1.9 GB</span></div><div class="tick on">✓</div></div>
+      <div class="tile"><div class="ic">📸</div><div class="tx"><b>Shots of the same moment</b><span>318 in 74 bursts · delete · 2.7 GB</span></div><div class="tick half">24%</div></div>
+      <div class="tile"><div class="ic">↗</div><div class="tx"><b>Sent copies</b><span>140 · delete · 0.9 GB</span></div><div class="tick"></div></div>
+      <div class="tile"><div class="ic">◌</div><div class="tx"><b>Blurry and accidental</b><span>96 · delete · 0.4 GB</span></div><div class="tick"></div></div>
+      <div class="tile"><div class="ic">💬</div><div class="tx"><b>Memes and forwards</b><span>274 · delete · 0.6 GB</span></div><div class="tick"></div></div>
+      <div class="tile"><div class="ic">⇲</div><div class="tx"><b>Make smaller</b><span>460 · compress · saves 3.1 GB</span></div><div class="tick"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 4 SECTION GRID -->
+<div class="shot">
+  <p class="cap"><span>4a</span>A section: grid (normal size)</p>
+  <p class="note">Copies stay together, best copy (★) first. Tap a picture to switch delete ↔ keep; long-press to look closer. A group gets a tick once you have scrolled past it.</p>
+  <div class="phone">
+    <div class="bar"><span class="back">←</span>Exact copies</div>
+    <div class="body">
+      <div class="seg"><span class="on">Grid</span><span>Cards</span></div>
+      <div class="mut small">Reviewed 41 of 212 · 30 of 88 groups</div>
+      <div class="grp"><span class="tick on">✓</span>Beach, 3 copies <span class="mut">· frees 8.2 MB</span></div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="ph c1"><span class="star">★</span><span class="b kp">✓</span></div><div class="ph c1"><span class="b rm">🗑</span></div><div class="ph c1"><span class="b rm">🗑</span></div>
+      </div>
+      <div class="grp"><span class="tick on">✓</span>Receipt, 2 copies <span class="mut">· 0.4 MB</span></div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="ph c4"><span class="star">★</span><span class="b kp">✓</span></div><div class="ph c4"><span class="b kp">✓</span></div>
+      </div>
+      <div class="grp"><span class="tick"></span>Dinner, 4 copies <span class="mut">· 11 MB</span></div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="ph c2"><span class="star">★</span><span class="b kp">✓</span></div><div class="ph c2"><span class="b rm">🗑</span></div><div class="ph c2"><span class="b rm">🗑</span></div>
+      </div>
+    </div>
+    <div class="pinch">pinch to zoom</div>
+    <div class="foot"><a class="btn s">Mark the rest of this section reviewed</a></div>
+  </div>
+</div>
+
+<!-- 4b ZOOMED OUT -->
+<div class="shot">
+  <p class="cap"><span>4b</span>Pinched in: small tiles</p>
+  <p class="note">Zoom out to see 5 pictures per row and get through a section fast. Groups and ticks stay.</p>
+  <div class="phone">
+    <div class="bar"><span class="back">←</span>Exact copies</div>
+    <div class="body">
+      <div class="seg"><span class="on">Grid</span><span>Cards</span></div>
+      <div class="grp"><span class="tick on">✓</span>Beach <span class="mut">· 3</span></div>
+      <div class="grid" style="grid-template-columns:repeat(5,1fr)"><div class="ph c1"><span class="b kp">✓</span></div><div class="ph c1"><span class="b rm">🗑</span></div><div class="ph c1"><span class="b rm">🗑</span></div></div>
+      <div class="grp"><span class="tick on">✓</span>Receipt <span class="mut">· 2</span></div>
+      <div class="grid" style="grid-template-columns:repeat(5,1fr)"><div class="ph c4"><span class="b kp">✓</span></div><div class="ph c4"><span class="b kp">✓</span></div></div>
+      <div class="grp"><span class="tick"></span>Dinner <span class="mut">· 4</span></div>
+      <div class="grid" style="grid-template-columns:repeat(5,1fr)"><div class="ph c2"><span class="b kp">✓</span></div><div class="ph c2"><span class="b rm">🗑</span></div><div class="ph c2"><span class="b rm">🗑</span></div><div class="ph c2"><span class="b rm">🗑</span></div></div>
+      <div class="grp"><span class="tick"></span>Sunset <span class="mut">· 5</span></div>
+      <div class="grid" style="grid-template-columns:repeat(5,1fr)"><div class="ph c5"><span class="b kp">✓</span></div><div class="ph c5"><span class="b rm">🗑</span></div><div class="ph c5"><span class="b rm">🗑</span></div><div class="ph c5"><span class="b rm">🗑</span></div><div class="ph c5"><span class="b rm">🗑</span></div></div>
+      <div class="grp"><span class="tick"></span>Notes <span class="mut">· 2</span></div>
+      <div class="grid" style="grid-template-columns:repeat(5,1fr)"><div class="ph c3"><span class="b kp">✓</span></div><div class="ph c3"><span class="b rm">🗑</span></div></div>
+      <div class="grp"><span class="tick"></span>Dog <span class="mut">· 3</span></div>
+      <div class="grid" style="grid-template-columns:repeat(5,1fr)"><div class="ph c6"><span class="b kp">✓</span></div><div class="ph c6"><span class="b rm">🗑</span></div><div class="ph c6"><span class="b rm">🗑</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 4c ZOOMED IN -->
+<div class="shot">
+  <p class="cap"><span>4c</span>Pinched out: large tiles</p>
+  <p class="note">Zoom in for one big picture per row, with its size and why it is suggested, to compare copies.</p>
+  <div class="phone">
+    <div class="bar"><span class="back">←</span>Exact copies</div>
+    <div class="body">
+      <div class="seg"><span class="on">Grid</span><span>Cards</span></div>
+      <div class="grp"><span class="tick"></span>Dinner, 4 copies <span class="mut">· 11 MB</span></div>
+      <div class="bigcard"><div class="ph c2"><span class="star">★</span><span class="b kp">✓</span></div><div class="meta"><b>Kept: best copy</b> · 3.1 MB · Camera</div></div>
+      <div class="bigcard"><div class="ph c2"><span class="b rm">🗑</span></div><div class="meta"><b>Delete</b> · 2.6 MB · WhatsApp · identical to the ★ copy</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 4d CARDS -->
+<div class="shot">
+  <p class="cap"><span>4d</span>A section: cards</p>
+  <p class="note">One picture at a time, as today: swipe right to keep the suggestion, left to keep the file. Each card shown counts as reviewed.</p>
+  <div class="phone">
+    <div class="bar"><span class="back">←</span>Exact copies</div>
+    <div class="body">
+      <div class="seg"><span>Grid</span><span class="on">Cards</span></div>
+      <div class="mut small">42 of 212 · Dinner, copy 2 of 4</div>
+      <div class="bigcard" style="flex:1;display:flex;flex-direction:column"><div class="ph c2" style="aspect-ratio:auto;flex:1"></div>
+        <div class="meta"><b style="color:var(--rm)">Delete</b> · 2.6 MB · WhatsApp<br><span class="mut">Identical to the ★ copy in Camera, which is kept.</span></div></div>
+      <div class="btns"><a class="btn s">← Keep</a><a class="btn p" style="background:var(--rm);color:#3a1405">Delete →</a></div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<div class="legend">
+<b>What goes away and what stays</b>
+<ul>
+<li>The home screen's “What gets cleaned?” tiles, Plan overview and “See everything by file type”, and the separate swipe deck, all become the one <b>Review plan</b> screen (2). Every way in shows the same section screens (4).</li>
+<li>Counts: “planned files” are the files the plan changes (delete or compress) plus the ones you moved to keep. The thousands of files with nothing to do are not counted; they stay one tap away at the bottom of each type (“Everything else, kept”).</li>
+<li>Reviewed is remembered per file until you analyse again (not reset by finalizing). The same signal feeds the trained model as today.</li>
+<li>Section names come from the plan's reasons: exact copies, shots of the same moment, sent copies, blurry and accidental, memes and forwards, old screenshots and tickets, make smaller, and so on, for each file type.</li>
+<li>Kept as they are: a file's detail page (long-press), Settings, Rules, Algorithm Lab, Train the model (from Settings), and the clean-up and its confirmation.</li>
+</ul>
+</div>
+</body>
+</html>
