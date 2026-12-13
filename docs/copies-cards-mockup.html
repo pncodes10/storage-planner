@@ -74,6 +74,17 @@
   .hdr{display:flex;justify-content:space-between;align-items:baseline} .hdr a{color:var(--ac);font-size:12px}
   .legend{background:#0e1328;border:1px solid #20264a;border-radius:14px;padding:14px 16px;max-width:1260px;margin-top:28px;color:var(--t2)}
   .legend b{color:var(--t)} .legend li{margin:4px 0}
+  .acts{display:flex;gap:6px}
+  .acts span{flex:1;text-align:center;border-radius:12px;padding:7px 4px;font-size:11.5px;font-weight:700;background:#1A1F35;border:1px solid #2a3157;color:var(--t2)}
+  .acts span i{display:block;font-style:normal;font-size:15px}
+  .acts span.kp.on{background:var(--kpT);border-color:var(--kp);color:var(--kp)}
+  .acts span.sm.on{background:var(--smT);border-color:var(--sm);color:var(--sm)}
+  .acts span.rm.on{background:var(--rmT);border-color:var(--rm);color:var(--rm)}
+  .acts span.off{opacity:.35}
+  .ph .b.sm{background:var(--sm);color:#2a1245}
+  .grpacts{display:flex;gap:6px} .grpacts a{flex:1;text-align:center;border-radius:12px;padding:8px 2px;font-size:11.5px;font-weight:700;background:#1A1F35;border:1px solid #2a3157}
+  .grpacts a.rm{background:var(--rm);color:#3a1405;border-color:var(--rm)}
+  .lbl{font-size:11px;color:var(--t2);margin-bottom:-4px}
 </style>
 </head>
 <body>
@@ -81,48 +92,49 @@
 <p class="lead">In copy sections (exact copies, shots of the same moment, sent copies) a card is a whole group, so you compare the copies side by side instead of seeing one picture at a time.</p>
 <div class="row">
 <div class="shot">
-  <p class="cap"><span>5a</span>Exact copies: the best copy shown large</p>
-  <p class="note">The card opens on the copy that stays (★), large. The other copies are in the row below, smaller. Tap one to see it in the large window.</p>
+  <p class="cap"><span>5a</span>Exact copies: actions for each copy</p>
+  <p class="note">Every copy has an action, shown as an icon in its corner: ✓ keep, ⇲ compress, 🗑 delete. The three buttons under the large picture set its action. The row at the bottom sets it for the whole group.</p>
   <div class="phone">
     <div class="bar"><span class="back">←</span>Exact copies</div>
-    <div class="body">
-      <div class="seg"><span>Grid</span><span class="on">Cards</span></div>
+    <div class="body" style="gap:8px">
       <div class="mut small">Group 31 of 88 · Dinner · 4 copies</div>
-      <div class="bigcard"><div class="ph c2" style="aspect-ratio:4/3"><span class="star">★</span><span class="b kp">✓</span></div>
+      <div class="bigcard"><div class="ph c2" style="aspect-ratio:16/10"><span class="star">★</span><span class="b kp">✓</span></div>
         <div class="meta"><b>Stays</b> · 3.1 MB · Camera · 4000×3000 · 12 Nov</div></div>
+      <div class="acts"><span class="kp on"><i>✓</i>Keep</span><span class="sm"><i>⇲</i>Compress</span><span class="rm"><i>🗑</i>Delete</span></div>
       <div class="grid" style="grid-template-columns:repeat(3,1fr)">
         <div class="ph c2"><span class="b rm">🗑</span><span class="lab">WhatsApp</span></div>
         <div class="ph c2"><span class="b rm">🗑</span><span class="lab">Sent</span></div>
         <div class="ph c2"><span class="b rm">🗑</span><span class="lab">Download</span></div>
       </div>
-      <div class="mut small">Identical pixels: deleting 3 frees 7.8 MB</div>
-      <div class="btns"><a class="btn s">← Keep all</a><a class="btn p" style="background:var(--rm);color:#3a1405">Delete 3 →</a></div>
+      <div class="lbl">Whole group · deleting 3 frees 7.8 MB</div>
+      <div class="grpacts"><a>✓ Keep all</a><a>⇲ Compress all</a><a class="rm">🗑 Delete the 3 others</a></div>
     </div>
   </div>
 </div>
 <div class="shot">
-  <p class="cap"><span>5a′</span>After tapping the WhatsApp copy</p>
-  <p class="note">The two swap: the WhatsApp copy is now large, and the best copy takes its place in the row, with a ★ in the corner so you always know which one was picked. Tap it to swap back. Under the large one: keep this copy, or make it the one that stays (★ moves to it).</p>
+  <p class="cap"><span>5a′</span>Tapped the WhatsApp copy, chose Compress</p>
+  <p class="note">The WhatsApp copy swaps into the large window; the best copy moves to the row with its ★. Its buttons now act on the WhatsApp copy: Compress makes it smaller instead of deleting it. Its icon in the corner follows.</p>
   <div class="phone">
     <div class="bar"><span class="back">←</span>Exact copies</div>
-    <div class="body">
-      <div class="seg"><span>Grid</span><span class="on">Cards</span></div>
+    <div class="body" style="gap:8px">
       <div class="mut small">Group 31 of 88 · Dinner · copy 2 of 4</div>
-      <div class="bigcard"><div class="ph c2" style="aspect-ratio:4/3"><span class="b rm">🗑</span></div>
-        <div class="meta"><b style="color:var(--rm)">Delete</b> · 2.6 MB · WhatsApp · 1600×1200 · 12 Nov<br><span class="mut">Identical to the ★ copy in Camera</span></div></div>
-      <div class="btns"><a class="btn s" style="padding:7px;font-size:12px">Keep this copy</a><a class="btn s" style="padding:7px;font-size:12px">★ Make this the one that stays</a></div>
+      <div class="bigcard"><div class="ph c2" style="aspect-ratio:16/10"><span class="b sm">⇲</span></div>
+        <div class="meta"><b style="color:var(--sm)">Compress</b> · 2.6 MB → about 0.9 MB · WhatsApp</div></div>
+      <div class="acts"><span class="kp"><i>✓</i>Keep</span><span class="sm on"><i>⇲</i>Compress</span><span class="rm"><i>🗑</i>Delete</span></div>
+      <div class="mut small" style="text-align:center;color:var(--ac)">★ Make this the one that stays</div>
       <div class="grid" style="grid-template-columns:repeat(3,1fr)">
         <div class="ph c2" style="outline:3px solid #FFD66B;outline-offset:-3px"><span class="star" style="font-size:16px;color:#FFD66B">★</span><span class="b kp">✓</span><span class="lab">Camera · best</span></div>
         <div class="ph c2"><span class="b rm">🗑</span><span class="lab">Sent</span></div>
         <div class="ph c2"><span class="b rm">🗑</span><span class="lab">Download</span></div>
       </div>
-      <div class="btns"><a class="btn s">← Keep all</a><a class="btn p" style="background:var(--rm);color:#3a1405">Delete 3 →</a></div>
+      <div class="lbl">Whole group · deleting 2, compressing 1 frees 6.9 MB</div>
+      <div class="grpacts"><a>✓ Keep all</a><a>⇲ Compress all</a><a class="rm">🗑 Delete the 3 others</a></div>
     </div>
   </div>
 </div>
 <div class="shot">
   <p class="cap"><span>5b</span>Shots of the same moment: group card</p>
-  <p class="note">Bursts are not identical, so each shot shows why it lost (blurry, eyes closed). Same card: tap any shot to see it large, then keep or delete it; the counts and the button follow.</p>
+  <p class="note">Bursts are not identical, so each shot shows why it lost (blurry, eyes closed). Same card and the same three actions: tap any shot to see it large, then keep, compress or delete it.</p>
   <div class="phone">
     <div class="bar"><span class="back">←</span>Shots of the same moment</div>
     <div class="body">
@@ -156,4 +168,10 @@
   </div>
 </div>
 </div>
+<div class="legend" style="margin-top:24px"><b>The three actions everywhere</b><ul>
+<li>Icons: <b style="color:var(--kp)">✓ keep</b> (blue), <b style="color:var(--sm)">⇲ compress</b> (purple), <b style="color:var(--rm)">🗑 delete</b> (orange), in the corner of every picture in grid and cards.</li>
+<li>Grid: tap switches between the suggestion and keep, as today; long-press opens the three buttons for that picture (and a way to look closer).</li>
+<li>Compress is greyed out when a file cannot be made smaller (for example already small, or a type with no smaller copy).</li>
+<li>“Delete the 3 others” never deletes the ★ copy, so a group always keeps at least one copy.</li>
+</ul></div>
 </body></html>
