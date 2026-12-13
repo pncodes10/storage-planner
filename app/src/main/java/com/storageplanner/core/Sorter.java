@@ -311,7 +311,7 @@ final class Sorter {
     }
 
     private static void copyMirage(FileItem p, FileItem f) {
-        f.mirageVersion = p.mirageVersion; f.mirageStyle = p.mirageStyle; f.miragePeople = p.miragePeople; f.mirageObjects = p.mirageObjects;
+        f.mirageVersion = p.mirageVersion; f.mirageStyle = p.mirageStyle; f.miragePeople = p.miragePeople; f.mirageObjects = p.mirageObjects; f.mirageScores = p.mirageScores;
         f.mirageScene = p.mirageScene; f.mirageReference = p.mirageReference; f.mirageSees = p.mirageSees; f.v3Category = p.v3Category; f.v3Date = p.v3Date;
     }
 

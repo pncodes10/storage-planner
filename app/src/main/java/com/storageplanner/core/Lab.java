@@ -943,7 +943,7 @@ public final class Lab {
     private static boolean hasCompress(Unit u) { for (Option op : u.options) if (FinalPlan.compress(op)) return true; return false; }
 
     static void copyMirage(FileItem from, FileItem to) {
-        to.mirageVersion = from.mirageVersion; to.mirageStyle = from.mirageStyle; to.miragePeople = from.miragePeople; to.mirageObjects = from.mirageObjects;
+        to.mirageVersion = from.mirageVersion; to.mirageStyle = from.mirageStyle; to.miragePeople = from.miragePeople; to.mirageObjects = from.mirageObjects; to.mirageScores = from.mirageScores;
         to.mirageScene = from.mirageScene; to.mirageReference = from.mirageReference; to.mirageSees = from.mirageSees; to.v3Category = from.v3Category; to.v3Date = from.v3Date;
     }
 

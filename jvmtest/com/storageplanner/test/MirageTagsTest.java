@@ -187,6 +187,18 @@ public final class MirageTagsTest {
         check("scan with Mirage: style, people with a good score, things (no 'text', no weak guesses), scene, v3 category", w1.mirageVersion == AlgorithmV3.VERSION
                 && "photograph".equals(w1.mirageStyle) && w1.miragePeople == 2 && w1.mirageObjects.equals("woman, car") && w1.mirageScene.equals("setting street; style photograph")
                 && w1.mirageSees && !w1.mirageReference && "people".equals(w1.v3Category));
+        check("scan with Mirage: the score of each thing is kept (for search ranking)", w1.mirageScores != null && w1.mirageScores.length == 2
+                && Math.abs(w1.mirageScores[0] - 0.7f) < 1e-6 && Math.abs(w1.mirageScores[1] - 0.55f) < 1e-6);
+        ResultStore.Saved sv18 = new ResultStore.Saved();
+        sv18.result = s1; sv18.est = new Estimates();
+        ByteArrayOutputStream o18 = new ByteArrayOutputStream();
+        ResultStore.write(o18, sv18);
+        FileItem r18 = ResultStore.read(new ByteArrayInputStream(o18.toByteArray())).result.files.get(0);
+        check("format 18: the scores come back", r18.mirageScores != null && r18.mirageScores.length == 2 && Math.abs(r18.mirageScores[1] - 0.55f) < 1e-6 && r18.mirageObjects.equals("woman, car"));
+        ByteArrayOutputStream o17 = new ByteArrayOutputStream();
+        ResultStore.write(o17, sv18, 17);
+        FileItem r17 = ResultStore.read(new ByteArrayInputStream(o17.toByteArray())).result.files.get(0);
+        check("a format 17 file still loads: objects kept, no scores", r17.mirageScores == null && r17.mirageObjects.equals("woman, car") && r17.miragePeople == 2);
         Files.write(answer.toPath(), "{broken".getBytes(StandardCharsets.UTF_8));
         Scanner.Options again = new Scanner.Options();
         again.previous = new HashMap<String, FileItem>();

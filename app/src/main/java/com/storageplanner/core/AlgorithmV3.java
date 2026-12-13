@@ -42,13 +42,16 @@ public final class AlgorithmV3 {
     public static void record(FileItem f, Result r, Mirage.Answer a) {
         f.mirageStyle = r.style == null ? UNSPECIFIED : "graphic".equals(r.style) ? DRAWN : r.style;
         f.miragePeople = Mirage.people(a, PERSON_SCORE);
-        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<String>();
+        java.util.LinkedHashMap<String, Float> names = new java.util.LinkedHashMap<String, Float>();
         for (Mirage.Thing t : a.objects) {
             String n = t.name.toLowerCase(java.util.Locale.ROOT).replace(',', ' ').trim();
             if (n.isEmpty() || n.equals("text") || n.startsWith("text ") || t.score < OBJECT_SCORE) continue;
-            if (names.size() < MAX_OBJECTS) names.add(n);
+            if (names.size() < MAX_OBJECTS && !names.containsKey(n)) names.put(n, Double.isNaN(t.score) ? 0.5f : (float) t.score);
         }
-        f.mirageObjects = Mirage.join(new java.util.ArrayList<String>(names), ", ");
+        f.mirageObjects = Mirage.join(new java.util.ArrayList<String>(names.keySet()), ", ");
+        f.mirageScores = new float[names.size()];                                  // for search ranking (PictureIndex)
+        int k = 0;
+        for (float sc : names.values()) f.mirageScores[k++] = sc;
         String sc = Mirage.join(a.scene, "; ");
         f.mirageScene = sc.length() > 200 ? sc.substring(0, 200) : sc;
         boolean photoLike = !DRAWN.equals(f.mirageStyle) && !COLLAGE.equals(f.mirageStyle) && !SCREENSHOT.equals(f.mirageStyle);

@@ -73,6 +73,7 @@ public final class FileItem {
     public String mirageStyle;    // photograph, drawn, collage, screenshot or unspecified (what Mirage said the picture is)
     public int miragePeople = -1; // people Mirage named with a good score (AlgorithmV3.PERSON_SCORE); -1 = not looked at
     public String mirageObjects;  // the things it named, comma-separated (no "text"); "" = none
+    public float[] mirageScores;  // the score of each name in mirageObjects (same order), when kept (results format 18); null = not kept
     public String mirageScene;    // its scene words ("setting outdoor festival; lighting night"); "" = none
     public boolean mirageReference;  // a photo taken to remember something (a sign, price tag, screen...): no people, not drawn
     public boolean mirageSees;    // it clearly recognised something: people, an object with a good score, or 3+ words of text

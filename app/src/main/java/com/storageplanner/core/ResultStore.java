@@ -27,7 +27,7 @@ public final class ResultStore {
     private ResultStore() {}
 
     public static final int MAGIC = 0x53504C52;     // "SPLR"
-    public static final int VERSION = 17;            // 17: faces cut off by the edge and faces the detector was not sure of (3.7); 16: a PDF's pages and whether it is a scan; 15: what each PDF is (PdfCheck version); 14: files not analysed yet (a paused analysis); 13: what the video index said (detail, stillness, sound) and whether the fingerprint was measured; 12: frame rate and what the frames of each video showed (VideoCheck); 11: what Mirage saw (style, people, objects, scene, reference photo, v3 category); 2 (app 1.5): photo quality of near-identical shots; 3 (1.6): picture categories; 4: picture measurements (signals) on every sorted picture; 5: page-of-paper measurements and the sorting version of each picture; 6: eyes open on every sorted photo with a face; 7: glare share; 8: focus of the sharpest parts; 9: favourite, date taken, Motion Photo video; 10: scene, aesthetic score, smiles, faces looking at the camera, face size (and smiles in the near-identical shots' measurements)
+    public static final int VERSION = 18;            // 18: the score of each object Mirage named (search ranking); 17: faces cut off by the edge and faces the detector was not sure of (3.7); 16: a PDF's pages and whether it is a scan; 15: what each PDF is (PdfCheck version); 14: files not analysed yet (a paused analysis); 13: what the video index said (detail, stillness, sound) and whether the fingerprint was measured; 12: frame rate and what the frames of each video showed (VideoCheck); 11: what Mirage saw (style, people, objects, scene, reference photo, v3 category); 2 (app 1.5): photo quality of near-identical shots; 3 (1.6): picture categories; 4: picture measurements (signals) on every sorted picture; 5: page-of-paper measurements and the sorting version of each picture; 6: eyes open on every sorted photo with a face; 7: glare share; 8: focus of the sharpest parts; 9: favourite, date taken, Motion Photo video; 10: scene, aesthetic score, smiles, faces looking at the camera, face size (and smiles in the near-identical shots' measurements)
     static final int OLDEST_READABLE = 1;
     private static final int MAX_ITEMS = 5000000, MAX_STRING = 1 << 20;
 
@@ -145,6 +145,10 @@ public final class ResultStore {
             if (version >= 15) out.writeInt(f.pdfVersion);
             if (version >= 16) { out.writeInt(f.pdfPages); out.writeByte(f.pdfScan); }
             if (version >= 17) { out.writeInt(f.faceEdge); out.writeInt(f.facesUnsure); out.writeInt(f.quality == null ? -1 : f.quality.cutOff); }
+            if (version >= 18 && f.mirageVersion > 0) {
+                out.writeInt(f.mirageScores == null ? -1 : f.mirageScores.length);
+                if (f.mirageScores != null) for (float x : f.mirageScores) out.writeFloat(x);
+            }
         }
 
         out.writeInt(r.apps.size());
@@ -298,6 +302,11 @@ public final class ResultStore {
                 if (f.faceEdge < -1 || f.facesUnsure < 0 || cut < -1 || f.faceEdge > Math.max(0, f.faces) || f.facesUnsure > Math.max(0, f.faces))
                     throw new IOException("results file damaged (faces at the edge)");
                 if (f.quality != null) f.quality.cutOff = cut;
+            }
+            if (v >= 18 && f.mirageVersion > 0) {
+                int ns = in.readInt();
+                if (ns < -1 || ns > 4096) throw new IOException("results file damaged (Mirage scores)");
+                if (ns >= 0) { f.mirageScores = new float[ns]; for (int k = 0; k < ns; k++) f.mirageScores[k] = in.readFloat(); }
             }
             r.files.add(f);
         }
