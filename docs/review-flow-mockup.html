@@ -56,6 +56,22 @@
   .bigcard{border-radius:14px;overflow:hidden;background:var(--s)}
   .bigcard .ph{aspect-ratio:4/3;border-radius:0}
   .bigcard .meta{padding:8px 10px;font-size:12px}
+  .phone.tall{height:auto;min-height:620px;padding-bottom:6px}
+  .stack{display:flex;height:12px;border-radius:7px;overflow:hidden;margin-top:8px}
+  .stack i{display:block;height:100%}
+  .leg{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;margin-top:8px;font-size:11.5px;color:var(--t2)}
+  .leg span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--c)}
+  .leg b{color:var(--t);font-weight:600;float:right}
+  .win{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--d)}
+  .win:first-of-type{border-top:0}
+  .win .th{width:34px;height:34px;border-radius:8px;flex:none}
+  .win .tx{flex:1} .win .tx b{display:block;font-size:12.5px} .win .tx span{font-size:11px;color:var(--t2)}
+  .win .sz{font-weight:700;font-size:12.5px;color:var(--rm)}
+  .looks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .looks div{background:var(--s2);border-radius:10px;padding:7px 8px;font-size:11.5px} .looks b{display:block;font-size:12px}
+  .link{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:8px 2px;color:var(--t)}
+  .link span{color:var(--t2)}
+  .hdr{display:flex;justify-content:space-between;align-items:baseline} .hdr a{color:var(--ac);font-size:12px}
   .legend{background:#0e1328;border:1px solid #20264a;border-radius:14px;padding:14px 16px;max-width:1260px;margin-top:28px;color:var(--t2)}
   .legend b{color:var(--t)} .legend li{margin:4px 0}
 </style>
@@ -70,14 +86,20 @@
 <!-- 1 HOME (idle) -->
 <div class="shot">
   <p class="cap"><span>1a</span>Home: nothing analysed yet</p>
-  <p class="note">Only your storage and one button. Settings stay behind the gear.</p>
-  <div class="phone">
+  <p class="note">Your storage, what the analysis looks for, one button. What you freed before stays here.</p>
+  <div class="phone tall">
     <div class="bar">Storage Planner <span class="gear">⚙</span></div>
     <div class="body">
       <div class="hero"><div class="ring"><div>78%</div></div>
         <div><div class="mut">Storage used</div><div class="big">99.8 GB</div><div class="mut">of 128 GB · <span style="color:#7FB6FF">28.2 GB free</span></div></div></div>
-      <div class="card"><b>Find what you can free</b><div class="mut" style="margin-top:4px">The analysis looks at every file and suggests what to delete or make smaller. Nothing is deleted until you review and clean up.</div></div>
-      <a class="btn p">Analyse my storage</a>
+      <div class="card"><b>Find what you can free</b><div class="mut" style="margin-top:4px">Nothing is deleted until you review and clean up.</div>
+        <div class="looks"><div><b>⧉ Copies</b>duplicates, bursts, sent copies</div><div><b>◌ Blurry</b>and taken by mistake</div>
+          <div><b>💬 Forwards</b>memes and greetings</div><div><b>⇲ Too big</b>photos and videos to shrink</div>
+          <div><b>🧾 Old papers</b>tickets, OTPs, bills</div><div><b>📦 Leftovers</b>installers, old downloads</div></div>
+        <a class="btn p" style="margin-top:10px">Analyse my storage</a></div>
+      <div class="card"><div class="hdr"><b>Freed so far</b><a>History ›</a></div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><span class="big" style="font-size:22px;color:var(--g);white-space:nowrap">6.4 GB</span><span class="mut">in 3 clean-ups · last on 2 Dec</span></div></div>
+      <div class="mut small" style="padding:0 2px">Tip: keep at least 5–10% free for your phone to stay fast.</div>
     </div>
   </div>
 </div>
@@ -85,8 +107,8 @@
 <!-- 1b HOME (running) -->
 <div class="shot">
   <p class="cap"><span>1b</span>Home: analysis running</p>
-  <p class="note">Progress, pause or stop. You can already review what is found so far.</p>
-  <div class="phone">
+  <p class="note">Progress, pause or stop, and what it has found so far, growing as it goes. Review what is found already.</p>
+  <div class="phone tall">
     <div class="bar">Storage Planner <span class="gear">⚙</span></div>
     <div class="body">
       <div class="hero"><div class="ring"><div>78%</div></div>
@@ -95,11 +117,13 @@
         <div style="display:flex;justify-content:space-between"><b>Analysing… 64%</b><span class="mut">about 6 min left</span></div>
         <div class="prog"><i style="width:64%"></i></div>
         <div class="mut" style="margin-top:6px">Looking at pictures · 8,412 of 13,100</div>
-        <div class="mut">Found so far: <b style="color:var(--t)">11.4 GB</b> you can free</div>
         <div class="btns" style="margin-top:10px"><a class="btn s">Pause</a><a class="btn s">Stop</a></div>
       </div>
-      <a class="btn p">Review plan (found so far)</a>
-      <div class="mut small" style="text-align:center">Reviewed 312 of 1,840 files</div>
+      <div class="card"><div class="hdr"><b>Found so far: 11.4 GB</b></div>
+        <div class="win"><div class="th c1"></div><div class="tx"><b>Copies of the same thing</b><span>412 pictures</span></div><div class="sz">4.1 GB</div></div>
+        <div class="win"><div class="th c2"></div><div class="tx"><b>Videos to make smaller</b><span>38 videos</span></div><div class="sz" style="color:var(--sm)">3.6 GB</div></div>
+        <div class="win"><div class="th c5"></div><div class="tx"><b>Memes and forwards</b><span>906 pictures</span></div><div class="sz">1.9 GB</div></div>
+        <a class="btn p" style="margin-top:8px">Review plan (found so far)</a></div>
     </div>
   </div>
 </div>
@@ -107,19 +131,30 @@
 <!-- 1c HOME (done) -->
 <div class="shot">
   <p class="cap"><span>1c</span>Home: analysis done</p>
-  <p class="note">How much it frees, how far your review is, and the next step.</p>
-  <div class="phone">
+  <p class="note">The plan and your progress first. Below: the biggest wins (each opens its section in the review), what uses space, space inside apps, and what you freed before.</p>
+  <div class="phone tall">
     <div class="bar">Storage Planner <span class="gear">⚙</span></div>
     <div class="body">
       <div class="hero"><div class="ring"><div>78%</div></div>
         <div><div class="mut">Storage used</div><div class="big">99.8 GB</div><div class="mut">of 128 GB · <span style="color:#7FB6FF">28.2 GB free</span></div></div></div>
       <div class="card">
-        <b>Your plan frees 18.6 GB</b><div class="mut">Analysed today, 14:02</div>
+        <b>Your plan frees 18.6 GB</b><div class="mut">Analysed today, 14:02 · <span style="color:var(--ac)">Analyse again</span></div>
         <div class="mut" style="margin-top:8px">Reviewed 312 of 1,840 files</div>
         <div class="prog g"><i style="width:17%"></i></div>
+        <a class="btn p" style="margin-top:10px">Review plan</a>
       </div>
-      <a class="btn p">Review plan</a>
-      <a class="btn s">Analyse again</a>
+      <div class="card"><div class="hdr"><b>Biggest wins</b><a>All ›</a></div>
+        <div class="win"><div class="th c1"></div><div class="tx"><b>Shots of the same moment</b><span>318 photos · 24% reviewed</span></div><div class="sz">2.7 GB</div></div>
+        <div class="win"><div class="th c2"></div><div class="tx"><b>Videos to make smaller</b><span>38 videos · reviewed ✓</span></div><div class="sz" style="color:var(--sm)">3.6 GB</div></div>
+        <div class="win"><div class="th c3"></div><div class="tx"><b>Exact copies</b><span>212 photos · reviewed ✓</span></div><div class="sz">1.9 GB</div></div></div>
+      <div class="card"><div class="hdr"><b>What's using space</b><a>See all ›</a></div>
+        <div class="stack"><i style="width:34%;background:#7DD88F"></i><i style="width:25%;background:#8AB4F8"></i><i style="width:16%;background:#CDA5F5"></i><i style="width:8%;background:#FFB86B"></i><i style="width:17%;background:#6B7399"></i></div>
+        <div class="leg"><span style="--c:#7DD88F">Photos<b>34 GB</b></span><span style="--c:#8AB4F8">Videos<b>25 GB</b></span><span style="--c:#CDA5F5">Apps<b>16 GB</b></span><span style="--c:#FFB86B">Chat media<b>8 GB</b></span><span style="--c:#6B7399">Other<b>17 GB</b></span></div></div>
+      <div class="card"><b>Inside your apps</b><div class="mut small">Not in the plan: only Android or the app can free this</div>
+        <div class="link">🧹 Clear all app caches <span>2.3 GB ›</span></div>
+        <div class="link" style="padding-top:0">🎬 Downloads in Netflix and 1 more <span>4.0 GB ›</span></div></div>
+      <div class="card"><div class="hdr"><b>Freed so far</b><a>History ›</a></div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><span class="big" style="font-size:22px;color:var(--g);white-space:nowrap">6.4 GB</span><span class="mut">in 3 clean-ups · last on 2 Dec</span></div></div>
     </div>
   </div>
 </div>
@@ -266,6 +301,7 @@
 <li>Counts: “planned files” are the files the plan changes (delete or compress) plus the ones you moved to keep. The thousands of files with nothing to do are not counted; they stay one tap away at the bottom of each type (“Everything else, kept”).</li>
 <li>Reviewed is remembered per file until you analyse again (not reset by finalizing). The same signal feeds the trained model as today.</li>
 <li>Section names come from the plan's reasons: exact copies, shots of the same moment, sent copies, blurry and accidental, memes and forwards, old screenshots and tickets, make smaller, and so on, for each file type.</li>
+<li>Home cards come from what the app already has: the scan (space by type, biggest sections), app caches and video-app downloads (3.1), and your clean-up history. “Biggest wins” opens that section's screen (4) inside the same review flow, not a separate screen.</li>
 <li>Kept as they are: a file's detail page (long-press), Settings, Rules, Algorithm Lab, Train the model (from Settings), and the clean-up and its confirmation.</li>
 </ul>
 </div>
