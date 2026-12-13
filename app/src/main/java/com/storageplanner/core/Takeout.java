@@ -279,7 +279,10 @@ public final class Takeout {
         public int aliases;
 
         /** What identifies this item in Google Photos: its address, else its name and content. */
-        public String id() { return (!url.isEmpty() ? url : sha) + "|" + name; }
+        public String id() { return (!url.isEmpty() ? url : !sha.isEmpty() ? sha : "size:" + size) + "|" + name; }
+
+        /** Names the small picture of this item: by content when known, else by id. */
+        public String thumbKey() { return !sha.isEmpty() ? sha : "id-" + Integer.toHexString(id().hashCode()); }
 
         public boolean video() { return kind == 'v'; }
     }
@@ -370,6 +373,20 @@ public final class Takeout {
             }
             media++; mediaBytes += total;
             return p;
+        }
+
+        /**
+         * A photo or video known by its size only (picked in Google Photos and not downloaded: a big video): no
+         * content hash, so it is never an exact copy. Returned to be added.
+         */
+        public Pending known(String source, String path, long size) {
+            String name = fileName(path);
+            Item it = new Item();
+            it.source = source; it.path = path; it.name = name; it.folder = folder(path); it.kind = kind(name) == 0 ? 'i' : kind(name);
+            it.size = Math.max(0, size);
+            it.screenshot = it.kind == 'i' && screenshot(path);
+            media++; mediaBytes += it.size;
+            return new Pending(it);
         }
 
         /** Measures a photo's pixels (thread-safe; may run on several threads). */
@@ -518,7 +535,7 @@ public final class Takeout {
             // exact copies: the same bytes, different items
             Map<String, List<Item>> bySha = new LinkedHashMap<String, List<Item>>();
             for (Item it : items) {
-                if (it.size == 0) continue;
+                if (it.size == 0 || it.sha.isEmpty()) continue;
                 List<Item> l = bySha.get(it.sha);
                 if (l == null) { l = new ArrayList<Item>(); bySha.put(it.sha, l); }
                 l.add(it);

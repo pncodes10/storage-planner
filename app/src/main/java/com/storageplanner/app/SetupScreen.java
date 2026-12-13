@@ -190,7 +190,11 @@ public final class SetupScreen extends Screen {
         LinearLayout train = Ui.listRow(a, com.storageplanner.R.drawable.ic_sparkle, Ui.purple, "Train the model",
                 "Label 1,000 of your pictures keep, compress, extra compress or delete", null,
                 new View.OnClickListener() { public void onClick(View v) { a.push(new TrainScreen(a)); } });
-        devBox.addView(train);
+        LinearLayout gp = Ui.listRow(a, com.storageplanner.R.drawable.ic_photo, Ui.amber, "Google Photos",
+                gphotosLine(), null,
+                new View.OnClickListener() { public void onClick(View v) { a.push(new GooglePhotosScreen(a)); } });
+        devBox.addView(gp);
+        Ui.addView(devBox, train, 10);
         Ui.addView(devBox, settings, 10);
         if (PlanStore.developer(a)) {
             LinearLayout lab = Ui.listRow(a, com.storageplanner.R.drawable.ic_lab, Ui.purple, "Algorithm Lab", "Developer tools", null,
@@ -198,6 +202,14 @@ public final class SetupScreen extends Screen {
             lab.setContentDescription("Algorithm Lab: debug tools for developers. Double tap to open.");
             Ui.addView(devBox, lab, 10);
         }
+    }
+
+    /** The Google Photos row's subtitle: a check that is running, the last check's findings, or what it does. */
+    private String gphotosLine() {
+        if (GPhotosRun.running) return "Checking… " + GPhotosRun.files + " photos and videos so far";
+        com.storageplanner.core.Takeout.Result r = GooglePhotos.result(a, GooglePhotos.TAKEOUT);
+        if (r != null) return Report.size(r.suggestedBytes()) + " to delete in Google Photos · Free up space";
+        return "Copies, blurry shots and big videos in Google Photos · Free up space";
     }
 
     /** Swaps a permission disc's icon and colour: green tick when granted, amber warning when missing. */

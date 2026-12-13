@@ -26,8 +26,10 @@
     <!-- Android 10+ hides the GPS location inside photos from apps without this. The Motion Photo tool must read a
          photo's exact bytes, or its copy would silently lose the location (asked for when the Motion Photo Lab opens) -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
-    <!-- Only for the update check (Updater): one GET to GitHub's releases of this project, and the download of the
-         release's APK. Nothing about the phone or its files is ever sent. Can be turned off in the app. -->
+    <!-- The update check (Updater): one GET to GitHub's releases of this project, and the download of the release's
+         APK; nothing about the phone or its files is sent (can be turned off in the app). And, only after the user signs
+         in with Google (optional, Google Photos screen): requests to Google for the account's storage and the photos the
+         user picks in Google Photos. A Google Takeout export is checked on the phone and sends nothing. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the app hand a downloaded, verified update to Android's installer (the user still confirms) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -54,6 +56,26 @@
             android:name="com.storageplanner.app.AnalysisService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- Checks a Google Takeout export or picked Google Photos in the background (reads only what the user picked) -->
+        <service
+            android:name="com.storageplanner.app.GPhotosService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- Where the browser returns after "Sign in with Google" (Android OAuth client, custom URI scheme) -->
+        <activity
+            android:name="com.storageplanner.app.OAuthActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.storageplanner" />
+            </intent-filter>
+        </activity>
         <!-- Read-only, private: lets an app the user picks (Open with / Share) read that one file -->
         <provider
             android:name="com.storageplanner.app.FileAccessProvider"

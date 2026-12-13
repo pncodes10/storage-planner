@@ -216,6 +216,13 @@ public final class MainActivity extends Activity {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(7));
             return f != null ? new ViewerScreen(this, f) : null;
         }
+        if (d.equals("gphotos")) return new GooglePhotosScreen(this);
+        if (d.equals("gphotos-setup")) return new GoogleSetupScreen(this);
+        if (d.startsWith("gphotos-result:")) return new GPhotosResultScreen(this, d.substring(15));
+        if (d.startsWith("gphotos-section:")) {
+            String[] p = d.split(":", -1);
+            return p.length >= 3 ? new GPhotosSectionScreen(this, p[1], p[2]) : null;
+        }
         if (d.equals("rules")) return new RulesScreen(this);
         if (d.equals("lab")) return new LabScreen(this);
         if (d.equals("sample")) return new SampleScreen(this);
@@ -271,6 +278,9 @@ public final class MainActivity extends Activity {
     static boolean reviewAfterPause;
 
     private Screen top() { return stack.get(stack.size() - 1); }
+
+    /** Refreshes the screen on top (background work that changed what it shows). */
+    void refreshTop() { if (!stack.isEmpty() && resumed) top().refresh(); }
 
     /** Takes the progress screen off the stack (the analysis stopped without a plan to show). */
     private void closeProgress() {
@@ -622,8 +632,47 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static final int REQ_TAKEOUT_ZIPS = 4714, REQ_TAKEOUT_TREE = 4715;
+
+    /** Lets the user pick the zip files of a Google Takeout export (read only). */
+    void pickTakeoutZips() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream"})
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(i, REQ_TAKEOUT_ZIPS); } catch (Throwable t) { toast("No file picker on this phone."); }
+    }
+
+    /** Lets the user pick the folder of an extracted Takeout export (read only). */
+    void pickTakeoutFolder() {
+        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_TAKEOUT_TREE); }
+        catch (Throwable t) { toast("No folder picker on this phone."); }
+    }
+
+    private void keepRead(android.net.Uri u) {
+        try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Throwable ignored) {}
+    }
+
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_TAKEOUT_ZIPS || req == REQ_TAKEOUT_TREE) {
+            if (res != RESULT_OK || data == null) return;
+            if (GPhotosRun.running) { toast("A Google Photos check is already running."); return; }
+            if (req == REQ_TAKEOUT_TREE) {
+                if (data.getData() == null) return;
+                keepRead(data.getData());
+                GPhotosRun.startTakeout(this, null, data.getData());
+            } else {
+                java.util.List<android.net.Uri> got = new ArrayList<android.net.Uri>();
+                if (data.getClipData() != null)
+                    for (int i = 0; i < data.getClipData().getItemCount(); i++) got.add(data.getClipData().getItemAt(i).getUri());
+                else if (data.getData() != null) got.add(data.getData());
+                if (got.isEmpty()) return;
+                for (android.net.Uri u : got) keepRead(u);
+                GPhotosRun.startTakeout(this, got, null);
+            }
+            refreshTop();
+            return;
+        }
         if (req == TrashAction.REQ) { TrashAction.onResult(this, res == RESULT_OK); return; }
         if (req == AppSpace.REQ_CLEAR_CACHES) { AppSpace.onClearResult(this, res == RESULT_OK); return; }
         if (req == REQ_PICK_FILES) {
