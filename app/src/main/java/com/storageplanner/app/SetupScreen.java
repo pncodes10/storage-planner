@@ -468,6 +468,7 @@ public final class SetupScreen extends Screen {
         c.setContentDescription("Your plan frees " + Report.size(t.freed()) + ". Reviewed " + pr.reviewed + " of " + pr.planned + " files.");
         put(stateBox, c, 0);
 
+        searchCard();
         wins(all, reviewed);
 
         // what uses space
@@ -491,6 +492,20 @@ public final class SetupScreen extends Screen {
             put(stateBox, sp, 16);
         }
         appSpace();
+    }
+
+    /** "Search your pictures": a field-like row that opens SearchScreen, with how much is analysed once the index is ready. */
+    private void searchCard() {
+        com.storageplanner.core.PictureIndex ix = Session.index;
+        String sub;
+        if (ix != null && ix.coverage().total > 0)
+            sub = num(ix.coverage().analysed) + " of " + num(ix.coverage().total) + " pictures analysed · try dog, receipt, beach";
+        else if (ix == null && Session.indexBuilding()) sub = "Getting your pictures ready…";
+        else sub = "Find pictures by what is in them: dog, receipt, beach, text";
+        LinearLayout r = Ui.listRow(a, com.storageplanner.R.drawable.ic_search, Ui.accent, "Search your pictures", sub, null,
+                new View.OnClickListener() { public void onClick(View v) { a.push(new SearchScreen(a)); } });
+        r.setContentDescription("Search your pictures by tag. " + sub + ". Double tap to open.");
+        put(stateBox, r, 16);
     }
 
     /** The biggest sections of the plan: each opens its section in the review. */

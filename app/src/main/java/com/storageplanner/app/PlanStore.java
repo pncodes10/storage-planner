@@ -111,6 +111,19 @@ final class PlanStore {
     }
 
     /**
+     * Undo of {@link #set}: puts files back to the choice they had (rel -> action; null = no choice, so the plan's own
+     * suggestion applies again). What the learner learned from the choice stays (it is one example among many).
+     */
+    static void restoreChoices(Context c, Map<String, String> before) {
+        Map<String, String> m = choices(c);
+        for (Map.Entry<String, String> e : before.entrySet()) {
+            if (e.getValue() == null) m.remove(e.getKey()); else m.put(e.getKey(), e.getValue());
+        }
+        entries = null; byRel = null;
+        save(c);
+    }
+
+    /**
      * Forgets files that are gone (moved to the Recycle bin). The learner keeps their examples: your decision on them
      * still says what you want (dropping them would leave only the files you kept, and bias it toward keeping).
      */

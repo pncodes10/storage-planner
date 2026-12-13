@@ -232,7 +232,7 @@ public final class MainActivity extends Activity {
         if (d.equals("motionlab")) return new MotionLabScreen(this);
         if (d.equals("streaming")) return Session.result != null ? new StreamingScreen(this) : null;
         if (d.startsWith("pics:")) return Session.pictures.containsKey(d.substring(5)) ? PicturesScreen.category(this, d.substring(5)) : null;
-        if (d.startsWith("search:")) return PicturesScreen.search(this, d.substring(7));
+        if (d.startsWith("search:")) return SearchScreen.restore(this, d.substring(7));
         if (d.startsWith("compare:")) {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(8));
             Group g = Group.of(f);

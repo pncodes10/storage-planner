@@ -157,7 +157,16 @@ public final class PlanScreen extends Screen {
         LinearLayout c = Ui.heroCard(a);
         TextView state = Ui.text(a, fin == 0 ? "DRAFT" : "FINALIZED · " + Ui.date(fin), 12, fin == 0 ? Ui.lavender : Ui.green, true);
         state.setLetterSpacing(0.06f);
-        c.addView(state);
+        LinearLayout top = Ui.row(a);
+        top.addView(state, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout find = new LinearLayout(a);
+        find.setGravity(android.view.Gravity.CENTER);
+        find.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_search, Ui.accent, 22));
+        find.setContentDescription("Search your pictures by tag. Double tap to open.");
+        find.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new SearchScreen(a)); } });
+        Ui.pressable(find);
+        top.addView(find, new LinearLayout.LayoutParams(dp(48), dp(40)));
+        c.addView(top, new LinearLayout.LayoutParams(-1, -2));
         Ui.add(c, Ui.medium(Ui.text(a, "This plan frees", 14, Ui.text2, false)), 8);
         TextView big = Ui.text(a, Report.size(t.freed()), 40, Ui.text, true);
         big.setMaxLines(1);

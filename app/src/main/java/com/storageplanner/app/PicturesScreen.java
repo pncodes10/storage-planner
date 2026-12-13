@@ -1,42 +1,30 @@
 package com.storageplanner.app;
 
-import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.AbsListView;
-import android.widget.BaseAdapter;
 import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.GridView;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.storageplanner.core.FileItem;
+import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.PhotoCategory;
 import com.storageplanner.core.Report;
-import com.storageplanner.core.Unit;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
- * One picture category (or the results of a text search) as a grid. Tap a picture to view it; tap "Select"
- * (or long-press a picture) to pick several, then approve them for deletion or keep them. Filters: age.
- * Nothing is deleted here either: approved pictures join the plan as "Approved by you".
+ * One picture category as a grid. Tap a picture to view it; tap "Select" (or long-press a picture) to pick several, then
+ * approve them for deletion or keep them. Filters: age. Nothing is deleted here either: the choice goes into the final plan
+ * (PlanStore), like every choice in the Review plan. Searching pictures is SearchScreen.
  */
-public final class PicturesScreen extends Screen {
+public final class PicturesScreen extends Screen implements PictureGrid.Host {
     private static final int[] AGE_DAYS = {0, 30, 90, 365};
     private static final String[] AGE_LABEL = {"Any age", "Older than 1 month", "Older than 3 months", "Older than 1 year"};
-    private static final int ACT_SELECT = 0x7f0f0301;
 
-    private final String category;    // null when searching
-    private final String query;
+    private final String category;
     private List<FileItem> all = new ArrayList<FileItem>(), shown = new ArrayList<FileItem>();
     private int age;
     private boolean selecting;
@@ -44,30 +32,30 @@ public final class PicturesScreen extends Screen {
     private TextView summary, status;
     private Button selectBtn, ageBtn, deleteBtn, keepBtn, undoBtn;
     private LinearLayout actions;
-    private Adapter adapter;
-    private Map<Unit, String[]> lastUndo;
+    private PictureGrid grid;
+    private PictureActions.Result lastUndo;
     private boolean confirmId;
 
-    private PicturesScreen(MainActivity a, String category, String query) { super(a); this.category = category; this.query = query; }
+    private PicturesScreen(MainActivity a, String category) { super(a); this.category = category; }
 
-    static PicturesScreen category(MainActivity a, String c) { return new PicturesScreen(a, c, null); }
-    static PicturesScreen search(MainActivity a, String q) { return new PicturesScreen(a, null, q); }
+    static PicturesScreen category(MainActivity a, String c) { return new PicturesScreen(a, c); }
 
-    public String title() { return category != null ? PhotoCategory.label(category) : "Pictures with “" + query + "”"; }
+    public String title() { return PhotoCategory.label(category); }
 
-    @Override public String descriptor() { return category != null ? "pics:" + category : "search:" + query; }
+    @Override public String descriptor() { return "pics:" + category; }
+
+    private boolean locked() { return PlanStore.finalized(a) != 0; }
 
     protected View build() {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(8), dp(16), dp(10));
-        String d = category != null ? PhotoCategory.describe(category) : "Pictures whose text, code or file name contains “" + query + "”.";
         LinearLayout hero = Ui.heroCard(a);
         hero.setPadding(dp(18), dp(14), dp(18), dp(14));
         summary = Ui.text(a, "", 18, Ui.text, true);
         summary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         hero.addView(summary, new LinearLayout.LayoutParams(-1, -2));
-        Ui.add(hero, Ui.text(a, d, 13, Ui.text2, false), 4);
+        Ui.add(hero, Ui.text(a, PhotoCategory.describe(category), 13, Ui.text2, false), 4);
         root.addView(hero, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout bar = Ui.row(a);
@@ -88,16 +76,9 @@ public final class PicturesScreen extends Screen {
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(8);
         root.addView(bar, bl);
 
-        GridView grid = new GridView(a);
-        grid.setNumColumns(3);
-        grid.setHorizontalSpacing(dp(6)); grid.setVerticalSpacing(dp(6));
-        grid.setSelector(new android.graphics.drawable.ColorDrawable(0x00000000));
-        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        grid.setClipToPadding(false);
-        adapter = new Adapter();
-        grid.setAdapter(adapter);
+        grid = new PictureGrid(a, this, a.getSharedPreferences("review", 0).getInt("pics_zoom", 1));
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, 0, 1); gl.topMargin = dp(8);
-        root.addView(grid, gl);
+        root.addView(grid.view(), gl);
 
         status = Ui.text(a, "", 13, Ui.text2, false);
         Ui.add(root, status, 6);
@@ -118,11 +99,10 @@ public final class PicturesScreen extends Screen {
         return root;
     }
 
-    @Override public void refresh() { if (adapter != null) { load(); } }
+    @Override public void refresh() { if (grid != null) { load(); } }
 
     private void load() {
-        all = category != null ? (Session.pictures.containsKey(category) ? Session.pictures.get(category) : new ArrayList<FileItem>())
-                               : Session.searchPictures(query);
+        all = Session.pictures.containsKey(category) ? Session.pictures.get(category) : new ArrayList<FileItem>();
         filter();
     }
 
@@ -132,9 +112,8 @@ public final class PicturesScreen extends Screen {
         for (FileItem f : all) if (AGE_DAYS[age] == 0 || now - f.mtime > AGE_DAYS[age] * 86400000L) shown.add(f);
         picked.retainAll(rels(shown));
         long bytes = 0; for (FileItem f : shown) bytes += f.size;
-        summary.setText(shown.size() + (shown.size() == 1 ? " picture" : " pictures") + " · " + Report.size(bytes)
-                + (category == null && shown.isEmpty() ? " — nothing found" : ""));
-        adapter.notifyDataSetChanged();
+        summary.setText(shown.size() + (shown.size() == 1 ? " picture" : " pictures") + " · " + Report.size(bytes));
+        grid.setItems(shown);
         updateActions();
     }
 
@@ -146,7 +125,7 @@ public final class PicturesScreen extends Screen {
         confirmId = false;
         selectBtn.setText(on ? "Done" : "Select");
         selectBtn.setContentDescription(on ? "Stop selecting" : "Select pictures to approve for deletion or keep");
-        adapter.notifyDataSetChanged();
+        grid.changed();
         updateActions();
     }
 
@@ -168,34 +147,41 @@ public final class PicturesScreen extends Screen {
         return l;
     }
 
+    private boolean lockedToast() {
+        if (!locked()) return false;
+        a.toast("The plan is final. Tap Edit plan on the Review plan screen to change it.");
+        return true;
+    }
+
     private void approve() {
         List<FileItem> l = pickedFiles();
-        if (l.isEmpty()) return;
-        boolean ids = false; for (FileItem f : l) if (PhotoCategory.ID.equals(f.category)) ids = true;
-        if (ids && !confirmId) {                              // sensitive: ask for a second tap, no dialog
+        if (l.isEmpty() || lockedToast()) return;
+        if (PictureActions.hasId(l) && !confirmId) {          // sensitive: ask for a second tap, no dialog
             confirmId = true; updateActions();
             a.toast("Some of these look like ID documents. Tap again to approve them anyway.");
             return;
         }
-        long b = 0; for (FileItem f : l) b += f.size;
-        lastUndo = Session.approvePictures(a, l);
-        a.toast(l.size() + (l.size() == 1 ? " picture" : " pictures") + " (" + Report.size(b) + ") approved for deletion. They are listed under “You approved”.");
+        PictureActions.Result r = PictureActions.apply(a, l, FinalPlan.DELETE);
+        lastUndo = r.changed > 0 ? r : null;
+        a.toast(r.changed + (r.changed == 1 ? " picture" : " pictures") + " (" + Report.size(r.bytes) + ") set to delete. They are in the Review plan."
+                + (r.lastCopy > 0 ? " One copy stays of each set of copies." : ""));
         setSelecting(false);
         load();
     }
 
     private void keep() {
         List<FileItem> l = pickedFiles();
-        if (l.isEmpty()) return;
-        lastUndo = Session.keepPictures(a, l);
-        a.toast(l.size() + (l.size() == 1 ? " picture is" : " pictures are") + " kept: left out of every plan.");
+        if (l.isEmpty() || lockedToast()) return;
+        PictureActions.Result r = PictureActions.apply(a, l, FinalPlan.KEEP);
+        lastUndo = r.changed > 0 ? r : null;
+        a.toast(r.changed + (r.changed == 1 ? " picture is" : " pictures are") + " kept: left out of the plan.");
         setSelecting(false);
         load();
     }
 
     private void undo() {
         if (lastUndo == null) return;
-        Session.restore(a, lastUndo);
+        PictureActions.undo(a, lastUndo);
         lastUndo = null;
         a.toast("Undone.");
         load();
@@ -204,93 +190,22 @@ public final class PicturesScreen extends Screen {
     private void toggle(FileItem f) {
         if (!picked.remove(f.rel)) picked.add(f.rel);
         confirmId = false;
-        adapter.notifyDataSetChanged();
+        grid.changed();
         updateActions();
     }
 
-    // ------------------------------------------------------------------ grid
-    private final class Adapter extends BaseAdapter {
-        public int getCount() { return shown.size(); }
-        public Object getItem(int i) { return shown.get(i); }
-        public long getItemId(int i) { return i; }
-
-        public View getView(int i, View v, ViewGroup parent) {
-            Cell c = v == null ? new Cell() : (Cell) v.getTag();
-            final FileItem f = shown.get(i);
-            c.bind(f);
-            return c.root;
-        }
+    // ------------------------------------------------------------------ PictureGrid.Host
+    public boolean selecting() { return selecting; }
+    public boolean picked(FileItem f) { return picked.contains(f.rel); }
+    public void tap(FileItem f) { if (selecting) toggle(f); else a.push(new ViewerScreen(a, f)); }
+    public void longPress(FileItem f) {
+        if (selecting) a.push(new ViewerScreen(a, f));
+        else { setSelecting(true); toggle(f); }
     }
-
-    private final class Cell {
-        final FrameLayout root = new FrameLayout(a);
-        final ImageView iv = new ImageView(a);
-        final TextView caption = Ui.text(a, "", 11, 0xFFFFFFFF, false), state = Ui.text(a, "", 11, 0xFFFFFFFF, true);
-        final Tick tick = new Tick(a);
-        FileItem f;
-
-        Cell() {
-            int size = (a.getResources().getDisplayMetrics().widthPixels - dp(32) - dp(12)) / 3;
-            root.setLayoutParams(new AbsListView.LayoutParams(-1, size));
-            root.setBackground(Ui.round(Ui.surface2, dp(12)));
-            root.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
-            root.setClipToOutline(true);
-            tick.style(Ui.REMOVE, "ticked, will be deleted", "not ticked, will be kept");
-            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            root.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-            caption.setBackgroundColor(0x99000000);
-            caption.setPadding(dp(4), dp(2), dp(4), dp(2));
-            Ui.ellipsizeMiddle(caption);
-            caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            root.addView(caption, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-            state.setPadding(dp(6), dp(2), dp(6), dp(2));
-            state.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END); sl.setMargins(0, dp(4), dp(4), 0);
-            root.addView(state, sl);
-            tick.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            root.addView(tick, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.START));
-            root.setTag(this);
-            root.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { if (selecting) toggle(f); else a.push(new ViewerScreen(a, f)); }
-            });
-            root.setOnLongClickListener(new View.OnLongClickListener() {
-                public boolean onLongClick(View v) {
-                    if (selecting) a.push(new ViewerScreen(a, f));
-                    else { setSelecting(true); toggle(f); }
-                    return true;
-                }
-            });
-            root.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-                @Override public void onInitializeAccessibilityNodeInfo(View h, AccessibilityNodeInfo info) {
-                    super.onInitializeAccessibilityNodeInfo(h, info);
-                    if (!selecting) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACT_SELECT, "Select"));
-                    if (selecting) { info.setCheckable(true); info.setChecked(f != null && picked.contains(f.rel)); }
-                }
-                @Override public boolean performAccessibilityAction(View h, int action, Bundle args) {
-                    if (action == ACT_SELECT) { setSelecting(true); toggle(f); return true; }
-                    return super.performAccessibilityAction(h, action, args);
-                }
-            });
-        }
-
-        void bind(FileItem file) {
-            f = file;
-            Thumbs.load(iv, f, dp(140));
-            String date = f.catDate > 0 ? Report.day(f.catDate) : Ui.date(f.mtime);
-            caption.setText(f.code != null ? f.code : date + " · " + Report.size(f.size));
-            String st = Session.pictureState(f);
-            if ("deleted".equals(st)) { Ui.actionBadgeText(a, state, com.storageplanner.core.FinalPlan.DELETE, "approved"); state.setVisibility(View.VISIBLE); }
-            else if ("kept".equals(st)) { Ui.actionBadgeText(a, state, com.storageplanner.core.FinalPlan.KEEP, "kept"); state.setVisibility(View.VISIBLE); }
-            else if ("planned".equals(st)) { state.setCompoundDrawablesRelative(null, null, null, null); state.setText("in plan"); state.setBackground(Ui.round(Ui.alpha(Ui.KEEP, 0xCC), dp(8))); state.setVisibility(View.VISIBLE); }
-            else state.setVisibility(View.GONE);
-            tick.setVisibility(selecting ? View.VISIBLE : View.GONE);
-            tick.setChecked(picked.contains(f.rel));
-            String spoken = PhotoCategory.label(f.category) + ", " + f.name() + ", " + date + ", " + Report.size(f.size)
-                    + (f.code != null ? ", " + f.code : "")
-                    + ("deleted".equals(st) ? ", approved for deletion" : "kept".equals(st) ? ", kept by you" : "planned".equals(st) ? ", in the plan" : "")
-                    + (selecting ? (picked.contains(f.rel) ? ", picked" : ", not picked") : "");
-            root.setContentDescription(spoken);
-        }
+    public void select(FileItem f) { setSelecting(true); toggle(f); }
+    public void zoomed(int dir) {
+        grid.setZoom(grid.zoom() + dir);
+        a.getSharedPreferences("review", 0).edit().putInt("pics_zoom", grid.zoom()).apply();
     }
+    public String stateOf(FileItem f) { return Session.pictureState(a, f); }
 }

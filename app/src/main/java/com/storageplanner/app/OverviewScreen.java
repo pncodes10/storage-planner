@@ -130,7 +130,7 @@ public final class OverviewScreen extends Screen {
 
         LinearLayout search = Ui.row(a);
         final android.widget.EditText q = new android.widget.EditText(a);
-        q.setHint("Search text in pictures (e.g. swiggy, pnr, invoice)");
+        q.setHint("Search pictures (e.g. dog, receipt, swiggy)");
         q.setSingleLine(true);
         q.setTextColor(Ui.text);
         q.setHintTextColor(Ui.text2);
@@ -140,9 +140,9 @@ public final class OverviewScreen extends Screen {
         q.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
         q.setHighlightColor(Ui.alpha(Ui.accent, 0x55));
         q.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
-        q.setContentDescription("Search the text read in your pictures");
+        q.setContentDescription("Search your pictures by tag or by text read in them");
         final Runnable go = new Runnable() {
-            public void run() { String t = q.getText().toString().trim(); if (!t.isEmpty()) a.push(PicturesScreen.search(a, t)); }
+            public void run() { a.push(new SearchScreen(a, q.getText().toString().trim())); }
         };
         q.setOnEditorActionListener(new android.widget.TextView.OnEditorActionListener() {
             public boolean onEditorAction(android.widget.TextView v, int id, android.view.KeyEvent e) { go.run(); return true; }

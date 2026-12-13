@@ -67,6 +67,44 @@ the phone's own files.
 
 Setup steps, what is sent where, and how the matching works: [docs/GOOGLE-PHOTOS.md](docs/GOOGLE-PHOTOS.md).
 
+## Search by tag (new in 4.2)
+
+Search finds pictures by what the analysis already learned about them. Open it from **Home** (the "Search your pictures"
+card, once there is a plan), from the **search icon on Review plan**, or from the search box under **Your pictures** in the
+overview (it now opens this screen).
+
+- **Both ways.** With the field empty you see **tag chips** with counts ("dog · 312", "receipt · 40"); only tags that exist
+  are offered. Typing shows suggestions as you type ("do" offers dog, with its count). Tap a chip to pick it; several
+  tags and words must all match. A word matches the start of a tag word, so "car" finds car and card, not scarf; plurals
+  work (dogs, babies, boxes); "puppy" also finds dogs and the pet scene.
+- **One shared tagging.** Search uses exactly the tags the analysis stores in `last_results.bin`: the picture's category,
+  the words read in it (and in a QR code), the scene (food, nature, pet, vehicle, sky, document, selfie), what Mirage
+  named in it, faces, the rule tags (duplicate, blurry, screenshot, favourite, sent copy, extra burst shot) and the file
+  name. There is no separate tagging pass: analysing for the plan feeds search, and analysing from search feeds the plan.
+  Several sources can say the same thing (the scene network's "pet", Mirage's "dog", the word "dog" in a chat); the
+  best-scoring source ranks the picture.
+- **Only analysed pictures.** The coverage line says "1,200 of 4,000 pictures analysed", and how many Mirage tagged when
+  it matters, with **Analyse more** (the normal analysis, which skips unchanged pictures) and a hint that analysing more
+  gives better search. Without the Mirage model it offers **Download Mirage (22 MB) to tag what's in your photos** (the
+  same download as the Algorithm Lab's).
+- **Results** are a grid with the count and size, best match first, with filters for date and size and the same pinch
+  zoom as the review. **Select** a few pictures to **Keep**, **Compress** (greyed where the picture cannot be made smaller)
+  or **Delete** them. These go through the same call as the Review plan, so they are saved in the plan and **teach the
+  learner** (the old Overview search skipped this). ID documents ask for a second tap before a delete, a delete never
+  takes the last copy of a picture that has copies, a finalized plan stays locked, and **Undo** puts the last choice back.
+- **Ranking:** field weight (Mirage object 1.0, category 0.9, words read in the picture 0.8, scene and faces 0.7, rule
+  tags 0.6, file name 0.5) times the confidence (the share the scene network gave, Mirage's score for the thing), plus a
+  small bonus for newer pictures. Mirage object **scores are now kept** (saved results format 18, which still reads format
+  17); pictures analysed before this version rank their Mirage objects at 0.9 until they are analysed again.
+- The search index is built on a background thread after each analysis loads (about 0.7 s for 100,000 pictures on a desktop;
+  tested) and dropped when the results are thrown away.
+
+Decisions on the open questions (kept simple for now): **pictures only** (no videos or PDFs); **"people" means face
+counts** (people, group, two people; no face recognition); **scrolling search results does not count as reviewed**, only a
+choice you make does; **Analyse more** runs the normal analysis (which also continues Mirage's pass), not a Mirage-only run.
+Ideas that build on the same tags (smart albums, clean-up suggestions, saved searches, your own tags) are in
+[docs/PLAN-tag-search.md](docs/PLAN-tag-search.md).
+
 ## Hidden space and space inside apps (new in 3.1)
 
 - **More hidden junk is found** and offered in *Leftovers and old backups*: recycle bins of Samsung, Oppo/OnePlus and
@@ -327,7 +365,7 @@ smiles were added are compared again at the next Analyse.
 ## Your pictures: categories, search and clean-up (new in 1.6)
 
 The overview has a **Your pictures** section. It shows every category with its count and size, plus a
-**search box** for the text found in pictures (try a shop name, "pnr" or "invoice").
+**search box** (since 4.2 it opens [Search by tag](#search-by-tag-new-in-42): try a shop name, "pnr", "invoice" or "dog").
 
 | Category | How it is recognised | Suggested for deletion? |
 |---|---|---|
@@ -967,6 +1005,7 @@ includes them.
   - **Sample:** Try on my pictures: picks pictures at random from each place and runs the sorting and the rules on them.
   - **Tags:** the named facts about every file (source, kind, age, blur, brightness, faces, duplicate, ...) shown on the details page, and a listing of them (label, type, unit) for the rule editor.
   - **Rule / RuleSet / BuiltInRules / RuleText:** the rule engine, the built-in rules, matches and checks for the Rules screen, and rules in words.
+  - **TagLexicon / PictureIndex / PictureQuery:** search by tag (4.2): words, plurals and synonyms; the index of tags with posting lists, prefix search, ranking and suggestions; a query (TagLexiconTest, PictureIndexTest).
 - `app/src/main/java/com/google/zxing/`: ZXing 3.5.3 decoding code (Apache-2.0, unmodified; encoders left out).
 - `app/src/main/assets/faces/`: YuNet's weights converted by `tools/facemodel/export_yunet.py` (MIT licence, in `LICENSE-yunet.txt`).
 - `app/src/main/assets/ocr/`: the offline text reader (tesseract.js 7.0.0, tesseract.js-core 7.0.0, tessdata_fast English; Apache-2.0).
@@ -975,7 +1014,7 @@ includes them.
   - **Planner:** tiered planner.
   - **Report:** output.
   - **ResultStore:** versioned binary format for saved results (with checksum).
-- `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen, OverviewScreen, ListScreen (review lists), DetailScreen, DeckScreen (swipe cards), CompareScreen and ViewerScreen; Group holds the copies of one photo and the user's ticks; Tick is the delete box; PicturesScreen is the category grid; LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds results and Keep decisions; Thumbs, MeterView, MediaOpen.
+- `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen, OverviewScreen, ListScreen (review lists), DetailScreen, DeckScreen (swipe cards), CompareScreen and ViewerScreen; Group holds the copies of one photo and the user's ticks; Tick is the delete box; PicturesScreen is the category grid and SearchScreen the search by tag (both use PictureGrid and PictureActions); LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds results and Keep decisions; Thumbs, MeterView, MediaOpen.
   - **AndroidPlatform:** reads files and system stats.
   - **Calibrator:** on-device measurement.
   - **Ssim:** matches scikit-image to 1e-14.
