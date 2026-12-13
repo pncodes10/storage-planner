@@ -90,7 +90,9 @@ public final class PlanSectionsScreen extends Screen {
         String prog = secs.isEmpty() ? "" : reviewed + " of " + secs.size() + " reviewed";
         if (!secs.isEmpty()) {
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2); pl.topMargin = dp(12);
-            c.addView(Ui.progress(a, reviewed / (float) secs.size(), Ui.gradGreen), pl);
+            BarView bar = Ui.progress(a, reviewed / (float) secs.size(), Ui.gradGreen);
+            bar.setTrack(Ui.alpha(Ui.text2, 0x55));
+            c.addView(bar, pl);
             Ui.add(c, Ui.text(a, prog, 13, Ui.text2, false), 6);
             LinearLayout pill;
             if (next == null) {

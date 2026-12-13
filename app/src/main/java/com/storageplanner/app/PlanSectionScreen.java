@@ -499,14 +499,18 @@ public final class PlanSectionScreen extends Screen {
     /** Sub-heading of one burst / set of copies: what they are and how many are ticked; tap to see them all, or compare. */
     private final class Sub {
         final LinearLayout root = Ui.row(a);
-        final TextView title = Ui.text(a, "", 13, Ui.text, true);
+        final TextView title = Ui.text(a, "", 13, Ui.text, true), count = Ui.text(a, "", 12, Ui.text2, false);
         final Button cmp = Ui.button(a, "Compare", false);
         Group g; FileItem focus;
 
         Sub() {
             root.setPadding(dp(12), dp(8), dp(6), dp(8));
             root.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 14));
-            root.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+            Ui.ellipsizeEnd(title);
+            LinearLayout col = new LinearLayout(a);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.addView(title); col.addView(count);
+            root.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
             cmp.setMinHeight(dp(36)); cmp.setMinimumHeight(dp(36)); cmp.setTextSize(13);
             cmp.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (g != null) SimilarScreen.compare(a, g, focus); } });
             LinearLayout.LayoutParams c1 = new LinearLayout.LayoutParams(-2, -2); c1.leftMargin = dp(6);
@@ -523,7 +527,8 @@ public final class PlanSectionScreen extends Screen {
             g = gr; focus = f;
             int done = 0; for (FinalPlan.Entry e : members) if (action.equals(e.action)) done++;
             String what = FinalPlan.COMPRESS.equals(action) ? " compressed" : " deleted";
-            title.setText(gr.relation() + " · " + done + what);
+            title.setText(gr.relation());
+            count.setText(done + what);
             root.setContentDescription(gr.relation() + ", " + members.size() + " photos, " + done + what + ". The first one is the best shot. Double tap to see all similar.");
         }
     }
@@ -591,8 +596,9 @@ public final class PlanSectionScreen extends Screen {
             boolean best = copyReason(en) || PlanStore.groupKey(f) != null ? f.rel.equals(PlanStore.groupKey(f)) : false;
             boolean keepTab = kept;
             boolean on = keepTab ? picked.contains(en) : action.equals(en.action);
-            String other = !keepTab && !on && !FinalPlan.KEEP.equals(en.action) ? " · " + FinalPlan.actionLabel(en.action) : "";
-            caption.setText((best ? "★ Best · " : "") + (preview ? Report.size(f.size) : f.name() + " · " + Report.size(f.size)) + other);
+            String other = !keepTab && !on && !FinalPlan.KEEP.equals(en.action) ? "x" : "";
+            String sz = preview ? Report.size(f.size) : f.name() + " · " + Report.size(f.size);
+            caption.setText((best ? "★ " : "") + (other.isEmpty() ? sz : "→ " + FinalPlan.actionLabel(en.action)));
             tick.setVisibility(keepTab && !picking ? View.GONE : View.VISIBLE);
             if (keepTab) tick.style(PlanScreen.DELETE_COLOR, "picked", "not picked");
             else if (FinalPlan.DELETE.equals(action)) tick.style(PlanScreen.DELETE_COLOR, "ticked, will be deleted", "not ticked, will be kept");

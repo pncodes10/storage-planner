@@ -352,7 +352,8 @@ public final class Ui {
             t.setContentDescription(labels[i] + (sel ? ", selected" : ""));
             t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { onPick.pick(idx); } });
             pressable(t);
-            track.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            t.setSingleLine(true);
+            track.addView(t, new LinearLayout.LayoutParams(-2, -2));
         }
         return track;
     }
@@ -480,6 +481,8 @@ public final class Ui {
         g.setStroke(dp(c, widthDp), color);
         return g;
     }
+
+    public static void ellipsizeEnd(TextView t) { t.setSingleLine(true); t.setEllipsize(TextUtils.TruncateAt.END); }
 
     public static void ellipsizeMiddle(TextView t) { t.setSingleLine(true); t.setEllipsize(TextUtils.TruncateAt.MIDDLE); }
 
