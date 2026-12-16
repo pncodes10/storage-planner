@@ -504,9 +504,21 @@ public final class SearchScreen extends Screen implements PictureGrid.Host {
     // ------------------------------------------------------------------ PictureGrid.Host
     public boolean selecting() { return selecting; }
     public boolean picked(FileItem f) { return picked.contains(f.rel); }
-    public void tap(FileItem f) { if (selecting) toggle(f); else a.push(new ViewerScreen(a, f)); }
+    public void tap(FileItem f) { if (selecting) toggle(f); else a.push(viewer(f)); }
+
+    /** The viewer for a found picture: its tags panel highlights what this search matched and can add a tag to it. */
+    private ViewerScreen viewer(FileItem f) {
+        return new ViewerScreen(a, f, field == null ? null : query(), new TagsSheet.Searcher() {
+            public void search(String term) {
+                if (!terms.contains(term)) terms.add(term);
+                lastKey = "";
+                update();
+            }
+        });
+    }
+
     public void longPress(FileItem f) {
-        if (selecting) a.push(new ViewerScreen(a, f));
+        if (selecting) a.push(viewer(f));
         else { setSelecting(true); toggle(f); }
     }
     public void select(FileItem f) { setSelecting(true); toggle(f); }

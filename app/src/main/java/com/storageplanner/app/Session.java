@@ -78,18 +78,7 @@ public final class Session {
             public void run() {
                 PictureIndex built = null;
                 try {
-                    final Set<String> blurry = new HashSet<String>(det.blurry);
-                    built = PictureIndex.build(files, new PictureIndex.Flags() {
-                        public void flags(FileItem f, java.util.Collection<String> out) {
-                            if (det.duplicateOf.containsKey(f.rel)) out.add("duplicate");
-                            if (det.burstExtraOf.containsKey(f.rel)) out.add("burst_extra");
-                            if (det.sentCopyOf.containsKey(f.rel)) out.add("sent_copy");
-                            if (blurry.contains(f.rel)) out.add("blurry");
-                            if (com.storageplanner.core.PhotoCategory.isScreenshot(f)) out.add("screenshot");
-                            if (Boolean.TRUE.equals(f.favourite)) out.add("favourite");
-                            if (f.code != null) out.add("code");
-                        }
-                    });
+                    built = PictureIndex.build(files, flagsFor(det));
                 } catch (Throwable t) { android.util.Log.w("StoragePlanner", "search index failed: " + t); }
                 final PictureIndex fin = built;
                 AnalysisState.UI.post(new Runnable() {
@@ -103,6 +92,25 @@ public final class Session {
             }
         }, "search-index").start();
     }
+
+    /** The plan flags the search index keeps for a picture (duplicate, blurry, ...). */
+    private static PictureIndex.Flags flagsFor(final UnitBuilder.Detections det) {
+        final Set<String> blurry = new HashSet<String>(det.blurry);
+        return new PictureIndex.Flags() {
+            public void flags(FileItem f, java.util.Collection<String> out) {
+                if (det.duplicateOf.containsKey(f.rel)) out.add("duplicate");
+                if (det.burstExtraOf.containsKey(f.rel)) out.add("burst_extra");
+                if (det.sentCopyOf.containsKey(f.rel)) out.add("sent_copy");
+                if (blurry.contains(f.rel)) out.add("blurry");
+                if (com.storageplanner.core.PhotoCategory.isScreenshot(f)) out.add("screenshot");
+                if (Boolean.TRUE.equals(f.favourite)) out.add("favourite");
+                if (f.code != null) out.add("code");
+            }
+        };
+    }
+
+    /** The same flags for a picture looked at on its own (the tags panel); null when there are no results. */
+    static PictureIndex.Flags flags() { return ub == null ? null : flagsFor(ub.det); }
 
     /** What the file tags need from the whole scan; built on first use, dropped when results change. */
     public static com.storageplanner.core.Tags.Context tags() {

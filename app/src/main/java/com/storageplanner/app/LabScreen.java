@@ -87,13 +87,17 @@ public final class LabScreen extends Screen {
             Lab.Pic p = new Lab.Pic(f.abs, f.name(), f.size, f.mtime);
             p.area = f.area != null && f.area.startsWith("wa_") ? "wa_image" : "screenshot".equals(f.area) ? "screenshot" : "download".equals(f.area) ? "download" : "camera";
             s.pics.add(p);
+            if (s.openedWith == null) s.openedWith = f.rel;
         }
         return s;
     }
 
     public String title() { return "Algorithm Lab"; }
 
-    @Override public String descriptor() { return "lab"; }
+    /** The picture the Lab was opened with ("Open in Algorithm Lab"), kept so the screen can come back after the app was closed. */
+    private String openedWith;
+
+    @Override public String descriptor() { return openedWith == null ? "lab" : "lab:" + openedWith; }
 
     protected View build() {
         ScrollView sv = new ScrollView(a);

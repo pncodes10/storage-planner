@@ -74,7 +74,16 @@ public final class ViewerScreen extends Screen {
         }
     };
 
+    /** The search that found the picture and how a tapped tag joins it (both null when it was not opened from a search). */
+    private com.storageplanner.core.PictureQuery query;
+    private TagsSheet.Searcher searcher;
+
     public ViewerScreen(MainActivity a, FileItem f) { super(a); this.f = f; this.kind = FileKind.of(f); }
+
+    /** Opened from a search: "Show tags" highlights what matched, and a tapped tag is added to that search. */
+    public ViewerScreen(MainActivity a, FileItem f, com.storageplanner.core.PictureQuery q, TagsSheet.Searcher s) {
+        this(a, f); query = q; searcher = s;
+    }
 
     public String title() { return f.name(); }
 
@@ -106,6 +115,14 @@ public final class ViewerScreen extends Screen {
         hs.setBackgroundColor(Ui.surface);
         addBtn(btns, "Open with…", com.storageplanner.R.drawable.ic_file, true, new View.OnClickListener() { public void onClick(View v) { FileActions.openWith(a, f); } });
         addBtn(btns, "Show in folder", com.storageplanner.R.drawable.ic_folder, false, new View.OnClickListener() { public void onClick(View v) { FileActions.showInFolder(a, f); } });
+        if (kind == FileKind.IMAGE) {
+            addBtn(btns, "Show tags", com.storageplanner.R.drawable.ic_search, false, new View.OnClickListener() {
+                public void onClick(View v) { TagsSheet.show(a, f, query, searcher); }
+            });
+            addBtn(btns, "Open in Algorithm Lab", com.storageplanner.R.drawable.ic_lab, false, new View.OnClickListener() {
+                public void onClick(View v) { a.push(LabScreen.with(a, java.util.Collections.singletonList(f))); }
+            });
+        }
         addBtn(btns, "Share", com.storageplanner.R.drawable.ic_arrow_right, false, new View.OnClickListener() { public void onClick(View v) { FileActions.share(a, f); } });
         hs.addView(btns);
         root.addView(hs);

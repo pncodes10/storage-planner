@@ -96,6 +96,10 @@ overview (it now opens this screen).
   tags 0.6, file name 0.5) times the confidence (the share the scene network gave, Mirage's score for the thing), plus a
   small bonus for newer pictures. Mirage object **scores are now kept** (saved results format 18, which still reads format
   17); pictures analysed before this version rank their Mirage objects at 0.9 until they are analysed again.
+- **Tags of a found picture.** Tap a found picture, then **Show tags** opens a panel at the bottom with everything known about it
+  (kind, scene, what Mirage saw with scores, people, text read, plan tags and the terms search holds for it); the tags your
+  search matched are highlighted, and tapping a tag adds it to the search. **Open in Algorithm Lab** opens that picture in the
+  Lab to run the algorithms on it. Both sit next to Open with and Show in folder.
 - The search index is built on a background thread after each analysis loads (about 0.7 s for 100,000 pictures on a desktop;
   tested) and dropped when the results are thrown away.
 

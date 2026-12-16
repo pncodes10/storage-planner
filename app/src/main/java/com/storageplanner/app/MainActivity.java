@@ -225,6 +225,10 @@ public final class MainActivity extends Activity {
         }
         if (d.equals("rules")) return new RulesScreen(this);
         if (d.equals("lab")) return new LabScreen(this);
+        if (d.startsWith("lab:")) {                       // opened with a picture ("Open in Algorithm Lab"): the picture again, or an empty Lab if it is gone
+            com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(4));
+            return f != null ? LabScreen.with(this, java.util.Collections.singletonList(f)) : new LabScreen(this);
+        }
         if (d.equals("sample")) return new SampleScreen(this);
         if (d.equals("versus")) return new VersusScreen(this);
         if (d.equals("videolab")) return new VideoLabScreen(this);
