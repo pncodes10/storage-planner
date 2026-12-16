@@ -85,6 +85,18 @@ public final class PictureIndex {
         return new PictureIndex(list.toArray(new FileItem[0]), flags, cov);
     }
 
+    /**
+     * Every tag the index holds for this one picture, by term ("obj:dog") with its confidence (1 when the tag is certain).
+     * Built the same way as the index, so it shows exactly what a search can find; empty when the picture is not analysed.
+     */
+    public static Map<String, Float> termsOf(FileItem f, Flags flags) {
+        Map<String, Float> out = new java.util.TreeMap<String, Float>();
+        if (f == null || f.category == null || f.pending) return out;
+        PictureIndex one = new PictureIndex(new FileItem[]{f}, flags, new Coverage());
+        for (int t = 0; t < one.names.length; t++) out.put(one.names[t], one.conf[t] == null ? 1f : one.conf[t][0]);
+        return out;
+    }
+
     static long whenOf(FileItem f) { return f.taken > 0 ? f.taken : f.mtime; }
 
     private PictureIndex(FileItem[] pics, Flags flags, Coverage cov) {
