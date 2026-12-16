@@ -58,7 +58,7 @@ jobs:
             jvmtest/com/storageplanner/test/CompressionTest.java jvmtest/com/storageplanner/test/VideoTest.java \
             jvmtest/com/storageplanner/test/ZipTest.java jvmtest/com/storageplanner/test/MotionPhotoTest.java \
             jvmtest/com/storageplanner/test/UpdateTest.java jvmtest/com/storageplanner/test/TakeoutTest.java \
-            jvmtest/com/storageplanner/test/TagLexiconTest.java jvmtest/com/storageplanner/test/PictureIndexTest.java jvmtest/com/storageplanner/test/PictureTagsTest.java
+            jvmtest/com/storageplanner/test/TagLexiconTest.java jvmtest/com/storageplanner/test/PictureIndexTest.java jvmtest/com/storageplanner/test/PictureTagsTest.java jvmtest/com/storageplanner/test/MirageSceneTest.java
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.CompressionTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.VideoTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.ZipTest
@@ -68,6 +68,7 @@ jobs:
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.TagLexiconTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.PictureIndexTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.PictureTagsTest
+          java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.MirageSceneTest
 
       - name: Scene, smile and aesthetic models (same numbers as Keras; scan, saving, tags)
         run: |

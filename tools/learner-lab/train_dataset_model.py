@@ -10,7 +10,9 @@ kind as core/TasteModel, with three actions: delete, compress (same quality) and
 
 How it is trained (DATASET-MODEL-*.md report each model):
 - Tags left out: age_days and taken_days (fixed per dataset: the Drive dates, not the phone's), text_read (always
-  "no_text" in the datasets), mirage_scene (not split into words by the app, so nearly every picture has its own),
+  "no_text" in the datasets), mirage_scene (the whole scene used to be one value, so nearly every picture had its own; now it is one
+  feature per Mirage field, "time_of_day:day", but datasets made before that still hold the truncated whole scene, which no
+  longer fits and is unusable for this feature; kept out until a model is evaluated with it on new datasets),
   source (the same as area), favourite (only the owner's pictures have it, so it was a hidden "this is the owner" flag;
   the guard still reads it), mirage_objects (object words: no better with them, model 4), tags with one value in all
   training pictures, and tags seen in fewer than MIN_COUNT training pictures (counted inside each fold).
@@ -37,6 +39,7 @@ pictures). Format 3 is format 2 plus the owner and protect lines: apps before 3.
 import csv, os, sys, math, random, collections, datetime
 
 A = ['delete', 'compress', 'extra_compress']
+# mirage_scene is usable in the app now (one feature per field, see core/MirageScene); still dropped here until it is evaluated on datasets that carry it
 DROP_IDS = {'age_days', 'taken_days', 'text_read', 'mirage_scene', 'source', 'favourite', 'mirage_objects'}
 COPIES = ('duplicate=yes', 'burst_extra=yes', 'sent_copy=yes')   # never spared from a delete by the model
 PROTECT_TARGET, PROTECT_MIN, PROTECT_FLOOR = 0.85, 10, 0.6

@@ -16,6 +16,10 @@ What it changes, and nothing else:
 - phone.csv: the owner's later phone labels (PHONE) that are not in the test set, for training; their keep ("leave it
   as it is") counts as compress, the model's "keep it" answer, as in the app's own training.
 Everything else (tags, rules' suggestion, confidence) is copied as it is.
+
+Note on mirage_scene: the app now gives one feature per Mirage field ("mirage_scene=time_of_day:day", core/MirageScene,
+core/Learner). Rows exported before that carry the old truncated whole scene as one value, which is unusable for this
+feature; they are copied as they are (the trainer still leaves mirage_scene out). New exports carry per-field values.
 """
 import csv, glob, json, os, re, sys, collections
 

@@ -100,6 +100,13 @@ overview (it now opens this screen).
   (kind, scene, what Mirage saw with scores, people, text read, plan tags and the terms search holds for it); the tags your
   search matched are highlighted, and tapping a tag adds it to the search. **Open in Algorithm Lab** opens that picture in the
   Lab to run the algorithms on it. Both sit next to Open with and Show in folder.
+- **Mirage's scene is stored as named fields.** Mirage describes a picture's scene as fields (setting, surface, lighting, weather,
+  time of day, sky, background, style). They are now saved as `key=value` pairs, so search, the tags panel and the learner can
+  tell a field name from what was seen: only the values are searchable ("night" finds night photos, "day" no longer finds them,
+  and "time", "weather" or "surface" find nothing), empty values ("none", "not visible", "unknown") are skipped, and the tags
+  panel lists each word once with its field. The learner gets one feature per field (`mirage_scene=time_of_day:day`). Results
+  saved earlier are read as they are (the old "time of day day" form is recognised), nothing needs analysing again. Training files
+  exported earlier hold the old whole-scene value; the trainers still leave `mirage_scene` out until a model is tested with it.
 - The search index is built on a background thread after each analysis loads (about 0.7 s for 100,000 pictures on a desktop;
   tested) and dropped when the results are thrown away.
 
