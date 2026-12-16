@@ -74,7 +74,7 @@ public final class FileItem {
     public int miragePeople = -1; // people Mirage named with a good score (AlgorithmV3.PERSON_SCORE); -1 = not looked at
     public String mirageObjects;  // the things it named, comma-separated (no "text"); "" = none
     public float[] mirageScores;  // the score of each name in mirageObjects (same order), when kept (results format 18); null = not kept
-    public String mirageScene;    // its scene words ("setting outdoor festival; lighting night"); "" = none
+    public String mirageScene;    // its scene as named pairs ("setting=outdoor; time_of_day=night", see MirageScene; older results hold "setting outdoor; time of day night"); "" = none
     public boolean mirageReference;  // a photo taken to remember something (a sign, price tag, screen...): no people, not drawn
     public boolean mirageSees;    // it clearly recognised something: people, an object with a good score, or 3+ words of text
     public String v3Category;     // the category v3 gives (AlgorithmV3); the scan's own category stays v2's

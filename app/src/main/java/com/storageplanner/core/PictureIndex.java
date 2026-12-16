@@ -165,7 +165,7 @@ public final class PictureIndex {
                 }
             }
             if (f.mirageScene != null && !f.mirageScene.isEmpty())
-                for (String w : TagLexicon.words(f.mirageScene)) if (w.length() > 2 && !w.equals("setting") && !w.equals("lighting") && !w.equals("style")) put(m, "scene:" + w, i, 0.8f);
+                for (String w : MirageScene.words(f.mirageScene).keySet()) put(m, "scene:" + w, i, 0.8f);   // the values only, never a field name
             if (f.mirageStyle != null && !AlgorithmV3.UNSPECIFIED.equals(f.mirageStyle)) put(m, "style:" + f.mirageStyle, i, 0.8f);
         }
         // faces: counted by the face detector, and people Mirage named

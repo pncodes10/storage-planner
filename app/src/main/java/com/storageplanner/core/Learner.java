@@ -155,7 +155,10 @@ public final class Learner {
             } else {
                 String v = t.textTag(e.id);
                 if (v == null) continue;
-                if (Tags.MIRAGE_OBJECTS.equals(e.id) || Tags.MIRAGE_SCENE.equals(e.id)) {
+                if (Tags.MIRAGE_SCENE.equals(e.id)) {
+                    // one feature per Mirage field, "mirage_scene=time_of_day:day" (old stored scenes are read too, see MirageScene)
+                    for (String s : MirageScene.features(v)) out.add(e.id + "=" + clean(s));
+                } else if (Tags.MIRAGE_OBJECTS.equals(e.id)) {
                     for (String s : v.split(",")) if (!s.trim().isEmpty()) out.add(e.id + "=" + clean(s));
                 } else out.add(e.id + "=" + clean(v));
             }

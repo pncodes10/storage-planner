@@ -262,7 +262,7 @@ public final class Tags {
             l.add(text(MIRAGE_STYLE, "Kind of picture (Mirage)", mirageStyle));
             l.add(num(MIRAGE_PEOPLE, "People seen by Mirage", miragePeople, String.valueOf(miragePeople)));
             l.add(text(MIRAGE_OBJECTS, "Things seen by Mirage", mirageObjects == null ? null : mirageObjects.isEmpty() ? "none" : mirageObjects));
-            l.add(text(MIRAGE_SCENE, "Scene (Mirage)", mirageScene == null ? null : mirageScene.isEmpty() ? "none" : mirageScene));
+            l.add(text(MIRAGE_SCENE, "Scene (Mirage)", mirageScene == null ? null : mirageScene.isEmpty() ? "none" : readableScene(mirageScene)));
             l.add(flag(REFERENCE_PHOTO, "Photo taken to remember something (Mirage)", referencePhoto, null));
             l.add(text(V3_CATEGORY, "Picture category by v3 (Mirage)", v3Category == null ? null : PhotoCategory.label(v3Category)));
             return l;
@@ -540,6 +540,14 @@ public final class Tags {
             if (out.size() >= 200) break;
         }
         return new ArrayList<String>(out);
+    }
+
+    /** "setting: outdoor; time of day: day" for the tag list. */
+    private static String readableScene(String stored) {
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, String> e : MirageScene.parse(stored).entrySet())
+            b.append(b.length() == 0 ? "" : "; ").append(MirageScene.readable(e.getKey())).append(": ").append(e.getValue());
+        return b.toString();
     }
 
     private static Entry text(String id, String label, String v) { return new Entry(id, label, v == null ? "not measured" : v, v != null, false, false); }

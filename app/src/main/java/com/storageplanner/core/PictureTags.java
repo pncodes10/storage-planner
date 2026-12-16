@@ -114,9 +114,9 @@ public final class PictureTags {
                     mirage.items.add(new Item(nm, scored ? pct(f.mirageScores[k]) + "%" : "", t, matches(t, q), null));
                 }
             }
-            for (String w : TagLexicon.words(f.mirageScene == null ? "" : f.mirageScene)) {
-                String t = "scene:" + w;
-                if (terms.containsKey(t)) mirage.items.add(new Item(w, "scene", t, matches(t, q), null));
+            for (Map.Entry<String, String> e : MirageScene.words(f.mirageScene).entrySet()) {   // each value word once, with its field
+                String t = "scene:" + e.getKey();
+                if (terms.containsKey(t)) mirage.items.add(new Item(e.getKey(), MirageScene.readable(e.getValue()), t, matches(t, q), null));
             }
             if (has(f.mirageStyle) && !AlgorithmV3.UNSPECIFIED.equals(f.mirageStyle))
                 mirage.items.add(new Item(f.mirageStyle, "style", "style:" + f.mirageStyle, matches("style:" + f.mirageStyle, q), null));

@@ -52,8 +52,8 @@ public final class AlgorithmV3 {
         f.mirageScores = new float[names.size()];                                  // for search ranking (PictureIndex)
         int k = 0;
         for (float sc : names.values()) f.mirageScores[k++] = sc;
-        String sc = Mirage.join(a.scene, "; ");
-        f.mirageScene = sc.length() > 200 ? sc.substring(0, 200) : sc;
+        // named pairs ("time_of_day=day; sky=blue"), see MirageScene; answers built without fields (tests) are read from their phrases
+        f.mirageScene = a.sceneFields.isEmpty() ? MirageScene.normalize(Mirage.join(a.scene, "; ")) : MirageScene.format(a.sceneFields);
         boolean photoLike = !DRAWN.equals(f.mirageStyle) && !COLLAGE.equals(f.mirageStyle) && !SCREENSHOT.equals(f.mirageStyle);
         f.mirageReference = photoLike && f.miragePeople == 0 && !PhotoCategory.isScreenshot(f) && !Mirage.reference(a).isEmpty();
         f.mirageSees = r.recognised != null || f.miragePeople > 0;

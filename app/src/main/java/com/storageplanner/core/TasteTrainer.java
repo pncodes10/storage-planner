@@ -37,6 +37,8 @@ public final class TasteTrainer {
     private TasteTrainer() {}
 
     public static final String[] LABELS = {FinalPlan.DELETE, FinalPlan.COMPRESS, TrainSet.EXTRA_COMPRESS};
+    // mirage_scene is still left out, but it is usable now: Learner gives one feature per Mirage field ("mirage_scene=time_of_day:day",
+    // see MirageScene), no longer one unique whole-scene value per picture. The next model is evaluated with it separately.
     static final Set<String> DROP_IDS = new HashSet<String>(java.util.Arrays.asList("age_days", "taken_days", "text_read", "mirage_scene", "source",
             "favourite", "mirage_objects"));
     public static final int MIN_COUNT = 5, EPOCHS = 30, FOLDS = 5, NEW_PLACE = 30;

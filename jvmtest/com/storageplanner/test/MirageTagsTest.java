@@ -185,7 +185,7 @@ public final class MirageTagsTest {
         FileItem w1 = s1.files.get(0);
         if (a.length > 0) System.out.println(w1.rel + ": " + w1.category + " / v3 " + w1.v3Category + " / " + w1.mirageStyle + " / " + w1.miragePeople + " / " + w1.mirageObjects);
         check("scan with Mirage: style, people with a good score, things (no 'text', no weak guesses), scene, v3 category", w1.mirageVersion == AlgorithmV3.VERSION
-                && "photograph".equals(w1.mirageStyle) && w1.miragePeople == 2 && w1.mirageObjects.equals("woman, car") && w1.mirageScene.equals("setting street; style photograph")
+                && "photograph".equals(w1.mirageStyle) && w1.miragePeople == 2 && w1.mirageObjects.equals("woman, car") && w1.mirageScene.equals("setting=street; style=photograph")
                 && w1.mirageSees && !w1.mirageReference && "people".equals(w1.v3Category));
         check("scan with Mirage: the score of each thing is kept (for search ranking)", w1.mirageScores != null && w1.mirageScores.length == 2
                 && Math.abs(w1.mirageScores[0] - 0.7f) < 1e-6 && Math.abs(w1.mirageScores[1] - 0.55f) < 1e-6);
