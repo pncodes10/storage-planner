@@ -104,11 +104,12 @@ FACE_ASSETS = {"assets/faces/yunet.bin", "assets/faces/LICENSE-yunet.txt"}
 SCENE_ASSETS = {"assets/scene/scene.bin", "assets/scene/LICENSE-keras-applications.txt"}
 # 1.11: Mirage (Algorithm Lab only): its licence, and the native bridge to the Cactus engine (64-bit ARM)
 MIRAGE_ASSETS = {"assets/mirage/LICENSE-cactus.txt"}      # the 22 MB model itself is not packed: the app downloads it (MirageModel)
+MIRAGE_GROUPS = {"assets/mirage/mirage_groups.tsv"}       # the word -> concept -> group table (tools/mirage-groups), plain text, checked against the repository's copy
 NATIVE = {"lib/arm64-v8a/libmirage.so"}
 other = [n for n in names if n not in ("AndroidManifest.xml", "classes.dex", "resources.arsc")]
 check("zip entries", set(names) >= {"AndroidManifest.xml", "classes.dex", "resources.arsc"}
-      and all(n.startswith("res/") or n in OCR_ASSETS or n in FACE_ASSETS or n in SCENE_ASSETS or n in MIRAGE_ASSETS or n in NATIVE for n in other)
-      and OCR_ASSETS <= set(names) and FACE_ASSETS <= set(names) and SCENE_ASSETS <= set(names) and MIRAGE_ASSETS <= set(names) and NATIVE <= set(names),
+      and all(n.startswith("res/") or n in OCR_ASSETS or n in FACE_ASSETS or n in SCENE_ASSETS or n in MIRAGE_ASSETS or n in MIRAGE_GROUPS or n in NATIVE for n in other)
+      and OCR_ASSETS <= set(names) and FACE_ASSETS <= set(names) and SCENE_ASSETS <= set(names) and MIRAGE_ASSETS <= set(names) and MIRAGE_GROUPS <= set(names) and NATIVE <= set(names),
       ", ".join(n for n in names if not n.startswith("assets/")) + " + " + str(len([n for n in names if n.startswith("assets/ocr/")])) + " text-reader files + "
       + str(len([n for n in names if n.startswith("assets/faces/")])) + " face-detector files + "
       + str(len([n for n in names if n.startswith("assets/scene/")])) + " scene-network files + "
@@ -140,6 +141,10 @@ for line in open(os.path.join(os.path.dirname(__file__), "mirage", "files.sha256
 with zipfile.ZipFile(apk_path) as z:
     mbad = [n for n in MIRAGE_ASSETS if n not in mpinned or hashlib.sha256(z.read(n)).hexdigest() != mpinned[n]]
 check("Mirage files are the pinned release (engine licence)", not mbad, "; ".join(mbad))
+table_src = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets", "mirage", "mirage_groups.tsv")
+with zipfile.ZipFile(apk_path) as z:
+    gbad = [n for n in MIRAGE_GROUPS if hashlib.sha256(z.read(n)).hexdigest() != hashlib.sha256(open(table_src, "rb").read()).hexdigest()]
+check("the Mirage groups table in the APK is the one in the repository (tools/mirage-groups)", not gbad, "; ".join(gbad))
 check("the Mirage model is not packed in the APK (the app downloads it once and keeps it across updates)",
       "assets/mirage/mirage.cact" not in names, "assets/mirage/mirage.cact is in the APK")
 # the hash and revision the app downloads against must be the pinned ones

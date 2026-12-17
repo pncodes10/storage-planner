@@ -1,0 +1,444 @@
+# word	concept (= the word itself)	group (- none)	note
+# Hand decisions, checked in as plain text. word<TAB>concept<TAB>group<TAB>why. "=" is the word itself, "-" no group (the word is left out of the table).
+# Ambiguous words (WordNet's first meaning is not the one a picture shows)
+mouse	=	electronics	a computer mouse in pictures (the animal is "rat"/"mice" in the datasets: rare)
+mice	mouse	electronics	plural of the above
+glasses	=	accessory	spectacles, not drinking glasses
+glass	=	kitchenware	a drinking glass
+wine glass	=	kitchenware	its own thing, not a kind of glass
+bat	=	sport	cricket bat in these pictures
+plant	=	plant	a green plant, not a factory
+screen	=	electronics	a phone/computer screen
+monitor	=	electronics	a computer monitor
+tablet	=	electronics	a tablet computer (a pill is rare)
+mark	=	other	a mark / stain
+note	=	document	
+notes	note	document	
+license plate	=	vehicle	not in WordNet; a number plate is part of a vehicle
+number plate	license plate	vehicle	
+stop sign	=	sign	its own thing
+traffic light	=	sign	a signal, not a lamp
+street sign	=	sign	
+smartphone	phone	electronics	not in WordNet; a phone
+smartphone case	phone	electronics	
+mobile phone	phone	electronics	
+cell phone	phone	electronics	
+iphone	phone	electronics	
+phone	=	electronics	
+tablet computer	tablet	electronics	
+keyboard	=	electronics	
+wheel	=	vehicle	car wheels in pictures
+tire	=	vehicle	
+tyre	tire	vehicle	
+steering wheel	=	vehicle	its own thing
+car seat	=	vehicle	
+car body	car	vehicle	
+headlight	=	vehicle	car part
+bumper	=	vehicle	car bumper
+windshield	=	vehicle	
+suv	car	vehicle	a kind of car (owner's example)
+sedan	car	vehicle	
+hatchback	car	vehicle	
+minivan	van	vehicle	
+jeep	car	vehicle	
+taxi	=	vehicle	
+bike	bicycle	vehicle	
+puppy	dog	animal	a young dog
+kitten	cat	animal	a young cat
+sports car	car	vehicle	
+toy car	toy	toy	a toy, not a vehicle
+balloon	=	toy	party balloons, not aircraft
+sunglasses	=	accessory	
+shades	sunglasses	accessory	
+earrings	earring	accessory	
+watch	=	accessory	a wristwatch
+clock	=	accessory	
+ring	=	accessory	a finger ring
+bracelet	=	accessory	
+necklace	=	accessory	
+tie	=	accessory	
+scarf	=	clothing	
+top	=	clothing	a top (shirt)
+tank top	=	clothing	
+jeans	=	clothing	
+pants	=	clothing	
+shorts	=	clothing	
+sneakers	shoe	clothing	
+helmet	=	clothing	
+umbrella	=	accessory	
+sponge	=	other	
+pillar	=	building	
+ruler	=	tool	
+speaker	=	electronics	
+pole	=	building	
+utility pole	pole	building	
+plate	=	kitchenware	a dish
+bowl	=	kitchenware	
+cup	=	kitchenware	
+bottle	=	container	
+wine bottle	bottle	container	
+cardboard box	box	container	
+trash can	=	container	
+picture	=	decor	a framed picture
+picture frame	=	decor	
+framed picture	picture	decor	
+photograph	=	decor	
+photo	photograph	decor	
+illustration	=	decor	
+drawing	=	decor	
+poster	=	sign	
+painting	=	decor	
+statue	=	decor	
+sculpture	=	decor	
+mirror	=	decor	
+vase	=	decor	
+candle	=	lighting	
+pillow	=	decor	
+cushion	=	decor	
+blanket	=	decor	
+cloth	=	decor	
+fabric	=	decor	
+tablecloth	=	decor	
+curtain	=	decor	
+carpet	=	decor	
+rug	=	decor	
+wallpaper	=	decor	
+wall art	=	decor	
+shelf	=	furniture	
+bookshelf	=	furniture	
+cabinet	=	furniture	
+counter	=	furniture	
+floor	=	building	part of a room
+ceiling	=	building	
+roof	=	building	
+stairs	=	building	
+staircase	=	building	
+steps	stairs	building	
+railing	=	building	
+fence	=	building	
+gate	=	building	
+road	=	landscape	
+street	=	landscape	
+path	=	landscape	
+ground	=	landscape	
+field	=	landscape	
+pool	=	landscape	
+city skyline	=	landscape	
+skyline	city skyline	landscape	
+gravel	=	landscape	
+grass	=	plant	
+rock formation	rock	landscape	a kind of rock
+rocky outcrop	rock	landscape	
+rocky cliff	cliff	landscape	
+rocky ground	ground	landscape	
+tree line	=	plant	
+water	=	landscape	water in a landscape
+waterfall	=	landscape	
+shadow	=	-	not a thing
+background	=	-	not a thing
+white background	=	-	
+background blur	=	-	
+border	=	-	
+square	=	-	a shape
+circle	=	-	a shape
+shape	=	-	
+rectangle	=	-	
+object	=	other	too general to group
+thing	object	other	
+item	object	other	
+black object	object	other	a colour is a description, "object" is the thing
+white object	object	other	
+red object	object	other	
+yellow object	object	other	
+blue object	object	other	
+dark object	object	other	
+wooden object	object	other	
+circular object	object	other	
+spherical object	object	other	
+fruit	=	food	
+apple	=	food	
+lemon	=	food	
+egg	=	food	
+sauce	=	food	
+soup	=	food	
+rice	=	food	
+cake	=	food	
+menu	=	document	
+receipt	=	document	
+paper	=	document	
+book	=	document	
+notebook	=	document	
+card	=	document	
+handwriting	=	document	
+signature	=	document	
+map	=	document	
+diagram	=	document	
+document	=	document	
+canvas	=	decor	
+heart	=	body part	
+eye	=	body part	
+sticker	=	sign	
+tag	=	sign	
+price tag	=	sign	
+label	=	sign	
+logo	=	sign	
+icon	=	sign	
+app icon	icon	sign	
+arrow	=	sign	
+flag	=	sign	
+banner	=	sign	
+watermark	=	sign	
+text	=	sign	
+barcode	=	sign	
+qr code	=	sign	
+button	=	other	
+toolbar	=	electronics	an app toolbar
+navigation bar	=	electronics	
+website header	=	electronics	
+webpage	=	electronics	
+website	=	electronics	
+software window	=	electronics	
+application	=	electronics	
+chart	=	document	
+line graph	chart	document	
+infographic	=	document	
+cable	=	electronics	
+wire	=	electronics	
+battery	=	electronics	
+camera	=	electronics	
+television	=	electronics	
+tv	television	electronics	
+laptop	=	electronics	
+computer monitor	=	electronics	
+digital display	=	electronics	
+circuit board	=	electronics	
+earbud	=	electronics	
+wireless earbuds	earbud	electronics	
+headphones	=	electronics	
+charging case	=	electronics	
+fan	=	appliance	
+ceiling fan	fan	appliance	
+light	=	lighting	
+lamp	=	lighting	
+ceiling light	light	lighting	
+street light	light	lighting	
+string lights	light	lighting	
+chandelier	=	lighting	
+lantern	=	lighting	
+sun	=	sky	
+moon	=	sky	
+star	=	sky	
+cloud	=	sky	
+sky	=	sky	
+sunset	=	sky	
+rainbow	=	sky	
+fog	=	sky	
+smoke	=	sky	
+fire	=	other	
+flame	fire	other	
+firework	=	sky	
+tent	=	building	
+tower	=	building	
+bridge	=	building	
+house	=	building	
+window	=	building	
+door	=	building	
+wall	=	building	
+stone wall	wall	building	
+elevator	=	building	
+room	=	building	
+church	=	building	
+tree	=	plant	
+palm tree	tree	plant	
+christmas tree	tree	plant	
+tree trunk	trunk	plant	
+trunk	=	plant	
+branch	=	plant	
+tree branch	branch	plant	
+stem	=	plant	
+bouquet	=	decor	
+flower arrangement	bouquet	decor	
+flower	=	plant	
+flowers	flower	plant	
+rose	=	plant	
+bush	=	plant	
+foliage	=	plant	
+greenery	=	plant	
+vegetation	=	plant	
+leaf	=	plant	
+potted plant	plant	plant	
+hiker	=	person	
+crowd	=	person	
+people	person	person	
+group of people	person	person	
+child	=	person	
+boy	=	person	
+girl	=	person	
+man	=	person	own concept: man and woman stay apart
+woman	=	person	
+person	=	person	
+tattoo	=	body part	
+nail polish	=	body part	
+hair	=	body part	
+backpack	=	accessory	
+bag	=	accessory	
+handbag	=	accessory	
+purse	=	accessory	
+wallet	=	accessory	
+plastic bag	bag	accessory	
+shoe	=	clothing	
+shoes	shoe	clothing	
+boots	boot	clothing	
+shirt	=	clothing	
+dress	=	clothing	
+jacket	=	clothing	
+hat	=	clothing	
+cap	=	clothing	
+vest	=	clothing	
+clothing	=	clothing	
+yellow clothing	clothing	clothing	
+pink clothing	clothing	clothing	
+green clothing	clothing	clothing	
+pink top	top	clothing	
+coin	=	other	
+chain	=	accessory	
+rope	=	other	
+string	=	other	
+stick	=	tool	
+pen	=	tool	
+pencil	=	tool	
+knife	=	kitchenware	
+spoon	=	kitchenware	
+fork	=	kitchenware	
+chopsticks	=	kitchenware	
+key	=	tool	
+knob	=	other	
+hole	=	other	
+pattern	=	decor	
+board	=	other	
+scoreboard	=	sign	
+packet	=	container	
+box	=	container	
+wooden box	box	container	
+basket	=	container	
+ball	=	sport	
+yellow ball	ball	sport	
+glove	=	sport	
+gloves	glove	sport	
+# words that would be wrong in an app that sees pictures of people and their things: left out of the table
+ass	=	-	
+tit	=	-	
+dick	=	-	
+cunt	=	-	
+pussy	=	-	
+penis	=	-	
+vagina	=	-	
+asshole	=	-	
+boob	=	-	
+bastard	=	-	
+# more of what Mirage says (checked against the datasets; WordNet's meaning was wrong or missing)
+screw	=	tool	
+rake	=	tool	
+hood	=	vehicle	car hood
+planter	=	container	
+hanger	=	other	
+firefighter	=	person	
+excavator	=	vehicle	
+hard hat	=	clothing	
+pedestrian	=	person	
+audience	=	person	
+humanoid figure	person	person	
+cereal	=	food	
+pavement	=	landscape	
+tile	=	building	
+floor tiles	tile	building	
+lace	=	clothing	
+saddle	=	other	
+keychain	=	accessory	
+keychain charm	keychain	accessory	
+whiteboard	=	sign	
+soil	=	landscape	
+sand	=	landscape	
+dirt	=	landscape	
+desert	=	landscape	
+mushroom	=	plant	
+gemstone	=	accessory	
+portrait	=	decor	
+image	=	decor	
+calendar	=	document	
+badge	=	sign	
+number	=	sign	
+letter e	letter	sign	
+letter a	letter	sign	
+stylized letter e	letter	sign	
+list	=	document	
+packaging	=	container	
+noodles	noodle	food	
+noodle	=	food	
+nightstand	=	furniture	
+lichen	=	plant	
+mist	fog	sky	
+crane	=	other	
+smartwatch	watch	accessory	
+usb flash drive	=	electronics	
+touchpad	=	electronics	
+shelving unit	shelf	furniture	
+metal shelving	shelf	furniture	
+railway track	=	building	
+high heels	shoe	clothing	
+eyelashes	eyelash	body part	
+eyelash	=	body part	
+ear tuft	ear	body part	
+action figure	toy	toy	
+bread slice	bread	food	
+cake slice	cake	food	
+lemon slice	lemon	food	
+cucumber slice	cucumber	food	
+cucumber	=	food	
+avocado half	avocado	food	
+chocolate shavings	chocolate	food	
+white powder	=	-	
+column	=	building	
+stage	=	building	
+city	=	landscape	
+store interior	=	building	
+stadium seating	=	building	
+whisker	=	body part	
+wooden post	post	building	
+post	=	building	
+wooden beam	beam	building	
+beam	=	building	
+light beam	=	-	not a thing
+light trail	=	-	
+light strip	light	lighting	
+neon light	light	lighting	
+neon light installation	light	lighting	
+neon light beam	light	lighting	
+sidebar	=	electronics	
+speech bubble	=	electronics	
+metal handle	handle	other	
+handle	=	other	
+gear shift	=	vehicle	
+cylindrical component	=	-	
+metal piece	=	-	
+dog body	dog	animal	
+framed portrait	portrait	decor	
+framed artwork	painting	decor	
+floral arrangement	bouquet	decor	
+floral border	=	-	
+decorative swirl	=	-	
+swirl	=	-	
+cartoon character	=	decor	
+character	=	decor	
+sailboat model	toy	toy	
+fishing lure	=	other	
+game piece	toy	toy	
+earbud tips	earbud	electronics	
+card slot	=	electronics	
+camera body	camera	electronics	
+bicycle display	bicycle	vehicle	
+inset image	=	-	
+scope image	=	-	
+map silhouette	map	document	
+map of the united states	map	document	
+toilet paper roll	=	other	
