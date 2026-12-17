@@ -159,7 +159,16 @@ public final class Learner {
                     // one feature per Mirage field, "mirage_scene=time_of_day:day" (old stored scenes are read too, see MirageScene)
                     for (String s : MirageScene.features(v)) out.add(e.id + "=" + clean(s));
                 } else if (Tags.MIRAGE_OBJECTS.equals(e.id)) {
-                    for (String s : v.split(",")) if (!s.trim().isEmpty()) out.add(e.id + "=" + clean(s));
+                    for (String s : v.split(",")) {
+                        if (s.trim().isEmpty()) continue;
+                        out.add(e.id + "=" + clean(s));
+                        // what the name comes to (see MirageGroups): one concept and one group per picture, however many objects share them
+                        if (!"none".equals(s.trim())) {
+                            MirageGroups.Result r = MirageGroups.of(s);
+                            if (!r.concept.isEmpty()) out.add("mirage_concept=" + clean(r.concept));
+                            if (r.group != null) out.add("mirage_group=" + clean(r.group));
+                        }
+                    }
                 } else out.add(e.id + "=" + clean(v));
             }
         }

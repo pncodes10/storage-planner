@@ -79,6 +79,7 @@ public final class Session {
                 PictureIndex built = null;
                 try {
                     built = PictureIndex.build(files, flagsFor(det));
+                    MirageGroupsAssets.logUnknown();
                 } catch (Throwable t) { android.util.Log.w("StoragePlanner", "search index failed: " + t); }
                 final PictureIndex fin = built;
                 AnalysisState.UI.post(new Runnable() {

@@ -122,7 +122,7 @@ public final class PictureIndexTest {
         List<PictureIndex.Suggestion> s = ix.suggest("do", 8);
         check("suggest do: dog first, with its count", !s.isEmpty() && s.get(0).label.equals("dog") && s.get(0).count == 2);
         List<PictureIndex.Suggestion> sc = ix.suggest("puppy", 5);
-        check("suggest puppy: the table's tags that exist (dog seen by Mirage, the pet scene)", terms(sc).contains("obj:dog") && terms(sc).contains("scene:pet") && sc.get(0).term.equals("obj:dog"));
+        check("suggest puppy: the table's tags that exist (dog as a concept, the pet scene)", terms(sc).contains("concept:dog") && terms(sc).contains("scene:pet") && sc.get(0).term.equals("concept:dog"));
         check("suggest car: car, card (not scarf)", labels(ix.suggest("car", 8)).contains("card") && labels(ix.suggest("car", 8)).contains("car") && !labels(ix.suggest("car", 8)).contains("scarf"));
         List<PictureIndex.Suggestion> top = ix.topTags(10);
         check("top tags for an empty field: tags that exist, biggest first, no single words", !top.isEmpty() && top.get(0).count >= top.get(top.size() - 1).count

@@ -14,7 +14,8 @@ import java.util.TreeSet;
  * The words people type when they search pictures, and how they reach the tags the analysis stored. Normalises text (lower
  * case, letters and digits only), turns plurals into singulars (dogs to dog, babies to baby, boxes to box), and has a small
  * table of synonyms that bridges the tag sources: the scene network says "pet", Mirage says "dog", and a person types
- * "puppy" (all three find the same pictures). Nothing here looks at pictures; PictureIndex uses it.
+ * "puppy" (all three find the same pictures). Words for what Mirage names are mostly covered by MirageGroups (concept and group
+ * terms in the index) and need no entry here. Nothing here looks at pictures; PictureIndex uses it.
  */
 public final class TagLexicon {
     private TagLexicon() {}
@@ -118,12 +119,14 @@ public final class TagLexicon {
         add("scene:sky", 0.8f, "sky sunset sunrise cloud clouds dusk dawn sun moon");
         add("scene:selfie", 0.9f, "selfie selfies");
         add("scene:document", 0.6f, "document paper page form");
-        // things Mirage names, by the other words for them
-        add("obj:dog", 0.9f, "puppy pup doggy");
-        add("obj:cat", 0.9f, "kitten kitty");
-        add("obj:person", 0.9f, "people man woman boy girl human");
-        add("obj:bicycle", 0.9f, "bike cycle");
-        add("obj:motorcycle", 0.9f, "motorbike scooter bike");
+        // other words for what Mirage names, as concepts. Most words need no entry: MirageGroups already gives every name Mirage says a
+        // concept (suv is a car) and a group (car is a vehicle, man and woman are people), and the index holds both. These are for
+        // words people type that Mirage does not say.
+        add("concept:dog", 0.9f, "puppy pup doggy");
+        add("concept:cat", 0.9f, "kitten kitty");
+        add("concept:bicycle", 0.9f, "cycle");
+        add("concept:motorcycle", 0.9f, "motorbike scooter bike");
+        add("group:person", 0.9f, "human");
         // people, from the face counts (and Mirage's people)
         add("faces:1+", 0.8f, "people person human man woman boy girl child kid baby face smile friend friends family guy lady");
         add("faces:3+", 0.8f, "group crowd team party gathering");

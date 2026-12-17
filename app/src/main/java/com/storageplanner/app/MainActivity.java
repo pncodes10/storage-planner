@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
         super.onCreate(b);
         current = this;
         Ui.init(this);
+        MirageGroupsAssets.ensure(this);         // the word -> concept -> group table for Mirage's names
         PlanStore.applyPdfLimits(this);          // the large-PDF size from Settings, before any plan is built
         Session.loadKept(this);
         styleBars();

@@ -13,7 +13,9 @@ import java.util.Map;
 /**
  * Search over the tags the analysis already stored on each picture (nothing is measured again): category, words read in the
  * picture (OCR) and in a QR code, the scene network's group, what Mirage named (with its score when kept), faces, the rule
- * tags (duplicate, blurry, screenshot, favourite...) and the file name. Only analysed pictures are in the index.
+ * tags (duplicate, blurry, screenshot, favourite...) and the file name. What Mirage named is indexed three ways (see MirageGroups):
+ * as it said it (obj:suv), as a common word (concept:car) and as a broad group (group:vehicle), so "car" finds an suv and "vehicle"
+ * finds it too, while "man" and "woman" stay two words that share the group person. Only analysed pictures are in the index.
  *
  * Every tag is a namespaced term ("obj:dog", "scene:pet", "cat:receipt", "flag:blurry", "faces:1+", "w:swiggy", "name:holi",
  * "style:drawn") with a posting list of the pictures that have it (and a confidence per picture). The vocabulary is sorted;
@@ -41,8 +43,8 @@ public final class PictureIndex {
         @Override public String toString() { return label + " · " + count; }
     }
 
-    static final String[] NS = {"obj", "cat", "w", "scene", "faces", "flag", "style", "name"};
-    static final float[] NS_WEIGHT = {1.0f, 0.9f, 0.8f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f};
+    static final String[] NS = {"obj", "cat", "w", "scene", "faces", "flag", "style", "name", "concept", "group"};
+    static final float[] NS_WEIGHT = {1.0f, 0.9f, 0.8f, 0.7f, 0.7f, 0.6f, 0.6f, 0.5f, 0.95f, 0.75f};
     private static final float PREFIX_FACTOR = 0.85f, RECENCY = 0.05f;
     private static final float MIRAGE_UNSCORED = 0.9f;
 
@@ -161,7 +163,13 @@ public final class PictureIndex {
                 boolean scored = f.mirageScores != null && f.mirageScores.length == o.length;
                 for (int k = 0; k < o.length; k++) {
                     String nm = TagLexicon.normalize(o[k]);
-                    if (!nm.isEmpty()) put(m, "obj:" + nm, i, scored ? clamp(f.mirageScores[k]) : MIRAGE_UNSCORED);
+                    if (nm.isEmpty()) continue;
+                    float c = scored ? clamp(f.mirageScores[k]) : MIRAGE_UNSCORED;
+                    put(m, "obj:" + nm, i, c);
+                    // what Mirage said, its concept ("suv" is a "car") and its group ("vehicle"); a group is as sure as its best object
+                    MirageGroups.Result r = MirageGroups.of(nm);
+                    if (!r.concept.isEmpty()) put(m, "concept:" + r.concept, i, c);
+                    if (r.group != null) put(m, "group:" + r.group, i, c);
                 }
             }
             if (f.mirageScene != null && !f.mirageScene.isEmpty())
@@ -231,6 +239,8 @@ public final class PictureIndex {
     public static String source(String term) {
         switch (ns(term)) {
             case "obj": return "seen by Mirage";
+            case "concept": return "what Mirage saw, as a common word";
+            case "group": return "kind of thing Mirage saw";
             case "w": return "text in picture";
             case "scene": return "scene";
             case "faces": return "faces";

@@ -1,6 +1,9 @@
 package com.storageplanner.core;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -107,11 +110,27 @@ public final class PictureTags {
             if (has(f.mirageObjects)) {
                 String[] o = f.mirageObjects.split(",");
                 boolean scored = f.mirageScores != null && f.mirageScores.length == o.length;
+                Set<String> said = new LinkedHashSet<String>(), concepts = new LinkedHashSet<String>(), groups = new LinkedHashSet<String>();
+                Map<String, String> from = new HashMap<String, String>();
                 for (int k = 0; k < o.length; k++) {
                     String nm = TagLexicon.normalize(o[k]);
                     if (nm.isEmpty()) continue;
                     String t = "obj:" + nm;
                     mirage.items.add(new Item(nm, scored ? pct(f.mirageScores[k]) + "%" : "", t, matches(t, q), null));
+                    said.add(nm);
+                    MirageGroups.Result r = MirageGroups.of(nm);
+                    if (!r.concept.isEmpty() && !said.contains(r.concept) && concepts.add(r.concept)) from.put("c:" + r.concept, nm);
+                    if (r.group != null) groups.add(r.group);
+                }
+                // what Mirage's words come to: a concept only where it is another word than the ones it said, then the groups
+                for (String c : concepts) {
+                    if (said.contains(c)) continue;
+                    String t = "concept:" + c;
+                    mirage.items.add(new Item(c, "same as " + from.get("c:" + c), t, matches(t, q), null));
+                }
+                for (String g : groups) {
+                    String t = "group:" + g;
+                    mirage.items.add(new Item(g, "group", t, matches(t, q), null));
                 }
             }
             for (Map.Entry<String, String> e : MirageScene.words(f.mirageScene).entrySet()) {   // each value word once, with its field
@@ -163,6 +182,7 @@ public final class PictureTags {
             String t = e.getKey();
             if (t.startsWith("w:") && ++words > WORDS_SHOWN) { extra++; continue; }
             if (id && t.startsWith("w:")) continue;
+            if (t.startsWith("concept:") && terms.containsKey("obj:" + t.substring(8))) continue;      // same word as the object: shown once
             index.items.add(new Item(PictureIndex.label(t), PictureIndex.source(t) + (share(e.getValue()).isEmpty() ? "" : " · " + share(e.getValue())), t, matches(t, q), null));
         }
         if (extra > 0) index.items.add(new Item("+" + extra + " more words", "", null, false, null));

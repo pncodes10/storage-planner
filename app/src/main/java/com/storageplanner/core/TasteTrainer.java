@@ -17,7 +17,7 @@ import java.util.Set;
  * lines: the pictures it was trained on, tags and labels only) plus every picture you reviewed (your plan decisions and
  * Train the model labels). Pure Java.
  *
- * - Tags left out as in the trainer: age_days, taken_days, text_read, mirage_scene, source, favourite, mirage_objects;
+ * - Tags left out as in the trainer: age_days, taken_days, text_read, mirage_scene, source, favourite, mirage_objects, mirage_concept, mirage_group;
  *   tags with one value in all training pictures; tags seen in fewer than MIN_COUNT training pictures (in each fold).
  * - Your pictures get the owner tags (owner=yes, owner_area=<area>), as in the trainer; the file says "owner yes".
  * - One row per picture (by id): yours replace the starting data's, your own decisions replace seen ones.
@@ -39,8 +39,9 @@ public final class TasteTrainer {
     public static final String[] LABELS = {FinalPlan.DELETE, FinalPlan.COMPRESS, TrainSet.EXTRA_COMPRESS};
     // mirage_scene is still left out, but it is usable now: Learner gives one feature per Mirage field ("mirage_scene=time_of_day:day",
     // see MirageScene), no longer one unique whole-scene value per picture. The next model is evaluated with it separately.
+    // mirage_concept and mirage_group (Learner, see MirageGroups) are left out like mirage_objects: tools/learner-lab/MIRAGE-GROUPS.md.
     static final Set<String> DROP_IDS = new HashSet<String>(java.util.Arrays.asList("age_days", "taken_days", "text_read", "mirage_scene", "source",
-            "favourite", "mirage_objects"));
+            "favourite", "mirage_objects", "mirage_concept", "mirage_group"));
     public static final int MIN_COUNT = 5, EPOCHS = 30, FOLDS = 5, NEW_PLACE = 30;
     public static final double TARGET = 0.95, RATE = 0.2, SEEN_SHARE = 0.5;
     static final double PROTECT_TARGET = 0.85, PROTECT_FLOOR = 0.6;
