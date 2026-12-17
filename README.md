@@ -116,6 +116,37 @@ choice you make does; **Analyse more** runs the normal analysis (which also cont
 Ideas that build on the same tags (smart albums, clean-up suggestions, saved searches, your own tags) are in
 [docs/PLAN-tag-search.md](docs/PLAN-tag-search.md).
 
+## Mirage object groups (new)
+
+Mirage names things in free text, so one thing comes as "suv", "car" or "vehicle", and "tree" or "trees". The app keeps
+Mirage's word and adds two layers (never merging words):
+
+| layer | "suv" | "wooden tables" | "man" |
+|---|---|---|---|
+| object (as Mirage said it) | suv | wooden tables | man |
+| concept (the common noun) | car | table (description "wooden") | man |
+| group (26 broad groups) | vehicle | furniture | person |
+
+- **Search** indexes `obj:`, `concept:` and `group:` terms: "vehicle" finds suv, car and bus; "car" finds the suv too;
+  "people" or "person" finds man and woman; "man" finds only man; "suv" only the suv. A group is as sure as its best object
+  (Mirage's score), and an exact word ranks above its group. Pictures analysed before get the layers when they are loaded; no
+  new analysis, nothing new stored.
+- **Tags panel** ("Show tags"): under "Seen by Mirage" each object as said (with its score), then its concept only when that is
+  another word ("car · same as suv"), then its groups; the search terms list does not repeat a concept that equals the object.
+- **The table** is `app/src/main/assets/mirage/mirage_groups.tsv` (1,730 words, 28,237 bytes, 8.6 KB compressed), made on a
+  desktop by `tools/mirage-groups/build_groups.py` from the ~4,500 most common English nouns (WordNet and `wordfreq`) plus
+  every object name Mirage produced in the repository's datasets, with hand decisions in `overrides.tsv` (mouse, glasses,
+  glass, bat, plant, screen, monitor, tablet, mark, license plate, ...). Read `tools/mirage-groups/mirage_groups_review.txt`
+  (word -> concept -> group, sorted by group, and the names left without a group) and change words in `overrides.tsv`.
+- **Unknown names** keep their own words (no group) and are written to the Algorithm Lab log ("Mirage names without a group"),
+  nothing is sent anywhere.
+- **Groups:** person, body part, animal, food, drink, plant, vehicle, clothing, accessory, electronics, appliance, kitchenware,
+  furniture, lighting, decor, document, sign, toy, sport, music, tool, container, building, landscape, sky, other.
+- **Training:** the learner gets `mirage_concept` and `mirage_group` features. On the existing datasets they did not beat the
+  published model (70.6% on the owner's 333 labels; with groups 69.7%, with groups and concepts 70.6%), so they stay left out
+  of the published model and the phone's trainer: [tools/learner-lab/MIRAGE-GROUPS.md](tools/learner-lab/MIRAGE-GROUPS.md).
+- Background, what Mirage can and cannot name, and the options left for later: [docs/MIRAGE-TAGS-RESEARCH.md](docs/MIRAGE-TAGS-RESEARCH.md).
+
 ## Hidden space and space inside apps (new in 3.1)
 
 - **More hidden junk is found** and offered in *Leftovers and old backups*: recycle bins of Samsung, Oppo/OnePlus and
@@ -1040,6 +1071,7 @@ includes them.
 - `tools/test_ocr_page.py`: runs the app's offline text-reader page in Chromium the way the app serves it.
 - `tools/ocr_assets.sha256`, `tools/face_assets.sha256`: pinned hashes of the text-reader and face-detector files (checked by the audit).
 - `tools/facemodel/`: converts YuNet for the app, and records OpenCV's answers for FaceNetTest.
+- `tools/mirage-groups/`: builds the word -> concept -> group table for Mirage's object names (`app/src/main/assets/mirage/mirage_groups.tsv`), with its review file and hand overrides.
 - `tools/`:
   - **release.sh:** bumps the version, tags `vX.Y.Z` and pushes it (starts the Release workflow).
   - **apkbuild.py:** packager and v2 signer.
