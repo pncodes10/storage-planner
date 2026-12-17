@@ -2,7 +2,7 @@
 """Trains one model on the labelled Drive datasets (v1 + v2 combined, from prepare_datasets.py) and tests it on the
 owner's own phone labels. Plain Python, no libraries.
 
-usage: [MODEL_VERSION=N] [PHONE_WEIGHT=w] train_dataset_model.py OUT.tsv TEST.csv TRAIN.csv [TRAIN.csv ...]
+usage: [MODEL_VERSION=N] [PHONE_WEIGHT=w] [MIRAGE_LAYERS=none|groups|both] train_dataset_model.py OUT.tsv TEST.csv TRAIN.csv [TRAIN.csv ...]
   e.g. train_dataset_model.py models/dataset-model-1.tsv dataset/train/test.csv dataset/train/v1.csv dataset/train/v2.csv
 
 The model: multinomial logistic regression over one-hot tags (id=value, as core/Learner.features gives them), the same
@@ -36,15 +36,22 @@ not: the model, the rules, how many) / bias d c x / w <tag> d c x / check p_d p_
 d <label> <weight> <tags> <id> (the training pictures, for core/TasteTrainer to train on again with the owner's reviewed
 pictures). Format 3 is format 2 plus the owner and protect lines: apps before 3.13 refuse it and keep their model.
 """
-import csv, os, sys, math, random, collections, datetime
+import csv, os, sys, math, random, collections, datetime, re
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mirage-groups'))
+import mirage_groups as MG      # the app's rules for Mirage's names (core/MirageGroups), reading the table the app ships
 
 A = ['delete', 'compress', 'extra_compress']
 # mirage_scene is usable in the app now (one feature per field, see core/MirageScene); still dropped here until it is evaluated on datasets that carry it
-DROP_IDS = {'age_days', 'taken_days', 'text_read', 'mirage_scene', 'source', 'favourite', 'mirage_objects'}
+DROP_IDS = {'age_days', 'taken_days', 'text_read', 'mirage_scene', 'source', 'favourite', 'mirage_objects', 'mirage_concept', 'mirage_group'}
+# MIRAGE_LAYERS=none|groups|both (default none, as published model 4): add mirage_group=<g> (groups) and mirage_concept=<c> (both) for
+# each Mirage object, worked out from mirage_objects with the app's table (tools/mirage-groups), one of each per picture.
+# See MIRAGE-GROUPS.md: they did not beat model 4, so they stay out of the published model and of the phone's trainer.
+LAYERS = os.environ.get('MIRAGE_LAYERS', 'none')
+_TABLE = None
 COPIES = ('duplicate=yes', 'burst_extra=yes', 'sent_copy=yes')   # never spared from a delete by the model
 PROTECT_TARGET, PROTECT_MIN, PROTECT_FLOOR = 0.85, 10, 0.6
 CONF = {'high': 1.0, 'medium': 0.7, 'low': 0.3}
-MIN_COUNT, TARGET, EPOCHS, RATE, SEED, REPEATS = 5, 0.95, 30, 0.2, 42, 1
+MIN_COUNT, TARGET, EPOCHS, RATE, SEED, REPEATS = int(os.environ.get('MIN_COUNT', '5')), 0.95, 30, 0.2, 42, 1
 PHONE_WEIGHT = float(os.environ.get('PHONE_WEIGHT', '1'))   # the owner's own labels (dataset=phone) count this many times
 L2S = [0.002, 0.008, 0.03, 0.1, 0.3]
 TEMPS = [0.5 + 0.1 * i for i in range(46)]
@@ -95,8 +102,25 @@ def owner_tags(x):
     return x + ['owner=yes'] + (['owner_area=' + area] if area else [])
 
 
+def layers(tags):
+    """The concept and group features of a picture's mirage_objects (the app's Learner adds the same two per picture)."""
+    global _TABLE
+    if LAYERS == 'none': return []
+    if _TABLE is None: _TABLE = MG.Table.load()
+    out = []
+    for t in tags.split():
+        if tag_id(t) != 'mirage_objects': continue
+        for w in MG.object_words(t.split('=', 1)[1]):
+            if w == 'none': continue
+            _, concept, group, _ = _TABLE.of(w)
+            for f in (['mirage_group=' + group] if group else []) + (['mirage_concept=' + concept] if LAYERS == 'both' and concept else []):
+                f = f[:f.index('=') + 1] + re.sub(r'[\s|=]+', '_', f[f.index('=') + 1:].strip().lower())[:40]
+                if f not in out: out.append(f)
+    return out
+
+
 def clean(tags, owner=False):
-    x = [t for t in tags.split() if tag_id(t) not in DROP_IDS]
+    x = [t for t in tags.split() if tag_id(t) not in DROP_IDS] + layers(tags)
     return owner_tags(x) if owner else x
 
 
