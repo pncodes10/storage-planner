@@ -122,7 +122,7 @@ public final class TrainSet {
         return b.toString();
     }
 
-    static String join(String[] t) {
+    public static String join(String[] t) {
         if (t == null) return "";
         StringBuilder b = new StringBuilder();
         for (String s : t) { if (b.length() > 0) b.append(' '); b.append(s); }
@@ -132,8 +132,8 @@ public final class TrainSet {
     /** A CSV field, quoted when it needs to be. */
     static String q(String s) {
         if (s == null) return "";
-        if (s.indexOf(',') < 0 && s.indexOf('"') < 0 && s.indexOf('\n') < 0) return s;
-        return '"' + s.replace("\"", "\"\"").replace('\n', ' ') + '"';
+        if (s.indexOf(',') < 0 && s.indexOf('"') < 0 && s.indexOf('\n') < 0 && s.indexOf('\r') < 0) return s;
+        return '"' + s.replace("\"", "\"\"").replace('\n', ' ').replace('\r', ' ') + '"';
     }
 
     /** 12 hex digits of the path's SHA-1: the same picture gets the same id in every export. */

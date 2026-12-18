@@ -211,6 +211,12 @@ final class PlanStore {
         MAIN.postDelayed(pendingSeenSave, 2000);
     }
 
+    /** The app goes to the background: writes now what was waiting for its delay (what you looked at, your decisions). */
+    static void flush() {
+        if (pendingSeenSave != null) { MAIN.removeCallbacks(pendingSeenSave); pendingSeenSave.run(); }
+        if (pendingDecisionsSave != null) { MAIN.removeCallbacks(pendingDecisionsSave); pendingDecisionsSave.run(); }
+    }
+
     /** Whether you looked at this file since the last finalize or new analysis. */
     static boolean seen(Context c, String rel) { return seenFiles(c).contains(rel); }
 

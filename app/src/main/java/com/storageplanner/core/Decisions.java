@@ -72,7 +72,7 @@ public final class Decisions {
     private void trim() {
         for (int pass = 0; pass < 2; pass++) {
             Iterator<D> it = by.values().iterator();
-            while (by.size() > MAX && it.hasNext()) if (pass == 1 || !it.next().you) it.remove();
+            while (by.size() > MAX && it.hasNext()) if (!it.next().you || pass == 1) it.remove();
         }
     }
 

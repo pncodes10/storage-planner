@@ -109,6 +109,7 @@ public final class MainActivity extends Activity {
         resumed = false;
         updateKeepScreenOn();
         if (AnalysisState.listener == listener) AnalysisState.listener = null;
+        PlanStore.flush();
         if (!stack.isEmpty()) top().onHide();             // stop audio/video when the app goes to the background
         super.onPause();
     }
