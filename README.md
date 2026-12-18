@@ -1049,6 +1049,7 @@ includes them.
   - **Rule / RuleSet / BuiltInRules / RuleText:** the rule engine, the built-in rules, matches and checks for the Rules screen, and rules in words.
   - **TagLexicon / PictureIndex / PictureQuery:** search by tag (4.2): words, plurals and synonyms; the index of tags with posting lists, prefix search, ranking and suggestions; a query (TagLexiconTest, PictureIndexTest).
 - `app/src/main/java/com/google/zxing/`: ZXing 3.5.3 decoding code (Apache-2.0, unmodified; encoders left out).
+- `app/src/main/assets/licences/`: the texts the Open-source licences page shows: the app's own MIT licence (`LICENSE-app.txt`, kept identical to the root `LICENSE`; `tools/audit_apk.py` and `LicencesTest` check it), ZXing's licence and notice (copies of the files beside its source) and the WordNet licence. The list of components is `core/Licences.java`; `LicencesTest` checks every listed text exists.
 - `app/src/main/assets/faces/`: YuNet's weights converted by `tools/facemodel/export_yunet.py` (MIT licence, in `LICENSE-yunet.txt`).
 - `app/src/main/assets/ocr/`: the offline text reader (tesseract.js 7.0.0, tesseract.js-core 7.0.0, tessdata_fast English; Apache-2.0).
   - **UnitBuilder:** options (finds duplicates, bursts, blur, sent copies, then lets the rules decide per file; apps are decided in code).
@@ -1078,6 +1079,14 @@ includes them.
   - **strip_methodparams.py:** strips an attribute old D8 can't read.
   - **audit_apk.py:** independent APK audit.
   - **build_offline.sh:** the offline build.
+
+## Licence
+
+The app's own code is under the **MIT licence** (`LICENSE`, Copyright (c) 2026 pncodes10). The parts it bundles or downloads keep
+their own licences: the Cactus engine and the Mirage model, Tesseract (tesseract.js), the Keras MobileNetV3 weights and ZXing
+(Apache 2.0), YuNet (MIT), and WordNet (the table Mirage's names are grouped with was built from it). They are listed with what each
+is used for, its copyright, source link and full licence text in the app's **Settings > About > Open-source licences** page
+(`core/Licences.java`), and the licence texts sit in `app/src/main/assets/` (`mirage/`, `scene/`, `ocr/`, `faces/`, `licences/`).
 
 ## Known limits
 
