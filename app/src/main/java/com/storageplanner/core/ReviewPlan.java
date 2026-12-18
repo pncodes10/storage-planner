@@ -45,6 +45,37 @@ public final class ReviewPlan {
         return p;
     }
 
+    /**
+     * What finalizing the plan covers: only the planned files you have reviewed. Unreviewed files are left exactly as
+     * they are (not removed, not made smaller, not counted) and stay open to review and finalize later.
+     */
+    public static final class Finalization {
+        public final List<FinalPlan.Entry> reviewed = new ArrayList<FinalPlan.Entry>();    // planned and reviewed
+        public final List<FinalPlan.Entry> acting = new ArrayList<FinalPlan.Entry>();      // of those: to delete or compress
+        public final List<FinalPlan.Entry> unreviewed = new ArrayList<FinalPlan.Entry>();  // planned, not reviewed: untouched
+        public int planned() { return reviewed.size() + unreviewed.size(); }
+        /** Nothing reviewed: there is nothing to finalize. */
+        public boolean canFinalize() { return !reviewed.isEmpty(); }
+        /** "Finalize 1,000 reviewed of 2,000". */
+        public String summary() {
+            return "Finalize " + String.format(java.util.Locale.US, "%,d", reviewed.size()) + " reviewed of "
+                    + String.format(java.util.Locale.US, "%,d", planned());
+        }
+    }
+
+    /** Splits the planned files into the reviewed ones (finalized) and the rest (untouched); reviewed holds file paths (rel). */
+    public static Finalization finalization(List<FinalPlan.Entry> all, Set<String> reviewed) {
+        Finalization f = new Finalization();
+        for (FinalPlan.Entry e : all) {
+            if (!planned(e)) continue;
+            if (reviewed.contains(e.file.rel)) {
+                f.reviewed.add(e);
+                if (!FinalPlan.KEEP.equals(e.action)) f.acting.add(e);
+            } else f.unreviewed.add(e);
+        }
+        return f;
+    }
+
     /** Totals of the planned files of a type (null: all): counts and bytes by their final action, and what they free. */
     public static FinalPlan.Totals plannedTotals(List<FinalPlan.Entry> all, String type) {
         List<FinalPlan.Entry> l = new ArrayList<FinalPlan.Entry>();

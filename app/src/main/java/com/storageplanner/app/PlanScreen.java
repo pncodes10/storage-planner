@@ -155,7 +155,7 @@ public final class PlanScreen extends Screen {
     /** The hero card: what the plan frees, delete / compress / keep, how far the review is, and Continue reviewing. */
     private void hero(FinalPlan.Totals t, ReviewPlan.Progress pr, long fin, final List<FinalPlan.Entry> all, final java.util.Set<String> reviewed) {
         LinearLayout c = Ui.heroCard(a);
-        TextView state = Ui.text(a, fin == 0 ? "DRAFT" : "FINALIZED · " + Ui.date(fin), 12, fin == 0 ? Ui.lavender : Ui.green, true);
+        TextView state = Ui.text(a, fin == 0 ? "DRAFT" : "FINALIZED · " + Ui.date(fin) + (pr.done() || pr.planned == 0 ? "" : " · " + String.format(Locale.US, "%,d", pr.reviewed) + " of " + String.format(Locale.US, "%,d", pr.planned) + " reviewed"), 12, fin == 0 ? Ui.lavender : Ui.green, true);
         state.setLetterSpacing(0.06f);
         LinearLayout top = Ui.row(a);
         top.addView(state, new LinearLayout.LayoutParams(0, -2, 1));

@@ -120,6 +120,36 @@ public final class ReviewPlanTest {
         check("others keeps one copy even with no keeper", o.size() == 1);
         check("others of one copy is empty", ReviewPlan.others(Arrays.asList(find(l, p1)), p1.rel).isEmpty());
 
+        // finalizing covers only the reviewed files
+        List<FinalPlan.Entry> plannedL = new java.util.ArrayList<FinalPlan.Entry>();
+        for (FinalPlan.Entry e : l) if (ReviewPlan.planned(e)) plannedL.add(e);
+        check("the sample has several planned files", plannedL.size() >= 2);
+        Set<String> half = new HashSet<String>();
+        for (int i = 0; i < plannedL.size(); i += 2) half.add(plannedL.get(i).file.rel);
+        String[] actionsBefore = new String[l.size()];
+        for (int i = 0; i < l.size(); i++) actionsBefore[i] = l.get(i).action;
+        ReviewPlan.Finalization fz = ReviewPlan.finalization(l, half);
+        check("mixed: reviewed + unreviewed = planned", fz.reviewed.size() == half.size() && fz.planned() == plannedL.size());
+        boolean onlyReviewed = true, noneUnreviewedActing = true;
+        for (FinalPlan.Entry e : fz.acting) { if (!half.contains(e.file.rel)) noneUnreviewedActing = false; }
+        for (FinalPlan.Entry e : fz.reviewed) if (!half.contains(e.file.rel)) onlyReviewed = false;
+        check("mixed: only reviewed files are finalized", onlyReviewed && noneUnreviewedActing);
+        boolean unrevOk = true;
+        for (FinalPlan.Entry e : fz.unreviewed) if (half.contains(e.file.rel) || fz.acting.contains(e)) unrevOk = false;
+        check("mixed: unreviewed files are not acted on", unrevOk && !fz.unreviewed.isEmpty());
+        boolean untouched = true;
+        for (int i = 0; i < l.size(); i++) if (!l.get(i).action.equals(actionsBefore[i])) untouched = false;
+        check("finalizing does not change any file's action or choice", untouched);
+        check("summary counts reviewed of planned", fz.summary().equals("Finalize " + half.size() + " reviewed of " + plannedL.size()));
+        check("mixed can be finalized", fz.canFinalize());
+        // after reviewing the rest, they are finalized later
+        Set<String> rest = new HashSet<String>();
+        for (FinalPlan.Entry e : plannedL) rest.add(e.file.rel);
+        check("everything reviewed leaves nothing untouched", ReviewPlan.finalization(l, rest).unreviewed.isEmpty());
+        ReviewPlan.Finalization none = ReviewPlan.finalization(l, new HashSet<String>());
+        check("zero reviewed: nothing to finalize", !none.canFinalize() && none.acting.isEmpty() && none.reviewed.isEmpty() && none.unreviewed.size() == plannedL.size());
+        check("zero reviewed summary", none.summary().equals("Finalize 0 reviewed of " + plannedL.size()));
+
         System.out.println(checks + " checks, " + fails + " failures");
         if (fails > 0) System.exit(1);
     }

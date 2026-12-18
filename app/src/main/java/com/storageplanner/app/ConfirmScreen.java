@@ -42,6 +42,7 @@ public final class ConfirmScreen extends Screen {
         // only the files you have reviewed (scrolled past on their pile's page) are cleaned up
         List<FinalPlan.Entry> all = PlanStore.entries(a);
         List<FinalPlan.Entry> ready = ReviewStore.ready(a);
+        final com.storageplanner.core.ReviewPlan.Finalization fz = com.storageplanner.core.ReviewPlan.finalization(all, Reviews.set(a, all));
         FinalPlan.Totals t = FinalPlan.totals(ready, null), whole = FinalPlan.totals(all, null);
         final List<FinalPlan.Entry> act = new java.util.ArrayList<FinalPlan.Entry>();
         for (FinalPlan.Entry e : ready) if (FinalPlan.DELETE.equals(e.action) || FinalPlan.COMPRESS.equals(e.action)) act.add(e);
@@ -63,6 +64,11 @@ public final class ConfirmScreen extends Screen {
         hero.setFocusable(true);
         hero.setContentDescription("Ready to free up " + Report.size(total));
         content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView scope = Ui.medium(Ui.text(a, fz.canFinalize() ? fz.summary() + (fz.unreviewed.isEmpty() ? "" : ". The other " + Piles.count(fz.unreviewed.size(), "file") + " stay as they are.")
+                : "You have not reviewed any file yet, so there is nothing to finalize. Open a pile and scroll through its files first.", 14, Ui.text2, false));
+        scope.setContentDescription(scope.getText().toString());
+        Ui.addView(content, scope, 12);
 
         LinearLayout box = Ui.card(a);
         int lines = 0;
@@ -100,7 +106,7 @@ public final class ConfirmScreen extends Screen {
         Ui.addView(content, note, 14);
 
         final boolean analysing = AnalysisState.running;
-        boolean can = CleanupRun.busy() || !analysing && (!act.isEmpty() || !bin);
+        boolean can = CleanupRun.busy() || !analysing && fz.canFinalize() && (!act.isEmpty() || !bin);
         LinearLayout go = Ui.pill(a, CleanupRun.busy() ? "See the clean-up" : analysing ? "Pause the analysis first" : bin ? "Clean up now" : "Finish my plan", R.drawable.ic_broom, true);
         go.setMinimumHeight(dp(56));
         go.setBackground(Ui.round(can ? Ui.REMOVE : Ui.surface2, dp(28)));
@@ -116,6 +122,7 @@ public final class ConfirmScreen extends Screen {
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (CleanupRun.busy()) { a.push(new CleaningScreen(a)); return; }
+                if (!fz.canFinalize()) { a.toast("Review some files first: only reviewed files are finalized."); return; }
                 PlanStore.setFinalized(a, true);
                 if (canBin && !act.isEmpty()) CleanupRun.start(a, act);
                 else { a.toast("Your plan is saved. Nothing has been removed."); a.onBackPressed(); }
