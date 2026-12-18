@@ -10,8 +10,8 @@ android {
         applicationId 'com.storageplanner'
         minSdk 26
         targetSdk 34
-        versionCode 55
-        versionName '4.6.0'
+        versionCode 56
+        versionName '4.6.1'
     }
 
     buildTypes {
