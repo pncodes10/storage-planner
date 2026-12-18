@@ -197,6 +197,8 @@ public final class MainActivity extends Activity {
             return f == null ? null : item ? new ItemScreen(this, f) : new WhyScreen(this, f);
         }
         if (d.equals("settings")) return new SettingsScreen(this);
+        if (d.equals("licences")) return new LicencesScreen(this);
+        if (d.startsWith("licence:")) return new LicenceTextScreen(this, d.substring(8));
         if (d.equals("train")) return new TrainScreen(this);
         if (d.startsWith("similar:")) {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(8));

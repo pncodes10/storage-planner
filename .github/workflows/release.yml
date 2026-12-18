@@ -56,8 +56,8 @@ jobs:
             jvmtest/com/storageplanner/test/ZipTest.java jvmtest/com/storageplanner/test/MotionPhotoTest.java \
             jvmtest/com/storageplanner/test/UpdateTest.java jvmtest/com/storageplanner/test/TakeoutTest.java \
             jvmtest/com/storageplanner/test/TagLexiconTest.java jvmtest/com/storageplanner/test/PictureIndexTest.java jvmtest/com/storageplanner/test/PictureTagsTest.java jvmtest/com/storageplanner/test/MirageSceneTest.java \
-            jvmtest/com/storageplanner/test/MirageGroupsTest.java
-          for t in CompressionTest VideoTest ZipTest MotionPhotoTest UpdateTest TakeoutTest TagLexiconTest PictureIndexTest PictureTagsTest MirageSceneTest MirageGroupsTest; do
+            jvmtest/com/storageplanner/test/MirageGroupsTest.java jvmtest/com/storageplanner/test/LicencesTest.java
+          for t in CompressionTest VideoTest ZipTest MotionPhotoTest UpdateTest TakeoutTest TagLexiconTest PictureIndexTest PictureTagsTest MirageSceneTest MirageGroupsTest LicencesTest; do
             java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.$t
           done
 

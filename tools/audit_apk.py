@@ -106,14 +106,18 @@ SCENE_ASSETS = {"assets/scene/scene.bin", "assets/scene/LICENSE-keras-applicatio
 MIRAGE_ASSETS = {"assets/mirage/LICENSE-cactus.txt"}      # the 22 MB model itself is not packed: the app downloads it (MirageModel)
 MIRAGE_GROUPS = {"assets/mirage/mirage_groups.tsv"}       # the word -> concept -> group table (tools/mirage-groups), plain text, checked against the repository's copy
 NATIVE = {"lib/arm64-v8a/libmirage.so"}
+# 4.5: the Open-source licences page (core/Licences): the app's own MIT licence (a copy of the root LICENSE), ZXing's licence and
+# notice (copies of the files next to its source) and the WordNet licence. Checked against the repository below.
+LICENCE_ASSETS = {"assets/licences/LICENSE-app.txt", "assets/licences/LICENSE-zxing.txt", "assets/licences/NOTICE-zxing.txt", "assets/licences/LICENSE-wordnet.txt"}
 other = [n for n in names if n not in ("AndroidManifest.xml", "classes.dex", "resources.arsc")]
 check("zip entries", set(names) >= {"AndroidManifest.xml", "classes.dex", "resources.arsc"}
-      and all(n.startswith("res/") or n in OCR_ASSETS or n in FACE_ASSETS or n in SCENE_ASSETS or n in MIRAGE_ASSETS or n in MIRAGE_GROUPS or n in NATIVE for n in other)
-      and OCR_ASSETS <= set(names) and FACE_ASSETS <= set(names) and SCENE_ASSETS <= set(names) and MIRAGE_ASSETS <= set(names) and MIRAGE_GROUPS <= set(names) and NATIVE <= set(names),
+      and all(n.startswith("res/") or n in OCR_ASSETS or n in FACE_ASSETS or n in SCENE_ASSETS or n in MIRAGE_ASSETS or n in MIRAGE_GROUPS or n in LICENCE_ASSETS or n in NATIVE for n in other)
+      and OCR_ASSETS <= set(names) and FACE_ASSETS <= set(names) and SCENE_ASSETS <= set(names) and MIRAGE_ASSETS <= set(names) and MIRAGE_GROUPS <= set(names) and LICENCE_ASSETS <= set(names) and NATIVE <= set(names),
       ", ".join(n for n in names if not n.startswith("assets/")) + " + " + str(len([n for n in names if n.startswith("assets/ocr/")])) + " text-reader files + "
       + str(len([n for n in names if n.startswith("assets/faces/")])) + " face-detector files + "
       + str(len([n for n in names if n.startswith("assets/scene/")])) + " scene-network files + "
-      + str(len([n for n in names if n.startswith("assets/mirage/")])) + " Mirage files")
+      + str(len([n for n in names if n.startswith("assets/mirage/")])) + " Mirage files + "
+      + str(len([n for n in names if n.startswith("assets/licences/")])) + " licence files")
 import hashlib
 pinned = {}
 pin_file = os.path.join(os.path.dirname(__file__), "ocr_assets.sha256")
@@ -145,6 +149,15 @@ table_src = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", 
 with zipfile.ZipFile(apk_path) as z:
     gbad = [n for n in MIRAGE_GROUPS if hashlib.sha256(z.read(n)).hexdigest() != hashlib.sha256(open(table_src, "rb").read()).hexdigest()]
 check("the Mirage groups table in the APK is the one in the repository (tools/mirage-groups)", not gbad, "; ".join(gbad))
+# the licence page's texts in the APK are the repository's: the app's own licence is the root LICENSE, ZXing's are the ones beside its source
+_root = os.path.join(os.path.dirname(__file__), "..")
+_zx = os.path.join(_root, "app", "src", "main", "java", "com", "google", "zxing")
+lic_src = {"assets/licences/LICENSE-app.txt": os.path.join(_root, "LICENSE"), "assets/licences/LICENSE-zxing.txt": os.path.join(_zx, "LICENSE"),
+           "assets/licences/NOTICE-zxing.txt": os.path.join(_zx, "NOTICE"),
+           "assets/licences/LICENSE-wordnet.txt": os.path.join(_root, "app", "src", "main", "assets", "licences", "LICENSE-wordnet.txt")}
+with zipfile.ZipFile(apk_path) as z:
+    lbad = [n for n, f in lic_src.items() if hashlib.sha256(z.read(n)).hexdigest() != hashlib.sha256(open(f, "rb").read()).hexdigest()]
+check("the licence files in the APK are the repository's (root LICENSE, ZXing's LICENSE and NOTICE)", not lbad, "; ".join(lbad))
 check("the Mirage model is not packed in the APK (the app downloads it once and keeps it across updates)",
       "assets/mirage/mirage.cact" not in names, "assets/mirage/mirage.cact is in the APK")
 # the hash and revision the app downloads against must be the pinned ones
