@@ -1,0 +1,24 @@
+# T02 (4.5.0): Settings > About > Open-source licences lists the app's MIT licence and every part made by others.
+app: com.storageplanner
+timeout: 6
+steps:
+  - launch
+  - tap: {text: "Settings", exact: true}
+  - scroll: down
+  - scroll: down
+  - scroll: down
+  - scroll: down
+  - assert_visible: "Free and open source, under the MIT licence."
+  - tap: {text: "Open-source licences", exact: true}
+  - assert_visible: "This app"
+  - assert_visible: "Parts made by others"
+  - assert_visible: "Mirage"
+  - scroll: down
+  - assert_visible: "YuNet"
+  - assert_visible: "ZXing"
+  - tap: "Read the licence"
+  - assert_gone: "Parts made by others"   # a licence text screen opened
+  - screenshot
+  - back
+  - back
+  - back

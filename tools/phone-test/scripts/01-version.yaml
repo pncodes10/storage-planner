@@ -1,0 +1,11 @@
+# T01: the installed app is 4.6.1. Run after installing the update (the Install tap is yours).
+# python3 phonectl.py run tools/phone-test/scripts/01-version.yaml
+app: com.storageplanner
+timeout: 8
+steps:
+  - launch
+  - assert_visible: "Storage Planner"
+  - tap: {text: "Settings", exact: true}
+  - assert_visible: "4.6.1"
+  - screenshot
+  - back

@@ -1,0 +1,21 @@
+# T10, T13, T14 (4.2.0, 4.3.1, 4.4.0): search opens with tag chips; "vehicle" finds pictures through Mirage groups;
+# a scene field name ("weather") finds nothing. Needs analysed pictures with Mirage tags.
+app: com.storageplanner
+timeout: 15
+steps:
+  - launch
+  - tap: "Search your pictures"
+  - wait_gone: {text: "Reading the tags of your analysed pictures", timeout: 60}
+  - assert_visible: "Tags in your pictures"
+  - screenshot
+  - type: {text: "vehicle", into: "Search pictures"}
+  - wait: 1.5
+  - assert_gone: "No analysed picture matches"
+  - screenshot
+  - type: {text: "weather", into: "Search pictures"}
+  - assert_visible: "No analysed picture matches"
+  - type: {text: "night", into: "Search pictures"}
+  - wait: 1.5
+  - screenshot
+  - back
+  - back
