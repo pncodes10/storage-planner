@@ -40,6 +40,8 @@ public final class BinCheck {
         private Item(FileItem f, List<FileItem> stayers, String copy, long copySize, int rank) {
             file = f; this.stayers = stayers; this.copy = copy; this.copySize = copySize; this.rank = rank;
         }
+        /** The file's full path. */
+        public String path() { return file.abs; }
         public Item rank(int r) { return new Item(file, stayers, copy, copySize, r); }
     }
 

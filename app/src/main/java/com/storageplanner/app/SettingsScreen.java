@@ -262,7 +262,7 @@ public final class SettingsScreen extends Screen {
         Ui.add(ab, Ui.text(a, "Storage Planner " + version, 16, Ui.text, true), 4);
         Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only to check for updates and for a newer trained model, and to download the Mirage model if you use it"
                 + (Dev.TOOLS ? ", and, if you sign in with Google on the Google Photos screen, to talk to Google" : "") + ". It never deletes a file by itself: files you choose to "
-                + "delete go to your phone's Recycle bin, after you and Android confirm, and stay there for 30 days.", 13, Ui.text2, false), 4);
+                + "delete go to your phone's Recycle bin, after you confirm, and stay there for 30 days.", 13, Ui.text2, false), 4);
         Ui.add(ab, Ui.text(a, "Free and open source, under the MIT licence.", 13, Ui.text2, false), 8);
         Ui.add(ab, Ui.link(a, "Open-source licences", new View.OnClickListener() { public void onClick(View v) { a.push(new LicencesScreen(a)); } }), 0);
     }

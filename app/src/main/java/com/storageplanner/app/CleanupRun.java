@@ -28,13 +28,14 @@ import java.util.Set;
  * Carries out the reviewed part of the plan (Clean up now):
  * 1. Making smaller: each file to make smaller gets a checked copy next to it, named NAME_sp.ext (sp: Storage Planner),
  *    with the original's date (in the background service, one file at a time, stoppable between files).
- * 2. The Recycle bin: the files to remove, and the originals of the copies made, go to Android's Recycle bin in one
- *    request (Android asks you to confirm; everything can be restored for 30 days).
+ * 2. The Recycle bin: the app asks once, for all files together, before anything moves (whether Android asks depends on
+ *    the phone). On a yes the files to remove and the originals of the copies made go to Android's Recycle bin, where
+ *    everything can be restored for 30 days. On a no everything stays, also in the plan.
  * 3. History: each file's outcome is kept (HistoryStore) for the summary, "See what changed" and the search.
  * Right before each move every file is checked again (core/BinCheck): it is unchanged, the plan still says so, and a copy
  * leaves another copy behind. What fails stays where it is, and the summary says why. Nothing is deleted outright, ever.
  * Then the files it is done with leave the plan (PlanStore.settle): moved, made smaller, kept by you, or never to be made
- * smaller. The rest of the plan, also what you said no to in Android's dialog, stays as it was, with your marks.
+ * smaller. The rest of the plan, also what you said no to, stays as it was, with your marks.
  */
 final class CleanupRun {
     private CleanupRun() {}
@@ -85,12 +86,12 @@ final class CleanupRun {
 
     private static boolean binAsked;                                 // the bin step runs once per clean-up
 
-    /** The copies are made (or none were needed) and the Recycle bin step has not been asked yet: it waits for you. */
+    /** The copies are made (or none were needed) and the question before the Recycle bin is not answered yet. */
     static boolean waiting() { return BIN.equals(phase) && !binAsked; }
 
     /** The clean-up in one line, for Home, while there is one. */
     static String line() {
-        return waiting() ? "Your clean-up waits for you to confirm it" : COPIES.equals(phase) ? String.format(java.util.Locale.US, "Making smaller copies: %,d of %,d", copiesDone, copiesTotal)
+        return waiting() ? "Your clean-up waits for your answer" : COPIES.equals(phase) ? String.format(java.util.Locale.US, "Making smaller copies: %,d of %,d", copiesDone, copiesTotal)
                 : "Moving files to the Recycle bin";
     }
 
@@ -102,7 +103,8 @@ final class CleanupRun {
         if (AnalysisState.running) { a.toast("Pause the analysis first."); return; }
         items.clear(); keeps.clear(); reasons.clear(); left.clear();
         removed = madeSmaller = copiesKept = notSmaller = notListed = kept = 0; freed = 0; declined = false; binError = null;
-        copiesDone = 0; copySaved = 0; current = null; stop = false; binAsked = false;
+        copiesDone = 0; copySaved = 0; current = null; stop = false; binAsked = false; ask = null;
+        TrashAction.refused.clear(); TrashAction.lastError = null;
         run = String.valueOf(System.currentTimeMillis());
         int n = 0;
         if (TrashAction.supported()) for (FinalPlan.Entry e : fz.acting) {
@@ -115,9 +117,9 @@ final class CleanupRun {
         copiesTotal = n;
         reuseCopies(a);
         phase = n > 0 ? COPIES : BIN;
+        if (n == 0 && items.isEmpty()) { binAsked = true; finished(a, new java.util.HashSet<String>(), 0, false); }     // only files you keep: nothing to ask
         a.push(new CleaningScreen(a));
         if (n > 0) a.startForegroundService(new Intent(a, AnalysisService.class).setAction(AnalysisService.ACTION_CLEANUP));
-        else toBin(a);
     }
 
     /**
@@ -215,14 +217,17 @@ final class CleanupRun {
     }
 
     /** Main thread, from the service: the copies are made; on to the bin step when the clean-up screen is open. */
-    static void copiesFinished() {
+    static void copiesFinished(Context c) {
         phase = BIN;
         for (Item it : items) if (it.smaller && it.copy == null) {
             notSmaller++;
             String why = it.lasting != null ? it.lasting.words : plain(it.skipped);
             if (why != null && reasons.size() < 6 && !reasons.contains(why)) reasons.add(why);
         }
-        MainActivity.planChanged();          // the clean-up screen, if open, asks for the bin step (once)
+        boolean any = false;
+        for (Item it : items) any |= !it.smaller || it.copy != null;
+        if (!any) { binAsked = true; finished(c, new java.util.HashSet<String>(), 0, false); return; }     // no copy came of it: nothing to ask
+        MainActivity.planChanged();          // the clean-up screen, if open, asks
     }
 
     /** A reason that may be different next time, in plain words (its details are in the log). */
@@ -239,36 +244,86 @@ final class CleanupRun {
     }
 
     // ------------------------------------------------------------------ 2. the Recycle bin (main thread)
-    static int binCount() {
-        int n = 0;
-        for (Item it : items) if (!it.smaller || it.copy != null) n++;
-        if (binAsked) { for (int l : left.values()) n -= l; n -= TrashAction.refused.size(); }        // held back by the last check
-        return n;
+    /** The one question before anything moves: which files would go now, and which stay and why. Only these files go on a yes. */
+    static final class Ask {
+        int remove, originals;                          // files to remove; originals whose smaller copy is made
+        long bytes;
+        final Set<String> go = new java.util.HashSet<String>();                                // full paths
+        final Map<String, String> held = new java.util.LinkedHashMap<String, String>();        // full path -> why it stays
     }
+    static Ask ask;                                     // null while the files are checked for it
+    private static Object askedFor;                     // the results it was made from
+    private static boolean asking;
 
-    static void toBin(final MainActivity a) {
-        if (binAsked || !BIN.equals(phase)) return;
-        binAsked = true;
-        List<FileItem> files = new ArrayList<FileItem>();
+    /** What would go now, as the plan and your marks are; what must stay is put in held. */
+    private static List<BinCheck.Item> collect(Context c, List<FileItem> files, Map<String, String> held) {
         List<BinCheck.Item> check = new ArrayList<BinCheck.Item>();
         BinCheck.Copies copies = Session.ub == null ? null : new BinCheck.Copies(Session.ub.det, Session.fileByRel);
         for (Item it : items) {
             if (it.smaller && it.copy == null) continue;
-            FinalPlan.Entry e = PlanStore.entry(a, it.f.rel);
-            // a rule may have been edited while the copies were made: only what you reviewed goes, for the reason you saw
-            if (e == null || copies == null || !it.action.equals(e.action) || !Reviews.is(a, e)) { left("the plan has another action or reason for them now: review them again"); continue; }
+            FinalPlan.Entry e = PlanStore.entry(c, it.f.rel);
+            // a rule may have been edited meanwhile: only what you reviewed goes, for the reason you saw
+            if (e == null || copies == null || !it.action.equals(e.action) || !Reviews.is(c, e)) { held.put(it.f.abs, "the plan has another action or reason for them now: review them again"); continue; }
             files.add(it.f);
             check.add(it.smaller ? new BinCheck.Item(it.f, it.copy, it.copySize) : new BinCheck.Item(it.f, copies.stayers(e)).rank(BinCheck.rank(e)));
         }
-        if (files.isEmpty()) { finished(a, new java.util.HashSet<String>(), 0, false); MainActivity.planChanged(); return; }
-        TrashAction.start(a, files, check, new TrashAction.Done() {
+        return check;
+    }
+
+    /** Checks the files and makes the question ready; the clean-up screen calls it while it waits, also after the plan was made again. */
+    static void prepareAsk(Context c) {
+        if (!waiting() || asking || ask != null && askedFor == Session.ub) return;
+        asking = true; ask = null;
+        final Object made = Session.ub;
+        final Ask q = new Ask();
+        final List<FileItem> files = new ArrayList<FileItem>();
+        final List<BinCheck.Item> check = collect(c, files, q.held);
+        final java.util.Set<String> small = new java.util.HashSet<String>();
+        for (Item it : items) if (it.smaller) small.add(it.f.abs);
+        new Thread(new Runnable() {
+            public void run() {
+                BinCheck b = new BinCheck(check, TrashAction.PHONE);
+                for (FileItem f : files) {
+                    String why = b.refuse(f.abs);
+                    if (why != null) { q.held.put(f.abs, why); continue; }
+                    q.go.add(f.abs); q.bytes += f.size;
+                    if (small.contains(f.abs)) q.originals++; else q.remove++;
+                }
+                AnalysisState.UI.post(new Runnable() { public void run() {
+                    asking = false; ask = q; askedFor = made;
+                    MainActivity.planChanged();
+                } });
+            }
+        }, "clean-up-check").start();
+    }
+
+    /** Your yes: the files in the question move, each checked again right before; one that stayed out of the question stays. */
+    static void yes(final MainActivity a) {
+        if (!waiting() || ask == null || askedFor != Session.ub) return;
+        binAsked = true;
+        List<FileItem> files = new ArrayList<FileItem>();
+        Map<String, String> held = new HashMap<String, String>(ask.held);
+        List<BinCheck.Item> check = collect(a, files, held);
+        for (java.util.Iterator<FileItem> i = files.iterator(); i.hasNext(); ) if (!ask.go.contains(i.next().abs)) i.remove();
+        for (java.util.Iterator<BinCheck.Item> i = check.iterator(); i.hasNext(); ) if (!ask.go.contains(i.next().path())) i.remove();
+        for (String why : held.values()) left(why);
+        if (files.isEmpty()) finished(a, new java.util.HashSet<String>(), 0, false);
+        else TrashAction.start(a, files, check, new TrashAction.Done() {
             public void finished(Set<String> moved, int notIndexed, boolean no) { CleanupRun.finished(a, moved, notIndexed, no); }
         });
+        MainActivity.planChanged();
+    }
+
+    /** Your no: every file stays where it is and in the plan; smaller copies already made are used the next time. */
+    static void no(Context a) {
+        if (!waiting()) return;
+        binAsked = true;
+        finished(a, new java.util.HashSet<String>(), 0, true);
     }
 
     private static void left(String why) { Integer n = left.get(why); left.put(why, n == null ? 1 : n + 1); }
 
-    private static void finished(MainActivity a, Set<String> moved, int notIndexed, boolean no) {
+    private static void finished(Context a, Set<String> moved, int notIndexed, boolean no) {
         declined = no;
         notListed = notIndexed;
         binError = TrashAction.lastError;
@@ -298,7 +353,7 @@ final class CleanupRun {
                 add(a, it, carriedOut);
             }
         }
-        for (Item it : keeps) {
+        if (!no || !moved.isEmpty()) for (Item it : keeps) {                   // a no leaves the whole plan as it was
             FinalPlan.Entry e = PlanStore.entry(a, it.f.rel);
             if (e == null || !it.action.equals(e.action) || !Reviews.is(a, e)) continue;       // changed while the copies were made
             kept++;

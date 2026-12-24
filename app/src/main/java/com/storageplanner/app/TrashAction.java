@@ -1,12 +1,10 @@
 package com.storageplanner.app;
 
-import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.database.Cursor;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -16,7 +14,6 @@ import android.provider.MediaStore;
 
 import com.storageplanner.core.BinCheck;
 import com.storageplanner.core.FileItem;
-import com.storageplanner.core.Report;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -33,12 +30,15 @@ import java.util.concurrent.TimeUnit;
  * It never deletes a file outright: trashed files stay in the bin for 30 days and can be put back (History, or the Files
  * app's bin), after which Android removes them.
  *
- * - Photos, videos and music: Android's trash request (MediaStore.createTrashRequest), which shows Android's own
- *   confirmation. It takes only items of those collections, by id: a general "files" item or a download makes Android
- *   refuse the whole request ("All requested items must be referenced by specific ID": 2.2.0 and 2.2.1).
- * - Other files (documents, downloads, leftovers, installers): Android has no trash request for them. After you
- *   confirm in the app, they are marked as trashed in Android's media index (IS_TRASHED), which the all-files access
- *   allows: the same Recycle bin, the same 30 days.
+ * The app has asked its own question before this starts (CleanupRun.Ask): nothing here may count on Android asking.
+ *
+ * - Photos, videos and music: Android's trash request (MediaStore.createTrashRequest). Whether Android shows a dialog of its
+ *   own for it depends on the phone: newer versions of its media component show none to an app with all-files access. It
+ *   takes only items of those collections, by id: a general "files" item or a download makes Android refuse the whole
+ *   request ("All requested items must be referenced by specific ID": 2.2.0 and 2.2.1).
+ * - Other files (documents, downloads, leftovers, installers): Android has no trash request for them. They are marked as
+ *   trashed in Android's media index (IS_TRASHED), which the all-files access allows: the same Recycle bin, the same 30
+ *   days.
  * - A file Android does not list yet is scanned into its index first.
  *
  * The APK audit (tools/audit_apk.py) allows the trash request and changes to the media index from this class only;
@@ -48,7 +48,7 @@ final class TrashAction {
     private TrashAction() {}
 
     static final int REQ = 4720;
-    /** Files per Android request (one system confirmation each). */
+    /** Files per Android request (one dialog each, on phones where Android shows one). */
     static final int BATCH = 500;
 
     /** What happened, on the main thread: the paths now in the bin, how many could not be listed, whether you said no. */
@@ -66,7 +66,7 @@ final class TrashAction {
     /** The last check before each move (core/BinCheck), and what it held back: path -> why. */
     private static BinCheck check;
     static final Map<String, String> refused = new java.util.concurrent.ConcurrentHashMap<String, String>();
-    private static final BinCheck.Phone PHONE = new BinCheck.Phone() {
+    static final BinCheck.Phone PHONE = new BinCheck.Phone() {
         public long[] stat(String abs) { File f = new File(abs); return f.isFile() ? new long[]{f.length(), f.lastModified()} : null; }
     };
     /** What went wrong last time, in words (null when nothing did); shown in the clean-up summary. */
@@ -81,7 +81,7 @@ final class TrashAction {
     }
 
     /**
-     * Looks the files up (scanning those Android does not list yet), then asks Android, then tells d what happened.
+     * After your yes: looks the files up (scanning those Android does not list yet), hands them to Android, then tells d what happened.
      * checks: one for each file; it is asked again right before each request, and a file that fails stays where it is.
      */
     static void start(final MainActivity a, List<FileItem> files, final List<BinCheck.Item> checks, final Done d) {
@@ -119,7 +119,7 @@ final class TrashAction {
         return false;
     }
 
-    /** Main thread: Android's dialog for the media and downloads, a batch at a time, then the other files. */
+    /** Main thread: Android's request for the media, a batch at a time, then the other files. */
     private static void plan(MainActivity a, List<String> paths, Map<String, Uri[]> found) {
         List<Uri> batch = new ArrayList<Uri>();
         List<String> bp = new ArrayList<String>();
@@ -132,7 +132,6 @@ final class TrashAction {
             } else { direct.add(p); directUri.put(p, u[1]); }
         }
         if (!batch.isEmpty()) { queue.add(batch); queuePaths.add(bp); }
-        MainActivity.planChanged();                                       // the clean-up screen counts without the ones held back
         next(a);
     }
 
@@ -150,7 +149,7 @@ final class TrashAction {
             }, "trash-check").start();
             return;
         }
-        if (!direct.isEmpty()) { askDirect(a); return; }
+        if (!direct.isEmpty()) { trashDirect(a); return; }
         finish(a);
     }
 
@@ -177,23 +176,7 @@ final class TrashAction {
         next(a);
     }
 
-    /** The files Android has no dialog for: one confirmation in the app, then the index marks them trashed. */
-    private static void askDirect(final MainActivity a) {
-        long b = 0;
-        for (String p : direct) b += new File(p).length();
-        final int n = direct.size();
-        new AlertDialog.Builder(a).setTitle("Move " + n + (n == 1 ? " other file" : " other files") + " to the Recycle bin?")
-                .setMessage(n + (n == 1 ? " file" : " files") + " (" + Report.size(b) + ") are not photos, videos or music, so Android "
-                        + "has no dialog of its own for them. They go to the same Recycle bin and can be put back for 30 days (History > the file > Put back).")
-                .setPositiveButton("Move to bin", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { trashDirect(a); }
-                })
-                .setNegativeButton("Keep them", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { declined = true; direct.clear(); finish(a); }
-                })
-                .setCancelable(false).show();
-    }
-
+    /** The files Android has no request for: the index marks them trashed. */
     private static void trashDirect(final MainActivity a) {
         final List<String> l = new ArrayList<String>(direct);
         final Map<String, Uri> uris = new LinkedHashMap<String, Uri>(directUri);

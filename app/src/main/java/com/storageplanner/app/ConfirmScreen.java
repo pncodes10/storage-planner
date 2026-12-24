@@ -97,7 +97,7 @@ public final class ConfirmScreen extends Screen {
         note.setBackground(Ui.bordered(a, Ui.keepTint, Ui.alpha(Ui.keepInk, 0x55), 20));
         note.setPadding(dp(14), dp(12), dp(14), dp(12));
         note.addView(Ui.icon(a, R.drawable.ic_info, Ui.keepInk, 24));
-        TextView noteText = Ui.text(a, bin ? "Files go to the Recycle bin first. You can bring them back for 30 days. Android asks you to confirm. "
+        TextView noteText = Ui.text(a, bin ? "Files go to the Recycle bin first. You can bring them back for 30 days. The app asks you once more before anything moves. "
                 + "Afterwards, History tells you what happened to any file."
                 : TrashAction.why(), 14, Ui.text, false);
         LinearLayout.LayoutParams ntl = new LinearLayout.LayoutParams(0, -2, 1); ntl.leftMargin = dp(12);

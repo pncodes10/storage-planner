@@ -12,13 +12,12 @@ import com.storageplanner.core.Piles;
 import com.storageplanner.core.Report;
 
 /**
- * Clean up, carried out (CleanupRun): first the smaller copies are made (a bar, the file being copied, Stop), then
- * Android asks to move the files to the Recycle bin, then the summary: what was freed, how many files were removed and
+ * Clean up, carried out (CleanupRun): first the smaller copies are made (a bar, the file being copied, Stop), then the
+ * app asks once whether the files may go to the Recycle bin, then the summary: what was freed, how many files were removed and
  * made smaller, what was left as it was and why, with "See what changed" and the History search.
  */
 public final class CleaningScreen extends Screen {
     private LinearLayout content;
-    private boolean askedBin;
 
     public CleaningScreen(MainActivity a) { super(a); }
 
@@ -90,20 +89,30 @@ public final class CleaningScreen extends Screen {
 
     // ------------------------------------------------------------------ the Recycle bin step
     private void bin() {
-        final int n = CleanupRun.binCount();
+        CleanupRun.prepareAsk(a);
+        final CleanupRun.Ask q = CleanupRun.ask;
+        boolean waiting = CleanupRun.waiting();
         LinearLayout hero = Ui.heroCard(a);
         LinearLayout hr = Ui.row(a);
         hr.addView(Ui.statusDisc(a, R.drawable.ic_trash, Ui.amber, 52));
-        TextView hh = Ui.heading(a, "Move to the Recycle bin", 22);
+        int n = q == null ? 0 : q.go.size();
+        TextView hh = Ui.heading(a, q == null ? "Checking the files…" : !waiting ? "Moving to the Recycle bin…" : n == 0 ? "Nothing can move" : "Move " + Piles.count(n, "file") + " to the Recycle bin?", 22);
         LinearLayout.LayoutParams hhl = new LinearLayout.LayoutParams(0, -2, 1); hhl.leftMargin = dp(14);
         hr.addView(hh, hhl);
         hero.addView(hr);
-        String made = CleanupRun.copiesTotal > 0 ? (CleanupRun.copiesTotal - CleanupRun.notSmaller) + " smaller copies are made. " : "";
-        Ui.add(hero, Ui.text(a, made + Piles.count(n, "file") + " go to the Recycle bin: the files to remove, and the originals of the smaller copies. "
-                + "Android asks you to confirm. You can restore them for 30 days.", 15, Ui.text, false), 14);
+        if (q == null) Ui.add(hero, Ui.text(a, "One last look on the phone: every file is as it was analysed, and a copy leaves a copy.", 15, Ui.text, false), 14);
+        else {
+            if (n > 0) Ui.add(hero, Ui.text(a, Report.size(q.bytes) + ": " + (q.remove > 0 ? Piles.count(q.remove, "file") + " to remove" : "")
+                    + (q.originals > 0 ? (q.remove > 0 ? " and " : "") + Piles.count(q.originals, "original") + " with a smaller copy ready" : "")
+                    + ". You can put them back for 30 days.", 15, Ui.text, false), 14);
+            java.util.Map<String, Integer> why = new java.util.TreeMap<String, Integer>();
+            for (String w : q.held.values()) why.put(w, why.containsKey(w) ? why.get(w) + 1 : 1);
+            for (java.util.Map.Entry<String, Integer> e : why.entrySet())
+                Ui.add(hero, Ui.text(a, Piles.count(e.getValue(), "file") + (e.getValue() == 1 ? " stays: " : " stay: ") + e.getKey(), 14, Ui.amber, false), 8);
+        }
         content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
-        if (!CleanupRun.waiting()) return;                     // asked: the files are being checked and moved, there is nothing to press
-        LinearLayout go = Ui.pill(a, "Move " + Piles.count(n, "file") + " to the Recycle bin", R.drawable.ic_trash, true);
+        if (q == null || !waiting) return;
+        LinearLayout go = Ui.pill(a, n == 0 ? "Finish" : "Move to the Recycle bin", R.drawable.ic_trash, true);
         go.setMinimumHeight(dp(56));
         go.setBackground(Ui.round(Ui.REMOVE, dp(28)));
         Ui.pressable(go);
@@ -112,11 +121,16 @@ public final class CleaningScreen extends Screen {
             if (ch instanceof TextView) ((TextView) ch).setTextColor(0xFFFFFFFF);
             else if (ch instanceof android.widget.ImageView) ((android.widget.ImageView) ch).setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
         }
-        go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { askedBin = true; CleanupRun.toBin(a); } });
+        go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { CleanupRun.yes(a); } });
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2); gl.topMargin = dp(20);
         content.addView(go, gl);
-        // the first time the screen shows this step, ask right away
-        if (!askedBin) { askedBin = true; content.post(new Runnable() { public void run() { if (CleanupRun.BIN.equals(CleanupRun.phase)) CleanupRun.toBin(a); } }); }
+        if (n > 0) {
+            LinearLayout keep = Ui.pill(a, "No, leave everything where it is", 0, false);
+            keep.setMinimumHeight(dp(52));
+            keep.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { CleanupRun.no(a); } });
+            Ui.addView(content, keep, 10);
+        }
+        Ui.add(content, Ui.text(a, "Nothing moves until you answer. If you leave this screen, Home brings you back to it. On some phones Android asks once more for photos and videos.", 13, Ui.text2, false), 12);
     }
 
     // ------------------------------------------------------------------ the summary
