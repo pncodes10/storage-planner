@@ -36,3 +36,10 @@ Trained model on the 333 labelled pictures: both tags 70.6% (6 wrong deletes), v
 v3 only with L2 0.1 71.2% (6). The 0.1 was found on the test pictures, so the retrain has to choose it properly.
 
 Recommendation: v3's category everywhere, v2's only until Mirage has looked; People and ID never suggested for deletion.
+
+## Hands and far-away people
+
+v3 calls 14 of 20 pictures with only a hand or a far-away person People. Mirage names those only "person"; real people it mostly names man or woman.
+People only when the face finder counts a face or Mirage names a man, woman, child...: 0 of 20, and 40 of 46 pictures of people kept (v3 alone 44);
+category right on 95 of 109. The pattern was found on these pictures, so it needs new ones. Mirage's boxes (position, size) are not stored, so they are untested.
+Scripts: `parts.py`, `person.py`, `person2.py`, `words333.py`, `Faces2.java`.
