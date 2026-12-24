@@ -363,7 +363,7 @@ final class CleanupRun {
         }
         HistoryStore.all(a).addAll(0, lines);
         HistoryStore.save(a);
-        PlanStore.learnFrom(a, carriedOut);
+        if (!no || !moved.isEmpty()) PlanStore.learnFrom(a, carriedOut);
         PlanStore.settle(a, done);
         phase = DONE;
         MainActivity.planChanged();
