@@ -4,7 +4,7 @@ An Android app that scans your phone and builds a plan of what to delete, make s
 
 ## Install
 
-1. Copy `StoragePlanner-1.9.0.apk` to the phone and open it. Allow "Install unknown apps" for your file manager or browser if asked. Play Protect may warn about an unknown developer; choose **Install anyway**. It installs over 1.0–1.8 as an update (same signing key); your Keep decisions are kept.
+1. Copy the APK of the [latest release](https://github.com/pncodes10/storage-planner/releases/latest) (`StoragePlanner-X.Y.Z.apk`) to the phone and open it. Allow "Install unknown apps" for your file manager or browser if asked. Play Protect may warn about an unknown developer; choose **Install anyway**. It installs over an older version as an update (same signing key); your Keep decisions are kept.
 2. Open **Storage Planner**. Then:
    - **Grant all files access.** This is needed to read photos, videos, downloads and WhatsApp media.
    - **Grant usage access** (optional). This adds app sizes, caches, and apps you haven't opened in months. If the toggle is greyed out, go to Settings → Apps → Storage Planner → ⋮ → **Allow restricted settings**, then try again.

@@ -73,5 +73,5 @@ final class Advice {
             + "It counts after a clean-up, for the files that were in it, and for what you answer in a notification. Changing files in the plan alone doesn't count yet.\n\n"
             + "The number is the nearest round one that would have left those files out. If one file in five or fewer would need a far bigger step, it is not included.\n\n"
             + "Nothing changes by itself: you try the number in the rule, see what it matches, and save it or not.\n\n"
-            + "The app doesn't keep every suggestion you agreed with, so it can't say how large a part you changed. Choices from before version 4.6 don't say which rule they were about, so they don't count.";
+            + "The app doesn't keep every suggestion you agreed with, so it can't say how large a part you changed. Choices from before the app counted this don't say which rule they were about, so they don't count.";
 }

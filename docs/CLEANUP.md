@@ -116,10 +116,11 @@ Checked on 60 invented PDFs (`tools/pdf_corpus`, `PdfCorpusTest`, read by the ap
 | important papers removed | 6 | 0 |
 
 ## Large PDFs (2.6)
-Two sizes in Settings › PDFs:
+A large PDF is one of at least 10 MB. That size is the same for everyone and has no setting.
+
+One size is in Settings › PDFs:
 - **Skip PDFs smaller than** 100 KB (default). Smaller PDFs aren't drawn or read; their name alone decides. They free
   little space, and a whole scan saves the time of reading them.
-- **A large PDF is at least** 10 MB (default; 0 turns it off). The plan updates at once.
 
 What happens to a large PDF depends on what's in it. How much of it is pictures only says how it was made, not
 whether it matters. So pictures decide shrinking, and content decides removing.
