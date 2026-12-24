@@ -34,6 +34,7 @@ public final class OneCategory {
         if (c == null) return tags;
         if (PhotoCategory.PEOPLE.equals(c) && !face && !named) c = PhotoCategory.PHOTO;
         else if (PhotoCategory.PHOTO.equals(c) && face) c = PhotoCategory.PEOPLE;
+        else if (PhotoCategory.QR.equals(c) && PhotoCategory.paper(own)) c = own;
         boolean id = PhotoCategory.ID.equals(c) || PhotoCategory.ID.equals(own), paper = Scene.document(c), dated = FROM_TEXT.contains(c), scene = false;
         List<String> out = new ArrayList<String>(tags.length);
         if (own == null) out.add(OWN + c);

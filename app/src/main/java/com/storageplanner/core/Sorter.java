@@ -238,7 +238,10 @@ final class Sorter {
     }
 
     /** Whether Mirage looks at this picture in a scan: every sorted picture (photos, screenshots, chats, downloads...). */
-    static boolean mirageWorthy(FileItem f) { return f.category != null && f.mirageVersion != AlgorithmV3.VERSION; }
+    /** Not looked at yet; or, with a payment code in it, looked at before what Mirage read of a payment was kept (4.6): a handful of pictures. */
+    static boolean mirageWorthy(FileItem f) {
+        return f.category != null && (f.mirageVersion != AlgorithmV3.VERSION || f.mirageProof < 0 && PhotoMeta.CODE_UPI.equals(PhotoMeta.codeType(f.code)));
+    }
 
     /**
      * Pass 4: Mirage (AlgorithmV3) on each sorted picture, for the mirage_* tags and v3's category: screenshots, chat
@@ -320,7 +323,7 @@ final class Sorter {
 
     private static void copyMirage(FileItem p, FileItem f) {
         f.mirageVersion = p.mirageVersion; f.mirageStyle = p.mirageStyle; f.miragePeople = p.miragePeople; f.mirageObjects = p.mirageObjects; f.mirageScores = p.mirageScores;
-        f.mirageScene = p.mirageScene; f.mirageReference = p.mirageReference; f.mirageSees = p.mirageSees; f.v3Category = p.v3Category; f.v3Date = p.v3Date;
+        f.mirageScene = p.mirageScene; f.mirageReference = p.mirageReference; f.mirageProof = p.mirageProof; f.mirageSees = p.mirageSees; f.v3Category = p.v3Category; f.v3Date = p.v3Date;
     }
 
     /** Whether the scene network looks at this picture: photos (not screenshots, papers, chats or graphics). */

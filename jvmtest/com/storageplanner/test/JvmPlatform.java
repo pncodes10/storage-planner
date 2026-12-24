@@ -1,6 +1,7 @@
 package com.storageplanner.test;
 
 import com.storageplanner.core.AppItem;
+import com.storageplanner.core.BrokenCheck;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.Platform;
 
@@ -204,6 +205,22 @@ public class JvmPlatform implements Platform {
 
     /** No PDF renderer on the desktop: the name decides (tests feed page text to PdfCheck.judge directly). */
     public int[] pdfPage(String path, int page, int longEdge, int[] dims) { return null; }
+
+    public int opens(FileItem f) {
+        return BrokenCheck.look(f, new BrokenCheck.Decoder() {
+            public boolean works(String type) { return !"webp".equals(type); }                // no WebP on the desktop
+            public boolean shows(String path) throws Throwable {
+                try (javax.imageio.stream.ImageInputStream in = ImageIO.createImageInputStream(new File(path))) {
+                    java.util.Iterator<javax.imageio.ImageReader> it = ImageIO.getImageReaders(in);
+                    if (!it.hasNext()) return false;
+                    javax.imageio.ImageReader r = it.next();
+                    r.setInput(in);
+                    try { return r.read(0) != null; } catch (javax.imageio.IIOException | RuntimeException e) { return false; }
+                    finally { r.dispose(); }
+                }
+            }
+        });
+    }
 
     public boolean imageSize(String path, int[] dims) {
         try (javax.imageio.stream.ImageInputStream in = ImageIO.createImageInputStream(new File(path))) {

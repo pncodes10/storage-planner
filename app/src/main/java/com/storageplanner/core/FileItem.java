@@ -77,6 +77,8 @@ public final class FileItem implements Cloneable {
     public String mirageObjects;  // the things it named, comma-separated (no "text"); "" = none
     public float[] mirageScores;  // the score of each name in mirageObjects (same order), when kept (results format 18); null = not kept
     public String mirageScene;    // its scene as named pairs ("setting=outdoor; time_of_day=night", see MirageScene; older results hold "setting outdoor; time of day night"); "" = none
+    /** Beside a payment code: 1 when Mirage read words of a payment that was made (TextRules.proves), 0 when not; -1: no such code, or looked at before 4.6. */
+    public int mirageProof = -1;
     public boolean mirageReference;  // a photo taken to remember something (a sign, price tag, screen...): no people, not drawn
     public boolean mirageSees;    // it clearly recognised something: people, an object with a good score, or 3+ words of text
     public String v3Category;     // the category Mirage gives (AlgorithmV3), before PhotoCategory.settle
@@ -95,7 +97,10 @@ public final class FileItem implements Cloneable {
     /** 1: a scan (its pages are pictures, PdfScan); 2: mostly pictures, with text (magazine, brochure); 0: neither; -1: not looked at. */
     public int pdfScan = -1;
 
-    public String apkPackage;     // for .apk files: the package inside
+    /** A picture nothing could be read from: BrokenCheck.BROKEN or OPENS; -1 = not asked (it was read, or is no picture) or not known. */
+    public int opens = -1;
+
+    public String apkPackage;     // for installers (.apk, .apks, .xapk): the package inside
     public long apkVersion;
 
     public FileItem(String rel, String abs, long size, long mtime) {

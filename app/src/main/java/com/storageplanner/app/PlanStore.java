@@ -251,10 +251,13 @@ final class PlanStore {
         final FinalPlan.Entry e; final String action, source; final Dataset.State state;
         Choice(FinalPlan.Entry e, String source, Dataset.State state) { this.e = e; this.action = e.action; this.source = source; this.state = state; }
 
-        Dataset.Row row(Tags.Context ctx, long now, long when) {
+        Dataset.Row row(com.storageplanner.core.RuleSet rules, Tags.Context ctx, long now, long when) {
             FileItem f = e.file;
-            return new Dataset.Row(f.rel, f.area, f.type, f.size / 1000, action, source, e.suggestedAction, e.reason(), "", "",
-                    com.storageplanner.core.Features.of(Tags.of(f, ctx, now)), when);
+            Tags.T t = Tags.of(f, ctx, now);
+            String id = e.suggested == null || e.suggested.rule == null ? "" : e.suggested.rule;
+            com.storageplanner.core.Rule rule = rules.find(id);
+            return new Dataset.Row(f.rel, f.area, f.type, f.size / 1000, action, source, e.suggestedAction, e.reason(), id, rule == null ? "" : rule.saw(t),
+                    com.storageplanner.core.Features.of(t), when);
         }
     }
 
@@ -295,14 +298,15 @@ final class PlanStore {
     /** Works out the tags of a clean-up's choices in the background (thousands of files), adds them to the dataset, and trains if it is time. */
     private static void keep(final Context c, final List<Choice> own, final List<Choice> seen, final int pictures, final int looked) {
         final Tags.Context ctx = Session.tags();
+        final com.storageplanner.core.RuleSet rules = RulesStore.get(c);
         final long now = Session.result.now, when = System.currentTimeMillis();
         final int gen = DatasetStore.generation;
         new Thread(new Runnable() {
             public void run() {
                 final Map<Dataset.Row, Dataset.State> o = new LinkedHashMap<Dataset.Row, Dataset.State>(), s = new LinkedHashMap<Dataset.Row, Dataset.State>();
                 try {
-                    for (Choice x : own) o.put(x.row(ctx, now, when), x.state);
-                    for (Choice x : seen) s.put(x.row(ctx, now, when), x.state);
+                    for (Choice x : own) o.put(x.row(rules, ctx, now, when), x.state);
+                    for (Choice x : seen) s.put(x.row(rules, ctx, now, when), x.state);
                 } catch (Throwable t) { android.util.Log.e("StoragePlanner", "Clean-up: some choices could not be kept to learn from", t); }
                 final long ms = System.currentTimeMillis() - when;
                 MAIN.post(new Runnable() { public void run() {

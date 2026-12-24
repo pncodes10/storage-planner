@@ -132,7 +132,9 @@ public final class MirageTagsTest {
         check("people seen by Mirage: an identical copy may still go", dupGoes);
         RuleSet off = RuleSet.defaults();
         off.find("protect_people_mirage").enabled = false;
-        check("protect rule switched off: the photo of people is a meme deletion again", has(options(new UnitBuilder(r, new Estimates(), 34, off), crowd), Techniques.FORWARDS));
+        check("people are protected in the app's code: switching the rule off changes nothing", !deletes(options(new UnitBuilder(r, new Estimates(), 34, off), crowd)));
+        check("and it comes back on, as shipped, whatever was saved", RuleSet.fromText(off.toText()).find("protect_people_mirage").enabled
+                && !RuleSet.changed(RuleSet.fromText(off.toText()).find("protect_people_mirage")) && RuleSet.fromText(off.toText()).find("protect_people_mirage").fixed);
         Rule pr = off.find("protect_people_mirage");
         check("the protect rule in words", RuleText.action(pr).startsWith("Never delete") && RuleText.actionSentence(pr).contains("compressing them is still suggested")
                 && pr.effectiveRisk() == -1 && !pr.action.compress());
@@ -211,6 +213,14 @@ public final class MirageTagsTest {
         for (FileItem f : s1.files) again.previous.put(f.rel, f);
         Scanner.Result s2 = Scanner.scan(pf, quiet, again);
         check("an unchanged picture keeps what Mirage saw (not looked at again)", s2.files.get(0).mirageVersion == AlgorithmV3.VERSION && s2.files.get(0).miragePeople == 2);
+        FileItem withCode = s1.files.get(0);
+        withCode.textPending = false; withCode.code = "UPI payment code for Test Shop";                        // looked at by 4.6.1, which did not keep what Mirage read of a payment
+        Files.write(answer.toPath(), "{\"scene\":{},\"objects\":[],\"text\":[{\"string\":\"Paid\",\"score\":0.9}]}".getBytes(StandardCharsets.UTF_8));
+        Scanner.Result s3 = Scanner.scan(pf, quiet, again);
+        check("one with a payment code is looked at once more", withCode.mirageProof == -1 && s3.files.get(0).mirageProof == 1 && s3.files.get(0).miragePeople == 0);
+        Files.write(answer.toPath(), "{broken".getBytes(StandardCharsets.UTF_8));
+        again.previous.put(withCode.rel, s3.files.get(0));
+        check("and not again after that", Scanner.scan(pf, quiet, again).files.get(0).mirageProof == 1);
         Scanner.Options offMirage = new Scanner.Options();
         offMirage.mirageBudgetMs = 0;
         Files.write(answer.toPath(), "{\"scene\":{},\"objects\":[],\"text\":[]}".getBytes(StandardCharsets.UTF_8));

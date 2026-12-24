@@ -151,6 +151,11 @@ public final class RulesTest {
             UnitBuilder ub = new UnitBuilder(scan(d, p, mp), new Estimates(), 34, rs);
             Option o = opt(ub, d.rel, "delete");
             check("user delete: always R4, whole file, exact, 'My rule: name'", o != null && o.risk == Option.R4 && o.saved == 123456 && o.exact && o.technique.equals("My rule: Big docs"));
+            check("an option names its rule, and the rule says what it saw", RuleSet.defaults().find("old_download") != null && o.rule.equals(rs.find(o.rule).id) && !rs.find(o.rule).builtIn
+                    && new Option("delete", Techniques.PICKED, 1, Option.R4, true, "").rule == null);
+            Rule seen = new Rule().when(Tags.AGE_DAYS, Rule.Op.GT, "90").when(Tags.AREA, Rule.Op.EQ, "download").whenNot(Tags.SIZE_MB, Rule.Op.GE, "50").when(Tags.PDF_PAGES, Rule.Op.GT, "3");
+            Tags.T tg = new Tags.T(); tg.ageDays = 95.2; tg.sizeMb = 1.234; tg.area = "download";
+            check("only numbers that are known: " + seen.saw(tg), seen.saw(tg).equals("age_days 95.2 > 90; not size_mb 1.23 >= 50") && new Rule().saw(tg).equals(""));
             o = opt(ub, p.rel, "reencode_photo");
             check("user re-encode: always R2, an estimate, 'My rule: name'", o != null && o.risk == Option.R2 && !o.exact && o.technique.equals("My rule: Photo squeeze") && o.saved == 450000);
             o = opt(ub, mp.rel, "reencode_audio");
@@ -337,7 +342,7 @@ public final class RulesTest {
         for (Rule r : l) {
             if (!ids.add(r.id) || !r.builtIn || r.problem() != null || !tech.contains(r.technique) || r.name == null || r.name.length() == 0) return false;
         }
-        return l.size() == 47;
+        return l.size() == 51;
     }
 
     // ---------------------------------------------------------------- file types: a rule is for one type of file

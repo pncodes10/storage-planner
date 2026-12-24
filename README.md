@@ -10,7 +10,7 @@ An Android app that scans your phone and builds a plan of what to delete, make s
    - **Grant usage access** (optional). This adds app sizes, caches, and apps you haven't opened in months. If the toggle is greyed out, go to Settings → Apps → Storage Planner → ⋮ → **Allow restricted settings**, then try again.
 3. Tap **Start analysing**. With tens of thousands of photos this takes a few minutes. You can switch to other apps meanwhile (see below). On Android 13+ the app asks once whether it may show notifications; the scan runs either way.
 4. **Home** then shows what your plan frees, the biggest wins, what uses space and what is inside your apps. Tap **Review plan** (see **One way in to review your plan**).
-5. **Installed apps** (Home > Inside your apps > *Apps you don't use*) lists every app, largest first, with what the plan suggests for it and why. **Keep** leaves an app out, also in later analyses; a tap opens the app's details, where you can approve the suggestion or open its Android settings (to clear its cache, archive or uninstall it).
+5. **Installed apps** (Home > Inside your apps > *Apps you don't use*) lists every app, biggest saving first (or longest unused), with what the plan suggests for it and why. **Keep** leaves an app out, also in later analyses; a tap opens the app's details, where you can approve the suggestion or open its Android settings (to clear its cache, archive or uninstall it).
 6. **File details** show a large preview, everything known about the file, why it is flagged, what your plan does with it, and for duplicates, bursts and Sent copies **the copy that is kept**, with **Compare side by side**. *Keep this file* and *Undo my choice* change the plan.
 
 Accessibility:
@@ -168,6 +168,10 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   large window (the best copy then has a star, a gold outline and "best"). Each copy has Keep / Compress / Delete (Compress is
   greyed out where it is not possible); the group has Keep all, Compress all and "Delete the N others", which never deletes the
   star copy. In other sections a card is one picture.
+- **Order** (4.6): every section starts with the biggest saving, copies by what their whole group frees. *Sort* also offers
+  newest first, oldest first and, where files are deleted, most sure first, with a heading per group. The choice is kept for
+  every section. Installed apps sort by saving, longest unused or last used; the types and the biggest wins by what they free
+  (`core/SortOrder`). The order goes by the suggestion, not by your choice, so nothing moves away under your finger.
 - **Compare**: each group of pictures in the grid has a **Compare** button on its heading (see **Choose which copies to
   delete**).
 - **Planned files** are those the plan deletes or compresses plus the ones it suggested acting on that you moved to keep;
@@ -274,7 +278,8 @@ In a debug build, Settings > **Developer** has:
   `test_*`). A clean-up refuses any file outside the folder, clearing all app caches is off, and a strip on every screen says
   that test mode is on. Turning it off brings back the real data, which was not touched. The app switches only when nothing is
   running and everything is saved. **Make test files** writes a small invented set (copies, a burst, blank, dark and blurry
-  pictures, screenshots, an old document, an installer...); **Change a test file** and **Remove a kept copy** do what another
+  pictures, a broken one, a payment stand, screenshots, an old document, empty files, installers...); **Make many test files** adds
+  500 photos (200 and their copies), for an analysis long enough to pause and review meanwhile; **Change a test file** and **Remove a kept copy** do what another
   app might between the review and the clean-up, to test the last check; **Clear test data** forgets test mode's data, not the files. The
   normal analysis skips the folder in every build.
 - **Load a model file**: tries a trained model before it is published. The published model stays next to it, and *Remove the
@@ -691,7 +696,8 @@ Every picture now also gets these tags, which rules can use:
 | **Code type** (`code_type`) | What the QR code or barcode found while sorting is: UPI payment, link, Wi-Fi, contact, e-mail, phone number, barcode, text, or none | The picture was not sorted |
 
 **Favourites are never suggested.** A new built-in rule, **Favourite in your gallery**, keeps every favourite out of every
-suggestion, like a keep rule of your own. It can be switched off on the rules screen. The old-against-new test checks
+suggestion, like a keep rule of your own. Switched off on the rules screen, favourites can be made smaller, but are still
+never suggested for deletion (4.6). The old-against-new test checks
 that favourites get no option and every other file gets exactly the options it got before.
 
 Date taken and the Motion Photo check read each picture's first 72 KB (and the end of camera photos) once; results
@@ -798,9 +804,10 @@ not accidental).
 **One category per picture (4.6).** Every picture has one category, and the plan, the rules, the search and the trained
 model all read that one. It is **v3's** once Mirage has looked at the picture; until then, and on phones Mirage cannot
 run on, **v2's** stands in. `PhotoCategory.settle` makes it from the two answers, after sorting and when saved results are
-loaded (the results file keeps both, in the format it had). Two corrections belong to it: a photo v3 calls People stays
+loaded (the results file keeps both, in the format it had). Three corrections belong to it: a photo v3 calls People stays
 one only when the app found a face or Mirage names a man, woman, child or the like ("person" alone is not enough, it says
-that for hands and for people far in the background), and a photo with a face is a photo of People. An ID document is one
+that for hands and for people far in the background), a photo with a face is a photo of People, and a bill,
+receipt, payment, ticket or page that v2's reader found around a code stays that when v3 only says "a code". An ID document is one
 when either answer says so. A rule of yours that tested `mirage_category` (gone) now tests `category` AND `mirage_looked is
 yes`; because of the People check it can match a few files fewer or more than before.
 
@@ -861,7 +868,7 @@ except an identical copy, a sent copy (the original is kept) or a worse shot of 
   Rules saved by an earlier version with this rule unchanged get the new conditions; a rule you edited keeps yours.
 - **Old photo taken to remember something** (new, delete, your call): `reference_photo is yes` AND
   `category in photo, qr` AND `age_days > 60` (the category since 4.6: a letter, receipt or ticket photographed the same
-  way is not one of these). A rule you edited keeps yours.
+  way is not one of these). A rule whose number you changed keeps your number.
 - **People seen by Mirage: never delete** (new, protect): `mirage_people >= 1` AND NOT `mirage_style in drawn, collage`
   (drawn people in comics and memes are not protected).
 
@@ -965,12 +972,52 @@ real scan never does. A file outside the media folders (camera, screenshots, pic
 WhatsApp, installers) has no file type read during a scan, so a rule for a format does not match it.
 Rules saved before file types existed load as "any file".
 
+### How sure a delete is, and what may never go (4.6)
+
+Every delete rule belongs to one of three groups (`core/Sureness`), and what it suggests is in that group:
+
+| Group | Meaning | Built-in rules in it |
+|---|---|---|
+| **100% sure** | Nothing is lost | Copies (exact, sent), installers of an app you have, accidental shots, trash, leftovers and caches, expired statuses, old WhatsApp backups, **empty files**, **broken pictures** |
+| **Most certain** | Past its date | Codes, old payments, expired tickets, old receipts, **photos of a shop's payment code** |
+| **Your judgement** | Worth a look at each one | Everything else: blurry photos, bursts, greetings, memes, old downloads, extra installers of an app you don't have |
+
+*How sure is it?* in a rule's editor moves it to another group; your own rules start in the last one. Nothing moves by
+itself. The group sorts and labels what you see; it changes nothing about what is suggested.
+
+**One protection that no rule can change** (`core/Protection`). Asked last, for every rule and for the trained model:
+- a **favourite** is never suggested for deletion;
+- an **ID document**, by either sorting, only as an exact copy;
+- a picture sorted as **People**, or one Mirage saw people in, only as a copy (exact, sent, or a worse shot of the same moment).
+
+Switching off *Favourite in your gallery* therefore does not open them to deletion, and the two people rules have no switch. What you
+choose yourself for a file still counts.
+
+New rules and changes in 4.6:
+- **Empty file:** nothing in it, more than a day old, not hidden (`.nomedia` stays).
+- **Broken picture:** a JPEG, PNG or WebP that the phone shows nothing of, although it was read to its end (`core/BrokenCheck`).
+  A picture cut off halfway stays. So does one the app could not judge: HEIC and AVIF, rare kinds of JPEG, a read error, too
+  little memory. More than a day old, not hidden.
+- **Photo of a payment code:** a camera photo of a shop's UPI code goes after 7 days instead of being made smaller. Not with a
+  face in it, not when it looks like a page, and not before its text was read. A stand names the payment apps, so it may be
+  sorted as a payment: it goes too, but only when the words the app read are a stand's. **A payment that was made stays**
+  (paid, successful, a transaction or UTR number, an amount, a date), and so does anything either reader calls a bill, receipt
+  or ticket: the tag *Payment made, or a bill* (`payment_proof`, `TextRules.paymentProof`). One of the two readers seeing a
+  payment is enough. Of what Mirage reads only that yes or no is kept (results format 20). A picture with a payment code that
+  Mirage looked at before stays out of the rule until Mirage has looked again, at the next analysis.
+- **Installers:** `.xapk` and `.apks` count too (`core/ApkBundle` reads which app and version, and unpacks nothing). For an app
+  you have, every loose copy goes. For one you don't, **one stays**, the newest version, and only the others are suggested.
+- **App caches under 1 MB** are left out.
+
+Rules saved by 4.6.1 get the new conditions and keep the numbers you changed. `SurenessTest`, `NewRulesTest` and
+`ApkBundleTest` check all of this; results format 19 saves whether a picture opens.
+
 ### The Rules screen
 
-Open **Your rules** from the top of Settings. Your own rules come first, then the built-in ones. Each row says which files the rule is for ("For JPEG pictures only") and in words what it looks for ("Picture category is Greetings & forwards, age more than 7 days and is chat or Telegram media"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
+Open **Your rules** from the top of Settings. Your own rules come first, then the built-in ones by how sure they are, then those that make files smaller or keep them. Each row says which files the rule is for ("For JPEG pictures only") and in words what it looks for ("Picture category is Greetings & forwards, age more than 7 days and is chat or Telegram media"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
 
 - **Switch a rule off or on** with its switch. A rule that is off suggests nothing; a rule that cannot run (it names a tag this version does not know) stays off and says why.
-- **Change a built-in rule:** tap it. Its name, action and conditions are fixed, but its numbers can change (greetings after 3 days instead of 7). **Reset to default** appears on a changed rule, in the list and in the editor.
+- **Change a built-in rule:** tap it. Its name, action and conditions are fixed, but its numbers (greetings after 3 days instead of 7) and how sure it is can change. **Reset to default** appears on a changed rule, in the list and in the editor.
 - **Add a rule:** tap **Add a rule**. Give it a name, pick what it does (Delete, Compress photo, Compress screenshot (lossless), Compress video, Compress music, or Keep), pick its **File type** (any file, a kind or one format; the formats are listed under their kind), and add conditions. Each condition is a tag (shown by its plain label, such as "Age in days" or "Picture category"), a comparison that fits the tag (more than, at least, less than, is, is not, is one of; yes or no for yes/no tags), a value (a number with its unit, or a choice from the values the app knows plus the ones your scan has), and an optional NOT. All conditions must be true; for "or", write two rules.
 - **Live preview:** under the form, "Matches 143 files, 1.2 GB" and a grid of the largest matching files update about a third of a second after each change. Tap a file to see its details, including every tag. It also says how many of the matches another rule already suggests, how many are ID documents (left out of a delete), and, for a compress rule, how many a built-in compress rule claims first (only the first compressing rule that matches a file counts). Without a scan the editor still works; it just says "Analyse your storage to see what this rule matches".
 - **Delete a rule** from its row or from its editor; the button asks you to tap it a second time.
@@ -1018,6 +1065,9 @@ includes them.
   - **Rule / RuleSet / BuiltInRules:** the rule engine: conditions on tags, the built-in rules, the user's rules and their text format.
   - **FinalPlan / ReviewPlan / Piles:** what happens to every file, and the review's sections, groups and progress.
   - **ReviewMarks / Dwell / Settled:** what counts as reviewed, when a tile was looked at, and the files a clean-up is done with.
+  - **Sureness / Protection:** how sure a delete is (three groups), and what is never suggested for deletion.
+  - **SortOrder:** the orders of a section, the installed apps and the biggest wins.
+  - **BrokenCheck / ApkBundle:** whether a picture shows anything; which app is in an installer or bundle.
   - **BinCheck / Lasting:** the last check before the Recycle bin; the reasons a file is never made smaller.
   - **AppPlan / CopyChoice:** what is suggested for installed apps; what the ticks on Compare change.
   - **Screens:** what opens in place of a screen an older version saved.
@@ -1035,7 +1085,7 @@ includes them.
   - **CompressCompareScreen:** the Lab's original vs compressed view: side by side, flip, and amplified difference.
 - `app/src/main/java/com/storageplanner/tools/`: **tools** for the future action taker, never called by the planner. Today: image compression (ImageCompressor, HeifEncoder, Guard, Ssim, Exif, WebpMeta, CopyPaths). See its [README](app/src/main/java/com/storageplanner/tools/README.md).
   - **ResultFiles:** saves and loads results in app-private storage (AtomicFile).
-- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), the last check before the Recycle bin on real files (BinCheckTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
+- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), the last check before the Recycle bin on real files (BinCheckTest), the three groups and the fixed protection (SurenessTest), empty files, broken pictures and payment stands (NewRulesTest), installers and bundles (ApkBundleTest), the orders (SortOrderTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
 - `tools/eyemodel/`: how the eye model was trained and checked.
 - `tools/test_ocr_page.py`: runs the app's offline text-reader page in Chromium the way the app serves it.
 - `tools/ocr_assets.sha256`, `tools/face_assets.sha256`: pinned hashes of the text-reader and face-detector files (checked by the audit).

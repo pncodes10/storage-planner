@@ -41,7 +41,15 @@ public final class FinalPlanTest {
         return FinalPlan.build(r.files, units, choices, new HashSet<String>(), new HashMap<String, String>(), says, limits, null);
     }
 
-    public static void main(String[] a) {
+    /** A model that says the same for every picture, wherever it is. */
+    static TasteModel everywhere(double pDelete) throws Exception {
+        java.util.Set<String> places = new java.util.TreeSet<String>();
+        for (int seed = 0; seed < 60; seed++) for (FileItem f : RulesEquivalenceTest.scan(new java.util.Random(seed)).files) if (f.area != null) places.add(f.area);
+        StringBuilder pl = new StringBuilder(); for (String x : places) pl.append(pl.length() == 0 ? "" : ",").append(x);
+        return TasteModel.parse("format\t4\nactions\tdelete,compress\nversion\t1\nplaces\t" + pl + "\nbias\t" + Math.log(pDelete) + "\t" + Math.log(1 - pDelete) + "\nw\tx=y\t0\t0\ncheck\t" + pDelete + "\t" + (1 - pDelete) + "\ta=b\n");
+    }
+
+    public static void main(String[] a) throws Exception {
         // a small phone: duplicates, an old meme, a camera photo to re-encode, a video, an installer, a text file, trash
         FileItem p1 = file("DCIM/Camera/IMG_1.jpg", "camera", "jpeg", 4000000, 30);
         FileItem p1b = file("DCIM/Camera/IMG_1 (1).jpg", "camera", "jpeg", 4000000, 30);
@@ -132,12 +140,48 @@ public final class FinalPlanTest {
         ModelLimits adds = new ModelLimits(false, true, true), none = new ModelLimits(false, false, false), copies = new ModelLimits(true, true, false);
         FinalPlan.Entry ad = find(model(r, units, null, sure, adds), plain);
         check("limit on added deletes off: it adds one, labelled", FinalPlan.DELETE.equals(ad.action) && ad.byModel && FinalPlan.group(ad, FinalPlan.DELETE).equals(FinalPlan.MODEL_DELETE) && ad.saved() == 2000);
-        sure.get(cam.rel).guarded = true;
-        check("still never people, favourites or ID documents", FinalPlan.COMPRESS.equals(find(model(r, units, null, sure, adds), cam).action)
-                && FinalPlan.DELETE.equals(find(model(r, units, null, sure, none), cam).action));
+        String camWas = cam.category;
+        for (int k = 0; k < 4; k++) {
+            cam.category = k == 0 ? PhotoCategory.PEOPLE : k == 1 ? PhotoCategory.ID : camWas; cam.favourite = k == 2; cam.v2Category = k == 3 ? PhotoCategory.ID : null;
+            check("still never people, favourites or ID documents (Protection) " + k, FinalPlan.COMPRESS.equals(find(model(r, units, null, sure, adds), cam).action)
+                    && FinalPlan.DELETE.equals(find(model(r, units, null, sure, none), cam).action));
+        }
+        cam.category = camWas; cam.favourite = null; cam.v2Category = null;
         check("limit on copies off: it spares them, and still adds no delete", !FinalPlan.DELETE.equals(find(model(r, units, null, sure, copies), p1).action)
                 && !FinalPlan.DELETE.equals(find(model(r, units, null, sure, copies), p1b).action) && FinalPlan.KEEP.equals(find(model(r, units, null, sure, copies), plain).action));
         r.files.remove(plain);
+
+        // ---- 4.6.1's model could mark the best copy of a group too ("3 copies: 3 to delete"). A model that is sure of a
+        // delete for every picture there is changes nothing now, and one sure of the opposite brings no copy back
+        TasteModel all1 = everywhere(0.99), none1 = everywhere(0.01);
+        int groups = 0, before = 0, loose = 0; boolean added = false, best = true, backAgain = false;
+        for (int seed = 0; seed < 60; seed++) {
+            Scanner.Result s = RulesEquivalenceTest.scan(new java.util.Random(seed));
+            UnitBuilder b = new UnitBuilder(s, new Estimates(), 34, RuleSet.defaults());
+            Map<String, Unit> us = new HashMap<String, Unit>();
+            for (Unit u : b.units) us.put(u.id, u);
+            Tags.Context tc = Tags.context(s, b.det);
+            Map<String, FinalPlan.Entry> rules = new HashMap<String, FinalPlan.Entry>(), yes = new HashMap<String, FinalPlan.Entry>(), no = new HashMap<String, FinalPlan.Entry>(), old = new HashMap<String, FinalPlan.Entry>();
+            for (FinalPlan.Entry e : model(s, us, null, null, null)) rules.put(e.file.rel, e);
+            for (FinalPlan.Entry e : model(s, us, null, TasteModel.sayAll(all1, s.files, tc, s.now), ModelLimits.ALL)) yes.put(e.file.rel, e);
+            for (FinalPlan.Entry e : model(s, us, null, TasteModel.sayAll(none1, s.files, tc, s.now), ModelLimits.ALL)) no.put(e.file.rel, e);
+            for (FinalPlan.Entry e : model(s, us, null, TasteModel.sayAll(all1, s.files, tc, s.now), new ModelLimits(false, false, true))) old.put(e.file.rel, e);
+            for (FinalPlan.Entry e : rules.values()) {
+                boolean d = FinalPlan.DELETE.equals(e.action);
+                if (d) before++;
+                if (d != FinalPlan.DELETE.equals(yes.get(e.file.rel).action)) added = true;
+            }
+            for (Map<String, String> m : java.util.Arrays.asList(b.det.duplicateOf, b.det.burstExtraOf, b.det.sentCopyOf)) for (Map.Entry<String, String> x : m.entrySet()) {
+                if (!rules.containsKey(x.getKey()) || !rules.containsKey(x.getValue()) || !FinalPlan.DELETE.equals(rules.get(x.getKey()).action) || FinalPlan.DELETE.equals(rules.get(x.getValue()).action)) continue;
+                groups++;
+                if (FinalPlan.DELETE.equals(yes.get(x.getValue()).action)) best = false;
+                if (FinalPlan.DELETE.equals(old.get(x.getValue()).action)) loose++;
+                if (Tags.IMAGE.equals(rules.get(x.getKey()).type) && !FinalPlan.DELETE.equals(no.get(x.getKey()).action)) backAgain = true;
+            }
+        }
+        check("a model sure of every delete adds none to the rules' " + before, !added && before > 100);
+        check("the best copy stays in all " + groups + " groups (without the limits it would go in " + loose + ")", best && groups > 100 && loose > 0);
+        check("a model sure of no delete at all leaves the copies' deletes alone", !backAgain);
 
         // ---- saved choices and earlier decisions
         Map<String, String> ch = new HashMap<String, String>();

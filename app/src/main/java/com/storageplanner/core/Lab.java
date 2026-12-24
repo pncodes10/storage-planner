@@ -945,7 +945,7 @@ public final class Lab {
 
     static void copyMirage(FileItem from, FileItem to) {
         to.mirageVersion = from.mirageVersion; to.mirageStyle = from.mirageStyle; to.miragePeople = from.miragePeople; to.mirageObjects = from.mirageObjects; to.mirageScores = from.mirageScores;
-        to.mirageScene = from.mirageScene; to.mirageReference = from.mirageReference; to.mirageSees = from.mirageSees; to.v3Category = from.v3Category; to.v3Date = from.v3Date;
+        to.mirageScene = from.mirageScene; to.mirageReference = from.mirageReference; to.mirageProof = from.mirageProof; to.mirageSees = from.mirageSees; to.v3Category = from.v3Category; to.v3Date = from.v3Date;
     }
 
     static String catLine(PhotoCategory.Result r) {

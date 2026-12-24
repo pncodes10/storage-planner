@@ -76,9 +76,8 @@ public final class TasteModelTest {
         TasteModel.Says close = three.says(paper, new String[0]);
         check("45% delete, 40% compress, 15% extra: not a delete, everywhere", !close.delete() && close.action.equals(FinalPlan.COMPRESS) && close.label.equals("compress") && !three.deletes(new String[0]) && close.why.contains("would not delete") && close.from == three);
         check("sure of a delete, and not sure", sd.delete() && sd.sure() && !su.sure());
-        check("copies and pictures that are never deleted are known from their tags", m.says(paper, new String[] {"sent_copy=yes"}).copy && m.says(paper, new String[] {"category=people"}).guarded
-                && m.says(paper, new String[] {"mirage_people=1-2"}).guarded && m.says(paper, new String[] {"id_document=yes"}).guarded && m.says(paper, new String[] {"favourite=yes"}).guarded
-                && !m.says(paper, new String[] {"faces=0", "mirage_people=0", "id_document=no"}).guarded && !sd.copy);
+        check("copies are known from their tags", m.says(paper, new String[] {"sent_copy=yes"}).copy && m.says(paper, new String[] {"duplicate=yes"}).copy
+                && m.says(paper, new String[] {"burst_extra=yes"}).copy && !sd.copy);
 
         // ---- in a plan
         FileItem shot = pic("Pictures/Screenshots/Screenshot_1.png", "screenshot", 0, 300000);

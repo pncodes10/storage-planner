@@ -7,7 +7,7 @@ package com.storageplanner.core;
 public final class ModelLimits {
     /** Never make a delete out of a file the rules do not suggest deleting. */
     public final boolean noAddedDelete;
-    /** Never delete people, favourites and ID documents (matters only when noAddedDelete is off). */
+    /** Never delete people, favourites and ID documents, as {@link Protection} says (matters only when noAddedDelete is off). */
     public final boolean noProtectedDelete;
     /** Never spare a copy the rules delete (exact duplicate, extra burst shot, sent copy): its original stays. */
     public final boolean noSparedCopy;
@@ -28,6 +28,6 @@ public final class ModelLimits {
         boolean suggested = FinalPlan.DELETE.equals(e.suggestedAction);
         if (s.delete() == suggested) return null;
         if (suggested) return noSparedCopy && s.copy ? null : FinalPlan.possible(e, FinalPlan.COMPRESS) ? FinalPlan.COMPRESS : FinalPlan.KEEP;
-        return noAddedDelete || noProtectedDelete && s.guarded ? null : FinalPlan.DELETE;
+        return noAddedDelete || noProtectedDelete && Protection.of(e.file) != Protection.NONE ? null : FinalPlan.DELETE;
     }
 }

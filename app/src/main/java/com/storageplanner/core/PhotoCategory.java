@@ -120,8 +120,9 @@ public final class PhotoCategory {
     /**
      * Settles the picture's one category and its date (FileItem.category, catDate) from the two answers it may have:
      * Mirage's (v3Category), and until Mirage has looked the app's own (v2Category). A photo Mirage calls People stays one
-     * only when a face was found or Mirage names a man, woman or child; a photo with a face is a photo of People. Files
-     * without an answer of the app's own sorting (PDFs, files never sorted) are left as they are. Nothing about protection
+     * only when a face was found or Mirage names a man, woman or child; a photo with a face is a photo of People. "A code"
+     * only says that Mirage read nothing more in it, so a bill, receipt, payment, ticket or page the app's own reader found
+     * around the code stays that. Files without an answer of the app's own sorting (PDFs, files never sorted) are left as they are. Nothing about protection
      * is decided here: people Mirage counted (miragePeople) stay protected whatever the category says.
      */
     public static void settle(FileItem f) {
@@ -130,10 +131,14 @@ public final class PhotoCategory {
         String c = looked ? f.v3Category : f.v2Category;
         if (looked && PEOPLE.equals(c) && f.faces <= 0 && !namesPerson(f.mirageObjects)) c = PHOTO;
         else if (looked && PHOTO.equals(c) && f.faces > 0) c = PEOPLE;
+        else if (looked && QR.equals(c) && paper(f.v2Category)) c = f.v2Category;
         f.category = c;
         f.catDate = !looked ? f.v2Date : f.v3Date > 0 ? f.v3Date : c.equals(f.v2Category) ? f.v2Date : 0;
         if (idDocument(f)) f.text = null;                                  // the words of an ID document are never kept
     }
+
+    /** A kind of paper that often has a code on it. */
+    static boolean paper(String c) { return RECEIPT.equals(c) || BILL.equals(c) || PAYMENT.equals(c) || TICKET.equals(c) || DOCUMENT.equals(c); }
 
     /** The app's own answer for a picture (what settle starts from), also for one that has not been settled. */
     static String own(FileItem f) { return f.v2Category != null ? f.v2Category : f.category; }

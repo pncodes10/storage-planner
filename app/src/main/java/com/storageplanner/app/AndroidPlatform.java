@@ -192,6 +192,56 @@ public final class AndroidPlatform implements Platform {
         return true;
     }
 
+    /** Whether a picture shows at all: two decoders, a small copy, a picture cut off halfway counts as showing. */
+    public int opens(com.storageplanner.core.FileItem f) { return com.storageplanner.core.BrokenCheck.look(f, SHOWS); }
+
+    private static final com.storageplanner.core.BrokenCheck.Decoder SHOWS = new com.storageplanner.core.BrokenCheck.Decoder() {
+        public boolean works(String type) {
+            Bitmap b = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+            b.eraseColor(0xFF3366CC);
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            b.compress("png".equals(type) ? Bitmap.CompressFormat.PNG : "webp".equals(type) ? Bitmap.CompressFormat.WEBP : Bitmap.CompressFormat.JPEG, 90, o);
+            b.recycle();
+            Bitmap d = BitmapFactory.decodeByteArray(o.toByteArray(), 0, o.size());
+            if (d == null) return false;
+            d.recycle();
+            return true;
+        }
+
+        public boolean shows(String path) throws Throwable {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(path, o);
+            if (o.outWidth > 0 && o.outHeight > 0) {
+                int sample = 1;
+                while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= 256) sample *= 2;
+                if ((long) (o.outWidth / sample) * (o.outHeight / sample) > 4000000) throw new Exception("odd size");       // 100,000 x 100: not judged
+                BitmapFactory.Options p = new BitmapFactory.Options();
+                p.inSampleSize = sample;
+                Bitmap b = BitmapFactory.decodeFile(path, p);
+                if (b != null) { b.recycle(); return true; }
+            }
+            if (Build.VERSION.SDK_INT < 28) return false;
+            try {
+                Bitmap b = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(new java.io.File(path)), new android.graphics.ImageDecoder.OnHeaderDecodedListener() {
+                    public void onHeaderDecoded(android.graphics.ImageDecoder d, android.graphics.ImageDecoder.ImageInfo info, android.graphics.ImageDecoder.Source s) {
+                        d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                        double k = 256.0 / Math.max(info.getSize().getWidth(), info.getSize().getHeight());
+                        if (k < 1) d.setTargetSize(Math.max(1, (int) (info.getSize().getWidth() * k)), Math.max(1, (int) (info.getSize().getHeight() * k)));
+                        d.setOnPartialImageListener(new android.graphics.ImageDecoder.OnPartialImageListener() {
+                            public boolean onPartialImage(android.graphics.ImageDecoder.DecodeException e) { return true; }       // part of it is enough
+                        });
+                    }
+                });
+                if (b != null) b.recycle();
+                return b != null;
+            } catch (android.graphics.ImageDecoder.DecodeException e) {
+                if (e.getError() == android.graphics.ImageDecoder.DecodeException.SOURCE_EXCEPTION) throw e;                   // reading failed, not the picture
+                return false;
+            }
+        }
+    };
+
     /** Decode at ~1024 px long edge (power-of-two subsampling, then exact scale), honour EXIF rotation. */
     public int[] luma(String path, int[] dims) {
         BitmapFactory.Options o = new BitmapFactory.Options();

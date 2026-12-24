@@ -241,13 +241,14 @@ public final class SettingsScreen extends Screen {
             public void onClick(View v) { String why = TestFiles.busy ? "The test files are still being made." : TestMode.set(a, !TestMode.on()); if (why != null) a.toast(why); }
         });
         if (!TestMode.on()) return;
-        action(dev, TestFiles.busy ? "Making test files…" : "Make test files", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
-            public void onClick(View v) {
-                if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Allow access to files first."); return; }
-                TestFiles.make(a, new TestFiles.Done() { public void done(String m) { a.toast(m); if (MainActivity.current == a) refresh(); } });
-                refresh();
-            }
-        });
+        for (final boolean many : new boolean[] {false, true})
+            action(dev, TestFiles.busy ? "Making test files…" : many ? "Make many test files (500 photos)" : "Make test files", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Allow access to files first."); return; }
+                    TestFiles.make(a, many, new TestFiles.Done() { public void done(String m) { a.toast(m); if (MainActivity.current == a) refresh(); } });
+                    refresh();
+                }
+            });
         action(dev, "Change a test file", com.storageplanner.R.drawable.ic_rules, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.changeFile()); } });
         action(dev, "Remove a kept copy", com.storageplanner.R.drawable.ic_trash, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.removeKeptCopy()); } });
         action(dev, "Clear test data", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {

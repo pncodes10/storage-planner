@@ -20,7 +20,9 @@ public final class BinCheckTest {
     static File dir;
     static final BinCheck.Phone DISK = new BinCheck.Phone() {
         public long[] stat(String abs) { File f = new File(abs); return f.isFile() ? new long[]{f.length(), f.lastModified()} : null; }
+        public boolean installed(String pkg) { return PHONE_APPS.contains(pkg); }
     };
+    static final java.util.Set<String> PHONE_APPS = new HashSet<String>();
 
     static void check(String what, boolean ok) { checks++; if (!ok) { fails++; System.out.println("FAIL " + what); } }
 
@@ -48,6 +50,7 @@ public final class BinCheckTest {
             Scanner.Result r = new Scanner.Result();
             r.now = NOW;
             r.files.addAll(Arrays.asList(l));
+            for (String pkg : PHONE_APPS) r.apps.add(new AppItem(pkg, pkg));
             ub = new UnitBuilder(r, new Estimates(), 34, RuleSet.defaults());
             Map<String, Unit> units = new HashMap<String, Unit>();
             for (Unit u : ub.units) units.put(u.id, u);
@@ -58,7 +61,7 @@ public final class BinCheckTest {
         BinCheck going(FileItem... l) {
             BinCheck.Copies c = new BinCheck.Copies(ub.det, files);
             List<BinCheck.Item> items = new ArrayList<BinCheck.Item>();
-            for (FileItem f : l) { FinalPlan.Entry x = e.get(f.rel); items.add(new BinCheck.Item(f, c.stayers(x)).rank(BinCheck.rank(x))); }
+            for (FileItem f : l) { FinalPlan.Entry x = e.get(f.rel); items.add(BinCheck.Item.of(x, c)); }
             return new BinCheck(items, DISK);
         }
         boolean deletes(FileItem f, String why) { FinalPlan.Entry x = e.get(f.rel); return FinalPlan.DELETE.equals(x.action) && (why == null || why.equals(x.option.technique)); }
@@ -176,5 +179,49 @@ public final class BinCheckTest {
         check("its exact copy may go: the smaller one takes its place", new BinCheck(both, DISK).refuse(bigCopy.abs) == null);
         sp.delete();
         check("unless the smaller one is missing", BinCheck.NO_COPY.equals(new BinCheck(both, DISK).refuse(bigCopy.abs)));
+
+        // ---- installers of an app that is on the phone: all go, as long as it still is
+        PHONE_APPS.add("com.here");
+        FileItem h1 = apk("Download/h1.apk", "com.here", 1), h2 = apk("Download/h2.apk", "com.here", 9), h3 = apk("Documents/h2.apk", "com.here", 9);
+        h2.sha256 = h3.sha256 = "h";
+        p = new Plan(none, h1, h2, h3);
+        c = p.going(h1, h2, h3);
+        check("the app is installed: every loose installer may go, no copy has to stay", p.deletes(h2, Techniques.INSTALLED_APK) && p.deletes(h3, Techniques.INSTALLED_APK)
+                && c.refuse(h1.abs) == null && c.refuse(h2.abs) == null && c.refuse(h3.abs) == null);
+        Map<String, String> say = new HashMap<String, String>();
+        for (FileItem h : new FileItem[] {h1, h2, h3}) say.put(h.rel, FinalPlan.DELETE);
+        Plan chosen = new Plan(say, h1, h2, h3);
+        check("the same when you chose it yourself", chosen.going(h1, h2, h3).refuse(h2.abs) == null);
+        PHONE_APPS.clear();
+        check("the app was uninstalled since the analysis: they all stay", BinCheck.NO_APP.equals(c.refuse(h1.abs)) && BinCheck.NO_APP.equals(c.refuse(h2.abs)) && BinCheck.NO_APP.equals(chosen.going(h1).refuse(h1.abs)));
+
+        // ---- installers of an app that is not: one stays
+        FileItem g1 = apk("Download/g1.apk", "com.gone", 1), g2 = apk("Download/g2.apk", "com.gone", 2), g3 = apk("Download/g3.apk", "com.gone", 3), g1c = apk("Documents/g1 (1).apk", "com.gone", 1);
+        g1.sha256 = g1c.sha256 = "g1";
+        p = new Plan(none, g1, g2, g3, g1c);
+        FileItem copy = p.deletes(g1, Techniques.DUPLICATES) ? g1 : g1c, extra = copy == g1 ? g1c : g1;
+        check("the newest stays, the older ones are extras, a copy is a copy", !p.deletes(g3, null) && p.deletes(g2, Techniques.INSTALLER_EXTRAS) && p.deletes(extra, Techniques.INSTALLER_EXTRAS) && p.deletes(copy, Techniques.DUPLICATES));
+        c = p.going(g1, g2, g1c);
+        check("all three may go: the newest one covers them, also the copy of an extra", c.refuse(g1.abs) == null && c.refuse(g2.abs) == null && c.refuse(g1c.abs) == null);
+        new File(g3.abs).delete();
+        c = p.going(g1, g2, g1c);
+        int go = 0;
+        for (FileItem g : new FileItem[] {g1, g2, g1c}) if (c.refuse(g.abs) == null) go++;
+        check("the newest is gone meanwhile: one of the others stays", go == 2);
+        write(new File(g3.abs), 6000, g3.mtime);
+        say.clear(); say.put(g3.rel, FinalPlan.DELETE);
+        Plan last = new Plan(say, g2, g3);
+        c = last.going(g2, g3);
+        check("you delete the one that stays: the extra is held back", c.refuse(g3.abs) == null && BinCheck.NO_COPY.equals(c.refuse(g2.abs)));
+        say.put(g2.rel, FinalPlan.DELETE);
+        last = new Plan(say, g2, g3);
+        c = last.going(g2, g3);
+        check("you set both to delete: both go, they are not copies of each other", c.refuse(g2.abs) == null && c.refuse(g3.abs) == null);
+    }
+
+    static FileItem apk(String rel, String pkg, long version) throws Exception {
+        FileItem f = file(rel, rel.startsWith("Download") ? "download" : "document", 6000, 20);
+        f.type = "zip"; f.width = f.height = 0; f.apkPackage = pkg; f.apkVersion = version;
+        return f;
     }
 }

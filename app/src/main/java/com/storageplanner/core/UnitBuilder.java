@@ -18,6 +18,8 @@ public final class UnitBuilder {
     public static final int NEAR_DUP_BITS = 10, SENT_MATCH_BITS = 8;
     public static final long BURST_WINDOW_MS = 10 * 60 * 1000L;
     static final long DAY = 86400000L;
+    /** An app's cache below 1 MB is not worth a trip to Android's settings: it is not in the plan. */
+    public static final long MIN_CACHE = 1000000;
     public static final double OLD_DOWNLOAD_DAYS = 180; public static final long OLD_DOWNLOAD_MIN = 1000000;
 
     public static final class Detections {
@@ -25,6 +27,9 @@ public final class UnitBuilder {
         public final Map<String, String> burstExtraOf = new LinkedHashMap<String, String>();
         public final List<String> blurry = new ArrayList<String>();
         public final Map<String, String> sentCopyOf = new LinkedHashMap<String, String>();
+        /** Installers of apps that are not on the phone: extra -> the one that stays; and every one that stays. */
+        public final Map<String, String> installerExtraOf = new LinkedHashMap<String, String>();
+        public final java.util.Set<String> installerKept = new java.util.HashSet<String>();
         public int duplicateGroups, burstGroups;
         /**
          * Similar shots not decided yet (a paused analysis): photos of the same moment are still to be analysed, and the
@@ -45,7 +50,7 @@ public final class UnitBuilder {
 
         // ---------------- apps
         for (AppItem a : r.apps) {
-            if (a.cacheBytes > 0) {
+            if (a.cacheBytes >= MIN_CACHE) {
                 Unit cu = Unit.forCache(a);
                 cu.add(new Option("clear_cache", Techniques.CACHE, a.cacheBytes, Option.R0, true,
                         "Cache of " + a.label + " (rebuilt automatically)"));
@@ -78,7 +83,7 @@ public final class UnitBuilder {
             Collections.sort(g, new Comparator<FileItem>() {
                 public int compare(FileItem a, FileItem b) {
                     int pa = prio.indexOf(a.area), pb = prio.indexOf(b.area);
-                    if (pa < 0) pa = 99; if (pb < 0) pb = 99;
+                    if (pa < 0) pa = leaving(a) ? 100 : 99; if (pb < 0) pb = leaving(b) ? 100 : 99;
                     if (pa != pb) return pa - pb;
                     if (a.rel.length() != b.rel.length()) return a.rel.length() - b.rel.length();
                     return a.rel.compareTo(b.rel);
@@ -86,6 +91,29 @@ public final class UnitBuilder {
             });
             det.duplicateGroups++;
             for (int i = 1; i < g.size(); i++) det.duplicateOf.put(g.get(i).rel, g.get(0).rel);
+        }
+
+        // ---------------- installers of apps that are not on the phone: one of each app stays, the highest version (then the
+        // newest file). Never a file that goes as an exact copy or for the folder it is in: the one that stays gets no delete at all
+        java.util.Set<String> here = new java.util.HashSet<String>();
+        for (AppItem a : r.apps) here.add(a.pkg);
+        Map<String, List<FileItem>> byApp = new LinkedHashMap<String, List<FileItem>>();
+        for (FileItem f : r.files) {
+            if (f.apkPackage == null || f.size == 0 || here.contains(f.apkPackage) || leaving(f) || det.duplicateOf.containsKey(f.rel)) continue;
+            List<FileItem> l = byApp.get(f.apkPackage);
+            if (l == null) { l = new ArrayList<FileItem>(); byApp.put(f.apkPackage, l); }
+            l.add(f);
+        }
+        for (List<FileItem> l : byApp.values()) {
+            FileItem kept = Collections.min(l, new Comparator<FileItem>() {
+                public int compare(FileItem a, FileItem b) {
+                    if (a.apkVersion != b.apkVersion) return a.apkVersion > b.apkVersion ? -1 : 1;
+                    if (a.mtime != b.mtime) return a.mtime > b.mtime ? -1 : 1;
+                    return a.rel.compareTo(b.rel);
+                }
+            });
+            det.installerKept.add(kept.rel);
+            for (FileItem f : l) if (f != kept) det.installerExtraOf.put(f.rel, kept.rel);
         }
 
         // ---------------- bursts (near-duplicates taken within minutes) and blur, camera photos only
@@ -130,7 +158,7 @@ public final class UnitBuilder {
         // ---------------- per-file units: the file's tags, then the rules (BuiltInRules plus the user's own, see RuleSet)
         // Apps and app caches above stay hard-coded; rules are for files only.
         java.util.Set<String> keepers = new java.util.HashSet<String>();
-        keepers.addAll(det.duplicateOf.values()); keepers.addAll(det.burstExtraOf.values()); keepers.addAll(det.sentCopyOf.values());
+        keepers.addAll(det.duplicateOf.values()); keepers.addAll(det.burstExtraOf.values()); keepers.addAll(det.sentCopyOf.values()); keepers.addAll(det.installerKept);
         Tags.Context tctx = Tags.context(r, det);
         RuleSet.Compiled compiled = rules.compile();
         for (FileItem f : r.files) {
@@ -141,6 +169,9 @@ public final class UnitBuilder {
             else if (keepers.contains(f.rel) || f.category != null) units.add(u);   // no options, but the user may pick it for deletion
         }
     }
+
+    /** Whether a file is in a folder whose files go for being there (trash, temp, chat status, a phone-transfer copy...) or belong to an app. */
+    private static boolean leaving(FileItem f) { return Scanner.NO_DEDUP.contains(f.area) || "transfer_backup".equals(f.area); }
 
     /** Camera photos with features, oldest first (the burst search input). */
     static List<FileItem> cameraPhotos(List<FileItem> files) {

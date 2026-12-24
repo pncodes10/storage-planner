@@ -306,6 +306,8 @@ public final class Rule {
     public String whyHook;               // built-ins that need code to word the reason: "burst"
     public String unknownAction;         // the action text of a rule saved by a newer version (action is null then); kept so saving loses nothing
     public boolean onlyIfNoOtherOption;  // fires only when no other rule gave this file an option yet
+    public String group = Sureness.JUDGE; // delete rules: how sure they are (Sureness); only the user moves a rule to another group
+    public boolean fixed;                // a built-in rule that is always on and never edited: the app's own code does it (Protection)
     public String fileType = ANY_FILE;   // which files the rule is for: ANY_FILE, a kind or a format (FILE_TYPES)
 
     public static final String USER_PREFIX = "My rule: ";
@@ -343,6 +345,18 @@ public final class Rule {
         return true;
     }
 
+    /** For each number in the conditions, what the file has and what the rule asks: "age_days 95.2 > 90"; "" without any (Dataset). */
+    public String saw(Tags.T t) {
+        StringBuilder b = new StringBuilder();
+        for (Condition c : when) {
+            double v = Tags.typeOf(c.tag) == Tags.Type.NUMBER ? t.numTag(c.tag) : -1;
+            if (v < 0 || c.op == null) continue;
+            b.append(b.length() == 0 ? "" : "; ").append(c.not ? "not " : "").append(c.tag).append(' ').append(Math.round(v * 100) / 100.0)
+                    .append(' ').append(c.op.text).append(' ').append(c.value);
+        }
+        return b.toString();
+    }
+
     /** The risk tier of the options this rule makes in the plan (user rules: R4 for a delete, R2 for a re-encode), or -1 for a keep rule. */
     public int effectiveRisk() {
         if (action == null || action == Action.KEEP || action == Action.PROTECT) return -1;
@@ -355,7 +369,7 @@ public final class Rule {
         Rule r = new Rule();
         r.id = id; r.name = name; r.builtIn = builtIn; r.enabled = enabled; r.when.addAll(when); r.action = action; r.risk = risk;
         r.technique = technique; r.saving = saving; r.why = why; r.whyHook = whyHook; r.unknownAction = unknownAction; r.onlyIfNoOtherOption = onlyIfNoOtherOption;
-        r.fileType = fileType;
+        r.fileType = fileType; r.group = group; r.fixed = fixed;
         return r;
     }
 }

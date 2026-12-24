@@ -46,7 +46,7 @@ public final class TasteModel {
         /** p: how sure of that column; pDelete: how sure that it is a delete. */
         public double p, pDelete;
         /** From the file's tags, for ModelLimits: a copy whose original stays; a picture that is never deleted. */
-        public boolean copy, guarded;
+        public boolean copy;
         /** The model that said it (SureCount). */
         public TasteModel from;
 
@@ -88,8 +88,6 @@ public final class TasteModel {
         s.from = this; s.action = action(b); s.label = labels[b]; s.p = p[b]; s.pDelete = p[d];
         for (String t : tags) {
             if (t.equals("duplicate=yes") || t.equals("burst_extra=yes") || t.equals("sent_copy=yes")) s.copy = true;
-            if (t.equals("favourite=yes") || t.equals("id_document=yes") || t.equals("category=people") || t.startsWith("faces=") && !t.equals("faces=0")
-                    || t.startsWith("mirage_people=") && !t.equals("mirage_people=0")) s.guarded = true;
         }
         s.why = String.format(Locale.US, "The trained model (version %d%s) is %d%% sure %s", version,
                 phoneRows > 0 ? ", trained on this phone with " + phoneRows + " of your choices" : "", Math.min(99, Math.round(100 * Math.max(s.pDelete, 1 - s.pDelete))),

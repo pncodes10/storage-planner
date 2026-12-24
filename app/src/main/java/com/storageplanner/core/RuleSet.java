@@ -22,8 +22,8 @@ import com.storageplanner.core.Rule.Saving;
  *     A rule marked onlyIfNoOtherOption fires only while the file has no option yet.
  *  2. Re-encode rules, top to bottom. The first rule whose conditions match ends the search, even if its saving
  *     turns out to be 0 (that is how the old if / else-if chain worked).
- *  3. Safety rails that no rule can override: a matching KEEP rule removes every option of the file; an ID
- *     document keeps no delete option except "exact duplicate".
+ *  3. A matching KEEP rule removes every option of the file, a PROTECT rule its deletes (copies may go).
+ *  4. {@link Protection}, in code, whatever the rules say: people, favourites and ID documents.
  *
  * Limits on rules written by the user, enforced here and not only on screen: a delete is always R4 (needs the
  * user's confirmation), a re-encode is always R2, a delete always saves the whole file, the technique is
@@ -70,7 +70,7 @@ public final class RuleSet {
     public Compiled compile() {
         Compiled c = new Compiled();
         for (Rule r : rules) {
-            if (!r.enabled || r.problem() != null) continue;
+            if (r.fixed || !r.enabled || r.problem() != null) continue;     // fixed: Protection does it
             if (r.action == Action.KEEP) c.keep.add(r);
             else if (r.action == Action.PROTECT) c.protect.add(r);
             else if (r.action == Action.DELETE) c.deletes.add(r);
@@ -100,18 +100,12 @@ public final class RuleSet {
                 for (Iterator<Option> it = u.options.iterator(); it.hasNext(); ) if (protectedFrom(it.next())) it.remove();
                 break;
             }
-            if (t.idDocument) {                                  // ID documents: only an identical extra copy may go
-                for (Iterator<Option> it = u.options.iterator(); it.hasNext(); ) {
-                    Option o = it.next();
-                    if (o.action.equals("delete") && !o.technique.equals(Techniques.DUPLICATES)) it.remove();
-                }
-            }
+            Protection.apply(u, f);                              // last, and not a rule: nobody can switch it off
         }
 
         /** A delete a protect rule takes away: all but an identical copy, a sent copy (the original is kept) or a worse shot of a burst. */
         static boolean protectedFrom(Option o) {
-            return o.action.equals("delete") && !o.technique.equals(Techniques.DUPLICATES) && !o.technique.equals(Techniques.SENT)
-                    && !o.technique.equals(Techniques.BURSTS);
+            return o.action.equals("delete") && !Protection.copy(o.technique);
         }
 
         private static void emit(Unit u, Rule r, FileItem f, Tags.T t, Tags.Context ctx, Estimates est, long now) {
@@ -119,14 +113,17 @@ public final class RuleSet {
             int risk = r.effectiveRisk();
             String tech = r.builtIn ? r.technique : Rule.USER_PREFIX + r.name;
             long saved = sv.of(f, est);
-            if (saved <= 0) return;
+            if (saved <= 0 && !empties(r)) return;
             String why;
             if ("burst".equals(r.whyHook)) why = UnitBuilder.burstWhy(f, ctx.byRel.get(t.burstKeptShot));
             else if (r.why == null || r.why.length() == 0) why = r.builtIn ? "" : "Matches your rule \"" + r.name + "\"";
             else why = fill(r.why, f, t, ctx, est, now);
-            u.add(new Option(r.action.option, tech, saved, risk, sv.exact(), why));
+            u.add(new Option(r.action.option, tech, saved, risk, sv.exact(), why, r.action == Action.DELETE ? r.group : null, r.id));
         }
     }
+
+    /** The built-in rules for empty and broken files: the only ones that may suggest a file that frees nothing. */
+    static boolean empties(Rule r) { return r.builtIn && Techniques.EMPTY.equals(r.technique); }
 
     /** How the saving of a rule is counted. Limits for the user's own rules: a delete saves the whole file; a re-encode never counts whole files. */
     static Saving effectiveSaving(Rule r) {
@@ -136,7 +133,7 @@ public final class RuleSet {
     }
 
     /**
-     * Fills the {placeholders} of a why text: age (days, rounded), name, size_mb, dup_of, sent_of, burst_of, pkg, app_label,
+     * Fills the {placeholders} of a why text: age (days, rounded), name, size_mb, dup_of, sent_of, burst_of, installer_kept, pkg, app_label,
      * date (the date read in the picture), kbps, mbps, photo_source, chat_source, screenshot_source. Unknown ones stay as written.
      */
     public static String fill(String tpl, FileItem f, Tags.T t, Tags.Context ctx, Estimates est, long now) {
@@ -163,6 +160,7 @@ public final class RuleSet {
             case "pages": return f.pdfPages > 0 ? String.valueOf(f.pdfPages) : "all";
             case "dup_of": return t.duplicateOf;
             case "sent_of": return t.sentCopyOf;
+            case "installer_kept": return t.installerExtraOf;
             case "burst_of": return t.burstKeptShot;
             case "pkg": return String.valueOf(f.pkg);
             case "app_label": {
@@ -207,7 +205,7 @@ public final class RuleSet {
         return false;
     }
 
-    /** Puts a built-in rule back to what the app ships (conditions and on). */
+    /** Puts a built-in rule back to what the app ships (conditions, group and on). */
     public boolean reset(String id) {
         for (Rule d : BuiltInRules.all())
             if (d.id.equals(id))
@@ -215,12 +213,12 @@ public final class RuleSet {
         return false;
     }
 
-    /** True for a built-in rule that is switched off or has other numbers than the app ships. */
+    /** True for a built-in rule that is switched off, or has other numbers or another group than the app ships. */
     public static boolean changed(Rule r) {
         if (!r.builtIn) return false;
         for (Rule d : BuiltInRules.all())
             if (d.id.equals(r.id)) {
-                if (d.enabled != r.enabled || d.when.size() != r.when.size()) return true;
+                if (d.enabled != r.enabled || d.when.size() != r.when.size() || !d.group.equals(r.group)) return true;
                 for (int i = 0; i < d.when.size(); i++) if (!d.when.get(i).toText().equals(r.when.get(i).toText())) return true;
                 return false;
             }
@@ -276,7 +274,7 @@ public final class RuleSet {
         public int count;           // files the rule would act on
         public long bytes;          // their size
         public long saved;          // what it would free (delete: the size; compress: an estimate; keep: the size it protects)
-        public int idProtected;     // ID documents a delete rule matches but is never allowed to touch
+        public int guarded;         // people, favourites and ID documents a delete rule matches but never touches (Protection)
         public int alsoSuggested;   // of the files above, those another rule already gives an option (keep rule: suggestions it would remove)
         public int overridden;      // compress rule: files an earlier re-encode rule already claims (only the first match counts)
         public final List<FileItem> files = new ArrayList<FileItem>();    // the largest first, at most the limit asked for
@@ -289,16 +287,16 @@ public final class RuleSet {
     /** Applies the rails every rule runs under, and counts the file if the rule would act on it. */
     private static boolean hit(Matches m, Rule r, FileItem f, Tags.T t, Estimates est) {
         if (!r.matches(t)) return false;
-        if (r.action == Action.DELETE && t.idDocument) { m.idProtected++; return false; }     // the ID document rail
+        if (r.action == Action.DELETE && !Protection.allows(f, r.builtIn ? r.technique : Rule.USER_PREFIX + r.name)) { m.guarded++; return false; }
         long saved = r.action == Action.KEEP || r.action == Action.PROTECT ? f.size : effectiveSaving(r).of(f, est);
-        if (saved <= 0) return false;                                                           // no option would be made
+        if (saved <= 0 && !empties(r)) return false;                                            // no option would be made
         m.count++; m.bytes += f.size; m.saved += saved;
         return true;
     }
 
     /**
-     * What the rule {@code r} would do to this scan, with the same engine and rails as the planner (a delete never touches an
-     * ID document; a re-encode that saves nothing makes no option). {@code r} may be one of this set (its own entry is then
+     * What the rule {@code r} would do to this scan, with the same engine and rails as the planner (a delete never touches
+     * people, favourites or an ID document; a re-encode that saves nothing makes no option). {@code r} may be one of this set (its own entry is then
      * left out when counting "already suggested") or a rule being written; it counts whether or not it is switched on.
      * limit = how many matching files to list, largest first.
      */
@@ -356,6 +354,7 @@ public final class RuleSet {
      *   rule old_greeting          <- a built-in: only enabled and when are saved; the rest comes from the app
      *   builtin yes
      *   enabled yes
+     *   group certain              <- delete rules: how sure they are (sure, certain, judge); a built-in only when you moved it
      *   when category = greeting
      *   when age_days > 7
      *   end
@@ -385,6 +384,7 @@ public final class RuleSet {
                 b.append("saving ").append(r.saving == null ? "" : r.saving.name().toLowerCase(Locale.ROOT)).append('\n');
             }
             if (!r.builtIn) b.append("filetype ").append(r.fileType == null ? Rule.ANY_FILE : r.fileType).append('\n');
+            if (!r.builtIn || !r.group.equals(BuiltInRules.group(r.id))) b.append("group ").append(r.group).append('\n');
             for (Condition c : r.when) b.append("when ").append(c.toText()).append('\n');
             if (!r.builtIn) b.append("why ").append(esc(r.why)).append('\n');
             b.append("end\n");
@@ -417,7 +417,7 @@ public final class RuleSet {
             String key = sp < 0 ? ln : ln.substring(0, sp), val = sp < 0 ? "" : ln.substring(sp + 1);
             if (key.equals("rule")) {
                 cur = new Rule(); cur.id = val.trim(); cur.name = cur.id; cur.technique = Rule.USER_PREFIX + cur.id;
-                cur.saving = null; cur.why = ""; curBuiltIn = false; curHasWhen = false; needsMirage = false;
+                cur.saving = null; cur.why = ""; cur.group = null; curBuiltIn = false; curHasWhen = false; needsMirage = false;
                 continue;
             }
             if (cur == null) continue;
@@ -431,6 +431,7 @@ public final class RuleSet {
             else if (key.equals("action")) { cur.action = Action.of(val.trim()); if (cur.action == null) cur.unknownAction = val.trim(); }
             else if (key.equals("saving")) cur.saving = Saving.of(val.trim());
             else if (key.equals("why")) cur.why = unesc(val);
+            else if (key.equals("group")) cur.group = Sureness.known(val.trim()) ? val.trim() : null;
             else if (key.equals("filetype")) cur.fileType = val.trim().toLowerCase(Locale.ROOT);
             else if (key.equals("when")) {
                 Condition c = Condition.parse(val);
@@ -466,15 +467,18 @@ public final class RuleSet {
         if (builtIn) {
             Rule d = defaults.get(r.id);
             if (d == null) { out.warnings.add("rule " + r.id + ": no such built-in rule in this version; skipped"); return; }
-            if (!seen.add(r.id)) return;
+            if (!seen.add(r.id) || d.fixed) return;                 // a fixed rule stays as the app ships it, whatever was saved
             d.enabled = r.enabled;
-            // conditions an earlier version shipped (never edited): take today's instead
-            if (hasWhen && !BuiltInRules.previousWhen(r.id).contains(BuiltInRules.whenText(r))) { d.when.clear(); d.when.addAll(r.when); }
+            if (r.group != null) d.group = r.group;
+            // the conditions of an earlier version: today's instead, with the numbers you changed
+            List<Condition> now = hasWhen ? BuiltInRules.upgraded(r.id, r.when, d.when) : null;
+            if (hasWhen) { d.when.clear(); d.when.addAll(now != null ? now : r.when); }
             String p = d.problem();
             if (p != null) { d.enabled = false; out.warnings.add("rule " + d.id + ": " + p + "; switched off"); }
             return;
         }
         r.builtIn = false;
+        if (r.group == null) r.group = Sureness.JUDGE;
         if (defaults.containsKey(r.id) || !seen.add(r.id)) {     // an id that is taken: give the user's rule a new one
             int n = 1;
             while (defaults.containsKey("user_" + n) || seen.contains("user_" + n)) n++;

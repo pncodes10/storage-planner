@@ -105,7 +105,9 @@ public final class ResultStoreTest {
 
         // ---- a file saved by 4.6.1 (format 18, with a storage target and a plan mode) loads; both are ignored by the app
         s.targetUsed = 70000000000L; s.mode = 1;
-        ResultStore.Saved was = ResultStore.read(new ByteArrayInputStream(save(s)));
+        ByteArrayOutputStream b18 = new ByteArrayOutputStream();
+        ResultStore.write(b18, s, 18);
+        ResultStore.Saved was = ResultStore.read(new ByteArrayInputStream(b18.toByteArray()));
         s.targetUsed = 0; s.mode = 0;
         check("4.6.1's file loads with its target and mode", was.targetUsed == 70000000000L && was.mode == 1 && was.result.files.size() == r.files.size()
                 && new UnitBuilder(was.result, was.est, was.sdk).units.size() == a.units.size());
@@ -235,7 +237,7 @@ public final class ResultStoreTest {
         f.scene = new float[]{0.125f, 0.25f, 0.375f, 0.5f, 0.0625f}; f.aesthetic = 5.25f; f.sceneVersion = 3;
         f.faceSize = 0.25f; f.smiling = 2; f.looking = 1;
         f.mirageVersion = 2; f.mirageStyle = "photograph"; f.miragePeople = 2; f.mirageObjects = "person, dog"; f.mirageScores = new float[]{0.75f, 0.5f};
-        f.mirageScene = "setting=outdoor"; f.mirageReference = true; f.mirageSees = true; f.v3Category = PhotoCategory.BILL; f.v3Date = 1690000000456L;
+        f.mirageScene = "setting=outdoor"; f.mirageReference = true; f.mirageProof = 1; f.mirageSees = true; f.v3Category = PhotoCategory.BILL; f.v3Date = 1690000000456L;
         PhotoCategory.settle(f);                               // the one category: Mirage's, once it has looked
         f.pending = true;
         PhotoQuality.Q q = new PhotoQuality.Q();

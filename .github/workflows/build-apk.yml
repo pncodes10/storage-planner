@@ -89,7 +89,7 @@ jobs:
             jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/ReviewMarksTest.java jvmtest/com/storageplanner/test/BinCheckTest.java jvmtest/com/storageplanner/test/DwellTest.java jvmtest/com/storageplanner/test/ReviewPlanTest.java jvmtest/com/storageplanner/test/LabelExportTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
             jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
             jvmtest/com/storageplanner/test/PdfShrinkTest.java jvmtest/com/storageplanner/test/ClassifierTest.java \
-            jvmtest/com/storageplanner/test/StreamingTest.java jvmtest/com/storageplanner/test/RulesTest.java \
+            jvmtest/com/storageplanner/test/StreamingTest.java jvmtest/com/storageplanner/test/RulesTest.java jvmtest/com/storageplanner/test/SurenessTest.java jvmtest/com/storageplanner/test/NewRulesTest.java jvmtest/com/storageplanner/test/ApkBundleTest.java jvmtest/com/storageplanner/test/SortOrderTest.java \
             jvmtest/com/storageplanner/test/RulesEquivalenceTest.java jvmtest/com/storageplanner/test/LegacyUnitBuilder.java \
             jvmtest/com/storageplanner/test/ResultStoreTest.java jvmtest/com/storageplanner/test/RuleMatchTest.java \
             jvmtest/com/storageplanner/test/AppPlanTest.java jvmtest/com/storageplanner/test/CopyChoiceTest.java \
@@ -118,6 +118,10 @@ jobs:
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ClassifierTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.StreamingTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SurenessTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.NewRulesTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ApkBundleTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SortOrderTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesEquivalenceTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ResultStoreTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RuleMatchTest

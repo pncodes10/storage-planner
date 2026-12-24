@@ -57,6 +57,12 @@ public final class OneCategoryTest {
         check("a photo with a face is a photo of People", cat("people", "photo", "tree", 2).equals("people"));
         check("the app's own People stands in as it is", cat("people", null, null, 1).equals("people"));
 
+        // ---- "a code" from Mirage does not undo a paper the app read around the code
+        for (String paper : new String[] {"receipt", "bill", "payment", "ticket", "document"})
+            check("a " + paper + " with a code on it stays one", pic(paper, 5, "qr", 0, "", 0).category.equals(paper) && pic(paper, 5, "qr", 0, "", 0).catDate == 5 && pic("qr", 0, paper, 5, "", 0).category.equals(paper)
+                    && tags("category=" + paper + " mirage_category=qr").contains("category=" + paper));
+        check("otherwise a code is a code", pic("photo", 0, "qr", 0, "", 0).category.equals("qr") && pic("people", 0, "qr", 0, "", 0).category.equals("qr"));
+
         // ---- the date goes with the category
         check("the date Mirage read", pic("ticket", 5, "ticket", 9, "", 0).catDate == 9);
         check("same kind, only the app read a date: that one", pic("ticket", 5, "ticket", 0, "", 0).catDate == 5);
@@ -114,7 +120,7 @@ public final class OneCategoryTest {
         String ref = "storage-planner-rules 1\nrule old_reference_photo\nbuiltin yes\nenabled yes\naction delete\nwhen reference_photo is yes\nwhen age_days > ";
         check("the reference photo rule you never changed gets today's conditions", whens(RuleSet.fromText(ref + "60\nend\n").find("old_reference_photo"))
                 .equals("reference_photo is yes; category in photo,qr; age_days > 60"));
-        check("the one you changed keeps yours", whens(RuleSet.fromText(ref + "30\nend\n").find("old_reference_photo")).equals("reference_photo is yes; age_days > 30"));
+        check("the one whose number you changed keeps your number", whens(RuleSet.fromText(ref + "30\nend\n").find("old_reference_photo")).equals("reference_photo is yes; category in photo,qr; age_days > 30"));
 
         // ---- tags saved with two categories (core/OneCategory)
         check("saved tags: Mirage's category, and what follows from it", tags("category=photo mirage_category=receipt date_in_picture=no scene=food id_document=no").equals("category=receipt date_in_picture=no scene=document id_document=no")

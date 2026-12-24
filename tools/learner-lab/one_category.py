@@ -2,7 +2,8 @@
 """One category per picture (4.6), for training data exported by 4.6.1 or earlier: the same as core/OneCategory in the app.
 
 Those rows have two categories, category (the app's own sorting) and mirage_category (Mirage's). Today a picture has one:
-Mirage's, where People needs a face or a man, woman, child... by name, and a photo with a face is People. The tags that
+Mirage's, where People needs a face or a man, woman, child... by name, a photo with a face is People,
+and a paper the app's own reader found around a code stays that paper. The tags that
 follow from it change with it: id_document, date_in_picture, days_since_date_in_picture, scene=document.
 
 usage: one_category.py FILE.csv [FILE.csv ...]     prints "<id> TAB <converted tags>" for each row (OneCategoryTest
@@ -28,6 +29,7 @@ def convert(tags):
     if c is None: return tags
     if c == 'people' and not face and not named: c = 'photo'
     elif c == 'photo' and face: c = 'people'
+    elif c == 'qr' and own in {'receipt', 'bill', 'payment', 'ticket', 'document'}: c = own
     is_id, paper, dated, scene = c == 'id' or own == 'id', c in PAPER, c in FROM_TEXT, False
     out = [] if own is not None else ['category=' + c]
     for t in tags:

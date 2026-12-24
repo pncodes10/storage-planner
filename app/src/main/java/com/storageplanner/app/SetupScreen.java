@@ -496,36 +496,29 @@ public final class SetupScreen extends Screen {
         put(stateBox, r, 16);
     }
 
-    /** The biggest sections of the plan: each opens its section in the review. The figure is what you reviewed in it frees. */
+    /** The sections with most to win, big and sure first (core/SortOrder): each opens in the review. The figure is what you reviewed in it frees. */
     private void wins(java.util.List<FinalPlan.Entry> all, java.util.Set<String> reviewed) {
-        final java.util.List<Object[]> l = new java.util.ArrayList<Object[]>();      // {type, section, progress, size}
-        for (String type : FinalPlan.TYPES)
-            for (ReviewPlan.Section s : ReviewPlan.sections(all, type, Reviews.keyer())) {
-                long worth = s.saved() > 0 ? s.saved() : s.bytes;
-                if (worth > 0) l.add(new Object[]{type, s, s.progress(reviewed), worth});
-            }
-        java.util.Collections.sort(l, new java.util.Comparator<Object[]>() {
-            public int compare(Object[] x, Object[] y) { return Long.compare((Long) y[3], (Long) x[3]); }
-        });
+        java.util.List<com.storageplanner.core.SortOrder.Win> l = com.storageplanner.core.SortOrder.wins(all, Reviews.keyer(), 3);
         if (l.isEmpty()) return;
         LinearLayout box = Ui.card(a);
         box.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_star, Ui.accent, "Biggest wins", 18, Ui.text, "All", new View.OnClickListener() {
             public void onClick(View v) { a.push(new PlanScreen(a)); }
         }));
-        for (int i = 0; i < Math.min(3, l.size()); i++) {
-            final String type = (String) l.get(i)[0];
-            final ReviewPlan.Section s = (ReviewPlan.Section) l.get(i)[1];
-            ReviewPlan.Progress p = (ReviewPlan.Progress) l.get(i)[2];
+        for (com.storageplanner.core.SortOrder.Win w : l) {
+            final String type = w.type;
+            final ReviewPlan.Section s = w.section;
+            ReviewPlan.Progress p = s.progress(reviewed);
+            String sure = s.group() == null ? "" : " · " + com.storageplanner.core.Sureness.label(s.group());
             LinearLayout r = Ui.row(a);
             r.setMinimumHeight(dp(56));
             LinearLayout mid = new LinearLayout(a);
             mid.setOrientation(LinearLayout.VERTICAL);
             mid.addView(Ui.text(a, s.title, 15, Ui.text, true));
-            mid.addView(Ui.text(a, num(s.files.size()) + (s.files.size() == 1 ? " file" : " files") + " · " + Report.size(s.bytes) + " · " + (p.done() ? "reviewed ✓" : p.percent() + "% reviewed"), 13, p.done() ? Ui.green : Ui.text2, false));
+            mid.addView(Ui.text(a, num(s.files.size()) + (s.files.size() == 1 ? " file" : " files") + " · " + Report.size(s.bytes) + sure + " · " + (p.done() ? "reviewed ✓" : p.percent() + "% reviewed"), 13, p.done() ? Ui.green : Ui.text2, false));
             r.addView(mid, new LinearLayout.LayoutParams(0, -2, 1));
             String frees = "frees " + Report.size(s.freed(reviewed));
             r.addView(Ui.text(a, frees, 14, Ui.lightBlue, true));
-            r.setContentDescription(s.title + ", " + s.files.size() + " files, " + (p.done() ? "reviewed" : p.percent() + " percent reviewed") + ", " + frees + ". Double tap to review.");
+            r.setContentDescription(s.title + ", " + s.files.size() + " files" + sure.replace(" · ", ", ") + ", " + (p.done() ? "reviewed" : p.percent() + " percent reviewed") + ", " + frees + ". Double tap to review.");
             r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new SectionScreen(a, type, s.id)); } });
             Ui.pressable(r);
             Ui.addView(box, r, 6);
