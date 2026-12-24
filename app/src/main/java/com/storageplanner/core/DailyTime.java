@@ -47,11 +47,14 @@ public final class DailyTime {
         return d != NONE && at(LocalDate.ofEpochDay(d), minuteOfDay, z) <= now ? d : NONE;
     }
 
-    /** The next time after now. One that is only minutes away counts as now, so it gives the one after it. */
-    public static long next(long now, int minuteOfDay, ZoneId z) {
+    /**
+     * The next time after now. One that is only minutes away counts as now, so it gives the one after it. Not on lastDay, whose
+     * notification has come already (due would give nothing then): after a later time was set, the next one is tomorrow.
+     */
+    public static long next(long now, int minuteOfDay, ZoneId z, long lastDay) {
         LocalDate d = date(now, z);
         long t = at(d, minuteOfDay, z);
-        for (int k = 1; now >= t - EARLY_MS; k++) t = at(d.plusDays(k), minuteOfDay, z);
+        while (now >= t - EARLY_MS || d.toEpochDay() == lastDay) { d = d.plusDays(1); t = at(d, minuteOfDay, z); }
         return t;
     }
 

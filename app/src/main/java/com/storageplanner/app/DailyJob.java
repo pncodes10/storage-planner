@@ -50,7 +50,7 @@ public final class DailyJob extends JobService {
         if (wanted(c).isEmpty()) { cancel(c); return; }
         NoticeStore.first(c);
         long now = System.currentTimeMillis();
-        long at = due(c) != DailyTime.NONE ? now + SOON_MS : DailyTime.next(now, NoticeStore.minute(c), ZoneId.systemDefault());
+        long at = due(c) != DailyTime.NONE ? now + SOON_MS : DailyTime.next(now, NoticeStore.minute(c), ZoneId.systemDefault(), NoticeStore.lastDay(c));
         long has = planned(c);
         if (has > 0 && Math.abs(has - at) < 2 * SOON_MS) return;
         plan(c, at);
@@ -90,7 +90,7 @@ public final class DailyJob extends JobService {
     @Override public boolean onStartJob(final JobParameters p) {
         final Context c = getApplicationContext();
         active = p.getJobId();
-        plan(c, DailyTime.next(System.currentTimeMillis(), NoticeStore.minute(c), ZoneId.systemDefault()));
+        plan(c, DailyTime.next(System.currentTimeMillis(), NoticeStore.minute(c), ZoneId.systemDefault(), NoticeStore.lastDay(c)));
         Set<String> kinds = wanted(c);
         long day = due(c);
         if (day != DailyTime.NONE && PlanStore.later(c).due(day, true).isEmpty()) kinds.remove(Notices.LATER);      // nothing due today: the plan need not be loaded for it

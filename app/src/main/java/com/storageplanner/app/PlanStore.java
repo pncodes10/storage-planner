@@ -324,7 +324,7 @@ final class PlanStore {
         List<String> copies = new ArrayList<String>();
         List<String> l = Session.copiesOf.get(best);
         if (l != null) for (String rel : l) { FinalPlan.Entry x = entry(c, rel); copies.add(x == null ? null : x.action); }
-        return com.storageplanner.core.CopyChoice.swapped(e.action, best.equals(e.file.rel), b == null ? null : b.action, copies);
+        return com.storageplanner.core.CopyChoice.swapped(e.suggested == null ? null : e.suggested.rule, e.action, best.equals(e.file.rel), b == null ? null : b.action, copies);
     }
 
     private static Dataset.State stateFor(FinalPlan.Entry e) {

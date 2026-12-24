@@ -34,15 +34,20 @@ public final class CopyChoice {
         return out;
     }
 
+    /** The rules that delete a copy because another one stays. */
+    private static final java.util.Set<String> COPY_RULES = new java.util.HashSet<String>(java.util.Arrays.asList("exact_duplicate", "burst_extra", "sent_copy", "video_sent_copy"));
+
     /**
      * Whether another copy than the best one stays, and this file's action only follows from that: a copy that stays because the
      * best one goes, or the best one that goes because a copy stays. That is a choice between copies, not a "no" to the rule
-     * that found them (core/RuleAdvice). Keeping them all, or deleting them all, is not a swap.
+     * that found them (core/RuleAdvice). Keeping them all, or deleting them all, is not a swap. A copy that another rule wanted
+     * to delete (an old status) and that you keep is a "no" to that rule, whatever happens to the best one.
+     * rule: the rule's id behind this file's suggestion (null: none).
      * action: this file's; isBest: whether it is the best copy; best: the best copy's action (null: it is gone already);
      * copies: the actions of the other copies (null: gone).
      */
-    public static boolean swapped(String action, boolean isBest, String best, java.util.Collection<String> copies) {
-        if (!isBest) return !FinalPlan.DELETE.equals(action) && (best == null || FinalPlan.DELETE.equals(best));
+    public static boolean swapped(String rule, String action, boolean isBest, String best, java.util.Collection<String> copies) {
+        if (!isBest) return COPY_RULES.contains(rule) && !FinalPlan.DELETE.equals(action) && (best == null || FinalPlan.DELETE.equals(best));
         if (!FinalPlan.DELETE.equals(action)) return false;
         for (String c : copies) if (c != null && !FinalPlan.DELETE.equals(c)) return true;
         return false;

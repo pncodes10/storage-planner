@@ -34,11 +34,18 @@ public final class DailyTimeTest {
         check("and not again when it was shown", due("2026-12-25T00:30:00", 23 * 60 + 30, INDIA, d24) == none);
         check("00:02, a job at 23:58 is the next day's", due("2026-12-24T23:58:00", 2, INDIA, none) == d24 + 1);
         // ---- the next time
-        check("in the morning: today", DailyTime.next(ms("2026-12-24T08:00:00", INDIA), EIGHT, INDIA) == ms("2026-12-24T20:00:00", INDIA));
-        check("at the time: tomorrow", DailyTime.next(ms("2026-12-24T20:00:00", INDIA), EIGHT, INDIA) == ms("2026-12-25T20:00:00", INDIA));
-        check("in the evening: tomorrow", DailyTime.next(ms("2026-12-24T22:00:00", INDIA), EIGHT, INDIA) == ms("2026-12-25T20:00:00", INDIA));
-        check("a job that came two minutes early plans tomorrow", DailyTime.next(ms("2026-12-24T19:58:00", INDIA), EIGHT, INDIA) == ms("2026-12-25T20:00:00", INDIA));
-        check("over the end of a year", DailyTime.next(ms("2026-12-31T21:00:00", INDIA), EIGHT, INDIA) == ms("2027-01-01T20:00:00", INDIA));
+        check("in the morning: today", DailyTime.next(ms("2026-12-24T08:00:00", INDIA), EIGHT, INDIA, DailyTime.NONE) == ms("2026-12-24T20:00:00", INDIA));
+        check("at the time: tomorrow", DailyTime.next(ms("2026-12-24T20:00:00", INDIA), EIGHT, INDIA, DailyTime.NONE) == ms("2026-12-25T20:00:00", INDIA));
+        check("in the evening: tomorrow", DailyTime.next(ms("2026-12-24T22:00:00", INDIA), EIGHT, INDIA, DailyTime.NONE) == ms("2026-12-25T20:00:00", INDIA));
+        check("a job that came two minutes early plans tomorrow", DailyTime.next(ms("2026-12-24T19:58:00", INDIA), EIGHT, INDIA, DailyTime.NONE) == ms("2026-12-25T20:00:00", INDIA));
+        check("shown at 18:15 and set back to 20:00: tomorrow", DailyTime.next(ms("2026-12-24T18:20:00", INDIA), EIGHT, INDIA, d24) == ms("2026-12-25T20:00:00", INDIA));
+        check("shown yesterday: today", DailyTime.next(ms("2026-12-24T18:20:00", INDIA), EIGHT, INDIA, d24 - 1) == ms("2026-12-24T20:00:00", INDIA));
+        check("shown today, asked after the time: tomorrow, not the day after", DailyTime.next(ms("2026-12-24T22:00:00", INDIA), EIGHT, INDIA, d24) == ms("2026-12-25T20:00:00", INDIA));
+        long n = ms("2026-12-23T00:00:00", INDIA);
+        boolean agree = true;
+        for (int i = 0; i < 4 * 288; i++) { long now = n + i * 300000L, x = DailyTime.next(now, EIGHT, INDIA, d24); agree &= x > now && DailyTime.due(x, EIGHT, INDIA, d24) != DailyTime.NONE; }
+        check("something can always come at the time it says", agree);
+        check("over the end of a year", DailyTime.next(ms("2026-12-31T21:00:00", INDIA), EIGHT, INDIA, DailyTime.NONE) == ms("2027-01-01T20:00:00", INDIA));
         // ---- a new time is set
         check("8 PM set at 8:40 PM: not today any more", DailyTime.justPast(ms("2026-12-24T20:40:00", INDIA), EIGHT, INDIA) == d24);
         check("8 PM set at 7:58 PM: today's still comes", DailyTime.justPast(ms("2026-12-24T19:58:00", INDIA), EIGHT, INDIA) == none);
@@ -46,17 +53,17 @@ public final class DailyTimeTest {
         // ---- another time zone: the job was planned for 20:00 in India and comes at that moment, 15:30 in Berlin
         long flown = ms("2026-12-24T20:00:00", INDIA);
         check("20:00 in India is not the time in Berlin", DailyTime.due(flown, EIGHT, BERLIN, none) == none);
-        check("it is planned again for 20:00 in Berlin", DailyTime.next(flown, EIGHT, BERLIN) == ms("2026-12-24T20:00:00", BERLIN));
+        check("it is planned again for 20:00 in Berlin", DailyTime.next(flown, EIGHT, BERLIN, DailyTime.NONE) == ms("2026-12-24T20:00:00", BERLIN));
         check("shown in India that day: not a second time in Berlin", DailyTime.due(ms("2026-12-24T20:00:00", BERLIN), EIGHT, BERLIN, d24) == none);
         // ---- daylight saving: 2:30 does not exist on 29 March in Berlin, and comes twice on 25 October
         int half3 = 2 * 60 + 30;
-        long spring = DailyTime.next(ms("2026-03-28T12:00:00", BERLIN), half3, BERLIN);
+        long spring = DailyTime.next(ms("2026-03-28T12:00:00", BERLIN), half3, BERLIN, DailyTime.NONE);
         check("a time that is skipped comes right after the gap", spring == ms("2026-03-29T03:30:00", BERLIN));
         check("and counts for that day", DailyTime.due(spring, half3, BERLIN, none) == day("2026-03-29"));
-        long autumn = DailyTime.next(ms("2026-10-24T12:00:00", BERLIN), half3, BERLIN);
+        long autumn = DailyTime.next(ms("2026-10-24T12:00:00", BERLIN), half3, BERLIN, DailyTime.NONE);
         check("a time that comes twice is taken the first time", autumn == LocalDateTime.parse("2026-10-25T00:30:00").atZone(ZoneId.of("UTC")).toInstant().toEpochMilli());
         check("and not the second", DailyTime.due(autumn + 3600000L, half3, BERLIN, day("2026-10-25")) == none);
-        check("20:00 stays 20:00 on the day the clocks change", DailyTime.next(ms("2026-03-08T00:10:00", NEW_YORK), EIGHT, NEW_YORK) == ms("2026-03-08T20:00:00", NEW_YORK));
+        check("20:00 stays 20:00 on the day the clocks change", DailyTime.next(ms("2026-03-08T00:10:00", NEW_YORK), EIGHT, NEW_YORK, DailyTime.NONE) == ms("2026-03-08T20:00:00", NEW_YORK));
         // ---- every minute of three days, with the answer noted each time: once a day, for any time of day
         for (int minute : new int[]{0, 1, half3, 9 * 60, EIGHT, 23 * 60 + 59}) for (ZoneId z : new ZoneId[]{INDIA, BERLIN, NEW_YORK}) {
             long last = none; int shown = 0;
