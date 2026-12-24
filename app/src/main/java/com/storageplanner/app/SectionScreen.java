@@ -377,6 +377,7 @@ public final class SectionScreen extends Screen {
         }
         if (blocked) a.toast("At least one copy stays.");
         if (!ch.isEmpty()) PlanStore.set(a, ch, to);
+        for (FinalPlan.Entry e : l) if (e.later != 0 && to.equals(e.action)) PlanStore.forgetLater(a, e.file.rel);       // the action it had anyway: now, not on that day
         Reviews.mark(a, l);
         return true;
     }

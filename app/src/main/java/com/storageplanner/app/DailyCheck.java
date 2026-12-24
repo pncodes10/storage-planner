@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * What the daily job does (DailyJob; in test mode also a button): files whose day to be deleted has come, the biggest file
- * the plan deletes, and new blurry or blank shots, each as a notification of its own (NoticeStore). It only reads: from the
+ * the plan deletes, and new blurry or blank photos, each as a notification of its own (NoticeStore). It only reads: from the
  * saved plan, and pictures taken since the last look. Each file passes three checks here, and again when you tap Delete:
  * nothing in it to protect and every check for that has run (Notices.refuse, favourites asked again now), it is on the phone
  * as it was analysed, and a copy leaves a copy (BinCheck).
@@ -202,8 +202,8 @@ final class DailyCheck {
     }
 
     private void shots() throws Exception {
-        if (!MirageModel.installed(c)) { say("New shots are not looked at: the Mirage model is not on the phone, so people in them could be missed."); return; }
-        if (day != DailyTime.NONE && !power()) { say("New shots are not looked at: the battery is low."); return; }
+        if (!MirageModel.installed(c)) { say("New photos are not looked at: the Mirage model is not on the phone, so people in them could be missed."); return; }
+        if (day != DailyTime.NONE && !power()) { say("New photos are not looked at: the battery is low."); return; }
         final long began = System.currentTimeMillis();
         final NewShots.Found f = NewShots.look(c, day == DailyTime.NONE ? 0 : NoticeStore.lastShots(c), new Scanner.Progress() {
             public void update(String s, int d, int t) {}
@@ -215,7 +215,7 @@ final class DailyCheck {
             String why = refuse(f.bad.get(k), f.check.get(k));
             if (why == null) ok.add(f.bad.get(k)); else android.util.Log.i("StoragePlanner", "New shots: left one out: " + why);
         }
-        say(f.shots + " new shots, " + f.looked + " looked at now, " + ok.size() + " blurry or blank.");
+        say(f.shots + " new photos, " + f.looked + " looked at now, " + ok.size() + " blurry or blank.");
         if (!ok.isEmpty()) show(Notices.SHOTS, ok);
         if (day != DailyTime.NONE && f.finished) main(new Runnable() { public void run() { NoticeStore.setLastShots(c, began); } });
     }

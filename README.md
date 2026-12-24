@@ -265,7 +265,7 @@ In a debug build, Settings > **Developer** has:
   that test mode is on. Turning it off brings back the real data, which was not touched. The app switches only when nothing is
   running and everything is saved. **Make test files** writes a small invented set (copies, a burst, blank, dark and blurry
   pictures, screenshots, an old document, an installer...); **Change a test file** and **Remove a kept copy** do what another
-  app might between the review and the clean-up, to test the last check; **Show the biggest file now**, **Make two bad shots from today**, **Look for new shots now** and
+  app might between the review and the clean-up, to test the last check; **Show the biggest file now**, **Make two bad shots from today**, **Look at new photos now** and
   **Make delete-later files due** run the daily notifications without waiting; **Clear test data** forgets test mode's data, not the files. The
   normal analysis skips the folder in every build.
 - **Load a model file**: tries a trained model before it is published. The published model stays next to it, and *Remove the
@@ -278,11 +278,11 @@ saving the choices and the card's analysis (`core/Explain`).
 Android 11 and newer (they need the phone's Recycle bin).
 
 **The daily notification** is on until you switch it off; Home explains it on a card first, and none comes before that card
-was shown. At 8 PM, or the time you set in Settings > Notifications:
+was really on the screen. At 8 PM, or the time you set in Settings > Notifications:
 - **The biggest file your plan would delete**, from 10 MB: one the app suggests (a rule or the trained model), not only one
   you picked, reviewed or not. The same file may come again the next day until you answer.
-- **New blurry or blank shots**, on days when there are some: camera photos and screenshots since the last look, at most two
-  days back and 80 of them. The ones the last analysis doesn't have are looked at then, on the phone, with the same checks.
+- **New blurry or blank photos**, on days when there are some: camera photos since the last look, at most two days back and 80
+  of them (not screenshots: no rule calls one blurry or blank). The ones the last analysis doesn't have are looked at then, on the phone, with the same checks.
   Not in battery saver, below 15%, or without the Mirage model.
 
 *Delete* opens the app, which asks before anything moves ([docs/CLEANUP.md](docs/CLEANUP.md)). *Keep* means it is never

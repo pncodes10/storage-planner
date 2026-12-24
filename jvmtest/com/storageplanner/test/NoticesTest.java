@@ -150,6 +150,8 @@ public final class NoticesTest {
         check("the old results stay as they are", old.files.size() == 2 && old.files.get(0) == was && was.pending);
         check("new: after the last look and not in the future", Notices.newShot(dark, NOW - 2 * DAY, NOW) && !Notices.newShot(dark, dark.mtime, NOW) && !Notices.newShot(dark, 0, dark.mtime - 120000));
         FileItem w = new FileItem("Android/media/x.jpg", "/x.jpg", 5, NOW); w.area = "wa_image";
+        FileItem sh = new FileItem("DCIM/Screenshots/s.png", "/s.png", 5, NOW); sh.area = "screenshot";
+        check("a screenshot is not looked at: no rule could call it blurry or blank", !Notices.newShot(sh, 0, NOW));
         check("a picture from a chat is not a shot", !Notices.newShot(w, 0, NOW));
     }
 
@@ -223,7 +225,7 @@ public final class NoticesTest {
         check("a photo of an ID document, also when a copy stays", Notices.PROTECTED.equals(Notices.refuse(i, false)));
         i.category = PhotoCategory.PHOTO;
         check("the same photo of something else may come", Notices.refuse(i, false) == null);
-        i.miragePeople = 1;
+        i.miragePeople = 1; i.mirageStyle = "photograph";
         check("not with people, also when a copy stays", Notices.PROTECTED.equals(Notices.refuse(i, false)));
         check("a zip may come", Notices.refuse(file("Download/a.zip", "download", "zip", 20000000, 400), null) == null);
         check("a zip called passport does not", Notices.PAPER.equals(Notices.refuse(file("Download/passport.zip", "download", "zip", 20000000, 400), null)));

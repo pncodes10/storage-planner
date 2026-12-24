@@ -20,17 +20,16 @@ import com.storageplanner.core.UnitBuilder;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The photos and screenshots taken since the last look: the ones the last analysis does not know are looked at with the
- * same checks (Scanner.look), then planned together with the saved results, because "blurry" compares a shot with your other
- * photos. What was found out is kept in files/newshots.bin and joins the plan when you tap the notification.
+ * The camera photos taken since the last look: the ones the last analysis does not know are looked at with the same checks
+ * (Scanner.look), then planned together with the saved results, because "blurry" compares a shot with your other photos.
+ * Screenshots are left alone: no rule calls one blurry or blank. What was found out is kept in files/newshots.bin and joins
+ * the plan when you tap the notification.
  */
 final class NewShots {
     private NewShots() {}
@@ -62,13 +61,12 @@ final class NewShots {
         for (FileItem f : saved[0].files) before.put(f.rel, f);
         AndroidPlatform pf = new AndroidPlatform(c);
         Scanner.Result r;
-        List<FileItem> shots = new ArrayList<FileItem>();
+        List<FileItem> shots = new ArrayList<FileItem>(), todo = new ArrayList<FileItem>();
         try {
-            for (List<FileItem> l : Sample.list(pf, new HashSet<String>(Arrays.asList("camera", "screenshot")), pr).values())
+            for (List<FileItem> l : Sample.list(pf, Collections.singleton("camera"), pr).values())
                 for (FileItem f : l) if (Notices.newShot(f, Math.max(since, now - Notices.SHOTS_BACK_MS), now)) shots.add(f);
             shots = Sample.newest(shots, Notices.SHOTS_MAX);
             out.shots = shots.size();
-            List<FileItem> todo = new ArrayList<FileItem>();
             for (FileItem f : shots) {
                 FileItem p = before.get(f.rel);
                 if (p != null && !p.pending && p.size == f.size && p.mtime == f.mtime) continue;       // the analysis has it
@@ -96,6 +94,7 @@ final class NewShots {
         final List<FileItem> plan = new ArrayList<FileItem>();
         out.finished = true;
         for (FileItem f : shots) { FileItem g = byRel.get(f.rel); if (g.pending) out.finished = false; else plan.add(g); }
+        for (FileItem f : todo) if (byRel.get(f.rel).mirageVersion <= 0) out.finished = false;       // its time was up before this one: again the next day
         final TasteModel[] model = {null};
         DailyCheck.onMain(new Runnable() { public void run() { model[0] = TrainedModel.use(c) ? TrainedModel.get(c) : null; } });
         final Map<String, TasteModel.Says> said = model[0] == null ? null : TasteModel.sayAll(model[0], plan, tags, all.now);

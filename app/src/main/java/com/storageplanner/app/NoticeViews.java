@@ -3,10 +3,13 @@ package com.storageplanner.app;
 import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Rect;
 import android.os.Build;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.format.DateFormat;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.Switch;
@@ -35,8 +38,8 @@ final class NoticeViews {
 
     /**
      * The card on Home, after a finished analysis: that these notifications are on, what they are, and where to change them.
-     * None comes before this was on screen. Where Android blocks them it offers to turn them on; Android's own question is
-     * asked once by itself. Null when there is nothing to say.
+     * None comes before this was on screen (Shown). Where Android blocks them it offers to turn them on; Android's own
+     * question is asked once by itself. Null when there is nothing to say.
      */
     static LinearLayout home(final MainActivity a, final Runnable redraw) {
         if (!NoticeStore.supported() || !NoticeStore.anyOn(a)) return null;
@@ -44,7 +47,7 @@ final class NoticeViews {
         if (NoticeStore.cardClosed(a, blocked)) return null;
         LinearLayout c = Ui.card(a);
         c.addView(Ui.sectionHeader(a, R.drawable.ic_bulb, Ui.amber, blocked ? "Get one suggestion a day" : "One suggestion a day is on", 18, Ui.text, null, null));
-        Ui.add(c, Ui.text(a, "At " + time(a, NoticeStore.minute(a)) + " a notification shows the biggest file your plan would delete, from 10 MB. On days with new blurry or blank shots, a second one shows those.", 14, Ui.text, false), 8);
+        Ui.add(c, Ui.text(a, "At " + time(a, NoticeStore.minute(a)) + " a notification shows the biggest file your plan would delete, from 10 MB. On days with new blurry or blank photos, a second one shows those.", 14, Ui.text, false), 8);
         Ui.add(c, Ui.text(a, "People, favourites and ID documents never come in one. Nothing is deleted before you tap Delete and say yes in the app.", 13, Ui.text2, false), 6);
         if (blocked) Ui.add(c, Ui.text(a, "Android doesn't let this app send notifications yet.", 13, Ui.amber, false), 6);
         LinearLayout r = Ui.row(a);
@@ -61,12 +64,62 @@ final class NoticeViews {
         r.addView(yes, l);
         r.addView(other, new LinearLayout.LayoutParams(0, -2, 1));
         Ui.addView(c, r, 14);
-        NoticeStore.setTold(a);
-        if (blocked && canAsk(a) && !NoticeStore.asked(a)) {
-            NoticeStore.setAsked(a);
-            c.postDelayed(new Runnable() { public void run() { if (MainActivity.current == a) a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_ONCE); } }, 700);
-        }
+        if (!NoticeStore.told(a) || asks(a)) new Shown(a, c);
         return c;
+    }
+
+    /** Whether Android's question is still to be asked by the app itself, once. */
+    private static boolean asks(MainActivity a) { return !allowed(a) && canAsk(a) && !NoticeStore.asked(a); }
+
+    /**
+     * Waits until the card is really on the screen: the app open, Home on top, most of the card in view, for a moment. Home is
+     * also drawn in the background and under other screens (an analysis usually ends there), and that tells nobody anything.
+     * Only then the app counts as having told you, and Android's question follows, in one step.
+     */
+    private static final class Shown implements Runnable, View.OnAttachStateChangeListener, ViewTreeObserver.OnScrollChangedListener, ViewTreeObserver.OnWindowFocusChangeListener {
+        private static final long MS = 700;
+        private final MainActivity a;
+        private final View card;
+        private final Rect r = new Rect();
+        private ViewTreeObserver on;
+        private long since;                        // 0: not in view
+
+        Shown(MainActivity a, View card) { this.a = a; this.card = card; card.addOnAttachStateChangeListener(this); }
+
+        @Override public void onViewAttachedToWindow(View v) {
+            on = v.getViewTreeObserver();
+            on.addOnScrollChangedListener(this); on.addOnWindowFocusChangeListener(this);
+            v.post(this);
+        }
+
+        @Override public void onViewDetachedFromWindow(View v) { off(); }
+
+        private void off() {
+            card.removeCallbacks(this);
+            if (on != null && on.isAlive()) { on.removeOnScrollChangedListener(this); on.removeOnWindowFocusChangeListener(this); }
+            on = null; since = 0;
+        }
+
+        @Override public void onScrollChanged() { if (since == 0 || !inView()) run(); }
+        @Override public void onWindowFocusChanged(boolean has) { run(); }
+
+        private boolean inView() {
+            return a.homeOpen() && card.isShown() && card.hasWindowFocus() && card.getHeight() > 0 && card.getGlobalVisibleRect(r)
+                    && r.height() >= Math.min(card.getHeight() * 3 / 4, a.getWindow().getDecorView().getHeight() / 2);      // a card with very large letters may never fit whole
+        }
+
+        @Override public void run() {
+            card.removeCallbacks(this);
+            if (on == null) return;
+            if (!inView()) { since = 0; return; }                 // scrolling, coming back to Home or closing what lies on top looks again
+            long now = SystemClock.uptimeMillis();
+            if (since == 0) since = now;
+            if (now - since < MS) { card.postDelayed(this, MS - (now - since)); return; }
+            card.removeOnAttachStateChangeListener(this);
+            off();
+            NoticeStore.setTold(a);
+            if (asks(a)) { NoticeStore.setAsked(a, true); a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_ONCE); }
+        }
     }
 
     /** Android 13 and newer ask a question for it; before that, notifications are switched off only by hand. */
@@ -76,7 +129,7 @@ final class NoticeViews {
 
     /** Android's question, or its settings page where it does not ask any more. */
     static void allow(MainActivity a) {
-        if (canAsk(a)) { NoticeStore.setAsked(a); a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_TAPPED); }
+        if (canAsk(a)) { NoticeStore.setAsked(a, true); a.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, REQ_TAPPED); }
         else androidSettings(a);
     }
 
@@ -85,8 +138,9 @@ final class NoticeViews {
         catch (Throwable t) { a.toast("Open Android's settings for this app and allow notifications."); }
     }
 
-    /** From MainActivity: what you answered. */
-    static void answered(MainActivity a, int code, boolean yes) {
+    /** From MainActivity: what you answered; not answered: Android did not show its question, so it may come another time. */
+    static void answered(MainActivity a, int code, boolean yes, boolean answered) {
+        if (code == REQ_ONCE && !answered) { NoticeStore.setAsked(a, false); return; }
         if (code == REQ_TAPPED && !yes) androidSettings(a);                       // Android refuses without asking after two times no
         DailyJob.sync(a);
     }
@@ -94,7 +148,7 @@ final class NoticeViews {
     // ------------------------------------------------------------------ Settings
     static void settings(final MainActivity a, LinearLayout c, final Runnable redraw) {
         toggle(a, c, Notices.BIG, "Biggest file, once a day", "The biggest file your plan would delete, from 10 MB.", redraw);
-        toggle(a, c, Notices.SHOTS, "New blurry or blank shots", "Only on days when there are some. New photos and screenshots are looked at on the phone.", redraw);
+        toggle(a, c, Notices.SHOTS, "New blurry or blank photos", "Only on days when there are some. New camera photos are looked at on the phone.", redraw);
         final int m = NoticeStore.minute(a);
         LinearLayout when = Ui.pill(a, "At " + time(a, m) + " · change", 0, false);
         when.setContentDescription("Time of the notifications: " + time(a, m) + ". Double tap to change.");

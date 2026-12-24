@@ -16,12 +16,12 @@ went to the bin without one.
 **Delete** in a daily notification (or a tap on it) opens the same screen with the same question, for that notification's files
 only: other reviewed files don't go along. The files are shown with picture and reason, and there is a third answer, *Keep,
 never suggest again*.
-- What the notification showed counts as the review of its files, in this clean-up only. Nothing is saved before the yes: after
-  a no, or when the app is closed while the question waits, nothing is marked or chosen. After a no those files come in no
-  notification for a week.
+- What the notification showed counts as the review of its files, in this clean-up only. No mark, choice or day changes before a
+  file is in the bin: after a no (here or to Android's own question), when a file can't be moved, or when the app is closed
+  while the question waits, it is in the plan exactly as before. After a no those files come in no notification for a week.
 - Before the question each file is looked at again (`NoticeTap`): still the same file, still suggested for the same reason,
   nothing in it to protect. Then comes the last check below.
-- A file you set to delete later may be one the plan keeps. On the yes "delete" becomes your choice for it, so a copy
+- A file you set to delete later may be one the plan keeps. This clean-up treats it as if you had chosen "delete", so a copy
   still needs another copy that stays.
 
 ## The last check (4.6)

@@ -301,6 +301,9 @@ public final class MainActivity extends Activity {
         } }, 300);
     }
 
+    /** Whether you are looking at Home: the app is open and nothing lies on top of it. */
+    boolean homeOpen() { return resumed && current == this && !stack.isEmpty() && top() == setup; }
+
     /** Whether the screen on top is of this kind (and the app is open). */
     boolean showing(Class<? extends Screen> k) { return !stack.isEmpty() && k.isInstance(top()); }
 
@@ -468,7 +471,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
-        if (code == NoticeViews.REQ_ONCE || code == NoticeViews.REQ_TAPPED) NoticeViews.answered(this, code, res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED);
+        if (code == NoticeViews.REQ_ONCE || code == NoticeViews.REQ_TAPPED) NoticeViews.answered(this, code, res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED, res.length > 0);
         if (!stack.isEmpty()) top().refresh();
     }
 

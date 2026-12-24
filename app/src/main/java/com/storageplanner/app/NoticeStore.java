@@ -108,7 +108,7 @@ final class NoticeStore {
 
     /** Android's own question about notifications is asked by the app once. */
     static boolean asked(Context c) { return prefs(c).getBoolean("asked", false); }
-    static void setAsked(Context c) { prefs(c).edit().putBoolean("asked", true).apply(); }
+    static void setAsked(Context c, boolean yes) { prefs(c).edit().putBoolean("asked", yes).apply(); }
 
     /** The kinds the daily check has something to do for now. */
     static boolean wanted(Context c, String kind) {
@@ -135,7 +135,7 @@ final class NoticeStore {
         NotificationManager nm = nm(c);
         if (nm == null || nm.getNotificationChannel(CH_SUGGEST) != null) return;
         NotificationChannel s = new NotificationChannel(CH_SUGGEST, "Daily suggestion", NotificationManager.IMPORTANCE_DEFAULT);
-        s.setDescription("The biggest file your plan would delete, and new blurry or blank shots");
+        s.setDescription("The biggest file your plan would delete, and new blurry or blank photos");
         NotificationChannel l = new NotificationChannel(CH_LATER, "Delete later", NotificationManager.IMPORTANCE_DEFAULT);
         l.setDescription("Reminds you on the day you set for a file");
         nm.createNotificationChannel(s);
@@ -152,7 +152,7 @@ final class NoticeStore {
         String size = Report.size(n.bytes()), title, text;
         if (Notices.BIG.equals(n.kind)) { title = "Free up " + size + "?"; text = first.name() + "\n" + first.why; }
         else if (Notices.SHOTS.equals(n.kind)) {
-            title = k == 1 ? "A new shot looks blurry or blank" : k + " new shots look blurry or blank";
+            title = k == 1 ? "A new photo looks blurry or blank" : k + " new photos look blurry or blank";
             text = (k == 1 ? first.name() + " · " + size + "\n" + first.why : size + " together. Tap to see them.");
         } else {
             title = k == 1 ? "Time to delete this one?" : "Time to delete " + k + " files?";

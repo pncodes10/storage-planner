@@ -40,7 +40,8 @@ import java.util.Set;
  * smaller. The rest of the plan, also what you said no to, stays as it was, with your marks.
  *
  * A notification's Delete starts a clean-up of its files alone ({@link #startNotice}), at the same question. What it showed
- * counts as the review of those files, but only in this run: nothing is saved before your yes.
+ * counts as the review of those files, but only in this run: no mark, no choice and no day is touched before a file is in the
+ * bin, so one that stays (a no, also to Android's own question, or a check that fails) is in the plan exactly as before.
  */
 final class CleanupRun {
     private CleanupRun() {}
@@ -95,7 +96,7 @@ final class CleanupRun {
     static Notices.Notice notice;
     /** What the notification showed: these files with the action and reason they had there. */
     private static ReviewMarks shown;
-    /** Files to delete later that the plan itself keeps (paths): on a yes, "delete" becomes your choice for them. */
+    /** Files to delete later that the plan itself keeps (paths): this clean-up carries them out as if "delete" were your choice. */
     private static final Set<String> wish = new java.util.HashSet<String>();
 
     /** The plan's entry of a file, as this clean-up would carry it out; null when the plan has none. */
@@ -152,7 +153,7 @@ final class CleanupRun {
 
     /**
      * Asks about the files of a notification, and only those, though more of the plan is reviewed. l: their entries, each to
-     * be deleted; one the plan keeps comes as a copy with that action (FinalPlan.as). Nothing is saved before the yes.
+     * be deleted; one the plan keeps comes as a copy with that action (FinalPlan.as). The plan itself is not changed.
      */
     static void startNotice(MainActivity a, Notices.Notice n, List<FinalPlan.Entry> l) {
         if (busy() || AnalysisState.running || l.isEmpty()) return;
@@ -350,7 +351,6 @@ final class CleanupRun {
         binAsked = true;
         List<FileItem> files = new ArrayList<FileItem>();
         Map<String, String> held = new HashMap<String, String>(ask.held);
-        if (notice != null) decided(a);
         List<BinCheck.Item> check = collect(a, files, held);
         for (java.util.Iterator<FileItem> i = files.iterator(); i.hasNext(); ) if (!ask.go.contains(i.next().abs)) i.remove();
         for (java.util.Iterator<BinCheck.Item> i = check.iterator(); i.hasNext(); ) if (!ask.go.contains(i.next().path())) i.remove();
@@ -362,24 +362,16 @@ final class CleanupRun {
         MainActivity.planChanged();
     }
 
-    /** Your yes to a notification's files is your decision on them: from now on it is saved like any other. */
-    private static void decided(Context c) {
-        List<FinalPlan.Entry> set = new ArrayList<FinalPlan.Entry>(), l = new ArrayList<FinalPlan.Entry>();
-        for (Item it : items) {
-            FinalPlan.Entry e = entry(c, it);
-            if (e == null || !ask.go.contains(it.f.abs) || !it.action.equals(e.action) || !reviewed(c, e)) continue;
-            if (wish.contains(it.f.rel)) set.add(PlanStore.entry(c, it.f.rel)); else l.add(e);
-        }
-        if (!set.isEmpty()) PlanStore.set(c, set, FinalPlan.DELETE);
-        Reviews.mark(c, l);
-    }
-
     /** The third answer to a notification's question: these files stay and are never suggested again. */
     static void keepInstead(Context c) {
         if (!waiting() || notice == null) return;
         binAsked = true;
         kept = items.size();
-        NoticeStore.keep(c, notice.items);
+        Set<String> asked = new java.util.HashSet<String>();
+        for (Item it : items) asked.add(it.f.rel);
+        List<Notices.Item> l = new ArrayList<Notices.Item>();
+        for (Notices.Item i : notice.items) if (asked.contains(i.rel)) l.add(i);           // not one the question left out
+        NoticeStore.keep(c, l);
         NoticeStore.drop(c, notice.kind);
         phase = DONE;
         MainActivity.planChanged();

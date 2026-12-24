@@ -23,7 +23,7 @@ final class TestNotices {
             if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Allow access to files first."); return; }
             TestFiles.badShots(a, new TestFiles.Done() { public void done(String m) { a.toast(m); } });
         } });
-        button(a, dev, "Look for new shots now", R.drawable.ic_bulb, new Runnable() { public void run() { check(a, Notices.SHOTS); } });
+        button(a, dev, "Look at new photos now", R.drawable.ic_bulb, new Runnable() { public void run() { check(a, Notices.SHOTS); } });
         button(a, dev, "Make delete-later files due", R.drawable.ic_history, new Runnable() { public void run() {
             int n = 0;
             for (Later.Item i : PlanStore.later(a).all()) {

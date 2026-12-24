@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * The notifications that suggest something to delete: what may be in one, and what is remembered of them. Three kinds: the
- * biggest file the plan deletes, new blurry or blank shots, and files you set to delete later whose day has come.
+ * biggest file the plan deletes, new blurry or blank photos, and files you set to delete later whose day has come.
  *
  * A notification is stricter than the plan ({@link #refuse}): people, favourites and ID documents never come in one, not
  * even a copy of such a file, and a file whose checks for them have not run does not come either: not known means no.
@@ -101,9 +101,9 @@ public final class Notices {
         return suggested(e) && Tags.IMAGE.equals(e.type) && (Techniques.BLURRY.equals(t) || Techniques.ACCIDENTAL.equals(t));
     }
 
-    /** A new shot: taken with the camera or as a screenshot, after since and not in the future. */
+    /** A new shot: a camera photo from after since and not in the future. No rule calls a screenshot blurry or blank. */
     public static boolean newShot(FileItem f, long since, long now) {
-        return ("camera".equals(f.area) || "screenshot".equals(f.area)) && f.mtime > since && f.mtime <= now + 60000L;
+        return "camera".equals(f.area) && f.mtime > since && f.mtime <= now + 60000L;
     }
 
     // ------------------------------------------------------------------ what is remembered
