@@ -16,7 +16,7 @@ import com.storageplanner.core.Scanner;
  * built-in rules suggest. A tag-only classifier (multinomial logistic regression: tags in, three actions with a
  * confidence out) is trained on 80% and compared with the rules on the other 20%.
  *
- * The files are invented FileItems pushed through the app's real code (UnitBuilder, FinalPlan, Tags, Learner.features),
+ * The files are invented FileItems pushed through the app's real code (UnitBuilder, FinalPlan, Tags, Features),
  * so the tags are exactly what the app would compute and the rules' action is what the app would suggest.
  *
  * usage: PretrainLab [files=4000] [dataset.tsv] [seed=7]
@@ -299,7 +299,7 @@ public final class PretrainLab {
         for (FileItem f : files) {
             String y = truth.get(f);
             if (p(0.05)) { String z = ACTIONS[rnd.nextInt(3)]; if (!z.equals(y)) noisy++; y = z; truth.put(f, y); }
-            xs.add(Learner.features(Tags.of(f, ctx, NOW)));
+            xs.add(Features.of(Tags.of(f, ctx, NOW)));
             ys.add(idx(y));
         }
         if (args.length > 1) {

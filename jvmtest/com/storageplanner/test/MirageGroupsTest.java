@@ -135,16 +135,16 @@ public final class MirageGroupsTest {
         sr.files.addAll(all);
         sr.files.add(two);
         Tags.Context ctx = Tags.context(sr, new UnitBuilder.Detections());
-        String[] fx = Learner.features(Tags.of(suv, ctx, NOW));
+        String[] fx = Features.of(Tags.of(suv, ctx, NOW));
         List<String> fl = Arrays.asList(fx);
         check("features: objects stay as they were", fl.contains("mirage_objects=suv") && fl.contains("mirage_objects=tree"));
         check("features: concept and group added, once", fl.contains("mirage_concept=car") && fl.contains("mirage_concept=tree") && fl.contains("mirage_group=vehicle")
                 && fl.contains("mirage_group=plant"));
-        String[] f2 = Learner.features(Tags.of(two, ctx, NOW));
+        String[] f2 = Features.of(Tags.of(two, ctx, NOW));
         check("features: a group shared by two objects counts once", Collections.frequency(Arrays.asList(f2), "mirage_group=vehicle") == 1);
-        check("features: man and woman have their own concept and one group", Arrays.asList(Learner.features(Tags.of(manP, ctx, NOW))).contains("mirage_concept=man")
-                && Arrays.asList(Learner.features(Tags.of(womanP, ctx, NOW))).contains("mirage_concept=woman")
-                && Arrays.asList(Learner.features(Tags.of(womanP, ctx, NOW))).contains("mirage_group=person"));
+        check("features: man and woman have their own concept and one group", Arrays.asList(Features.of(Tags.of(manP, ctx, NOW))).contains("mirage_concept=man")
+                && Arrays.asList(Features.of(Tags.of(womanP, ctx, NOW))).contains("mirage_concept=woman")
+                && Arrays.asList(Features.of(Tags.of(womanP, ctx, NOW))).contains("mirage_group=person"));
 
         MirageGroups.install(null);
         check("without a table nothing is grouped, the object stays", MirageGroups.of("suv").group == null && MirageGroups.of("suv").concept.equals("suv"));

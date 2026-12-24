@@ -31,6 +31,8 @@ public final class OneCategoryTest {
 
     static String cat(String v2, String v3, String objects, int faces) { return pic(v2, 0, v3, 0, objects, faces).category; }
 
+    static String tags(String t) { return TrainSet.join(OneCategory.of(t.split(" "))); }
+
     static String whens(Rule r) {
         StringBuilder b = new StringBuilder();
         for (Rule.Condition c : r.when) b.append(b.length() == 0 ? "" : "; ").append(c.toText());
@@ -113,6 +115,31 @@ public final class OneCategoryTest {
         check("the reference photo rule you never changed gets today's conditions", whens(RuleSet.fromText(ref + "60\nend\n").find("old_reference_photo"))
                 .equals("reference_photo is yes; category in photo,qr; age_days > 60"));
         check("the one you changed keeps yours", whens(RuleSet.fromText(ref + "30\nend\n").find("old_reference_photo")).equals("reference_photo is yes; age_days > 30"));
+
+        // ---- tags saved with two categories (core/OneCategory)
+        check("saved tags: Mirage's category, and what follows from it", tags("category=photo mirage_category=receipt date_in_picture=no scene=food id_document=no").equals("category=receipt date_in_picture=no scene=document id_document=no")
+                && tags("category=receipt date_in_picture=yes days_since_date_in_picture=4-8 scene=document mirage_category=graphic").equals("category=graphic date_in_picture=no")
+                && tags("category=ticket date_in_picture=yes days_since_date_in_picture=4-8 mirage_category=receipt").equals("category=receipt date_in_picture=yes days_since_date_in_picture=4-8 scene=document"));
+        check("saved tags: the People check", tags("category=photo faces=0 mirage_objects=person mirage_category=people").equals("category=photo faces=0 mirage_objects=person")
+                && tags("category=photo faces=0 mirage_objects=old_man mirage_category=people").startsWith("category=people") && tags("category=people faces=1-2 mirage_category=photo").startsWith("category=people"));
+        check("saved tags: ID by either", tags("category=id id_document=yes mirage_category=document").contains("id_document=yes") && tags("category=document id_document=no mirage_category=id").contains("id_document=yes"));
+        check("saved tags without a second category stay", tags("category=receipt scene=other days_since_date_in_picture=0").equals("category=receipt scene=other days_since_date_in_picture=0"));
+        // the same as tools/learner-lab/one_category.py, on every row of the datasets: usage OneCategoryTest PYTHON_OUTPUT CSV...
+        if (a.length > 1) {
+            java.util.List<String> py = java.nio.file.Files.readAllLines(new java.io.File(a[0]).toPath(), java.nio.charset.StandardCharsets.UTF_8);
+            int n = 0, same = 0;
+            for (int i = 1; i < a.length; i++) {
+                java.util.List<String> ls = java.nio.file.Files.readAllLines(new java.io.File(a[i]).toPath(), java.nio.charset.StandardCharsets.UTF_8);
+                java.util.List<String> head = PhoneTrainingLab.split(ls.get(0));
+                for (String ln : ls.subList(1, ls.size())) {
+                    java.util.List<String> c = PhoneTrainingLab.split(ln);
+                    String mine = c.get(head.indexOf("id")) + "\t" + tags(c.get(head.indexOf("tags")));
+                    if (n < py.size() && py.get(n).equals(mine)) same++;
+                    n++;
+                }
+            }
+            check("the computer's converter gives the same on all " + n + " rows", n == py.size() && same == n && n > 1000);
+        }
 
         System.out.println("OneCategoryTest: " + (checks - fails) + "/" + checks + " checks passed");
         if (fails > 0) System.exit(1);

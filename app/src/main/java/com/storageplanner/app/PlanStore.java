@@ -6,8 +6,7 @@ import android.content.SharedPreferences;
 import com.storageplanner.core.AppPlan;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.FileItem;
-import com.storageplanner.core.Decisions;
-import com.storageplanner.core.Learner;
+import com.storageplanner.core.Dataset;
 import com.storageplanner.core.Settled;
 import com.storageplanner.core.Tags;
 
@@ -54,19 +53,13 @@ final class PlanStore {
     static List<FinalPlan.Entry> entries(Context c) {
         if (!Session.hasResults()) return new ArrayList<FinalPlan.Entry>();
         if (entries == null || builtFor != Session.ub) {
-            Learner l = learning(c) ? learner(c) : null;
             java.util.Map<String, com.storageplanner.core.TasteModel.Says> said = modelSays(c);
-            entries = FinalPlan.build(Session.result.files, Session.unitById, choices(c), Session.kept, Session.accepted, l, l == null ? null : FEATURES, said, settled(c));
+            entries = FinalPlan.build(Session.result.files, Session.unitById, choices(c), Session.kept, Session.accepted, said, Dev.limits(c), settled(c));
             if (said != null) {
                 int m = 0; for (FinalPlan.Entry e : entries) if (e.byModel) m++;
                 android.util.Log.i("StoragePlanner", "Trained model: answers for " + said.size() + " pictures; changed " + m + " suggestions");
             }
             builtFor = Session.ub;
-            builtLearned = l == null ? -1 : l.trainedVersion();
-            if (l != null && l.trainedVersion() != l.version()) trainLater(c);
-            int n = 0;
-            for (FinalPlan.Entry e : entries) if (e.learned != null) n++;
-            if (l != null) android.util.Log.i("StoragePlanner", "Learner: " + l.size() + " examples, " + l.corrections() + " changes; changed " + n + " suggestions");
             byRel = null;
         }
         return entries;
@@ -95,31 +88,26 @@ final class PlanStore {
         return k;
     }
 
-    /** Sets the action of these entries: your choice. It is saved, counts as reviewed, and the learner learns from it. */
+    /** Sets the action of these entries: your choice. It is saved and counts as reviewed; the trained model learns from it after a clean-up (learnFrom). */
     static void set(Context c, Collection<FinalPlan.Entry> l, String action) {
         Map<String, String> m = choices(c);
-        boolean learn = learning(c);
         List<FinalPlan.Entry> done = new ArrayList<FinalPlan.Entry>();
         for (FinalPlan.Entry e : l) {
             if (!FinalPlan.possible(e, action)) continue;
             FinalPlan.set(e, action);
             e.chosen = true;
             e.settled = false;
-            e.learned = null;
+            e.byModel = false;
             m.put(e.file.rel, action);
             done.add(e);
-            if (learn) teach(c, e, action, Learner.EXPLICIT);
-            decide(c, e, action, Decisions.YOU, true);
         }
         save(c);
-        if (learn) saveLearner(c);
-        saveDecisions(c);
         Reviews.mark(c, done);
     }
 
     /**
      * Undo of {@link #set}: puts files back to the choice they had (rel -> action; null = no choice, so the plan's own
-     * suggestion applies again). What the learner learned from the choice stays (it is one example among many).
+     * suggestion applies again). Nothing was learned from it yet: that is after a clean-up.
      */
     static void restoreChoices(Context c, Map<String, String> before) {
         Map<String, String> m = choices(c);
@@ -169,8 +157,8 @@ final class PlanStore {
     }
 
     /**
-     * Forgets files that are gone (moved to the Recycle bin). The learner keeps their examples: your decision on them
-     * still says what you want (dropping them would leave only the files you kept, and bias it toward keeping).
+     * Forgets files that are gone (moved to the Recycle bin). What the trained model learned from them stays: your decision
+     * on them still says what you want (dropping them would leave only the files you kept, and bias it toward keeping).
      */
     static void forget(Context c, Collection<String> rels) {
         Map<String, String> m = choices(c);
@@ -245,128 +233,62 @@ final class PlanStore {
 
     static void invalidate() { entries = null; byRel = null; }
 
-    // ---- learning from your changes (core/Learner): files/learner.tsv
-    private static final String LEARN_FILE = "learner.tsv";
-    private static Learner learner;
-    private static int builtLearned = -1;
-
-    static final Learner.Features FEATURES = new Learner.Features() {
-        public String[] of(FinalPlan.Entry e) {
-            Tags.Context ctx = Session.tags();
-            if (ctx == null) return new String[0];
-            return Learner.features(Tags.of(e.file, ctx, Session.result.now));
-        }
-    };
-
-    /** The learner (main thread only); its weights are trained off the main thread (trainLater). */
-    static Learner learner(Context c) {
-        if (learner == null) {
-            File f = new File(c.getFilesDir(), LEARN_FILE);
-            learner = Learner.fromText(readAtomic(f));
-        }
-        return learner;
-    }
+    // ---- learning from your choices (core/Dataset, kept by DatasetStore; the trained model learns from them, TrainedModel)
 
     static boolean learning(Context c) { return prefs(c).getBoolean("learning", true); }
 
-    static void setLearning(Context c, boolean on) { prefs(c).edit().putBoolean("learning", on).apply(); invalidate(); }
-
-    /** Forgets everything learned; the plan goes back to the rules' suggestions (your choices stay). */
-    static void forgetLearned(Context c) { learner(c).clear(); saveLearner(c); invalidate(); }
+    static void setLearning(Context c, boolean on) { prefs(c).edit().putBoolean("learning", on).apply(); if (on) TrainedModel.train(c, false, null); }
 
     /** Hands everything that waits for its delay to the writer now (the app goes to the background, or restarts). */
     static void flush() {
-        if (pendingDecisionsSave != null) { MAIN.removeCallbacks(pendingDecisionsSave); pendingDecisionsSave.run(); }
-        if (pendingLearnerSave != null) { MAIN.removeCallbacks(pendingLearnerSave); pendingLearnerSave.run(); }
+        DatasetStore.flush();
         Reviews.flush();                                                  // choices and settled files are handed over at once
     }
 
-    private static void teach(Context c, FinalPlan.Entry e, String action, double weight) {
-        if (FinalPlan.KEEP.equals(e.suggestedAction) || Session.tags() == null) return;
-        learner(c).record(e.file.rel, action, weight, e.suggestedAction, e.reason(), FEATURES.of(e));
+    /** What a file's decision looks like for the dataset: its tags now, what the rules suggested, what you did with it. */
+    private static Dataset.Row row(FinalPlan.Entry e, String source) {
+        FileItem f = e.file;
+        return new Dataset.Row(f.rel, f.area, f.type, f.size / 1000, e.action, source, e.suggestedAction, e.reason(), "", "",
+                com.storageplanner.core.Features.of(Tags.of(f, Session.tags(), Session.result.now)), System.currentTimeMillis());
+    }
+
+    private static Dataset.State stateFor(FinalPlan.Entry e) {
+        return Dataset.stateFor(e.model, e.action, e.suggestedAction, DatasetStore.picture(e), e.chosen);
     }
 
     /**
-     * After a clean-up: what it carried out (files deleted, made smaller or kept, reviewed by you) and the files under
-     * "Everything else" you looked at and left. For the trained model (Decisions), a picture you saw and left is your
-     * decision: weight SEEN where the model was unsure or said otherwise, SEEN_SURE where it already said the same and was
-     * sure. Not the pictures the model or the learner changed: keeping those would teach the model its own answers. For the
-     * learner, files left as the rules suggested teach that the rules were right.
+     * After a clean-up: every file it carried out (deleted, made smaller or kept, reviewed by you) is your decision, changed
+     * or not, and so are the pictures under "Everything else" you looked at and left. The ones the trained model can learn
+     * from go into the dataset (Dataset.stateFor), and it trains when there are enough. The only place where choices in the
+     * plan become rows, so one you undo before the clean-up leaves nothing behind.
      */
     static void learnFrom(Context c, Collection<FinalPlan.Entry> done) {
-        com.storageplanner.core.TasteModel m = TrainedModel.use(c) ? TrainedModel.get(c) : null;
-        List<FinalPlan.Entry> all = new ArrayList<FinalPlan.Entry>(done);
         List<String> rest = new ArrayList<String>();
+        List<FinalPlan.Entry> left = new ArrayList<FinalPlan.Entry>();
         for (FinalPlan.Entry e : entries(c))
-            if (!com.storageplanner.core.ReviewPlan.planned(e) && !e.settled && Reviews.is(c, e)) { all.add(e); rest.add(e.file.rel); }
-        int k = 0, sure = 0, n = 0;
-        boolean learn = learning(c);
-        for (FinalPlan.Entry e : all) {
-            if (e.chosen || e.byModel || e.learned != null) continue;
-            boolean agreedSure = m != null && e.model != null && e.model.action.equals(e.action) && e.model.p >= m.threshold;
-            if (k < 5000 && decide(c, e, e.action, agreedSure ? Decisions.SEEN_SURE : Decisions.SEEN, false)) { k++; if (agreedSure) sure++; }
-            if (learn && n < 2000 && !FinalPlan.KEEP.equals(e.suggestedAction)) { teach(c, e, e.suggestedAction, Learner.IMPLICIT); n++; }
-        }
-        saveDecisions(c);
-        if (learn) saveLearner(c);
-        Reviews.forget(c, rest);                                     // they have said what they had to say
-        android.util.Log.i("StoragePlanner", "Clean-up: learned from " + k + " pictures you saw (" + sure + " the model was already sure of) and " + n + " agreements");
-        if (TrainedModel.use(c)) TrainedModel.train(c, false, null);
-    }
-
-    /**
-     * Review plan calls this when it shows: applies weights trained since the plan was built (only to files you did not
-     * choose yourself), and starts training if the examples changed.
-     */
-    static void relearn(Context c) {
-        if (!learning(c)) return;
-        Learner l = learner(c);
-        if (l.trainedVersion() != l.version()) trainLater(c);
-        if (entries != null && l.trainedVersion() != builtLearned) invalidate();
-    }
-
-    // ---- your decisions on pictures, as training data for the trained model (core/Decisions): files/decisions.tsv
-    private static final String DECISIONS_FILE = "decisions.tsv";
-    private static Decisions decisions;
-    private static Runnable pendingDecisionsSave;
-
-    static Decisions decisions(Context c) {
-        if (decisions == null) decisions = Decisions.fromText(readAtomic(new File(c.getFilesDir(), DECISIONS_FILE)));
-        return decisions;
-    }
-
-    private static boolean decide(Context c, FinalPlan.Entry e, String action, double weight, boolean you) {
-        if (Session.tags() == null || Session.result == null || !com.storageplanner.core.Tags.IMAGE.equals(com.storageplanner.core.Tags.kind(e.file))) return false;
-        return decisions(c).record(e.file, action, weight, you, e.suggestedAction, e.reason(), FEATURES.of(e), System.currentTimeMillis());
-    }
-
-    private static void saveDecisions(final Context c) {
-        if (pendingDecisionsSave != null) MAIN.removeCallbacks(pendingDecisionsSave);
-        pendingDecisionsSave = new Runnable() {
-            public void run() {
-                pendingDecisionsSave = null;
-                final Decisions copy = decisions(c).copy();           // the text is made off the main thread (thousands of pictures)
-                final File f = new File(c.getFilesDir(), DECISIONS_FILE);
-                Saver.run(new Runnable() { public void run() { writeAtomic(f, copy.toText()); } });
+            if (!com.storageplanner.core.ReviewPlan.planned(e) && !e.settled && Reviews.is(c, e)) {
+                rest.add(e.file.rel);
+                if (stateFor(e) == Dataset.State.NEW) left.add(e);
             }
-        };
-        MAIN.postDelayed(pendingDecisionsSave, 1500);
-    }
-
-    /** Saves your decisions on pictures as a CSV in Download/StoragePlanner, for training the model; says what it did. */
-    static String exportDecisions(Context c) {
-        Decisions d = decisions(c);
-        if (d.size() == 0) return "No decisions on pictures yet: change some in your plan, or clean up after looking through the pictures.";
-        try {
-            File dir = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "StoragePlanner");
-            if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("cannot create " + dir);
-            String name = "plan-decisions-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".csv";
-            FileOutputStream out = new FileOutputStream(new File(dir, name));
-            try { out.write(d.csv().getBytes(UTF8)); } finally { out.close(); }
-            return "Saved " + d.size() + " pictures (" + d.yours() + " you decided, " + (d.size() - d.yours()) + " you looked at and left) to Download/StoragePlanner/" + name;
-        } catch (Throwable t) {
-            return "Could not save: " + t.getMessage();
+        if (learning(c) && Session.tags() != null && Session.result != null) {
+            java.util.Random rnd = new java.util.Random();
+            Map<Dataset.Row, Dataset.State> own = new LinkedHashMap<Dataset.Row, Dataset.State>(), seen = new LinkedHashMap<Dataset.Row, Dataset.State>();
+            int pictures = 0;
+            for (FinalPlan.Entry e : done) {
+                if (DatasetStore.picture(e)) pictures++;
+                Dataset.State s = stateFor(e);
+                if (s != null) own.put(row(e, Dataset.YOU), s);
+            }
+            java.util.Collections.shuffle(left, rnd);                        // their tags are worked out only for as many as can count
+            for (FinalPlan.Entry e : left.subList(0, Math.min(pictures, left.size()))) seen.put(row(e, Dataset.SEEN), Dataset.State.NEW);
+            Dataset d = DatasetStore.get(c);
+            int n = d.addCleanup(own, seen, pictures, rnd);
+            DatasetStore.save(c);
+            android.util.Log.i("StoragePlanner", "Clean-up: " + n + " new choices to learn from (" + own.size() + " of its files kept as rows, " + seen.size() + " of " + rest.size()
+                    + " you looked at and left); " + d.counts());
         }
+        Reviews.forget(c, rest);                                     // they have said what they had to say
+        TrainedModel.train(c, false, null);
     }
 
     // ---- the trained model (TrainedModel): what it says for each picture, worked out off the main thread
@@ -414,52 +336,8 @@ final class PlanStore {
     /** A new model, or its switch changed: work its answers out again. */
     static void modelChanged(Context c) { said = null; saidFor = null; saidModel = null; saying = null; invalidate(); MainActivity.planChanged(); }
 
-    private static boolean training;
-
-    /**
-     * Trains a copy of the examples on a background thread; when done, the overview (if showing) picks up the new
-     * weights. Training 5,000 examples takes about half a second on a desktop, longer on a phone: never on the main thread.
-     */
-    static void trainLater(Context ctx) {
-        if (training) return;
-        final Context c = ctx.getApplicationContext();
-        training = true;
-        final Learner.Snapshot snap = learner(c).snapshot();
-        Saver.run(new Runnable() {
-            public void run() {
-                long t0 = System.currentTimeMillis();
-                snap.train();
-                final long ms = System.currentTimeMillis() - t0;
-                MAIN.post(new Runnable() {
-                    public void run() {
-                        training = false;
-                        boolean current = learner(c).adopt(snap);
-                        android.util.Log.i("StoragePlanner", "Learner: trained " + learner(c).size() + " examples in " + ms + " ms");
-                        if (!current) { trainLater(c); return; }
-                        MainActivity m = MainActivity.current;
-                        if (m != null && (m.showing(PlanScreen.class))) MainActivity.planChanged();
-                    }
-                });
-            }
-        });
-    }
-
     // ---- saving: on the app's one writer thread (Saver), one save a moment after the changes stop, written to a temp file and renamed
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
-    private static Runnable pendingLearnerSave;
-
-    private static void saveLearner(final Context c) {
-        if (pendingLearnerSave != null) MAIN.removeCallbacks(pendingLearnerSave);
-        pendingLearnerSave = new Runnable() {
-            public void run() {
-                pendingLearnerSave = null;
-                final String text = learner(c).toText();
-                final File f = new File(c.getFilesDir(), LEARN_FILE);
-                Saver.run(new Runnable() { public void run() { writeAtomic(f, text); } });
-            }
-        };
-        MAIN.postDelayed(pendingLearnerSave, 1500);
-    }
 
     /** AtomicFile, as the other stores: a crash mid-write leaves the previous file intact. */
     static void writeAtomic(File f, String text) {

@@ -31,6 +31,16 @@ public final class FinalPlanTest {
 
     static FinalPlan.Entry find(List<FinalPlan.Entry> l, FileItem f) { for (FinalPlan.Entry e : l) if (e.file == f) return e; return null; }
 
+    static TasteModel.Says says(double pDelete) {
+        TasteModel.Says s = new TasteModel.Says();
+        s.pDelete = pDelete; s.p = Math.max(pDelete, 1 - pDelete); s.action = s.label = pDelete > 0.5 ? FinalPlan.DELETE : FinalPlan.COMPRESS; s.why = "test";
+        return s;
+    }
+
+    static List<FinalPlan.Entry> model(Scanner.Result r, Map<String, Unit> units, Map<String, String> choices, Map<String, TasteModel.Says> says, ModelLimits limits) {
+        return FinalPlan.build(r.files, units, choices, new HashSet<String>(), new HashMap<String, String>(), says, limits, null);
+    }
+
     public static void main(String[] a) {
         // a small phone: duplicates, an old meme, a camera photo to re-encode, a video, an installer, a text file, trash
         FileItem p1 = file("DCIM/Camera/IMG_1.jpg", "camera", "jpeg", 4000000, 30);
@@ -93,6 +103,42 @@ public final class FinalPlanTest {
         check("freed = deletes + compress savings", all.freed() == all.saved(FinalPlan.DELETE) + all.saved(FinalPlan.COMPRESS) && all.saved(FinalPlan.KEEP) == 0
                 && all.files == 7);
 
+        // ---- the trained model's say, and its limits
+        FileItem plain = file("Download/plain.txt", "document", null, 2000, 5);
+        r.files.add(plain);
+        Map<String, TasteModel.Says> sure = new HashMap<String, TasteModel.Says>();
+        sure.put(meme.rel, says(0.05)); sure.put(cam.rel, says(0.95)); sure.put(doc.rel, says(0.02)); sure.put(p1.rel, says(0.01)); sure.put(p1b.rel, says(0.01)); sure.put(plain.rel, says(0.97));
+        sure.get(p1.rel).copy = sure.get(p1b.rel).copy = true;
+        List<FinalPlan.Entry> m1 = model(r, units, null, sure, null);
+        check("over 90% sure it is not a delete: kept when it cannot be made smaller, and it says who said so", FinalPlan.KEEP.equals(find(m1, meme).action) && find(m1, meme).byModel
+                && !find(m1, meme).chosen && FinalPlan.group(find(m1, meme), FinalPlan.KEEP).equals(FinalPlan.MODEL_KEEP));
+        check("never adds a delete, however sure", FinalPlan.COMPRESS.equals(find(m1, cam).action) && FinalPlan.KEEP.equals(find(m1, plain).action) && !find(m1, cam).byModel);
+        check("never spares a copy", (FinalPlan.DELETE.equals(find(m1, p1).action) || FinalPlan.DELETE.equals(find(m1, p1b).action)) && !find(m1, p1).byModel && !find(m1, p1b).byModel);
+        check("keep and make smaller are the rules' to choose", FinalPlan.KEEP.equals(find(m1, doc).action) && !find(m1, doc).byModel);
+        sure.put(meme.rel, says(0.10));
+        check("90% is not over 90%", FinalPlan.DELETE.equals(find(model(r, units, null, sure, null), meme).action));
+        sure.put(meme.rel, says(0.099));
+        check("just over it is", FinalPlan.KEEP.equals(find(model(r, units, null, sure, null), meme).action));
+        Map<String, String> mine = new HashMap<String, String>(); mine.put(meme.rel, FinalPlan.DELETE);
+        check("your choice wins over the model", FinalPlan.DELETE.equals(find(model(r, units, mine, sure, null), meme).action) && !find(model(r, units, mine, sure, null), meme).byModel);
+        Unit both = Unit.forFile(meme);
+        both.options.add(new Option("delete", Techniques.FORWARDS, meme.size, Option.R4, true, "old"));
+        both.options.add(new Option("reencode_chat_image", Techniques.CHAT_IMAGES, 100000, Option.R2, false, "smaller"));
+        Map<String, Unit> only = new HashMap<String, Unit>(units); only.put(meme.rel, both);
+        FinalPlan.Entry spared = find(model(r, only, null, sure, null), meme);
+        check("a spared file that can be made smaller is", FinalPlan.COMPRESS.equals(spared.action) && spared.byModel && spared.saved() == 100000
+                && FinalPlan.group(spared, FinalPlan.COMPRESS).equals(FinalPlan.MODEL_COMPRESS));
+        // the switches of the debug build, one at a time
+        ModelLimits adds = new ModelLimits(false, true, true), none = new ModelLimits(false, false, false), copies = new ModelLimits(true, true, false);
+        FinalPlan.Entry ad = find(model(r, units, null, sure, adds), plain);
+        check("limit on added deletes off: it adds one, labelled", FinalPlan.DELETE.equals(ad.action) && ad.byModel && FinalPlan.group(ad, FinalPlan.DELETE).equals(FinalPlan.MODEL_DELETE) && ad.saved() == 2000);
+        sure.get(cam.rel).guarded = true;
+        check("still never people, favourites or ID documents", FinalPlan.COMPRESS.equals(find(model(r, units, null, sure, adds), cam).action)
+                && FinalPlan.DELETE.equals(find(model(r, units, null, sure, none), cam).action));
+        check("limit on copies off: it spares them, and still adds no delete", !FinalPlan.DELETE.equals(find(model(r, units, null, sure, copies), p1).action)
+                && !FinalPlan.DELETE.equals(find(model(r, units, null, sure, copies), p1b).action) && FinalPlan.KEEP.equals(find(model(r, units, null, sure, copies), plain).action));
+        r.files.remove(plain);
+
         // ---- saved choices and earlier decisions
         Map<String, String> ch = new HashMap<String, String>();
         ch.put(meme.rel, FinalPlan.KEEP); ch.put(doc.rel, FinalPlan.DELETE); ch.put("bad\tpath", "explode");
@@ -109,19 +155,19 @@ public final class FinalPlanTest {
         // ---- after a clean-up: what is done with stays done with, a later choice wins
         Settled done = new Settled();
         done.add(meme.rel, meme.size, meme.mtime);
-        List<FinalPlan.Entry> s1 = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), new HashMap<String, String>(), null, null, null, done);
+        List<FinalPlan.Entry> s1 = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), new HashMap<String, String>(), null, null, done);
         check("kept in a clean-up: the next analysis keeps it and plans nothing", FinalPlan.KEEP.equals(find(s1, meme).action) && find(s1, meme).settled
                 && !find(s1, meme).chosen && !ReviewPlan.planned(find(s1, meme)));
         Map<String, String> oldOk = new HashMap<String, String>(); oldOk.put(meme.rel, Techniques.FORWARDS);
-        List<FinalPlan.Entry> s2 = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), oldOk, null, null, null, done);
+        List<FinalPlan.Entry> s2 = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), oldOk, null, null, done);
         check("approved in 4.6.1, cleaned up, put back from the bin: not deleted again", FinalPlan.KEEP.equals(find(s2, meme).action) && find(s2, meme).settled);
         Map<String, String> later = new HashMap<String, String>(); later.put(meme.rel, FinalPlan.DELETE);
-        List<FinalPlan.Entry> s3 = FinalPlan.build(r.files, units, later, new HashSet<String>(), oldOk, null, null, null, done);
+        List<FinalPlan.Entry> s3 = FinalPlan.build(r.files, units, later, new HashSet<String>(), oldOk, null, null, done);
         check("you choose again after that: your choice", FinalPlan.DELETE.equals(find(s3, meme).action) && find(s3, meme).chosen && !find(s3, meme).settled);
         FileItem was = new FileItem(cam.rel, cam.abs, cam.size + 1, cam.mtime);
         Settled other = new Settled();
         other.add(was.rel, was.size, was.mtime);
-        List<FinalPlan.Entry> s4 = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), new HashMap<String, String>(), null, null, null, other);
+        List<FinalPlan.Entry> s4 = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), new HashMap<String, String>(), null, null, other);
         check("another file under the same name is planned as usual", !find(s4, cam).settled && FinalPlan.COMPRESS.equals(find(s4, cam).action));
 
         // ---- the card's analysis

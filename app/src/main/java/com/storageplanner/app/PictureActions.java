@@ -17,7 +17,7 @@ import java.util.Set;
 
 /**
  * Keep, compress or delete pictures picked in a list (a category, a search): always through PlanStore.set, so the choice
- * is saved in the final plan, counts as reviewed and teaches the learner exactly as it does in the Review plan sections.
+ * is saved in the final plan, counts as reviewed and teaches the trained model exactly as it does in the Review plan sections.
  * Nothing is deleted here either.
  */
 final class PictureActions {

@@ -190,7 +190,7 @@ final class Updater {
     // them), each with taste-model.tsv and taste-model.tsv.sha256. One GET for the list, two for the files; nothing about
     // the phone or its files is sent.
     private static final String RELEASES = "https://api.github.com/repos/" + REPO + "/releases?per_page=30";
-    static final String MODEL_FILE = "taste-model.tsv";
+    private static final String MODEL_FILE = "taste-model.tsv";
     private static final int MAX_MODEL = 4 << 20;
     private static volatile boolean modelBusy;
 

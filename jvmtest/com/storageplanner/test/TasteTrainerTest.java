@@ -5,112 +5,94 @@ import com.storageplanner.core.*;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /**
- * The phone's trainer (core/TasteTrainer) on the shipped model's own data (its "d" lines), with the owner's phone labels
- * (dataset/train/test.csv) standing in for the pictures they reviewed: it trains, the file it writes reads back with
- * matching check answers and keeps the starting data, too few reviewed pictures are refused, and a gate that the new
- * model cannot pass leaves no file. Prints the time it takes.
- * usage: TasteTrainerTest [models/taste-model.tsv] [dataset/train/test.csv]
+ * Training on the phone (core/TasteTrainer) from the shipped model: a user whose taste is a clear rule is learned within
+ * one round, a round whose model is no better changes nothing, the last one is taken whatever it scores, a new base starts
+ * again from its own weights, a place joins at 30 rows, and the model used is the one compared and the one saved.
+ * usage: TasteTrainerTest [models/taste-model.tsv] [dataset/train/phone.csv]
  */
 public final class TasteTrainerTest {
     static int checks, fails;
     static void check(String what, boolean ok) { checks++; if (!ok) { fails++; System.out.println("FAIL " + what); } }
 
+    /** Pictures of a user who deletes graphics and keeps everything else (delete: when to delete). */
+    static List<Dataset.Row> user(int n, int seed, String place, int kind) {
+        Random r = new Random(seed);
+        List<Dataset.Row> l = new ArrayList<Dataset.Row>();
+        String[] cats = {"photo", "people", "graphic", "document", "greeting"}, sizes = {"0", "1-2", "2-4", "4-8"};
+        for (int i = 0; i < n; i++) {
+            String c = cats[r.nextInt(cats.length)], z = sizes[r.nextInt(sizes.length)];
+            boolean del = kind == 0 ? c.equals("photo") : kind == 1 ? r.nextBoolean() : c.equals("greeting");
+            l.add(new Dataset.Row(place + "/" + seed + "-" + i, place, "jpeg", 10, del ? "delete" : r.nextInt(3) == 0 ? "extra_compress" : r.nextBoolean() ? "keep" : "compress", Dataset.YOU, "keep", "", "", "",
+                    new String[] {"kind=image", "area=" + place, "category=" + c, "size_mb=" + z, "faces=" + (c.equals("people") ? "1-2" : "0"), "age_days=8-16", "taste=mine", "mirage_objects=thing" + i}, i));
+        }
+        return l;
+    }
+
+    static int right(TasteModel m, List<Dataset.Row> l) { int n = 0; for (Dataset.Row r : l) if (m.deletes(r.tags) == r.delete()) n++; return n; }
+
     public static void main(String[] a) throws Exception {
-        File mf = new File(a.length > 0 ? a[0] : "models/taste-model.tsv"), tf = new File(a.length > 1 ? a[1] : "dataset/train/test.csv");
-        if (!mf.isFile() || !tf.isFile()) { System.out.println("(no model or test file: skipped)"); return; }
-        TasteModel pub = TasteModel.parse(new String(Files.readAllBytes(mf.toPath()), StandardCharsets.UTF_8));
-        check("the shipped model carries its training data", pub.data.size() > 1000);
-        List<TasteTrainer.Row> base = TasteTrainer.base(pub);
-        List<TasteTrainer.Row> mine = new ArrayList<TasteTrainer.Row>();
-        List<String> lines = Files.readAllLines(tf.toPath(), StandardCharsets.UTF_8);
-        for (String ln : lines.subList(1, lines.size())) {
-            String[] p = csv(ln);
-            mine.add(new TasteTrainer.Row(p[5], 1.0, p[8].split(" "), true, true, p[1], p[6]));
-        }
+        File mf = new File(a.length > 0 ? a[0] : "models/taste-model.tsv"), pf = new File(a.length > 1 ? a[1] : "dataset/train/phone.csv");
+        String baseText = new String(Files.readAllBytes(mf.toPath()), StandardCharsets.UTF_8);
+        TasteModel base = TasteModel.parse(baseText);
+        List<Dataset.Row> none = new ArrayList<Dataset.Row>();
 
-        List<TasteTrainer.Row> few = new ArrayList<TasteTrainer.Row>(base); few.addAll(mine.subList(0, 5));
-        TasteTrainer.Result r0 = TasteTrainer.train(few, pub, pub.version, "2026-12-12", null);
-        check("too few reviewed pictures: no training", r0.text == null && r0.why.contains("at least"));
-
-        List<TasteTrainer.Row> all = new ArrayList<TasteTrainer.Row>(base); all.addAll(mine);
+        // ---- a round
+        List<Dataset.Row> fresh = user(200, 1, "camera", 0), later = user(400, 2, "camera", 0);
         long t0 = System.currentTimeMillis();
-        TasteTrainer.Result r = TasteTrainer.train(all, pub, pub.version, "2026-12-12", null);
+        TasteTrainer.Result r = TasteTrainer.round(base, base, none, fresh, false, "2026-12-24", new Random(5));
         long ms = System.currentTimeMillis() - t0;
-        System.out.printf("trained on %d pictures (%d yours) in %d ms: L2 %s, temperature %.1f, threshold %.2f, cross-validated %.1f%%;%n"
-                + "  on your pictures: new %.1f%%, published %.1f%%; deletes %d, right %d -> %s%n",
-                r.rows, r.mine, ms, r.l2, r.temperature, r.threshold, 100 * r.cvAccuracy, 100 * r.mineNew, 100 * r.mineOld,
-                r.mineDeletes, r.mineDeletesRight, r.better ? "better: replaces it" : "kept the published model (" + r.why + ")");
-        System.out.printf("  rules on the same pictures %.1f%%; protect %.2f%n", 100 * r.mineRules, r.protect);
-        check("counts", r.rows == base.size() + mine.size() && r.mine == mine.size() && r.explicit == mine.size() && r.tested == mine.size());
-        check("learns something", r.cvAccuracy > 0.6 && r.mineNew > 0.6);
-        if (r.better) {
-            TasteModel m = TasteModel.parse(r.text);
-            check("its file reads back (format 3, owner tags), check answers match", m.version == pub.version && m.phoneRows == mine.size()
-                    && m.labels[2].equals(TrainSet.EXTRA_COMPRESS) && m.owner && m.protect > 0.5);
-            check("it keeps the starting data with ids, not your pictures", m.data.size() == pub.data.size() && !m.data.get(0)[3].isEmpty());
-            check("places: the published model's (download has under " + TasteTrainer.NEW_PLACE + " of your decisions? then not added)",
-                    m.places.containsAll(pub.places) && m.places.contains("download") == (count(mine, "area=download") >= TasteTrainer.NEW_PLACE));
-            check("accuracy line: yours, the rules, how many", Math.abs(m.accuracy - r.mineNew) < 0.001 && Math.abs(m.rulesAccuracy - r.mineRules) < 0.001 && m.accuracyOf == r.tested);
-            check("its reason says it was trained on this phone", m.says(pic(), new String[] {"area=camera"}) == null || m.says(pic(), new String[] {"area=camera"}).why.contains("reviewed by you"));
-        } else check("not better: no file", r.text == null && r.why != null);
-        if (!r.better) {                                       // the file it would write, with a lower bar for the deletes
-            TasteTrainer.Result r9 = TasteTrainer.train(all, pub, pub.version, "2026-12-12", null, 0.9);
-            check("(with a 90% bar) it passes", r9.better && r9.text != null);
-            if (r9.text != null) {
-                TasteModel m = TasteModel.parse(r9.text);
-                check("its file reads back (format 3, owner tags), check answers match", m.version == pub.version && m.phoneRows == mine.size()
-                        && m.labels[2].equals(TrainSet.EXTRA_COMPRESS) && m.owner && m.protect > 0.5);
-                check("it keeps the starting data with ids, not your pictures", m.data.size() == pub.data.size() && !m.data.get(0)[3].isEmpty());
-                check("places: the published model's, a new one only with " + TasteTrainer.NEW_PLACE + " of your decisions",
-                        m.places.containsAll(pub.places) && m.places.contains("download") == (count(mine, "area=download") >= TasteTrainer.NEW_PLACE));
-                check("accuracy line: yours, the rules, how many", Math.abs(m.accuracy - r9.mineNew) < 0.001 && Math.abs(m.rulesAccuracy - r9.mineRules) < 0.001 && m.accuracyOf == r9.tested);
-            }
-        }
-        // a gate it cannot pass: your pictures all say the opposite of what it learns
-        List<TasteTrainer.Row> odd = new ArrayList<TasteTrainer.Row>(base);
-        for (TasteTrainer.Row x : mine) odd.add(new TasteTrainer.Row(FinalPlan.DELETE.equals(x.label) ? FinalPlan.COMPRESS : FinalPlan.DELETE, 0.05, x.tags, true));
-        TasteTrainer.Result ro = TasteTrainer.train(odd, pub, pub.version, "2026-12-12", null);
-        check("worse on your pictures: the published model stays", !ro.better && ro.text == null);
+        check("200 choices: 160 to learn from, 40 held back, none in both", r.learned.size() == 160 && r.held.size() == 40 && r.of == 40 && Collections.disjoint(r.learned, r.held));
+        check("a clear taste is learned: better, so used", r.model != null && r.right > r.before && !r.last);
+        check("the numbers are the comparison's", r.right == right(r.model, r.held) && r.before == right(base, r.held));
+        check("and it holds for pictures it never saw", right(r.model, later) > right(base, later) + 40);
+        check("how often sure is right is counted", r.sure <= 40 && r.sureRight <= r.sure && r.numbers().contains("held-back"));
+        check("the file is the model that was compared", TasteModel.parse(r.text).toText(new ArrayList<String[]>()).equals(r.model.toText(new ArrayList<String[]>())) && r.text.startsWith("format\t4\n"));
+        check("it says where it comes from", r.model.phoneRows == 160 && r.model.version == base.version && r.model.phoneTrained.equals("2026-12-24") && r.model.right == r.right && r.model.rightBefore == r.before && r.model.comparedOf == 40);
+        check("the base is not touched", base.toText(new ArrayList<String[]>()).equals(TasteModel.parse(baseText).toText(new ArrayList<String[]>())));
+        check("a tag the base does not know is learned; single words and dates are not", !r.text.contains("mirage_objects=") && !r.text.contains("age_days=") && r.text.contains("w\ttaste=mine"));
 
-        // one row per picture: your label for a picture in the starting data replaces it
-        TasteTrainer.Row b0 = null;
-        for (TasteTrainer.Row x : base) if (x.id != null && !x.id.isEmpty() && x.mine) { b0 = x; break; }
-        if (b0 != null) {
-            List<TasteTrainer.Row> dup = new ArrayList<TasteTrainer.Row>(all);
-            dup.add(new TasteTrainer.Row(b0.label, 1.0, b0.tags, true, true, b0.id, ""));
-            TasteTrainer.Result rd = TasteTrainer.train(dup, pub, pub.version, "2026-12-12", null);
-            check("a picture in the starting data and yours: one row, and the published model's own is not in the gate",
-                    rd.rows == r.rows && rd.explicit == r.explicit + 1 && rd.tested == r.tested);
-        } else check("the starting data has your earlier labels, with ids", false);
-        // seen pictures: thousands of them weigh at most half your decisions
-        List<TasteTrainer.Row> seen = new ArrayList<TasteTrainer.Row>(all);
-        for (int i = 0; i < 3000; i++) { TasteTrainer.Row x = mine.get(i % mine.size()); seen.add(new TasteTrainer.Row(x.label, 1.0, x.tags, true, false, "seen" + i, x.rules)); }
-        TasteTrainer.Result rs = TasteTrainer.train(seen, pub, pub.version, "2026-12-12", null);
-        check("seen pictures are scaled down to half your decisions, and are not in the gate",
-                Math.abs(rs.seenScale - TasteTrainer.SEEN_SHARE * mine.size() / 3000.0) < 1e-9 && rs.tested == r.tested);
+        // ---- not better: nothing changes; the last round is taken all the same
+        List<Dataset.Row> noise = user(200, 3, "camera", 1);
+        TasteTrainer.Result again = TasteTrainer.round(base, r.model, r.learned, user(200, 4, "camera", 0), false, "d", new Random(5));
+        int kept = 0, same = 0;
+        for (int seed = 0; seed < 6; seed++) {
+            TasteTrainer.Result x = TasteTrainer.round(base, r.model, none, noise, false, "d", new Random(seed));
+            if (x.right <= x.before) { kept++; if (x.model == null && x.text == null) same++; }
+        }
+        check("as good or worse: the model in use stays", kept > 0 && kept == same && (again.model == null) == (again.right <= again.before));
+        TasteTrainer.Result last = TasteTrainer.round(base, r.model, none, user(400, 6, "camera", 1), true, "d", new Random(5));
+        check("the last round is taken whatever it scores", last.model != null && last.last && last.held.size() == 80 && last.learned.size() == 320);
+
+        // ---- one way to look at it: the same rows and the same shuffle give the same model
+        check("the same rows give the same model", TasteTrainer.round(base, base, none, fresh, false, "2026-12-24", new Random(5)).text.equals(r.text));
+
+        // ---- a new base
+        check("a first base, fewer than 200 learned rows: used bare", TasteTrainer.newBase(base, null, user(199, 7, "camera", 0), none, "d", new Random(1)) == null);
+        TasteTrainer.Result first = TasteTrainer.newBase(base, null, user(300, 7, "camera", 0), none, "d", new Random(1));
+        check("a first base with 300 learned rows: trained at once, a fifth held back", first.model != null && first.held.size() == 60 && first.learned.size() == 240);
+        TasteModel newer = TasteModel.parse(baseText.replace("\nversion\t5\n", "\nversion\t6\n"));
+        TasteTrainer.Result over = TasteTrainer.newBase(newer, r.model, r.learned, r.held, "d", new Random(1));
+        check("a newer base with a model trained here: trained from the new base, as good is enough", over.model != null && over.right >= over.before && over.model.version == 6);
+        TasteModel stubborn = TasteModel.parse("format\t4\nactions\tdelete,compress,extra_compress\nversion\t6\nplaces\tcamera\nbias\t-60\t0\t0\ncheck\t0\t0.5\t0.5\tx=y\n");
+        TasteTrainer.Result worse = TasteTrainer.newBase(stubborn, r.model, r.learned, r.held, "d", new Random(1));
+        check("worse than the one in use: that one stays", worse.model == null && worse.right < worse.before);
+
+        // ---- places
+        TasteTrainer.Result few = TasteTrainer.round(base, base, user(29, 8, "download", 0), fresh, true, "d", new Random(5)), many = TasteTrainer.round(base, base, user(30, 8, "download", 0), fresh, true, "d", new Random(5));
+        check("a place it was not trained on joins at 30 rows", !base.places.contains("download") && !few.model.places.contains("download") && many.model.places.contains("download") && many.model.places.containsAll(base.places));
+
+        // ---- the owner's labels, on the model that already learned from them: it must not get worse on them
+        if (pf.isFile()) {
+            List<Dataset.Row> mine = PhoneTrainingLab.rows(pf);
+            TasteModel m = TasteTrainer.train(base, mine, "d");
+            System.out.println("the owner's " + mine.size() + " labels: the base right on " + right(base, mine) + ", trained on them " + right(m, mine) + "; one round takes " + ms + " ms here");
+            check("the owner's labels are learned", mine.size() == 172 && right(m, mine) >= right(base, mine));
+        } else System.out.println("(no labels at " + pf + ")");
 
         System.out.println("TasteTrainerTest: " + (checks - fails) + "/" + checks + " checks passed");
         if (fails > 0) System.exit(1);
-    }
-
-    static int count(List<TasteTrainer.Row> l, String tag) { int n = 0; for (TasteTrainer.Row x : l) for (String t : x.tags) if (t.equals(tag)) { n++; break; } return n; }
-
-    static FileItem pic() { FileItem f = new FileItem("DCIM/Camera/IMG_1.jpg", "/sd/DCIM/Camera/IMG_1.jpg", 1000000, 0); f.area = "camera"; f.type = "jpeg"; return f; }
-
-    /** One CSV line (quoted fields with commas). */
-    static String[] csv(String ln) {
-        List<String> out = new ArrayList<String>(); StringBuilder b = new StringBuilder(); boolean q = false;
-        for (int i = 0; i < ln.length(); i++) {
-            char c = ln.charAt(i);
-            if (c == '"') { if (q && i + 1 < ln.length() && ln.charAt(i + 1) == '"') { b.append('"'); i++; } else q = !q; }
-            else if (c == ',' && !q) { out.add(b.toString()); b.setLength(0); }
-            else b.append(c);
-        }
-        out.add(b.toString());
-        return out.toArray(new String[0]);
     }
 }

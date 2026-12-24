@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * The scene Mirage describes a picture with: a few named fields ("setting", "time_of_day", "sky"...), each with a word or
  * two. It is stored in {@code FileItem.mirageScene} as named pairs, "setting=outdoor; time_of_day=day; sky=blue", so the
- * name of a field is never mistaken for something seen in the picture (search, the tags panel and the learner all read
+ * name of a field is never mistaken for something seen in the picture (search, the tags panel and the trained model all read
  * the values and keep the names apart).
  *
  * Results saved before this kept the pairs flattened as words ("setting outdoor; time of day day"): {@link #parse} reads
@@ -105,7 +105,7 @@ public final class MirageScene {
         return out;
     }
 
-    /** One learner feature value per meaningful or not field: "time_of_day:day" (empty values left out). */
+    /** One feature value per meaningful or not field: "time_of_day:day" (empty values left out). */
     public static List<String> features(String stored) {
         List<String> out = new ArrayList<String>();
         for (Map.Entry<String, String> e : parse(stored).entrySet())

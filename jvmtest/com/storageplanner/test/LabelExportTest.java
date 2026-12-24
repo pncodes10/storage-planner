@@ -6,7 +6,7 @@ import java.util.*;
 
 /**
  * Labels and tags you mark while reviewing must reach the exported CSV unchanged: mark -> store (text) -> export -> parse back.
- * Covers Train the model (TrainSet) and plan decisions (Decisions). Invented data.
+ * Covers Train the model (TrainSet) and the dataset of your choices (Dataset). Invented data.
  * usage: LabelExportTest
  */
 public final class LabelExportTest {
@@ -53,7 +53,7 @@ public final class LabelExportTest {
         for (String r : rels) s.files.add(pic(r, r.startsWith("DCIM") ? "camera" : "other", "jpeg", 2500000));
         for (int i = 0; i < 4; i++) s.labels.put(rels[i], labels[i]);
         s.rows.put(rels[0], row("jpeg", "keep", "Nothing to do", "area=camera", "faces=2"));
-        s.rows.put(rels[1], row("jpeg", "delete", "Old, \"blurry\" photo\r\nsecond line", "area=camera", "blur=high"));
+        s.rows.put(rels[1], row("jpeg", "delete", "Old, \"blurry\" photo\r\nsecond line", "area=camera", "blur=60-80"));
         s.rows.put(rels[2], row("png", "compress", "Screenshot", "area=screenshot"));
         // rels[3] labelled but not analysed yet; rels[4] analysed but not labelled
         s.rows.put(rels[4], row("jpeg", "keep", "", "area=download"));
@@ -83,8 +83,6 @@ public final class LabelExportTest {
         check("an analysed picture with no label is not exported", !byId.containsKey(TrainSet.id(rels[4])));
         check("a labelled picture not analysed yet is not exported", !byId.containsKey(TrainSet.id(rels[3])));
         check("no file names in the CSV", !s.csv().contains("A.jpg") && !s.csv().contains("Camera"));
-        List<TasteTrainer.Row> tr = TrainSet.trainingRows(s.labelsText(), s.rows);
-        check("training rows: the labelled and analysed ones, explicit and yours", tr.size() == 3 && tr.get(0).explicit && tr.get(0).mine);
         s.labels.remove(rels[0]); s.labels.put(rels[0], "delete");
         check("a changed label is exported as changed", parse(s.csv()).toString().contains("delete"));
         Map<String, String> m = new HashMap<String, String>();
@@ -92,28 +90,25 @@ public final class LabelExportTest {
         check("changed label replaces the old", "delete".equals(m.get(TrainSet.id(rels[0]))));
         check("ids are unique", byId.size() == 3);
 
-        // ---- plan decisions
-        Decisions d = new Decisions();
-        String[] tags = {"area=camera", "faces=0", "kind=image"};
-        FileItem p1 = pic("DCIM/Camera/P1.jpg", "camera", "jpeg", 3100000), p2 = pic("DCIM/Camera/P2.jpg", "camera", "jpeg", 900000);
-        d.record(p1, FinalPlan.DELETE, Decisions.YOU, FinalPlan.KEEP, "Blurry, \"old\"", tags, 1);
-        d.record(p2, FinalPlan.KEEP, Decisions.SEEN, false, FinalPlan.KEEP, "", tags, 2);
-        Decisions d2 = Decisions.fromText(d.toText());
-        check("decisions survive a restart exactly", d2.csv().equals(d.csv()));
+        // ---- the dataset's own export (debug builds): your choices, in the same columns
+        Dataset d = new Dataset();
+        String[] tags = {"kind=image", "area=camera", "category=photo", "faces=0", "mirage_objects=aunt_mary", "mirage_scene=setting:home", "mirage_concept=aunt", "screenshot_app=mybank",
+                "video_codec=x", "apk_package=com.secret", "size_mb=2-4", "favourite=no", "mirage_style=photograph"};
+        d.put(new Dataset.Row("DCIM/Camera/P1.jpg", "camera", "jpeg", 3100, "delete", Dataset.YOU, "keep", "", "", "", tags, 1), Dataset.State.NEW);
+        d.put(new Dataset.Row("DCIM/Camera/P2.jpg", "camera", "jpeg", 900, "keep", Dataset.SEEN, "delete", "My rule: photos of Mary", "user_1", "age_days 95.2 > 90", tags, 2), Dataset.State.LEARNED);
+        d.put(new Dataset.Row("Download/c.pdf", "download", "pdf", 900, "keep", Dataset.YOU, "delete", "Old PDF", "x", "", new String[] {"kind=document"}, 2), Dataset.State.ASIDE);
         List<List<String>> dc = parse(d.csv());
-        check("decisions CSV: header + 2 rows of 11 fields", dc.size() == 3 && dc.get(1).size() == 11 && dc.get(2).size() == 11);
-        check("yours first: label delete, source you, weight 1.0", dc.get(1).get(5).equals("delete") && dc.get(1).get(9).equals("you") && dc.get(1).get(10).equals("1.0"));
-        check("seen row is marked seen, not yours", dc.get(2).get(9).equals("seen") && dc.get(2).get(1).equals(TrainSet.id(p2.rel)));
-        check("decision tags round trip", dc.get(1).get(8).equals("area=camera faces=0 kind=image") && dc.get(1).get(7).equals("Blurry, \"old\""));
-        check("a later yours replaces seen for the same file", d.record(p2, FinalPlan.DELETE, Decisions.YOU, FinalPlan.KEEP, "", tags, 3) && d.size() == 2 && d.yours() == 2);
-
-        // overflow: every kept decision is yours; trimming must drop the oldest, not crash
-        Decisions big = new Decisions();
-        for (int i = 0; i < Decisions.MAX + 5; i++) big.record(pic("DCIM/Camera/Y" + i + ".jpg", "camera", "jpeg", 1000), FinalPlan.DELETE, Decisions.YOU, FinalPlan.KEEP, "", tags, i);
-        check("over MAX with all yours: the oldest go, nothing crashes", big.size() == Decisions.MAX && big.yours() == Decisions.MAX);
-        StringBuilder text = new StringBuilder();
-        for (int i = 0; i < Decisions.MAX + 5; i++) text.append("DCIM/Camera/Z").append(i).append(".jpg\tcamera\tjpeg\t1\tdelete\t1.0\tkeep\t\t").append(i).append("\tarea=camera\tyou\n");
-        check("loading more than MAX of yours does not crash", Decisions.fromText(text.toString()).size() == Decisions.MAX);
+        check("dataset CSV: header + the 2 pictures, 11 fields each", dc.size() == 3 && dc.get(0).size() == 11 && dc.get(1).size() == 11 && dc.get(2).size() == 11);
+        check("label, source and state", dc.get(1).get(5).equals("delete") && dc.get(1).get(9).equals("you") && dc.get(1).get(10).equals("new")
+                && dc.get(2).get(5).equals("keep") && dc.get(2).get(9).equals("seen") && dc.get(2).get(10).equals("learned"));
+        check("only tags with fixed values leave", dc.get(1).get(8).equals("kind=image area=camera category=photo faces=0 size_mb=2-4 favourite=no mirage_style=photograph"));
+        check("the name of a rule of yours does not leave, nor its id or what it saw", dc.get(2).get(7).equals("own rule") && !d.csv().contains("Mary") && !d.csv().contains("user_1") && !d.csv().contains("95.2"));
+        check("no file names", !d.csv().contains("P1") && !d.csv().contains("Camera") && dc.get(1).get(1).equals(TrainSet.id("DCIM/Camera/P1.jpg")));
+        TrainSet open = new TrainSet();
+        open.files.add(pic("DCIM/Camera/Q.jpg", "camera", "jpeg", 1000));
+        open.labels.put("DCIM/Camera/Q.jpg", "keep");
+        open.rows.put("DCIM/Camera/Q.jpg", row("jpeg", "delete", "My rule: Mary", tags));
+        check("Train the model's CSV leaves the same things out", !open.csv().contains("mary") && !open.csv().contains("Mary") && !open.csv().contains("mybank") && open.csv().contains("own rule"));
 
         System.out.println("LabelExportTest: " + (checks - fails) + "/" + checks + " checks passed");
         if (fails > 0) System.exit(1);

@@ -105,131 +105,41 @@ public final class SettingsScreen extends Screen {
             public void set(int v) { PlanStore.setMinPdfKb(a, v); }
         });
 
-        // ---- learning from your changes
-        LinearLayout le = section("Learning", com.storageplanner.R.drawable.ic_chart, Ui.green);
-        LinearLayout lrow = Ui.row(a);
-        LinearLayout lcol = new LinearLayout(a);
-        lcol.setOrientation(LinearLayout.VERTICAL);
-        lcol.addView(Ui.text(a, "Learn from my changes", 16, Ui.text, true));
-        lcol.addView(Ui.text(a, "When you change what the app suggests (for example keep photos it wanted to delete), it learns what you "
-                + "prefer and suggests the same for files like them. It only ever makes a suggestion milder (keep or compress instead of "
-                + "delete), and only after you made the same kind of change at least " + com.storageplanner.core.Learner.MIN_CORRECTIONS
-                + " times. Everything stays on your phone.", 13, Ui.text2, false));
-        lrow.addView(lcol, new LinearLayout.LayoutParams(0, -2, 1));
-        Switch lsw = new Switch(a);
-        lsw.setChecked(PlanStore.learning(a));
-        lsw.setContentDescription("Learn from my changes");
-        int[][] lst = {{android.R.attr.state_checked}, {}};
-        lsw.setThumbTintList(new android.content.res.ColorStateList(lst, new int[]{Ui.accent, Ui.text2}));
-        lsw.setTrackTintList(new android.content.res.ColorStateList(lst, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
-        lsw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); refresh(); }
-        });
-        lrow.addView(lsw);
-        LinearLayout.LayoutParams lrl = new LinearLayout.LayoutParams(-1, -2); lrl.topMargin = dp(8);
-        le.addView(lrow, lrl);
-        com.storageplanner.core.Learner learner = PlanStore.learner(a);
-        int changes = learner.corrections();
-        Ui.add(le, Ui.text(a, learner.size() == 0 ? "Nothing learned yet."
-                : "Learned from " + PlanScreen.count(learner.size(), "file") + ", " + PlanScreen.count(changes, "change") + " of yours.", 13, Ui.text2, false), 8);
-        if (learner.size() > 0) {
-            LinearLayout forget = Ui.pill(a, "Forget what was learned", com.storageplanner.R.drawable.ic_chart, false);
-            forget.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    new android.app.AlertDialog.Builder(a).setTitle("Forget what was learned?")
-                            .setMessage("Suggestions go back to the rules alone. Your own choices in the plan stay.")
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton("Forget", new android.content.DialogInterface.OnClickListener() {
-                                public void onClick(android.content.DialogInterface d, int w) { PlanStore.forgetLearned(a); refresh(); a.toast("Forgotten."); }
-                            }).show();
-                }
-            });
-            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2); fl.topMargin = dp(12);
-            le.addView(forget, fl);
-        }
-
-        // ---- the trained model (downloaded from GitHub, see TrainedModel)
+        // ---- the trained model (TrainedModel) and what it learns from (DatasetStore)
         LinearLayout tm = section("Trained model", com.storageplanner.R.drawable.ic_sparkle, Ui.purple);
-        LinearLayout trow = Ui.row(a);
-        LinearLayout tcol = new LinearLayout(a);
-        tcol.setOrientation(LinearLayout.VERTICAL);
-        tcol.addView(Ui.text(a, "Use the trained model", 16, Ui.text, true));
-        tcol.addView(Ui.text(a, "A model trained on labelled pictures (yours from Train the model among them), downloaded from this app's GitHub "
-                + "page. Where it is sure, it changes a picture's suggestion (shown as \"suggested by the trained model\"); it never deletes "
-                + "pictures with people, favourites or ID documents, never spares copies the rules delete (duplicates, extra burst shots, sent "
-                + "copies), and never overrides your own choices. Nothing is deleted until you clean up.", 13, Ui.text2, false));
-        trow.addView(tcol, new LinearLayout.LayoutParams(0, -2, 1));
-        Switch tsw = new Switch(a);
-        tsw.setChecked(TrainedModel.use(a));
-        tsw.setContentDescription("Use the trained model");
-        int[][] tst = {{android.R.attr.state_checked}, {}};
-        tsw.setThumbTintList(new android.content.res.ColorStateList(tst, new int[]{Ui.accent, Ui.text2}));
-        tsw.setTrackTintList(new android.content.res.ColorStateList(tst, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
-        tsw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); }
-        });
-        trow.addView(tsw);
-        LinearLayout.LayoutParams trl = new LinearLayout.LayoutParams(-1, -2); trl.topMargin = dp(8);
-        tm.addView(trow, trl);
+        onOff(tm, "Use the trained model", "Where it is more than " + Math.round(100 * com.storageplanner.core.TasteModel.SURE) + "% sure that you would not delete a picture, it takes the delete out of your plan "
+                + "(shown as \"suggested by the trained model\"). It never adds a delete, never spares extra copies, and never changes what you chose yourself.",
+                TrainedModel.use(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); } });
+        onOff(tm, "Learn from my choices", "After a clean-up, and when you label pictures in Train the model, it learns what you delete and what you leave. "
+                + "This happens on your phone, and nothing is sent anywhere.",
+                PlanStore.learning(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); } });
         com.storageplanner.core.TasteModel model = TrainedModel.get(a);
-        Ui.add(tm, Ui.text(a, model == null ? "No model downloaded yet."
-                : "Version " + model.version + (TrainedModel.onPhone(a) ? " + trained on this phone" : "") + " (" + model.trained + "), from " + model.examples
-                + " labelled pictures." + (TrainedModel.onPhone(a) ? "" : " In testing, " + TrainedModel.accuracyText(model) + ".")
-                + " It deletes only when at least " + Math.round(model.threshold * 100) + "% sure, and spares a picture the rules would delete only when at least "
-                + Math.round(model.protectAt() * 100) + "% sure it is not one to delete.", 13, Ui.text2, false), 8);
+        final com.storageplanner.core.Dataset data = DatasetStore.get(a);
+        Ui.add(tm, Ui.text(a, model == null ? "No model downloaded yet. Your plan follows the rules."
+                : TrainedModel.onPhone(a) ? "In use: version " + model.version + ", trained on this phone on " + model.phoneTrained + " with " + PlanScreen.count(model.phoneRows, "choice") + " of yours."
+                : "In use: version " + model.version + " (" + model.trained + "), as downloaded. In testing, " + TrainedModel.accuracyText(model) + ".", 13, Ui.text2, false), 14);
+        int fresh = data.count(com.storageplanner.core.Dataset.State.NEW);
+        Ui.add(tm, Ui.text(a, TrainedModel.training() ? "Training now…" : PlanScreen.count(fresh, "new choice") + " of " + data.needed() + " for the next training. "
+                + String.format(java.util.Locale.US, "%,d", data.size()) + " kept in all.", 13, Ui.text2, false), 6);
+        if (!TrainedModel.lastTraining(a).isEmpty()) Ui.add(tm, Ui.text(a, "Last training: " + TrainedModel.lastTraining(a), 13, Ui.text2, false), 6);
         final TextView tstatus = Ui.add(tm, Ui.text(a, TrainedModel.status, 13, Ui.text2, false), 6);
-        LinearLayout tcheck = Ui.pill(a, "Check for a new model", com.storageplanner.R.drawable.ic_download, false);
-        tcheck.setOnClickListener(new View.OnClickListener() {
+        action(tm, "Check for a new model", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
             public void onClick(View v) {
                 tstatus.setText("Checking for a new model…");
                 TrainedModel.check(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); a.toast(m); } });
             }
         });
-        LinearLayout.LayoutParams tcl = new LinearLayout.LayoutParams(-2, -2); tcl.topMargin = dp(12);
-        tm.addView(tcheck, tcl);
-        final com.storageplanner.core.Decisions dec = PlanStore.decisions(a);
-        Ui.add(tm, Ui.text(a, "Your plan decisions on pictures, to train the model: " + dec.yours() + " you set yourself, "
-                + (dec.size() - dec.yours()) + " you looked at and left when you cleaned up (a picture counts as looked at when its "
-                + "tile is on screen for a moment, or its card is shown). "
-                + "Save them as a CSV and share it to retrain the model (no file names in it).", 13, Ui.text2, false), 12);
-        // ---- training on this phone (TrainedModel.train, core/TasteTrainer)
-        com.storageplanner.core.TasteModel pubm = TrainedModel.published(a);
-        Ui.add(tm, Ui.text(a, "Train on this phone", 16, Ui.text, true), 16);
-        Ui.add(tm, Ui.text(a, TrainedModel.onPhone(a)
-                ? "In use: trained on this phone on " + model.phoneTrained + ", from the published model's " + (model.examples - model.phoneRows)
-                  + " pictures and " + model.phoneRows + " pictures you reviewed. " + (model.accuracyOf > 0 ? "Tested on " + model.accuracyOf
-                  + " pictures you decided yourself, it said delete or keep right " + Math.round(model.accuracy * 100) + "% of the time, the rules "
-                  + Math.round(model.rulesAccuracy * 100) + "%." : "")
-                : "Every picture you review in your plan (the ones you change, and the ones you look at and leave when you clean up) "
-                  + "and every Train the model label trains the model again on this phone, after each clean-up. The new model is used "
-                  + "only if, on the pictures you decided yourself, it does at least as well as the published one and its deletes are right. "
-                  + "Nothing leaves the phone.", 13, Ui.text2, false), 4);
-        if (!TrainedModel.trainStatus.isEmpty()) Ui.add(tm, Ui.text(a, TrainedModel.trainStatus, 13, Ui.text2, false), 6);
-        LinearLayout ttrain = Ui.pill(a, TrainedModel.training() ? "Training…" : "Train now on my reviewed pictures", com.storageplanner.R.drawable.ic_sparkle, false);
-        ttrain.setEnabled(!TrainedModel.training() && pubm != null);
-        ttrain.setOnClickListener(new View.OnClickListener() {
+        if (data.size() > 0) action(tm, "Forget what it learned", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
             public void onClick(View v) {
-                TrainedModel.train(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); if (!m.isEmpty()) a.toast(m); } });
-                refresh();
+                new android.app.AlertDialog.Builder(a).setTitle("Forget what it learned?")
+                        .setMessage("This forgets the " + PlanScreen.count(data.size(), "choice") + " it keeps to learn from, your Train the model labels among them, and what was trained from them on this phone. "
+                                + "It can't be undone. Your plan, your rules and what you marked as reviewed stay.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Forget", new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface d, int w) { TrainedModel.forget(a); refresh(); a.toast("Forgotten."); }
+                        }).show();
             }
         });
-        LinearLayout.LayoutParams ttl = new LinearLayout.LayoutParams(-2, -2); ttl.topMargin = dp(8);
-        tm.addView(ttrain, ttl);
-        if (TrainedModel.onPhone(a)) {
-            LinearLayout tpub = Ui.pill(a, "Use the published model", com.storageplanner.R.drawable.ic_history, false);
-            tpub.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { TrainedModel.usePublished(a); refresh(); a.toast("Using the published model again."); }
-            });
-            LinearLayout.LayoutParams tpl = new LinearLayout.LayoutParams(-2, -2); tpl.topMargin = dp(8);
-            tm.addView(tpub, tpl);
-        }
-
-        LinearLayout texp = Ui.pill(a, "Export my plan decisions (CSV)", com.storageplanner.R.drawable.ic_download, false);
-        texp.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { a.toast(PlanStore.exportDecisions(a)); }
-        });
-        LinearLayout.LayoutParams tel = new LinearLayout.LayoutParams(-2, -2); tel.topMargin = dp(8);
-        tm.addView(texp, tel);
 
         // ---- app updates
         LinearLayout up = section("App updates", com.storageplanner.R.drawable.ic_download, Ui.accent);
@@ -295,7 +205,27 @@ public final class SettingsScreen extends Screen {
             dev.addView(lab, ll);
         }
         testMode(dev);
+        modelTools(dev);
         loadedModel(dev);
+    }
+
+    /** Debug builds: the trained model's limits one by one, training at once, and the export of your choices. */
+    private void modelTools(LinearLayout dev) {
+        Ui.add(dev, Ui.text(a, "Limits on the trained model", 16, Ui.text, true), 20);
+        Ui.add(dev, Ui.text(a, "All three are always on in the release build. Switched off here, they change this phone's real plan" + (TestMode.on() ? " (now: the test plan)." : "."), 13, Ui.text2, false), 2);
+        String[][] l = {{"Never add a delete", "Only the rules and you can put a file under delete."}, {"Never delete people, favourites and ID documents", "Matters only while it may add deletes."},
+                {"Never spare a copy", "An extra copy the rules delete stays a delete."}};
+        for (int i = 0; i < l.length; i++) {
+            final String id = Dev.LIMITS[i];
+            onOff(dev, l[i][0], l[i][1], Dev.limit(a, id), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { Dev.setLimit(a, id, on); } });
+        }
+        action(dev, TrainedModel.training() ? "Training…" : "Train now (from " + TrainedModel.TRY_NOW + " new choices)", com.storageplanner.R.drawable.ic_sparkle, new View.OnClickListener() {
+            public void onClick(View v) {
+                TrainedModel.train(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); if (!m.isEmpty()) a.toast(m); } });
+                refresh();
+            }
+        });
+        action(dev, "Export my choices (CSV)", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() { public void onClick(View v) { a.toast(DatasetStore.export(a)); } });
     }
 
     /** Debug builds: test mode (see TestMode) and its test files. */
@@ -360,6 +290,25 @@ public final class SettingsScreen extends Screen {
         } catch (Exception e) { msg = "Could not read the file (" + e.getMessage() + ")."; }
         a.toast(msg);
         refresh();
+    }
+
+    /** A switch with its name and what it does. */
+    private void onOff(LinearLayout parent, String name, String what, boolean on, CompoundButton.OnCheckedChangeListener l) {
+        LinearLayout row = Ui.row(a), col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(Ui.text(a, name, 16, Ui.text, true));
+        col.addView(Ui.text(a, what, 13, Ui.text2, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch sw = new Switch(a);
+        sw.setChecked(on);
+        sw.setContentDescription(name);
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
+        sw.setOnCheckedChangeListener(l);
+        row.addView(sw);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(12);
+        parent.addView(row, rl);
     }
 
     private void action(LinearLayout parent, String label, int icon, View.OnClickListener l) {

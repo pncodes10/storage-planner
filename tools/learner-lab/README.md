@@ -4,7 +4,7 @@
 answers will be compared with the rules' actions to see which does better. This is the first step: a fake dataset and a
 trained model.
 
-**Kind of model:** supervised classification. It's multinomial logistic regression (the same kind as `core/Learner`),
+**Kind of model:** supervised classification. It's multinomial logistic regression (the same kind as `core/TasteModel`),
 but it uses the tags only, without the rules' suggestion mixed in. It's not reinforcement learning, because every
 example comes with its answer, so there is no reward to learn from over time.
 
@@ -33,7 +33,7 @@ java -cp $S com.storageplanner.test.PretrainLab 4000 tools/learner-lab/fake_data
    About 4% of the pictures also get an exact copy somewhere else.
 2. **They go through the app's real code:**
    - `UnitBuilder` and `FinalPlan` give the rules' suggested action;
-   - `Tags.of` and `Learner.features` give the tags.
+   - `Tags.of` and `Features.of` give the tags.
 
    The tags are exactly what the app would compute on a phone with these files.
 3. **I gave the "true" action myself**, as a typical-user policy:

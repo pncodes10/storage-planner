@@ -90,7 +90,7 @@ public final class MirageGroups {
         } finally { try { in.close(); } catch (IOException ignored) {} }
     }
 
-    /** Makes this the table the whole app uses (search, tags panel, learner features). */
+    /** Makes this the table the whole app uses (search, tags panel, trained model). */
     public static void install(MirageGroups g) { synchronized (LOCK) { current = g == null ? EMPTY : g; UNKNOWN.clear(); } }
 
     /** The installed table; an empty one (nothing grouped) until the app or a test installs one. */

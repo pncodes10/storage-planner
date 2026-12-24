@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Trains the trained model (keep / compress / delete from a picture's tags) from "Train the model" CSV exports and
+"""The trainer of model 1 (3.5), kept for the record: it writes format 1, which the app no longer reads. The base model
+comes from train_dataset_model.py.
+
+Trains the trained model (keep / compress / delete from a picture's tags) from "Train the model" CSV exports and
 writes the model file the app downloads (models/taste-model.tsv). Plain Python, no libraries.
 
 usage: train_model.py OUT.tsv VERSION CSV [CSV ...]

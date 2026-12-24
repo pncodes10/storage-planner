@@ -19,7 +19,7 @@ import javax.imageio.ImageIO;
 
 /**
  * Dataset tagger (tools/dataset, not part of the app): puts the downloaded pictures of one batch on a virtual phone and
- * runs the app's own analysis on it (Scanner, Sorter, UnitBuilder, FinalPlan, Tags, Learner.features), so each picture
+ * runs the app's own analysis on it (Scanner, Sorter, UnitBuilder, FinalPlan, Tags, Features), so each picture
  * gets the tags the phone would give it and the rules' suggestion.
  *
  * The phone folder is guessed from the file name (Drive has no phone folders): IMG-...-WA... = WhatsApp images,

@@ -85,11 +85,10 @@ public final class TrainSetTest {
         java.util.Map<String, TrainSet.Row> rback = TrainSet.rowsFromText(TrainSet.rowsText(rf) + "junk\n");
         check("rows file reads back (tabs in reasons cleaned, bad paths left out)", rback.size() == 2 && rback.get("WhatsApp/a.jpg").rules.equals("delete")
                 && rback.get("WhatsApp/a.jpg").tags.length == 2 && rback.get("WhatsApp/a.jpg").reason.equals("Old chat"));
-        java.util.List<TasteTrainer.Row> tr = TrainSet.trainingRows("WhatsApp/a.jpg\tdelete\nPictures/Screenshots/b.png\tkeep\nmissing.jpg\tdelete\nWhatsApp/a.jpg\textra_compress\n", rback);
-        check("training rows: labelled and analysed only, the last label, keep as compress, yours and explicit, with ids and rules",
-                tr.size() == 2 && tr.get(0).label.equals(FinalPlan.COMPRESS) && tr.get(1).label.equals(TrainSet.EXTRA_COMPRESS)
-                && tr.get(1).explicit && tr.get(1).mine && tr.get(1).id.equals(TrainSet.id("WhatsApp/a.jpg")) && tr.get(1).rules.equals("delete"));
-        check("no labels: no rows", TrainSet.trainingRows(null, rback).isEmpty());
+        java.util.Map<String, String> lb = TrainSet.labelsFromText("WhatsApp/a.jpg\tdelete\nPictures/Screenshots/b.png\tkeep\nx\tmaybe\nWhatsApp/a.jpg\textra_compress\n");
+        check("the last label of a picture counts, and comes last", lb.size() == 2 && lb.get("WhatsApp/a.jpg").equals(TrainSet.EXTRA_COMPRESS) && lb.keySet().iterator().next().endsWith("b.png"));
+        Dataset.Row dr = TrainSet.datasetRow("WhatsApp/a.jpg", "delete", rback.get("WhatsApp/a.jpg"), 5);
+        check("a label as a row for the dataset", dr.place.equals("wa_image") && dr.label.equals("delete") && dr.source.equals(Dataset.LABEL) && dr.rules.equals("delete") && dr.when == 5);
 
         System.out.println("TrainSetTest: " + (checks - fails) + "/" + checks + " checks passed");
         if (fails > 0) System.exit(1);

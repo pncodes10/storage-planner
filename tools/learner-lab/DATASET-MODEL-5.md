@@ -1,0 +1,40 @@
+# Dataset model 5
+
+`models/dataset-model-5.tsv`, the same file as `models/taste-model.tsv` (version 5, format 4; apps before 4.6 refuse it and keep
+theirs). Not published yet. Made with:
+
+    MODEL_VERSION=5 python3 tools/learner-lab/train_dataset_model.py models/dataset-model-5.tsv dataset/train/test.csv \
+        dataset/train/v1.csv dataset/train/v2.csv dataset/train/phone.csv
+
+## What changed from model 4
+
+- **One category per picture** (4.6): `one_category.py` turns the two categories of the exported rows into one, exactly as
+  the app does (`core/OneCategory`; `OneCategoryTest` compares both on all 1,787 rows). Same 1,454 training pictures.
+- **The settings follow a rule fixed before the test was looked at**: grouped 5-fold cross-validation, 10 times; the
+  strongest L2 of 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5 within one standard error of the lowest log-loss; then the temperature with
+  the lowest log-loss. That gave L2 0.1 (lowest: 0.05) and temperature 1.3.
+- **Format 4**: the owner tags and the temperature are worked into the weights; no thresholds (over 90% sure is the app's
+  rule) and no training pictures (the phone learns from the owner's own rows only). 10 KB instead of 1 MB.
+
+## On the owner's 333 test labels (delete or not), once
+
+| | right | wrong deletes | over 90% sure | right among those |
+|---|---|---|---|---|
+| model 5 | **243 (73.0%)** | 7 of 83 | 160 | 122 (76.2%) |
+| model 4 | 235 (70.6%) | 6 of 73 | 188 | 140 (74.5%) |
+| the rules | 150 (45.0%) | | | |
+
+One standard error on 333 pictures is about 2.5 points, so 5 is not worse than 4, and not surely better.
+
+## "Over 90% sure" is right for the labellers, not yet for the owner
+
+In the cross-validation those answers are right 95.0% of the time over all pictures, but 87.0% on the owner's 172, and 76.2%
+on the 333. The owner deletes more than the labellers (58% and 48% of the pictures against 38%), and 88% of the training
+pictures are the labellers'. 37 of the 38 wrong sure answers say "not a delete". In a release build a sure answer can only take
+a delete away, and never from a copy: of the rules' 102 deletes on the 333, 97 are copies; of the other 5 the model takes away
+1, which the owner kept.
+
+Two corrections were tried in the cross-validation, fitted on the owner's rows of four folds and judged on the fifth: a
+temperature of their own (85.7% right when sure) and a temperature with a shift toward delete (86.9%). Neither helps; 172 rows
+are too few. What does help is the training on the phone: from a base without the owner's rows, 138 of them take "right when
+sure" from 74.2% to 93.6%, and right on delete or not from 66.9% to 76.6% (`PhoneTrainingLab`, cross-validated).

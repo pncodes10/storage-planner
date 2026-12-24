@@ -69,8 +69,8 @@ card, once there is a plan) or from the **search icon on Review plan**.
   same download as the Algorithm Lab's).
 - **Results** are a grid with the count and size, best match first, with filters for date and size and the same pinch
   zoom as the review. **Select** a few pictures to **Keep**, **Compress** (greyed where the picture cannot be made smaller)
-  or **Delete** them. These go through the same call as the Review plan, so they are saved in the plan and **teach the
-  learner**. ID documents ask for a second tap before a delete, a delete never
+  or **Delete** them. These go through the same call as the Review plan, so they are saved in the plan and, after a
+  clean-up, **teach the trained model**. ID documents ask for a second tap before a delete, a delete never
   takes the last copy of a picture that has copies, nothing can be changed while a clean-up runs, and **Undo** puts the last choice back.
 - **Ranking:** field weight (Mirage object 1.0, category 0.9, words read in the picture 0.8, scene and faces 0.7, rule
   tags 0.6, file name 0.5) times the confidence (the share the scene network gave, Mirage's score for the thing), plus a
@@ -81,10 +81,10 @@ card, once there is a plan) or from the **search icon on Review plan**.
   search matched are highlighted, and tapping a tag adds it to the search. It sits next to Open with and Show in folder. In debug builds,
   **Open in Algorithm Lab** there opens that picture in the Lab to run the algorithms on it.
 - **Mirage's scene is stored as named fields.** Mirage describes a picture's scene as fields (setting, surface, lighting, weather,
-  time of day, sky, background, style). They are now saved as `key=value` pairs, so search, the tags panel and the learner can
+  time of day, sky, background, style). They are now saved as `key=value` pairs, so search, the tags panel and the trained model can
   tell a field name from what was seen: only the values are searchable ("night" finds night photos, "day" no longer finds them,
   and "time", "weather" or "surface" find nothing), empty values ("none", "not visible", "unknown") are skipped, and the tags
-  panel lists each word once with its field. The learner gets one feature per field (`mirage_scene=time_of_day:day`). Results
+  panel lists each word once with its field. The model gets one feature per field (`mirage_scene=time_of_day:day`). Results
   saved earlier are read as they are (the old "time of day day" form is recognised), nothing needs analysing again. Training files
   exported earlier hold the old whole-scene value; the trainers still leave `mirage_scene` out until a model is tested with it.
 - The search index is built on a background thread after each analysis loads (about 0.7 s for 100,000 pictures on a desktop;
@@ -122,7 +122,7 @@ Mirage's word and adds two layers (never merging words):
   nothing is sent anywhere.
 - **Groups:** person, body part, animal, food, drink, plant, vehicle, clothing, accessory, electronics, appliance, kitchenware,
   furniture, lighting, decor, document, sign, toy, sport, music, tool, container, building, landscape, sky, other.
-- **Training:** the learner gets `mirage_concept` and `mirage_group` features. On the existing datasets they did not beat the
+- **Training:** the trained model gets `mirage_concept` and `mirage_group` features. On the existing datasets they did not beat the
   published model (70.6% on the owner's 333 labels; with groups 69.7%, with groups and concepts 70.6%), so they stay left out
   of the published model and the phone's trainer: [tools/learner-lab/MIRAGE-GROUPS.md](tools/learner-lab/MIRAGE-GROUPS.md).
 - Background, what Mirage can and cannot name, and the options left for later: [docs/MIRAGE-TAGS-RESEARCH.md](docs/MIRAGE-TAGS-RESEARCH.md).
@@ -185,7 +185,7 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   (`Ui.actionIcon`, `Ui.actionInk`, `Ui.actionChip`, `Ui.actionBadgeText`, `ActionBadge`).
 - The pure counting (planned files, progress, sections, groups, "delete the others") is `core/ReviewPlan.java`, tested by
   `jvmtest/.../ReviewPlanTest.java`. Plan logic (`FinalPlan`, rules, the trained model, the guard) is unchanged.
-- Settings (rules, analysis, learning, the trained model, app updates) and Train the model are reached from Home; *See all*
+- Settings (rules, analysis, the trained model, app updates) and Train the model are reached from Home; *See all*
   under What's using space opens Review plan. Debug builds add Google Photos and the Algorithm Lab.
 - This is the only plan. The older one, which aimed at a storage target and had its own screens (overview, swipe deck, picture
   browser and others), was removed in 4.6; a screen of it that Android restores after the update opens Review plan
@@ -206,40 +206,52 @@ How the plan is made (the screens are described above):
   move to the phone's Recycle bin (Android's trash, Android 11+), where they stay 30 days and can be put back; files to make smaller get a checked copy first and the original goes to the bin. Details:
   [docs/CLEANUP.md](docs/CLEANUP.md).
 
-**Trained model (new in 3.5).** A model trained off the phone on pictures labelled with *Train the model* (`tools/learner-lab/train_model.py`, from the CSV exports) is published as a GitHub pre-release `model-N` (`.github/workflows/model-release.yml`, from `models/taste-model.tsv`). The app looks for a newer one when it starts (with the update check) and from Settings > Trained model, downloads `taste-model.tsv`, checks it against its `.sha256` and against the file's own check answers, and keeps it in the app's storage. It reads a picture's tags and says keep, compress or delete with a confidence (calibrated on held-out pictures); every picture's card shows what it says. Where it is at least as sure as the model's threshold (shown in Settings; each model's report in `tools/learner-lab/` gives how often it was right in testing), it changes the suggestion, shown as *suggested by the trained model*. It never deletes pictures with people (faces or Mirage people), favourites or ID documents, only acts on the places it was trained on, never changes your own choices or what the on-phone learner changed, and can be switched off in Settings. Pre-releases are never offered as app updates. To test it on single pictures: Algorithm Lab > pick pictures > *Trained model: keep, compress or delete?* (or *Trained model on each picture*) measures the picture as a scan does (with Mirage) and shows the model's probability for each action, the rules' suggestion, whether the model would change it in a plan and why not, and the tags that pushed it most each way. To publish a new model: train it with a higher version, commit `models/taste-model.tsv`, run the Model release workflow.
+**The trained model (one model since 4.6).** One model says whether you would delete a picture, from the picture's tags
+(`core/TasteModel`, logistic regression in plain Java). It replaces the two things that learned from you before: the on-phone
+learner of 3.2 and the trained model of 3.5 to 3.13.
+
+- **What it does to your plan.** Your own choice comes first, then the model where it is more than 90% sure (`TasteModel.SURE`),
+  then the rules. In a release build it can only take a delete *out* of the plan (the file is made smaller where that is
+  possible, else kept), shown as *suggested by the trained model*. It never adds a delete, never spares an extra copy whose
+  original stays (exact duplicates, extra burst shots, sent copies), only answers for the places it was trained on, and never
+  touches what you chose (`core/ModelLimits`, fixed in the code). A debug build can switch these limits off one by one in
+  Settings > Developer. Its answers are delete, compress and extra compress ("small is enough"): your *keep* counts as
+  compress, so it does not tell "leave it" from "make it smaller", and leaves that to the rules.
+- **The base model** is trained on a computer (`tools/learner-lab/train_dataset_model.py`) and published as a GitHub
+  pre-release `model-N` (`.github/workflows/model-release.yml`, started by hand, from `models/taste-model.tsv`). The app looks for
+  a newer one when it starts and from Settings > Trained model, checks its `.sha256` and its own check answers, and keeps it in
+  `files/model-base.tsv`. Pre-releases are never offered as app updates. Model 5 is right about delete or not on 73.0% of the
+  owner's 333 test labels (model 4: 70.6%, the rules: 45%): [DATASET-MODEL-5.md](tools/learner-lab/DATASET-MODEL-5.md). Its file is
+  format 4, 10 KB of weights and nothing else; formats 1 to 3 are refused, and versions before 4.6 refuse format 4 and keep theirs.
+- **It learns from your choices, on the phone.** After a clean-up, every file it carried out counts as your decision, changed
+  or not; so do pictures under *Everything else* you looked at and left, but at most as many as the clean-up's own, picked at
+  random. A picture becomes a row when the model had no answer, was not more than 90% sure, or was wrong; so does every *Train the
+  model* label. All rows are in one file, `files/dataset.tsv` (`core/Dataset`), one per picture, with the picture's tags, what the
+  rules suggested and what you really chose. Nothing leaves the phone.
+- **When it trains** (`core/TasteTrainer`): at 200 new rows. A random fifth is held back; a new model starts from the base's
+  weights, learns from the other new rows and everything learned before, every row counting the same, and is compared with
+  the model in use on the held-back rows. More of them right: it is used (`files/model-phone.tsv`). If not, the rows wait, and at
+  400 the new model is used whatever it scores. A new base starts again from its own weights with your rows, and as good as the
+  model in use is good enough. A place the base does not know joins at 30 rows.
+  Its settings are constants, chosen on a computer (`jvmtest/.../PhoneTrainingLab`): `PULL` 0.2 (how strongly it is held near the
+  base's weights), `EPOCHS` 30, `RATE` 0.005, `MIN_COUNT` 5.
+- **Settings > Trained model:** use it or not, learn from your choices or not, what is in use, how many new choices there are, how
+  the last training went, *Check for a new model*, *Forget what it learned*. Debug builds, under Developer: the limits, *Train now*
+  (from 10 new choices), *Export my choices (CSV)*, and *Load a model file*. The export has IDs, sizes, choices and tags with fixed
+  values only (numbers in ranges, yes/no, the app's own lists): no file names, nothing Mirage named, no app names, no rule names.
+- **Updating from 4.6.1:** what was kept of your choices (`decisions.tsv`, `learner.tsv`, the *Train the model* labels) is made
+  into the one file once (`core/OldChoices`); the old files stay as they are. Until a base in format 4 is there, the plan
+  follows the rules. With 200 rows or more, the first base is trained with them at once.
+- `TasteModelTest`, `TasteTrainerTest`, `DatasetTest`, `OneCategoryTest` and `FinalPlanTest` check all this. To test the model on
+  single pictures: Algorithm Lab > pick pictures > *Trained model: keep, compress or delete?*.
 
 **Faces the scan is not sure of, and faces cut off (new in 3.7).** The scan looks for faces on a small copy (512 px). There a shirt collar and a price label can score 0.72 as a "face", just over the bar (0.70), which made a price-tag photo a photo of people with "someone has eyes closed", and kept the trained model from deleting it. Now a face scoring below 0.80 counts only if the bigger copy (1024 px, the detector's own size with its closer look) finds it too; only pictures with such a face pay for the second look. And when Mirage looked and named nobody, a picture whose only faces are such unsure ones has no faces. Clear faces always count. New tag *A face is cut off by the edge* (`face_cut_off`): a face whose box reaches past the frame. The trained model learns from it once pictures are labelled again (*Train the model*, then a new model); among near-identical shots, a shot with someone cut off loses 1.5 points per face. Pictures are measured again once after the update (sorting version 7); what Mirage saw is kept.
 
-**Your plan decisions as training data (new in 3.8).** Every picture whose action you set in the plan is kept (`core/Decisions`, `files/decisions.tsv`), and when you finalize, so are the pictures you left as suggested in the types you looked through (they count less: weight 0.3 against 1). They stay after the file is deleted. Settings > Trained model > *Export my plan decisions (CSV)* saves them to `Download/StoragePlanner/plan-decisions-<time>.csv`, in *Train the model*'s format plus `source` (you / accepted) and `weight` columns, with no file names. `tools/learner-lab/train_model.py` reads it together with *Train the model* exports: rows are weighted, a picture you decided wins over one you only left, and accuracy and the threshold are measured on your own decisions only. The on-phone learner is separate and unchanged.
+**Extra compress in Train the model (new in 3.10).** The labelling screen has four answers in two rows: **Keep**, **Compress**, **Extra compress** and **Delete**. *Extra compress* means "keep it, but small is enough" (about 480p: a 5 MB picture becomes about 200 KB), the same label as the Drive datasets (`dataset/`). It is a training label only: the CSV writes it as `extra_compress`, and nothing in your plan changes. Labels given before the update are kept.
 
-**Model 4, and what counts as reviewed (new in 3.13).** A picture you *looked at* now counts as your decision: in the plan's gallery, a picture whose tile was at least half on screen for a moment (a quarter of a second since 4.6), or whose card was shown. After a clean-up, every picture you looked at and left is kept as training data (`core/Decisions`, source `seen`): weight 1 where the trained model was unsure or said something else (you settled it), 0.3 where it already said the same and was sure. Pictures the model or the on-phone learner changed are not kept unless you change them yourself (keeping them taught the model its own answers). Your own changes stay weight 1, source `you`; a seen picture never replaces one of yours. The on-phone learner also learns only from the files you looked at (before: every file of a type you opened).
-Phone training: one row per picture (your label replaces the starting data's); the seen pictures together weigh at most half of your own decisions; the gate compares only on pictures you decided yourself that the published model did not learn from, and with fewer than 5 deletes there every one must be right; a new place is added only after 30 of your own decisions there; your *Train the model* labels are read from their files (`files/train_rows.tsv`), so the Train screen need not be open. A training that finishes after a new model arrived (or after *Use the published model*) is thrown away and started again.
-Model 4 (`models/taste-model.tsv`, format 3; versions before 3.13 refuse it and keep their model): the hidden `favourite` tag is gone (only your pictures had it, so it worked as a hidden "this is yours" flag) and an open owner signal replaces it: your pictures get `owner=yes` and `owner_area=<place>`, and on the phone every picture does. Mirage object words are left out (no better with them). Tested on your 333 labels: 70.6% right (rules 45%); when it says delete it is right 92% of the time (model 2: 79%); deletes it would act on in a plan: 9 of 10 right (threshold 92%). A new *protect* threshold: the model spares a picture the rules would delete only when at least that sure it is not one to delete (model 4: 99%: apart from copies the data showed no safe point lower), and it never spares copies (exact duplicates, extra burst shots, sent copies), whose original stays. Settings now says what the accuracy numbers are. Details: `tools/learner-lab/DATASET-MODEL-4.md`.
+**Train the model (new in 3.4).** A *Train the model* row on the start screen opens a labelling screen: 1,000 of your pictures, the newest from each place (camera, screenshots, downloads, WhatsApp received and sent, Pictures; the same number from each, and what a place lacks goes to the others), shown one at a time with Keep, Compress and Delete. Each answer teaches the trained model on this phone. Meanwhile the normal analysis runs on those pictures in the background (it never touches your plan or saved results; pictures already analysed are reused), and the circle at the top counts the pictures analysed. *Download CSV* (debug builds) saves `Download/StoragePlanner/training-<time>.csv` with one line per picture that is both labelled and analysed: a short id made from the path (no file names), place, file type, size, your label, the rules' action and reason, and the tags with fixed values (`id=value`). Labelled pictures still waiting for the analysis are left out until they are done. The set, your labels and the analysis are kept in the app's storage, so it carries on after a restart. While it analyses, the main analysis waits (and the other way round).
 
-**The trained model learns on your phone (new in 3.12).** Every picture you review trains the model again, on the phone: the ones you change in your plan (weight 1), the ones you leave as suggested in the types you looked through when you finalize (weight 0.3; 3.13 changed this, see above), and your *Train the model* labels. Each finalize starts a training in the background (a few seconds; `core/TasteTrainer`, the same method as `tools/learner-lab/train_dataset_model.py`) on the published model's own training pictures (its `d` lines: tags and labels only) plus yours; your "keep" counts as compress. The new model is used only if, on your pictures (cross-validated, so never tested on a picture it learned from), it is right at least as often as the published model and the deletes it would make there are right 95% of the time; otherwise the published model stays and Settings says why. Settings > Trained model: *Train now on my reviewed pictures*, *Use the published model* (back), and what it was trained on. It needs at least 20 reviewed pictures. A newer published model replaces it and the phone trains again on top of it. The safety rules are the same, and nothing leaves the phone. Model 3 (`models/taste-model.tsv`) is model 2 with its training pictures added, so the phone can train on them.
-
-**Trained model 2: the dataset model (new in 3.11).** The app now reads a second model format: format 2 names its three answers on an `actions` line. Model 2 (`models/taste-model.tsv`, from `tools/learner-lab/train_dataset_model.py`) answers **delete, compress or extra compress**, trained on the Drive datasets v1 + v2 and 165 of your phone labels, and tested on your other 333 labels: 72.7% right (rules 45%), and of the deletes it would make in a plan 23 of 24 were right (threshold 93%). Extra compress counts as compress in your plan (there is no smaller-copy action yet); the card names it. The safety rules are unchanged: never deletes pictures with people, favourites or ID documents, only in the places it was trained on (camera, Pictures, screenshots, WhatsApp received and Sent; not Downloads). Versions before 3.11 refuse model 2 and keep model 1. Details: `tools/learner-lab/DATASET-MODEL-2.md`.
-
-**Extra compress in Train the model (new in 3.10).** The labelling screen has four answers in two rows: **Keep**, **Compress**, **Extra compress** and **Delete**. *Extra compress* means "keep it, but small is enough" (about 480p: a 5 MB picture becomes about 200 KB), the same label as the Drive datasets (`dataset/`). It is a training label only: the CSV writes it as `extra_compress`, and nothing in your plan changes. Labels given before the update are kept. `tools/learner-lab/train_model.py` (the live model, keep / compress / delete) skips `extra_compress` rows; `tools/learner-lab/train_dataset_model.py` (delete / compress / extra_compress) uses them.
-
-**Train the model (new in 3.4).** A *Train the model* row on the start screen opens a labelling screen: 1,000 of your pictures, the newest from each place (camera, screenshots, downloads, WhatsApp received and sent, Pictures; the same number from each, and what a place lacks goes to the others), shown one at a time with Keep, Compress and Delete. Meanwhile the normal analysis runs on those pictures in the background (it never touches your plan or saved results; pictures already analysed are reused), and the circle at the top counts the pictures analysed. *Download CSV* saves `Download/StoragePlanner/training-<time>.csv` with one line per picture that is both labelled and analysed: a short id made from the path (no file names), place, file type, size, your label, the rules' action and reason, and the tags (`id=value`, as the learner sees them). Labelled pictures still waiting for the analysis are left out until they are done. The set, your labels and the analysis are kept in the app's storage, so it carries on after a restart. While it analyses, the main analysis waits (and the other way round). It feeds the pre-training experiment in `tools/learner-lab/`.
-
-**Learning from your changes (new in 3.2).** When you change what the app suggested for a file (untick a photo it
-wanted to delete, compress instead of delete...), the file's tags and your choice are kept as an example; at **Clean
-up**, the files it carried out as suggested count as "the rules were right". A small model trained
-on the phone (logistic regression over the tags: source, folder, faces, scene, what Mirage saw, size, age...) then
-predicts what you would choose for the other files, and changes a suggestion when it is sure (80%), you made at
-least 3 changes of that kind yourself (same reason, same new action), **and** at least 3 files of that reason were left as
-suggested (without those it cannot tell which of them you would change). Only your own taps teach it: files the clean-up
-keeps because they could not be made smaller do not, and files moved to the Recycle bin keep teaching after they are gone.
-It trains in the background (never on the screen you are using) and saves its examples once, a moment after you stop. It only makes a suggestion milder (delete →
-compress or keep, compress → keep), never adds a delete; your own choices always win. Learned changes are shown under
-**Kept: learned from your choices** (or **Compress instead**) with the reason in words on the card's analysis, and are
-applied when you come back to Review plan. Settings → **Learning**: switch it
-off, see how much it learned, or **Forget what was learned**. The examples are in `files/learner.tsv`; `LearnerTest`
-checks it.
-
-**Settings** (⚙ on Home): your rules, the analysis (how many pictures, measuring compression), PDFs, learning, the trained
+**Settings** (⚙ on Home): your rules, the analysis (how many pictures, measuring compression), PDFs, the trained
 model, app updates and about. Pictures are always sorted into categories and their text read. A PDF of 10 MB or more counts as
 large.
 
