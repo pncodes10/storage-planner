@@ -103,7 +103,6 @@ public final class NoticesTest {
         List<FileItem> l = looked(p, new ArrayList<FileItem>(), blank, dark, good);
         List<FinalPlan.Entry> plan = plan(l, null);
         FinalPlan.Entry b = of(plan, blank), d = of(plan, dark), g = of(plan, good);
-for (FinalPlan.Entry e : plan) System.out.println("DBG " + e.file.rel + " " + e.file.category + " v3=" + e.file.v3Category + " f=" + e.file.faces + " tp=" + e.file.textPending + " sv=" + e.file.sortVersion + " mv=" + e.file.mirageVersion + " mp=" + e.file.miragePeople + " " + e.action + " " + e.reason() + " sees " + e.file.mirageSees);
         check("the plan has no rule for a blank screenshot, so it is no bad shot", !Notices.badShot(b));
         check("the dark photo is a bad shot", Notices.badShot(d));
         check("the good photo is not", !Notices.badShot(g));
