@@ -185,6 +185,63 @@ final class Updater {
         return apk;
     }
 
+    // ------------------------------------------------------------------ the trained model (TrainedModel)
+    // Published as pre-releases tagged model-N (pre-releases are never offered as app updates, and releases/latest skips
+    // them), each with taste-model.tsv and taste-model.tsv.sha256. One GET for the list, two for the files; nothing about
+    // the phone or its files is sent.
+    private static final String RELEASES = "https://api.github.com/repos/" + REPO + "/releases?per_page=30";
+    static final String MODEL_FILE = "taste-model.tsv";
+    private static final int MAX_MODEL = 4 << 20;
+    private static volatile boolean modelBusy;
+
+    interface ModelListener { void done(String text, int version, String error); }   // text null and error null = up to date
+
+    static boolean modelBusy() { return modelBusy; }
+
+    /** Looks for a model newer than `installed`; when there is one, downloads it and checks its SHA-256 (background). */
+    static void checkModel(final int installed, final ModelListener l) {
+        if (modelBusy) return;
+        modelBusy = true;
+        new Thread(new Runnable() {
+            public void run() {
+                String text = null, err = null; int[] v = {0};
+                try { text = fetchModel(installed, v); }
+                catch (Throwable t) { err = "Could not check for a new model (" + (t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName()) + ")."; }
+                final String ft = text, fe = err; final int fv = v[0];
+                AnalysisState.UI.post(new Runnable() { public void run() { modelBusy = false; l.done(ft, fv, fe); } });
+            }
+        }, "model-check").start();
+    }
+
+    private static String fetchModel(int installed, int[] version) throws Exception {
+        JSONArray list = new JSONArray(new String(get(RELEASES, 2 << 20), StandardCharsets.UTF_8));
+        JSONObject best = null; int bestV = installed;
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject r = list.getJSONObject(i);
+            String tag = r.optString("tag_name", "");
+            if (r.optBoolean("draft") || !tag.matches("model-[0-9]{1,6}")) continue;
+            int v = Integer.parseInt(tag.substring(6));
+            if (v > bestV) { bestV = v; best = r; }
+        }
+        if (best == null) return null;
+        String tag = "model-" + bestV, url = null, shaUrl = null;
+        JSONArray assets = best.optJSONArray("assets");
+        if (assets != null) for (int i = 0; i < assets.length(); i++) {
+            JSONObject a = assets.getJSONObject(i);
+            String name = a.optString("name"), u = a.optString("browser_download_url");
+            if (!u.startsWith(DOWNLOADS + tag + "/")) continue;
+            if (name.equals(MODEL_FILE)) url = u; else if (name.equals(MODEL_FILE + ".sha256")) shaUrl = u;
+        }
+        if (url == null || shaUrl == null) throw new Exception("the model release has no model or checksum");
+        String sha = new String(get(shaUrl, 4096), StandardCharsets.UTF_8).trim().split("\\s+")[0].toLowerCase(Locale.US);
+        byte[] body = get(url, MAX_MODEL);
+        StringBuilder hex = new StringBuilder();
+        for (byte b : MessageDigest.getInstance("SHA-256").digest(body)) hex.append(String.format(Locale.US, "%02x", b));
+        if (!hex.toString().equals(sha)) throw new Exception("checksum does not match, the model was not kept");
+        version[0] = bestV;
+        return new String(body, StandardCharsets.UTF_8);
+    }
+
     // ------------------------------------------------------------------ install
     /** Opens Android's installer for the verified file. Returns a message when the user must first allow installs. */
     static String install(MainActivity a, File apk) {

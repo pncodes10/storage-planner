@@ -5,7 +5,6 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.View;
-import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
@@ -30,10 +29,20 @@ public final class SettingsScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(12), dp(16), dp(32));
+        content.setPadding(dp(16), dp(8), dp(16), dp(32));
         sv.addView(content);
         refresh();
         return sv;
+    }
+
+    /** Dark rounded field with a border, accent cursor-free text colours. */
+    private void style(EditText e) {
+        e.setBackground(Ui.bordered(a, Ui.track, Ui.cardBorder, 14));
+        e.setPadding(dp(14), dp(8), dp(14), dp(8));
+        e.setMinHeight(dp(48));
+        e.setTextColor(Ui.text);
+        e.setHintTextColor(Ui.text2);
+        e.setHighlightColor(Ui.alpha(Ui.accent, 0x55));
     }
 
     private interface Num { void set(int v); }
@@ -59,7 +68,8 @@ public final class SettingsScreen extends Screen {
                 try { save.set(Integer.parseInt(t)); } catch (NumberFormatException ignored) {}
             }
         });
-        parent.addView(e, new LinearLayout.LayoutParams(-1, -2));
+        style(e);
+        Ui.addView(parent, e, 8);
     }
 
     @Override public void refresh() {
@@ -67,7 +77,7 @@ public final class SettingsScreen extends Screen {
         content.removeAllViews();
 
         // ---- analysis
-        LinearLayout an = section("Analysis");
+        LinearLayout an = section("Analysis", com.storageplanner.R.drawable.ic_chart, Ui.blue);
         TextView tl = Ui.add(an, Ui.text(a, "Target: used space to reach, in GB", 15, Ui.text, false), 10);
         Ui.add(an, Ui.text(a, "The plan aims to bring your used storage down to this. The default fits the 70-of-128 GB ratio to your phone.", 13, Ui.text2, false), 2);
         final EditText target = new EditText(a);
@@ -84,7 +94,8 @@ public final class SettingsScreen extends Screen {
                 try { double v = Double.parseDouble(s.toString().trim()); if (v > 0) PlanStore.setTargetGb(a, v); } catch (NumberFormatException ignored) {}
             }
         });
-        an.addView(target, new LinearLayout.LayoutParams(-1, -2));
+        style(target);
+        Ui.addView(an, target, 8);
         number(an, "Pictures to analyse", "Only the newest this many pictures are analysed, so a run is quick when you want to try the "
                 + "screens. Leave empty or 0 for all of them. Other files and apps are still checked.", "All", PlanStore.maxPictures(a), new Num() {
             public void set(int v) { PlanStore.setMaxPictures(a, v); }
@@ -100,7 +111,7 @@ public final class SettingsScreen extends Screen {
                 new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { AnalysisRunner.setSortPictures(a, on); } }));
 
         // ---- PDFs
-        LinearLayout pd = section("PDFs");
+        LinearLayout pd = section("PDFs", com.storageplanner.R.drawable.ic_pdf, Ui.pink);
         number(pd, "Skip PDFs smaller than (KB)", "PDFs under this size are not opened and read: their name alone decides what they are. "
                 + "They free little space. Leave empty or 0 to read every PDF. Applies the next time you analyse.", "Read all", PlanStore.minPdfKb(a), new Num() {
             public void set(int v) { PlanStore.setMinPdfKb(a, v); }
@@ -111,16 +122,142 @@ public final class SettingsScreen extends Screen {
             public void set(int v) { PlanStore.setLargePdfMb(a, v); Session.rebuild(a, null); }
         });
 
+        // ---- learning from your changes
+        LinearLayout le = section("Learning", com.storageplanner.R.drawable.ic_chart, Ui.green);
+        LinearLayout lrow = Ui.row(a);
+        LinearLayout lcol = new LinearLayout(a);
+        lcol.setOrientation(LinearLayout.VERTICAL);
+        lcol.addView(Ui.text(a, "Learn from my changes", 16, Ui.text, true));
+        lcol.addView(Ui.text(a, "When you change what the app suggests (for example keep photos it wanted to delete), it learns what you "
+                + "prefer and suggests the same for files like them. It only ever makes a suggestion milder (keep or compress instead of "
+                + "delete), and only after you made the same kind of change at least " + com.storageplanner.core.Learner.MIN_CORRECTIONS
+                + " times. Everything stays on your phone.", 13, Ui.text2, false));
+        lrow.addView(lcol, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch lsw = new Switch(a);
+        lsw.setChecked(PlanStore.learning(a));
+        lsw.setContentDescription("Learn from my changes");
+        int[][] lst = {{android.R.attr.state_checked}, {}};
+        lsw.setThumbTintList(new android.content.res.ColorStateList(lst, new int[]{Ui.accent, Ui.text2}));
+        lsw.setTrackTintList(new android.content.res.ColorStateList(lst, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
+        lsw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); refresh(); }
+        });
+        lrow.addView(lsw);
+        LinearLayout.LayoutParams lrl = new LinearLayout.LayoutParams(-1, -2); lrl.topMargin = dp(8);
+        le.addView(lrow, lrl);
+        com.storageplanner.core.Learner learner = PlanStore.learner(a);
+        int changes = learner.corrections();
+        Ui.add(le, Ui.text(a, learner.size() == 0 ? "Nothing learned yet."
+                : "Learned from " + PlanScreen.count(learner.size(), "file") + ", " + PlanScreen.count(changes, "change") + " of yours.", 13, Ui.text2, false), 8);
+        if (learner.size() > 0) {
+            LinearLayout forget = Ui.pill(a, "Forget what was learned", com.storageplanner.R.drawable.ic_chart, false);
+            forget.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    new android.app.AlertDialog.Builder(a).setTitle("Forget what was learned?")
+                            .setMessage("Suggestions go back to the rules alone. Your own choices in the plan stay.")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Forget", new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int w) { PlanStore.forgetLearned(a); refresh(); a.toast("Forgotten."); }
+                            }).show();
+                }
+            });
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, -2); fl.topMargin = dp(12);
+            le.addView(forget, fl);
+        }
+
+        // ---- the trained model (downloaded from GitHub, see TrainedModel)
+        LinearLayout tm = section("Trained model", com.storageplanner.R.drawable.ic_sparkle, Ui.purple);
+        LinearLayout trow = Ui.row(a);
+        LinearLayout tcol = new LinearLayout(a);
+        tcol.setOrientation(LinearLayout.VERTICAL);
+        tcol.addView(Ui.text(a, "Use the trained model", 16, Ui.text, true));
+        tcol.addView(Ui.text(a, "A model trained on labelled pictures (yours from Train the model among them), downloaded from this app's GitHub "
+                + "page. Where it is sure, it changes a picture's suggestion (shown as \"suggested by the trained model\"); it never deletes "
+                + "pictures with people, favourites or ID documents, never spares copies the rules delete (duplicates, extra burst shots, sent "
+                + "copies), and never overrides your own choices. Nothing is deleted until you clean up.", 13, Ui.text2, false));
+        trow.addView(tcol, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch tsw = new Switch(a);
+        tsw.setChecked(TrainedModel.use(a));
+        tsw.setContentDescription("Use the trained model");
+        int[][] tst = {{android.R.attr.state_checked}, {}};
+        tsw.setThumbTintList(new android.content.res.ColorStateList(tst, new int[]{Ui.accent, Ui.text2}));
+        tsw.setTrackTintList(new android.content.res.ColorStateList(tst, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
+        tsw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); }
+        });
+        trow.addView(tsw);
+        LinearLayout.LayoutParams trl = new LinearLayout.LayoutParams(-1, -2); trl.topMargin = dp(8);
+        tm.addView(trow, trl);
+        com.storageplanner.core.TasteModel model = TrainedModel.get(a);
+        Ui.add(tm, Ui.text(a, model == null ? "No model downloaded yet."
+                : "Version " + model.version + (TrainedModel.onPhone(a) ? " + trained on this phone" : "") + " (" + model.trained + "), from " + model.examples
+                + " labelled pictures." + (TrainedModel.onPhone(a) ? "" : " In testing, " + TrainedModel.accuracyText(model) + ".")
+                + " It deletes only when at least " + Math.round(model.threshold * 100) + "% sure, and spares a picture the rules would delete only when at least "
+                + Math.round(model.protectAt() * 100) + "% sure it is not one to delete.", 13, Ui.text2, false), 8);
+        final TextView tstatus = Ui.add(tm, Ui.text(a, TrainedModel.status, 13, Ui.text2, false), 6);
+        LinearLayout tcheck = Ui.pill(a, "Check for a new model", com.storageplanner.R.drawable.ic_download, false);
+        tcheck.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                tstatus.setText("Checking for a new model…");
+                TrainedModel.check(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); a.toast(m); } });
+            }
+        });
+        LinearLayout.LayoutParams tcl = new LinearLayout.LayoutParams(-2, -2); tcl.topMargin = dp(12);
+        tm.addView(tcheck, tcl);
+        final com.storageplanner.core.Decisions dec = PlanStore.decisions(a);
+        Ui.add(tm, Ui.text(a, "Your plan decisions on pictures, to train the model: " + dec.yours() + " you set yourself, "
+                + (dec.size() - dec.yours()) + " you looked at and left when you finalized (a picture counts as looked at when it stays "
+                + "on screen about a second in the gallery, or its card is shown; " + PlanStore.seenCount(a) + " files so far since the last finalize). "
+                + "Save them as a CSV and share it to retrain the model (no file names in it).", 13, Ui.text2, false), 12);
+        // ---- training on this phone (TrainedModel.train, core/TasteTrainer)
+        com.storageplanner.core.TasteModel pubm = TrainedModel.published(a);
+        Ui.add(tm, Ui.text(a, "Train on this phone", 16, Ui.text, true), 16);
+        Ui.add(tm, Ui.text(a, TrainedModel.onPhone(a)
+                ? "In use: trained on this phone on " + model.phoneTrained + ", from the published model's " + (model.examples - model.phoneRows)
+                  + " pictures and " + model.phoneRows + " pictures you reviewed. " + (model.accuracyOf > 0 ? "Tested on " + model.accuracyOf
+                  + " pictures you decided yourself, it said delete or keep right " + Math.round(model.accuracy * 100) + "% of the time, the rules "
+                  + Math.round(model.rulesAccuracy * 100) + "%." : "")
+                : "Every picture you review in your plan (the ones you change, and the ones you look at and leave when you finalize) "
+                  + "and every Train the model label trains the model again on this phone, after each finalize. The new model is used "
+                  + "only if, on the pictures you decided yourself, it does at least as well as the published one and its deletes are right. "
+                  + "Nothing leaves the phone.", 13, Ui.text2, false), 4);
+        if (!TrainedModel.trainStatus.isEmpty()) Ui.add(tm, Ui.text(a, TrainedModel.trainStatus, 13, Ui.text2, false), 6);
+        LinearLayout ttrain = Ui.pill(a, TrainedModel.training() ? "Training…" : "Train now on my reviewed pictures", com.storageplanner.R.drawable.ic_sparkle, false);
+        ttrain.setEnabled(!TrainedModel.training() && pubm != null);
+        ttrain.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                TrainedModel.train(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); if (!m.isEmpty()) a.toast(m); } });
+                refresh();
+            }
+        });
+        LinearLayout.LayoutParams ttl = new LinearLayout.LayoutParams(-2, -2); ttl.topMargin = dp(8);
+        tm.addView(ttrain, ttl);
+        if (TrainedModel.onPhone(a)) {
+            LinearLayout tpub = Ui.pill(a, "Use the published model", com.storageplanner.R.drawable.ic_history, false);
+            tpub.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { TrainedModel.usePublished(a); refresh(); a.toast("Using the published model again."); }
+            });
+            LinearLayout.LayoutParams tpl = new LinearLayout.LayoutParams(-2, -2); tpl.topMargin = dp(8);
+            tm.addView(tpub, tpl);
+        }
+
+        LinearLayout texp = Ui.pill(a, "Export my plan decisions (CSV)", com.storageplanner.R.drawable.ic_download, false);
+        texp.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { a.toast(PlanStore.exportDecisions(a)); }
+        });
+        LinearLayout.LayoutParams tel = new LinearLayout.LayoutParams(-2, -2); tel.topMargin = dp(8);
+        tm.addView(texp, tel);
+
         // ---- rules
-        LinearLayout ru = section("Rules");
+        LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple);
         Ui.add(ru, Ui.text(a, "Why files are suggested. Switch a rule off, change its numbers, or write your own.", 13, Ui.text2, false), 6);
-        Button rules = Ui.button(a, "Your rules", false);
+        LinearLayout rules = Ui.pill(a, "Your rules", com.storageplanner.R.drawable.ic_rules, false);
         rules.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new RulesScreen(a)); } });
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(8);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(12);
         ru.addView(rules, rl);
 
         // ---- developer
-        LinearLayout dev = section("Developer");
+        LinearLayout dev = section("Developer", com.storageplanner.R.drawable.ic_lab, Ui.amber);
         LinearLayout row = Ui.row(a);
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -130,6 +267,9 @@ public final class SettingsScreen extends Screen {
         Switch sw = new Switch(a);
         sw.setChecked(PlanStore.developer(a));
         sw.setContentDescription("Developer mode");
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
         sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setDeveloper(a, on); refresh(); }
         });
@@ -137,25 +277,28 @@ public final class SettingsScreen extends Screen {
         LinearLayout.LayoutParams rwl = new LinearLayout.LayoutParams(-1, -2); rwl.topMargin = dp(8);
         dev.addView(row, rwl);
         if (PlanStore.developer(a)) {
-            Button lab = Ui.button(a, "Open Algorithm Lab", false);
+            LinearLayout lab = Ui.pill(a, "Open Algorithm Lab", com.storageplanner.R.drawable.ic_lab, false);
             lab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new LabScreen(a)); } });
-            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2); ll.topMargin = dp(10);
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2); ll.topMargin = dp(12);
             dev.addView(lab, ll);
         }
 
         // ---- about
-        LinearLayout ab = section("About");
+        LinearLayout ab = section("About", com.storageplanner.R.drawable.ic_info, Ui.green);
         String version = "";
         try { version = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Throwable ignored) {}
-        Ui.add(ab, Ui.text(a, "Storage Planner " + version, 15, Ui.text, true), 8);
-        Ui.add(ab, Ui.text(a, "Everything runs on your phone: the app has no internet access. It never deletes a file by itself: files you choose to "
+        Ui.add(ab, Ui.text(a, "Storage Planner " + version, 16, Ui.text, true), 4);
+        Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only to check for updates, to download the Mirage model if you use it, "
+                + "and, if you sign in with Google on the Google Photos screen, to talk to Google. It never deletes a file by itself: files you choose to "
                 + "delete go to your phone's Recycle bin, after you and Android confirm, and stay there for 30 days.", 13, Ui.text2, false), 4);
+        Ui.add(ab, Ui.text(a, "Free and open source, under the MIT licence.", 13, Ui.text2, false), 8);
+        Ui.add(ab, Ui.link(a, "Open-source licences", new View.OnClickListener() { public void onClick(View v) { a.push(new LicencesScreen(a)); } }), 0);
     }
 
-    private LinearLayout section(String title) {
-        Ui.add(content, Ui.heading(a, title, 18), content.getChildCount() == 0 ? 0 : 22);
+    private LinearLayout section(String title, int icon, int tint) {
+        Ui.addView(content, Ui.sectionHeader(a, icon, tint, title, 20, Ui.text, null, null), content.getChildCount() == 0 ? 0 : 24);
         LinearLayout c = Ui.card(a);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(8);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(10);
         content.addView(c, lp);
         return c;
     }
@@ -165,6 +308,7 @@ public final class SettingsScreen extends Screen {
         b.setText(text);
         b.setTextColor(Ui.text);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        b.setButtonTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.accent, Ui.text2}));
         b.setChecked(on);
         b.setMinHeight(dp(48));
         b.setOnCheckedChangeListener(l);

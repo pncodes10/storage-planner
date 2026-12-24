@@ -233,7 +233,7 @@ final class Group {
         return s < 0 ? "Internal storage" : f.rel.substring(0, s);
     }
 
-    /** "✕ DELETE" / "✓ KEEP" badge. Fixed colours: it always sits on the dark photo background. */
+    /** Delete / Keep badge (the standard action icons). Fixed colours: it always sits on the dark photo background. */
     static TextView badge(Context c, float sp) {
         TextView t = Ui.text(c, "", sp, 0xFFFFFFFF, true);
         t.setPadding(Ui.dp(c, 9), Ui.dp(c, 3), Ui.dp(c, 9), Ui.dp(c, 3));
@@ -243,8 +243,7 @@ final class Group {
     }
 
     static void setBadge(Context c, TextView t, boolean delete) {
-        t.setText(delete ? "✕ DELETE" : "✓ KEEP");
-        t.setBackground(Ui.round(delete ? 0xFFB3261E : 0xFF1E6B2E, Ui.dp(c, 8)));
+        Ui.actionBadgeText(c, t, delete ? com.storageplanner.core.FinalPlan.DELETE : com.storageplanner.core.FinalPlan.KEEP, delete ? "Delete" : "Keep");
     }
 
     /** Spoken description of one member and its current state. */

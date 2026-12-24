@@ -145,13 +145,13 @@ public final class ZoomImageView extends ImageView {
             boolean open = faces[i + 3] >= 0.5f;
             r.set(x - e, y - 0.9f * e, x + e, y + 1.4f * e);
             m.mapRect(r);
-            fp.setColor(open ? 0xFF7DD88F : 0xFFFF6B6B);
+            fp.setColor(open ? Ui.green : Ui.pink);
             c.drawRoundRect(r, 8 * den, 8 * den, fp);
             String label = open ? "Eyes open" : "Eyes closed";
             float tw = tp.measureText(label), pad = 4 * den, th = tp.getTextSize();
             float lx = r.left, ly = r.top - th - 2 * pad;
             if (ly < 0) ly = r.bottom;
-            tp.setColor(open ? 0xCC1E6B2E : 0xE6B3261E);
+            tp.setColor(open ? Ui.alpha(Ui.blend(Ui.green, 0xFF000000, 0.55f), 0xE6) : Ui.alpha(Ui.blend(Ui.pink, 0xFF000000, 0.5f), 0xE6));
             c.drawRoundRect(new RectF(lx, ly, lx + tw + 2 * pad, ly + th + 2 * pad), 4 * den, 4 * den, tp);
             tp.setColor(0xFFFFFFFF);
             c.drawText(label, lx + pad, ly + pad + th * 0.85f, tp);

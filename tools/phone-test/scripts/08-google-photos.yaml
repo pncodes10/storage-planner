@@ -1,0 +1,16 @@
+# T23 (4.1.0): the Google Photos screen opens, offers Free up space and the Takeout check, and the Google account
+# part is optional. No sign-in, nothing opened outside the app.
+app: com.storageplanner
+timeout: 6
+steps:
+  - launch
+  - scroll: down
+  - scroll: down
+  - tap: {text: "Google Photos", exact: true}
+  - assert_visible: "Free up space on this phone"
+  - assert_visible: "Check a Google Takeout export"
+  - scroll: down
+  - assert_visible: "Your Google account (optional)"
+  - assert_visible: "Nothing on your phone is deleted from here."
+  - screenshot
+  - back

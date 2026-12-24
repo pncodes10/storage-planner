@@ -1,6 +1,6 @@
 # Storage Planner
 
-An Android app that scans your phone and builds a plan to reach a storage target (by default 70 GB on a 128 GB phone), using the lowest-risk steps first. It runs the same algorithm as the 128 → 70 GB study. It only **reads**: nothing is deleted or changed, and it never sends your data anywhere: its only internet use is the update check (see **App updates**). The only files it writes are the report, the Lab log and the Lab's test copies, all in `Download/StoragePlanner/`.
+An Android app that scans your phone and builds a plan to reach a storage target (by default 70 GB on a 128 GB phone), using the lowest-risk steps first. It runs the same algorithm as the 128 → 70 GB study. It only **reads**: nothing is deleted or changed, and it never sends your data anywhere: its only internet use is the update check (see **App updates**), plus, only if you sign in with Google on the optional **Google Photos** screen, requests to Google for your storage figures and the photos you pick there (see **Google Photos**). The only files it writes are the report, the Lab log and the Lab's test copies, all in `Download/StoragePlanner/`.
 
 ## Install
 
@@ -9,6 +9,7 @@ An Android app that scans your phone and builds a plan to reach a storage target
    - **Grant all files access.** This is needed to read photos, videos, downloads and WhatsApp media.
    - **Grant usage access** (optional). This adds app sizes, caches, and apps you haven't opened in months. If the toggle is greyed out, go to Settings → Apps → Storage Planner → ⋮ → **Allow restricted settings**, then try again.
 3. Check the target (GB of used space) and tap **Analyse my storage**. With tens of thousands of photos this takes a few minutes. You can switch to other apps meanwhile (see below). On Android 13+ the app asks once whether it may show notifications; the scan runs either way.
+3a. While it runs, the progress screen shows a ring with the percentage that glides to each new value, a glow that keeps sweeping round it and a slim bar with a moving highlight, so you can see work goes on even when the percentage stands still. The motion stops when the analysis ends or pauses, or the screen is hidden, and is off when the system "remove animations" setting is on.
 4. **Your storage plan** (overview) shows:
    - **Mode:** *Reach my target* (the minimum steps needed) or *All safe steps* (everything that loses nothing visible).
    - **Storage bar:** used now, what the plan frees, and a marker at your target.
@@ -42,6 +43,157 @@ Accessibility:
 
 Requirements: Android 8.0 or later (API 26+). Archiving apps while keeping their data needs Android 15. On older versions, idle apps can only be suggested for uninstall, which needs your confirmation.
 
+## Google Photos (new)
+
+Home > **Google Photos** finds what to delete in your Google Photos library. Google doesn't let any app delete from
+Google Photos (and since March 2025 apps can't even read a whole library), so each finding opens in Google Photos with
+**Open in Google Photos** and you delete it there; a **Done** tick tracks what you have dealt with, and the list
+"Delete these N in Google Photos (X MB)", with a link to each item, can be shared or saved. This screen never touches
+the phone's own files.
+
+- **Free up space on this phone** opens Google Photos' own Free up space (it removes the phone's copies of photos and
+  videos already backed up; Google Photos asks first). Without Google Photos it opens the Play Store.
+- **Check a Google Takeout export** (no setup, nothing sent): export Google Photos as .zip on takeout.google.com,
+  download the parts to the phone and pick them (or an extracted folder). The app reads them as a stream (nothing is
+  unpacked, so tens of GB are fine), matches each photo with Takeout's `.json` (its date and photos.google.com address,
+  with Takeout's shortened names and moved "(1)" handled), counts album copies once, and shows **Exact copies**,
+  **Similar shots**, **Blurry photos**, **Big videos** and **Screenshots** with small pictures, like the review of the
+  phone's files. It runs in the background with a notification.
+- **Your Google account (optional)**: after a one-time setup by whoever builds the app (a Google Cloud OAuth client;
+  until then it says "Needs setup"), **Sign in with Google** shows your Google storage (used of your 15 GB or more,
+  Drive vs Photos and Gmail) and **Check photos you pick**: pick photos in Google Photos, the app downloads them,
+  checks them on the phone the same way, and forgets them. Requests go only to Google, only after you sign in; the
+  sign-in stays on the phone and Sign out revokes it.
+
+Setup steps, what is sent where, and how the matching works: [docs/GOOGLE-PHOTOS.md](docs/GOOGLE-PHOTOS.md).
+
+## Search by tag (new in 4.2)
+
+Search finds pictures by what the analysis already learned about them. Open it from **Home** (the "Search your pictures"
+card, once there is a plan), from the **search icon on Review plan**, or from the search box under **Your pictures** in the
+overview (it now opens this screen).
+
+- **Both ways.** With the field empty you see **tag chips** with counts ("dog · 312", "receipt · 40"); only tags that exist
+  are offered. Typing shows suggestions as you type ("do" offers dog, with its count). Tap a chip to pick it; several
+  tags and words must all match. A word matches the start of a tag word, so "car" finds car and card, not scarf; plurals
+  work (dogs, babies, boxes); "puppy" also finds dogs and the pet scene.
+- **One shared tagging.** Search uses exactly the tags the analysis stores in `last_results.bin`: the picture's category,
+  the words read in it (and in a QR code), the scene (food, nature, pet, vehicle, sky, document, selfie), what Mirage
+  named in it, faces, the rule tags (duplicate, blurry, screenshot, favourite, sent copy, extra burst shot) and the file
+  name. There is no separate tagging pass: analysing for the plan feeds search, and analysing from search feeds the plan.
+  Several sources can say the same thing (the scene network's "pet", Mirage's "dog", the word "dog" in a chat); the
+  best-scoring source ranks the picture.
+- **Only analysed pictures.** The coverage line says "1,200 of 4,000 pictures analysed", and how many Mirage tagged when
+  it matters, with **Analyse more** (the normal analysis, which skips unchanged pictures) and a hint that analysing more
+  gives better search. Without the Mirage model it offers **Download Mirage (22 MB) to tag what's in your photos** (the
+  same download as the Algorithm Lab's).
+- **Results** are a grid with the count and size, best match first, with filters for date and size and the same pinch
+  zoom as the review. **Select** a few pictures to **Keep**, **Compress** (greyed where the picture cannot be made smaller)
+  or **Delete** them. These go through the same call as the Review plan, so they are saved in the plan and **teach the
+  learner** (the old Overview search skipped this). ID documents ask for a second tap before a delete, a delete never
+  takes the last copy of a picture that has copies, a finalized plan stays locked, and **Undo** puts the last choice back.
+- **Ranking:** field weight (Mirage object 1.0, category 0.9, words read in the picture 0.8, scene and faces 0.7, rule
+  tags 0.6, file name 0.5) times the confidence (the share the scene network gave, Mirage's score for the thing), plus a
+  small bonus for newer pictures. Mirage object **scores are now kept** (saved results format 18, which still reads format
+  17); pictures analysed before this version rank their Mirage objects at 0.9 until they are analysed again.
+- **Tags of a found picture.** Tap a found picture, then **Show tags** opens a panel at the bottom with everything known about it
+  (kind, scene, what Mirage saw with scores, people, text read, plan tags and the terms search holds for it); the tags your
+  search matched are highlighted, and tapping a tag adds it to the search. **Open in Algorithm Lab** opens that picture in the
+  Lab to run the algorithms on it. Both sit next to Open with and Show in folder.
+- **Mirage's scene is stored as named fields.** Mirage describes a picture's scene as fields (setting, surface, lighting, weather,
+  time of day, sky, background, style). They are now saved as `key=value` pairs, so search, the tags panel and the learner can
+  tell a field name from what was seen: only the values are searchable ("night" finds night photos, "day" no longer finds them,
+  and "time", "weather" or "surface" find nothing), empty values ("none", "not visible", "unknown") are skipped, and the tags
+  panel lists each word once with its field. The learner gets one feature per field (`mirage_scene=time_of_day:day`). Results
+  saved earlier are read as they are (the old "time of day day" form is recognised), nothing needs analysing again. Training files
+  exported earlier hold the old whole-scene value; the trainers still leave `mirage_scene` out until a model is tested with it.
+- The search index is built on a background thread after each analysis loads (about 0.7 s for 100,000 pictures on a desktop;
+  tested) and dropped when the results are thrown away.
+
+Decisions on the open questions (kept simple for now): **pictures only** (no videos or PDFs); **"people" means face
+counts** (people, group, two people; no face recognition); **scrolling search results does not count as reviewed**, only a
+choice you make does; **Analyse more** runs the normal analysis (which also continues Mirage's pass), not a Mirage-only run.
+Ideas that build on the same tags (smart albums, clean-up suggestions, saved searches, your own tags) are in
+[docs/PLAN-tag-search.md](docs/PLAN-tag-search.md).
+
+## Mirage object groups (new)
+
+Mirage names things in free text, so one thing comes as "suv", "car" or "vehicle", and "tree" or "trees". The app keeps
+Mirage's word and adds two layers (never merging words):
+
+| layer | "suv" | "wooden tables" | "man" |
+|---|---|---|---|
+| object (as Mirage said it) | suv | wooden tables | man |
+| concept (the common noun) | car | table (description "wooden") | man |
+| group (26 broad groups) | vehicle | furniture | person |
+
+- **Search** indexes `obj:`, `concept:` and `group:` terms: "vehicle" finds suv, car and bus; "car" finds the suv too;
+  "people" or "person" finds man and woman; "man" finds only man; "suv" only the suv. A group is as sure as its best object
+  (Mirage's score), and an exact word ranks above its group. Pictures analysed before get the layers when they are loaded; no
+  new analysis, nothing new stored.
+- **Tags panel** ("Show tags"): under "Seen by Mirage" each object as said (with its score), then its concept only when that is
+  another word ("car · same as suv"), then its groups; the search terms list does not repeat a concept that equals the object.
+- **The table** is `app/src/main/assets/mirage/mirage_groups.tsv` (1,730 words, 28,237 bytes, 8.6 KB compressed), made on a
+  desktop by `tools/mirage-groups/build_groups.py` from the ~4,500 most common English nouns (WordNet and `wordfreq`) plus
+  every object name Mirage produced in the repository's datasets, with hand decisions in `overrides.tsv` (mouse, glasses,
+  glass, bat, plant, screen, monitor, tablet, mark, license plate, ...). Read `tools/mirage-groups/mirage_groups_review.txt`
+  (word -> concept -> group, sorted by group, and the names left without a group) and change words in `overrides.tsv`.
+- **Unknown names** keep their own words (no group) and are written to the Algorithm Lab log ("Mirage names without a group"),
+  nothing is sent anywhere.
+- **Groups:** person, body part, animal, food, drink, plant, vehicle, clothing, accessory, electronics, appliance, kitchenware,
+  furniture, lighting, decor, document, sign, toy, sport, music, tool, container, building, landscape, sky, other.
+- **Training:** the learner gets `mirage_concept` and `mirage_group` features. On the existing datasets they did not beat the
+  published model (70.6% on the owner's 333 labels; with groups 69.7%, with groups and concepts 70.6%), so they stay left out
+  of the published model and the phone's trainer: [tools/learner-lab/MIRAGE-GROUPS.md](tools/learner-lab/MIRAGE-GROUPS.md).
+- Background, what Mirage can and cannot name, and the options left for later: [docs/MIRAGE-TAGS-RESEARCH.md](docs/MIRAGE-TAGS-RESEARCH.md).
+
+## Hidden space and space inside apps (new in 3.1)
+
+- **More hidden junk is found** and offered in *Leftovers and old backups*: recycle bins of Samsung, Oppo/OnePlus and
+  Xiaomi file managers and galleries, a computer's trash (`.Trash-1000`), files a computer leaves when copying
+  (`.DS_Store`, `Thumbs.db`, `desktop.ini`, `._*`, `__MACOSX`), log files and crash reports, downloaded system updates
+  (`ota/`, `fota/`, `update.zip`), hidden `.cache` / `.tmp` / `.temp` folders (video editors and others), `LOST.DIR`
+  fragments and copies made by phone-transfer tools (`SmartSwitch`, `MIUI/backup`, `Huawei/Backup`). The last two are
+  *Your call*: look before removing.
+- **Inside your apps** (Clean up): *Clear all app caches* opens Android's own screen that clears every app's cache at
+  once (Android 11+, you confirm in Android's dialog). *Downloads in video and music apps* lists YouTube, Netflix,
+  Prime Video, Hotstar, Spotify and similar apps holding more than 500 MB of data, which is almost all offline
+  downloads; Android lets only each app delete them, so a tap opens the app (or its Android settings).
+
+## One way in to review your plan (new in 4.0)
+
+All reviewing happens in one flow: **Home, then Review plan, then a file type, then a section, then the pictures.** The
+design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `docs/copies-cards-mockup.html`).
+
+- **Home** has three states. Idle: your storage, a Start analysing card, what the analysis looks for, what you freed so
+  far and a tip. Running: progress with Pause and Stop, what is found so far, and a Review plan button (it pauses the
+  analysis and opens the plan made from what is done). Done: the plan card (frees X, reviewed X of Y, Review plan), the
+  biggest wins (each opens its section), what uses space, space inside your apps and what you freed so far.
+- **Review plan**: what the plan frees split into delete / compress / keep, "Reviewed X of Y" with a bar, Continue
+  reviewing (opens the first type and section not fully reviewed), a card per file type with a tick once reviewed, and
+  Finalize and clean up. A type card leads with the planned figures ("4 to delete, frees 12 MB") and shows the type's total
+  size second ("65 MB of music in all").
+- **Type screen**: its counts and progress, then one card per section (exact copies, shots of the same moment, sent copies,
+  blurry and accidental, memes and forwards, old screenshots and tickets, make smaller, ...), each with a tick when all its
+  planned files are reviewed. "Everything else, kept" lists the files nothing is planned for.
+- **Section screen**: Grid or Cards. In the grid, pinch (or the - and + buttons) to zoom between small, medium and large
+  tiles; copies stay together in a group with the best copy (star) first and a tick per group once seen; tap switches a file
+  between the suggestion and keep; long-press opens Keep / Compress / Delete. Scrolling past a file for a second (at least half
+  visible) counts as reviewed, and "Mark the rest of this section reviewed" does the rest.
+- **Copy cards**: one group per card. The best copy is large; the others sit in a row below, and tapping one swaps it into the
+  large window (the best copy then has a star, a gold outline and "best"). Each copy has Keep / Compress / Delete (Compress is
+  greyed out where it is not possible); the group has Keep all, Compress all and "Delete the N others", which never deletes the
+  star copy. In other sections a card is one picture.
+- **Planned files** are those the plan deletes or compresses plus the ones it suggested acting on that you moved to keep;
+  "Reviewed X of Y" counts over them. A file is reviewed when you looked at it (`PlanStore.saw`, kept in `seen.txt`) or decided
+  on it; the marks are cleared when a new analysis starts (not when you carry on a paused one).
+- **Standard action icons everywhere**: keep is a blue tick, compress a purple arrow, delete an orange bin
+  (`Ui.actionIcon`, `Ui.actionInk`, `Ui.actionChip`, `Ui.actionBadgeText`, `ActionBadge`).
+- The pure counting (planned files, progress, sections, groups, "delete the others") is `core/ReviewPlan.java`, tested by
+  `jvmtest/.../ReviewPlanTest.java`. Plan logic (`FinalPlan`, rules, the trained model, the guard) is unchanged.
+- Settings, Train the model, the Algorithm Lab, Rules and the full results page ("See all" under What's using space) stay
+  reachable from Home.
+
 ## Your plan: every file, by type and action (new in 1.12)
 
 The home screen shows your storage, your plan (once you have analysed) and one **Analyse my storage** button. After an
@@ -73,6 +225,39 @@ analysis, **Your plan** opens:
   on in this version**: the APK audit forbids every trash request (the file-deletion guardrail), and changing it is
   waiting for the owner's approval. The step is built (`TrashAction`) but contains no trash request until then; the
   button says so. Compressing is planned, not carried out, from these screens.
+
+**Trained model (new in 3.5).** A model trained off the phone on pictures labelled with *Train the model* (`tools/learner-lab/train_model.py`, from the CSV exports) is published as a GitHub pre-release `model-N` (`.github/workflows/model-release.yml`, from `models/taste-model.tsv`). The app looks for a newer one when it starts (with the update check) and from Settings > Trained model, downloads `taste-model.tsv`, checks it against its `.sha256` and against the file's own check answers, and keeps it in the app's storage. It reads a picture's tags and says keep, compress or delete with a confidence (calibrated on held-out pictures); every picture's card shows what it says. Where it is at least as sure as the model's threshold (shown in Settings; each model's report in `tools/learner-lab/` gives how often it was right in testing), it changes the suggestion, shown as *suggested by the trained model*. It never deletes pictures with people (faces or Mirage people), favourites or ID documents, only acts on the places it was trained on, never changes your own choices, a finalized plan or what the on-phone learner changed, and can be switched off in Settings. Pre-releases are never offered as app updates. To test it on single pictures: Algorithm Lab > pick pictures > *Trained model: keep, compress or delete?* (or *Trained model on each picture*) measures the picture as a scan does (with Mirage) and shows the model's probability for each action, the rules' suggestion, whether the model would change it in a plan and why not, and the tags that pushed it most each way. To publish a new model: train it with a higher version, commit `models/taste-model.tsv`, run the Model release workflow.
+
+**Faces the scan is not sure of, and faces cut off (new in 3.7).** The scan looks for faces on a small copy (512 px). There a shirt collar and a price label can score 0.72 as a "face", just over the bar (0.70), which made a price-tag photo a photo of people with "someone has eyes closed", and kept the trained model from deleting it. Now a face scoring below 0.80 counts only if the bigger copy (1024 px, the detector's own size with its closer look) finds it too; only pictures with such a face pay for the second look. And when Mirage looked and named nobody, a picture whose only faces are such unsure ones has no faces. Clear faces always count. New tag *A face is cut off by the edge* (`face_cut_off`): a face whose box reaches past the frame. The trained model learns from it once pictures are labelled again (*Train the model*, then a new model); among near-identical shots, a shot with someone cut off loses 1.5 points per face. Pictures are measured again once after the update (sorting version 7); what Mirage saw is kept.
+
+**Your plan decisions as training data (new in 3.8).** Every picture whose action you set in the plan is kept (`core/Decisions`, `files/decisions.tsv`), and when you finalize, so are the pictures you left as suggested in the types you looked through (they count less: weight 0.3 against 1). They stay after the file is deleted. Settings > Trained model > *Export my plan decisions (CSV)* saves them to `Download/StoragePlanner/plan-decisions-<time>.csv`, in *Train the model*'s format plus `source` (you / accepted) and `weight` columns, with no file names. `tools/learner-lab/train_model.py` reads it together with *Train the model* exports: rows are weighted, a picture you decided wins over one you only left, and accuracy and the threshold are measured on your own decisions only. The on-phone learner is separate and unchanged.
+
+**Model 4, and what counts as reviewed (new in 3.13).** A picture you *looked at* now counts as your decision: in the plan's gallery, a picture at least half on screen while the gallery rests for about a second, or a picture whose card is shown. When you finalize, every picture you looked at and left is kept as training data (`core/Decisions`, source `seen`): weight 1 where the trained model was unsure or said something else (you settled it), 0.3 where it already said the same and was sure. Pictures the model or the on-phone learner changed are not kept unless you change them yourself (keeping them taught the model its own answers). Your own changes stay weight 1, source `you`; a seen picture never replaces one of yours. The on-phone learner also learns only from the files you looked at (before: every file of a type you opened).
+Phone training: one row per picture (your label replaces the starting data's); the seen pictures together weigh at most half of your own decisions; the gate compares only on pictures you decided yourself that the published model did not learn from, and with fewer than 5 deletes there every one must be right; a new place is added only after 30 of your own decisions there; your *Train the model* labels are read from their files (`files/train_rows.tsv`), so the Train screen need not be open. A training that finishes after a new model arrived (or after *Use the published model*) is thrown away and started again.
+Model 4 (`models/taste-model.tsv`, format 3; versions before 3.13 refuse it and keep their model): the hidden `favourite` tag is gone (only your pictures had it, so it worked as a hidden "this is yours" flag) and an open owner signal replaces it: your pictures get `owner=yes` and `owner_area=<place>`, and on the phone every picture does. Mirage object words are left out (no better with them). Tested on your 333 labels: 70.6% right (rules 45%); when it says delete it is right 92% of the time (model 2: 79%); deletes it would act on in a plan: 9 of 10 right (threshold 92%). A new *protect* threshold: the model spares a picture the rules would delete only when at least that sure it is not one to delete (model 4: 99%: apart from copies the data showed no safe point lower), and it never spares copies (exact duplicates, extra burst shots, sent copies), whose original stays. Settings now says what the accuracy numbers are. Details: `tools/learner-lab/DATASET-MODEL-4.md`.
+
+**The trained model learns on your phone (new in 3.12).** Every picture you review trains the model again, on the phone: the ones you change in your plan (weight 1), the ones you leave as suggested in the types you looked through when you finalize (weight 0.3; 3.13 changed this, see above), and your *Train the model* labels. Each finalize starts a training in the background (a few seconds; `core/TasteTrainer`, the same method as `tools/learner-lab/train_dataset_model.py`) on the published model's own training pictures (its `d` lines: tags and labels only) plus yours; your "keep" counts as compress. The new model is used only if, on your pictures (cross-validated, so never tested on a picture it learned from), it is right at least as often as the published model and the deletes it would make there are right 95% of the time; otherwise the published model stays and Settings says why. Settings > Trained model: *Train now on my reviewed pictures*, *Use the published model* (back), and what it was trained on. It needs at least 20 reviewed pictures. A newer published model replaces it and the phone trains again on top of it. The safety rules are the same, and nothing leaves the phone. Model 3 (`models/taste-model.tsv`) is model 2 with its training pictures added, so the phone can train on them.
+
+**Trained model 2: the dataset model (new in 3.11).** The app now reads a second model format: format 2 names its three answers on an `actions` line. Model 2 (`models/taste-model.tsv`, from `tools/learner-lab/train_dataset_model.py`) answers **delete, compress or extra compress**, trained on the Drive datasets v1 + v2 and 165 of your phone labels, and tested on your other 333 labels: 72.7% right (rules 45%), and of the deletes it would make in a plan 23 of 24 were right (threshold 93%). Extra compress counts as compress in your plan (there is no smaller-copy action yet); the card names it. The safety rules are unchanged: never deletes pictures with people, favourites or ID documents, only in the places it was trained on (camera, Pictures, screenshots, WhatsApp received and Sent; not Downloads). Versions before 3.11 refuse model 2 and keep model 1. Details: `tools/learner-lab/DATASET-MODEL-2.md`.
+
+**Extra compress in Train the model (new in 3.10).** The labelling screen has four answers in two rows: **Keep**, **Compress**, **Extra compress** and **Delete**. *Extra compress* means "keep it, but small is enough" (about 480p: a 5 MB picture becomes about 200 KB), the same label as the Drive datasets (`dataset/`). It is a training label only: the CSV writes it as `extra_compress`, and nothing in your plan changes. Labels given before the update are kept. `tools/learner-lab/train_model.py` (the live model, keep / compress / delete) skips `extra_compress` rows; `tools/learner-lab/train_dataset_model.py` (delete / compress / extra_compress) uses them.
+
+**Train the model (new in 3.4).** A *Train the model* row on the start screen opens a labelling screen: 1,000 of your pictures, the newest from each place (camera, screenshots, downloads, WhatsApp received and sent, Pictures; the same number from each, and what a place lacks goes to the others), shown one at a time with Keep, Compress and Delete. Meanwhile the normal analysis runs on those pictures in the background (it never touches your plan or saved results; pictures already analysed are reused), and the circle at the top counts the pictures analysed. *Download CSV* saves `Download/StoragePlanner/training-<time>.csv` with one line per picture that is both labelled and analysed: a short id made from the path (no file names), place, file type, size, your label, the rules' action and reason, and the tags (`id=value`, as the learner sees them). Labelled pictures still waiting for the analysis are left out until they are done. The set, your labels and the analysis are kept in the app's storage, so it carries on after a restart. While it analyses, the main analysis waits (and the other way round). It feeds the pre-training experiment in `tools/learner-lab/`.
+
+**Learning from your changes (new in 3.2).** When you change what the app suggested for a file (untick a photo it
+wanted to delete, compress instead of delete...), the file's tags and your choice are kept as an example; at **Finalize
+plan**, the files you left as suggested in the types you opened count as "the rules were right". A small model trained
+on the phone (logistic regression over the tags: source, folder, faces, scene, what Mirage saw, size, age...) then
+predicts what you would choose for the other files, and changes a suggestion when it is sure (80%), you made at
+least 3 changes of that kind yourself (same reason, same new action), **and** at least 3 files of that reason were left as
+suggested (without those it cannot tell which of them you would change). Only your own taps teach it: files the clean-up
+keeps because they could not be made smaller do not, and files moved to the Recycle bin keep teaching after they are gone.
+It trains in the background (never on the screen you are using) and saves its examples once, a moment after you stop. It only makes a suggestion milder (delete →
+compress or keep, compress → keep), never adds a delete; your own choices always win. Learned changes are shown under
+**Kept: learned from your choices** (or **Compress instead**) with the reason in words on the card's analysis, and are
+applied when you come back to the plan overview (a finalized plan does not change). Settings → **Learning**: switch it
+off, see how much it learned, or **Forget what was learned**. The examples are in `files/learner.tsv`; `LearnerTest`
+checks it.
 
 **Settings** (menu or ⚙ on the home screen): the target, measuring compression, sorting pictures, your rules,
 **Developer mode**, and about. Developer mode shows the **Algorithm Lab** on the home screen and in Settings; the Lab
@@ -222,7 +407,7 @@ smiles were added are compared again at the next Analyse.
 ## Your pictures: categories, search and clean-up (new in 1.6)
 
 The overview has a **Your pictures** section. It shows every category with its count and size, plus a
-**search box** for the text found in pictures (try a shop name, "pnr" or "invoice").
+**search box** (since 4.2 it opens [Search by tag](#search-by-tag-new-in-42): try a shop name, "pnr", "invoice" or "dog").
 
 | Category | How it is recognised | Suggested for deletion? |
 |---|---|---|
@@ -369,7 +554,7 @@ The start screen has a switch to turn sorting off.
 with the English model from tessdata_fast. It runs in an invisible WebView that can only load files
 packed inside the app:
 - every other address gets an empty answer;
-- the text reader's WebView answers every request itself and fetches nothing (the app's only network code is the update check, see **App updates**);
+- the text reader's WebView answers every request itself and fetches nothing (the app's only network code is the update check, see **App updates**, the Mirage model download and the optional Google sign-in, see **Google Photos**);
 - the audit checks that the reader's files are the published releases, byte for byte (pinned SHA-256 hashes);
 - only the text-reader class uses the WebView, and it loads only the bundled page.
 
@@ -739,7 +924,7 @@ scan now (v2's category with Mirage's tags) and with Mirage (v3's category and t
 - **Settings: app updates** on the start screen shows the installed version, a **Check for updates** button, and a switch to stop the check at start-up.
 - **Update now** downloads the release's APK (only from this project's release address), compares its SHA-256 with the `.apk.sha256` file published beside it, confirms it is this app and a higher version code, and opens Android's installer. Android itself requires the same signing key as the installed app and asks you to confirm; an app cannot install silently. The first time, Android asks you to allow Storage Planner to install apps.
 - Pre-releases and drafts are ignored. A build from CI (`1.9.0-abc1234`) is not offered the release of the same version.
-- Only `app/.../Updater.java` touches the network; `tools/audit_apk.py` fails the build if any other class does, or if it can delete or rename files outside its known places.
+- Only `app/.../Updater.java` (and `MirageModel` and the optional Google sign-in, `GoogleAccount`, which may only reach Google's sign-in, Drive storage and Photos Picker addresses) touch the network; `tools/audit_apk.py` fails the build if any other class does, or if it can delete or rename files outside its known places.
 
 ### Making a release
 
@@ -758,7 +943,7 @@ The app also contains one private, read-only file provider. It isn't exported, a
 - **`POST_NOTIFICATIONS`** (new in 1.2, asked on Android 13+): show the progress and "plan is ready" notifications. Optional.
 - **`WAKE_LOCK`** (new in 1.2): keep the processor awake during the scan when the screen turns off (released when done, at most 60 minutes).
 - **`ACCESS_MEDIA_LOCATION`** (new with the Motion Photo Lab, asked on Android 10+ when the Lab opens): without it Android hides the GPS location inside photos from the app, so a Motion Photo copy would silently lose it. It only lets the app read the location already stored in your photos; nothing is sent anywhere. Optional: without it the Lab warns that copies may lack the location.
-- **`INTERNET`** (new in 1.9): only for the update check and download (see **App updates**). The audit fails if any class other than `Updater` uses the network.
+- **`INTERNET`** (new in 1.9): for the update check and download (see **App updates**), the Mirage model download, and, only after you sign in with Google, the Google Photos account features (see **Google Photos**). The audit fails if any other class uses the network.
 - **`REQUEST_INSTALL_PACKAGES`** (new in 1.9): lets the app open Android's installer for a downloaded update. Android still asks you to confirm, and the first time asks you to allow Storage Planner to install apps.
 
 ## What the plan contains
@@ -862,7 +1047,9 @@ includes them.
   - **Sample:** Try on my pictures: picks pictures at random from each place and runs the sorting and the rules on them.
   - **Tags:** the named facts about every file (source, kind, age, blur, brightness, faces, duplicate, ...) shown on the details page, and a listing of them (label, type, unit) for the rule editor.
   - **Rule / RuleSet / BuiltInRules / RuleText:** the rule engine, the built-in rules, matches and checks for the Rules screen, and rules in words.
+  - **TagLexicon / PictureIndex / PictureQuery:** search by tag (4.2): words, plurals and synonyms; the index of tags with posting lists, prefix search, ranking and suggestions; a query (TagLexiconTest, PictureIndexTest).
 - `app/src/main/java/com/google/zxing/`: ZXing 3.5.3 decoding code (Apache-2.0, unmodified; encoders left out).
+- `app/src/main/assets/licences/`: the texts the Open-source licences page shows: the app's own MIT licence (`LICENSE-app.txt`, kept identical to the root `LICENSE`; `tools/audit_apk.py` and `LicencesTest` check it), ZXing's licence and notice (copies of the files beside its source) and the WordNet licence. The list of components is `core/Licences.java`; `LicencesTest` checks every listed text exists.
 - `app/src/main/assets/faces/`: YuNet's weights converted by `tools/facemodel/export_yunet.py` (MIT licence, in `LICENSE-yunet.txt`).
 - `app/src/main/assets/ocr/`: the offline text reader (tesseract.js 7.0.0, tesseract.js-core 7.0.0, tessdata_fast English; Apache-2.0).
   - **UnitBuilder:** options (finds duplicates, bursts, blur, sent copies, then lets the rules decide per file; apps are decided in code).
@@ -870,7 +1057,7 @@ includes them.
   - **Planner:** tiered planner.
   - **Report:** output.
   - **ResultStore:** versioned binary format for saved results (with checksum).
-- `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen, OverviewScreen, ListScreen (review lists), DetailScreen, DeckScreen (swipe cards), CompareScreen and ViewerScreen; Group holds the copies of one photo and the user's ticks; Tick is the delete box; PicturesScreen is the category grid; LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds results and Keep decisions; Thumbs, MeterView, MediaOpen.
+- `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen, OverviewScreen, ListScreen (review lists), DetailScreen, DeckScreen (swipe cards), CompareScreen and ViewerScreen; Group holds the copies of one photo and the user's ticks; Tick is the delete box; PicturesScreen is the category grid and SearchScreen the search by tag (both use PictureGrid and PictureActions); LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds results and Keep decisions; Thumbs, MeterView, MediaOpen.
   - **AndroidPlatform:** reads files and system stats.
   - **Calibrator:** on-device measurement.
   - **Ssim:** matches scikit-image to 1e-14.
@@ -885,12 +1072,21 @@ includes them.
 - `tools/test_ocr_page.py`: runs the app's offline text-reader page in Chromium the way the app serves it.
 - `tools/ocr_assets.sha256`, `tools/face_assets.sha256`: pinned hashes of the text-reader and face-detector files (checked by the audit).
 - `tools/facemodel/`: converts YuNet for the app, and records OpenCV's answers for FaceNetTest.
+- `tools/mirage-groups/`: builds the word -> concept -> group table for Mirage's object names (`app/src/main/assets/mirage/mirage_groups.tsv`), with its review file and hand overrides.
 - `tools/`:
   - **release.sh:** bumps the version, tags `vX.Y.Z` and pushes it (starts the Release workflow).
   - **apkbuild.py:** packager and v2 signer.
   - **strip_methodparams.py:** strips an attribute old D8 can't read.
   - **audit_apk.py:** independent APK audit.
   - **build_offline.sh:** the offline build.
+
+## Licence
+
+The app's own code is under the **MIT licence** (`LICENSE`, Copyright (c) 2026 pncodes10). The parts it bundles or downloads keep
+their own licences: the Cactus engine and the Mirage model, Tesseract (tesseract.js), the Keras MobileNetV3 weights and ZXing
+(Apache 2.0), YuNet (MIT), and WordNet (the table Mirage's names are grouped with was built from it). They are listed with what each
+is used for, its copyright, source link and full licence text in the app's **Settings > About > Open-source licences** page
+(`core/Licences.java`), and the licence texts sit in `app/src/main/assets/` (`mirage/`, `scene/`, `ocr/`, `faces/`, `licences/`).
 
 ## Known limits
 

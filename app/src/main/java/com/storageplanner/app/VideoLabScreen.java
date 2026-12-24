@@ -70,61 +70,66 @@ final class VideoLabScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(10), dp(14), dp(24));
+        root.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(root);
-        Ui.add(root, Ui.text(a, "Debug tool. Pick a video, see what the analysis finds in it and what the plan would do, or make test copies at each compression level, with the same code and checks a "
+        LinearLayout hero = Ui.heroCard(a);
+        LinearLayout hr = Ui.row(a);
+        hr.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_video, Ui.pink, 44));
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -2, 1); hl.leftMargin = dp(12);
+        hr.addView(Ui.heading(a, "Video Lab", 20), hl);
+        hero.addView(hr);
+        Ui.add(hero, Ui.text(a, "Debug tool. Pick a video, see what the analysis finds in it and what the plan would do, or make test copies at each compression level, with the same code and checks a "
                 + "real run will use. The original is never changed. Copies go to Download/StoragePlanner/compressed/. Keep the app open "
-                + "while it runs: a minute of 1080p video takes about a minute per level.", 14, Ui.text2, false), 0);
-        Button pick = Ui.button(a, "Pick a video", true);
+                + "while it runs: a minute of 1080p video takes about a minute per level.", 14, Ui.text2, false), 12);
+        LinearLayout pick = Ui.pill(a, "Pick a video", com.storageplanner.R.drawable.ic_video, true);
         pick.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (!busy) a.pickVideo(VideoLabScreen.this); } });
-        add(root, pick, 10);
+        add(hero, pick, 14);
         info = Ui.text(a, "No video picked yet.", 13, Ui.text2, false);
-        add(root, info, 6);
+        add(hero, info, 10);
         spinner = new ProgressBar(a);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.accent));
         spinner.setVisibility(View.GONE);
-        add(root, spinner, 6);
+        add(hero, spinner, 6);
+        add(root, hero, 0);
 
-        Ui.add(root, Ui.heading(a, "Checks and verdict", 17), 14);
-        Ui.add(root, Ui.text(a, "Runs what an analysis does to a video: the five frames (dark, covered, blurred, still, faces, caption), "
-                + "the video tags, the rules that match and what the plan would do with it.", 13, Ui.text2, false), 4);
+        LinearLayout chk = LabKit.section(a, root, com.storageplanner.R.drawable.ic_search, Ui.lightBlue, "Checks and verdict", 14);
+        Ui.add(chk, Ui.text(a, "Runs what an analysis does to a video: the five frames (dark, covered, blurred, still, faces, caption), "
+                + "the video tags, the rules that match and what the plan would do with it.", 13, Ui.text2, false), 10);
         final Button as = Ui.button(a, "Treat as: " + AREA_LABEL[area], false);
         as.setContentDescription("Where the video counts as coming from. Tap to change.");
         as.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { area = (area + 1) % AREAS.length; as.setText("Treat as: " + AREA_LABEL[area]); }
         });
-        add(root, as, 8);
+        add(chk, as, 12);
         Button verdict = Ui.button(a, "Video verdict: would the plan delete it?", true);
         verdict.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { verdict(); } });
-        add(root, verdict, 6);
+        add(chk, verdict, 8);
         runButtons.add(verdict);
         frames = new LinearLayout(a);                       // the five frames the verdict looked at, filled after a run
         frames.setOrientation(LinearLayout.VERTICAL);
-        add(root, frames, 8);
+        add(chk, frames, 10);
 
-        Ui.add(root, Ui.heading(a, "Compress (test copies)", 17), 14);
-        addRun(root, "All five levels", true, null);
-        for (VideoLevel l : VideoLevel.values()) addRun(root, "Level " + l.number() + ": " + l.label + describe(l), false, l);
+        LinearLayout cmp = LabKit.section(a, root, com.storageplanner.R.drawable.ic_compress, Ui.amber, "Compress (test copies)", 14);
+        addRun(cmp, "All five levels", true, null);
+        for (VideoLevel l : VideoLevel.values()) addRun(cmp, "Level " + l.number() + ": " + l.label + describe(l), false, l);
 
-        Ui.add(root, Ui.heading(a, "Results", 17), 14);
-        out = Ui.text(a, "Pick a video, then a level.", 12, Ui.text, false);
-        out.setTypeface(Typeface.MONOSPACE);
-        out.setTextIsSelectable(true);
-        out.setBackground(Ui.round(Ui.surface, dp(8)));
-        out.setPadding(dp(10), dp(8), dp(10), dp(8));
-        add(root, out, 6);
+        LinearLayout res = LabKit.section(a, root, com.storageplanner.R.drawable.ic_chart, Ui.green, "Results", 14);
+        out = LabKit.mono(a, "Pick a video, then a level.");
+        add(res, out, 12);
         results = new LinearLayout(a);
         results.setOrientation(LinearLayout.VERTICAL);
-        add(root, results, 6);
+        add(res, results, 6);
         showMade();
 
+        LinearLayout logCard = LabKit.section(a, root, com.storageplanner.R.drawable.ic_history, Ui.pink, "Log", 14);
         LinearLayout logRow = Ui.row(a);
-        Button save = Ui.button(a, "Save log", false);
+        Button save = Ui.button(a, "Save log", true);
         save.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { saveLog(false); } });
         Button share = Ui.button(a, "Share log", false);
         share.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { saveLog(true); } });
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1); l1.rightMargin = dp(8);
         logRow.addView(save, l1); logRow.addView(share, new LinearLayout.LayoutParams(0, -2, 1));
-        add(root, logRow, 14);
+        add(logCard, logRow, 12);
         showInfo();
         return sv;
     }
@@ -219,8 +224,8 @@ final class VideoLabScreen extends Screen {
     private void showFrames(final java.util.List<Bitmap> bm, final long[] atUs, boolean checked) {
         frames.removeAllViews();
         if (bm.isEmpty()) return;
-        Ui.add(frames, Ui.text(a, checked ? "The frames the check looked at" : "Frames from the video (the index was enough: the check decoded none)", 14, Ui.text, true), 0);
-        int w = (a.getResources().getDisplayMetrics().widthPixels - dp(28) - dp(8)) / 2;
+        Ui.add(frames, Ui.text(a, checked ? "The frames the check looked at" : "Frames from the video (the index was enough: the check decoded none)", 14, Ui.lightBlue, true), 0);
+        int w = (a.getResources().getDisplayMetrics().widthPixels - dp(64) - dp(8)) / 2;
         LinearLayout row = null;
         for (int i = 0; i < bm.size(); i++) {
             if (i % 2 == 0) { row = Ui.row(a); row.setGravity(android.view.Gravity.TOP); add(frames, row, 6); }
@@ -229,7 +234,8 @@ final class VideoLabScreen extends Screen {
             android.widget.ImageView iv = new android.widget.ImageView(a);
             iv.setAdjustViewBounds(true);
             iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-            iv.setBackgroundColor(0xFF000000);
+            iv.setBackground(Ui.round(Ui.bg, dp(10)));
+            iv.setClipToOutline(true);
             if (bm.get(i) != null) iv.setImageBitmap(bm.get(i));
             String label = String.format(Locale.US, "Frame %d at %.1f s", i + 1, atUs[i] / 1e6);
             iv.setContentDescription(label + (bm.get(i) == null ? ", could not be decoded" : ""));
@@ -274,7 +280,7 @@ final class VideoLabScreen extends Screen {
         if (busy) return;
         if (video == null) { a.toast("Pick a video first."); return; }
         busy = true;
-        for (Button b : runButtons) b.setEnabled(false);
+        for (Button b : runButtons) { b.setEnabled(false); b.setAlpha(0.5f); }
         spinner.setVisibility(View.VISIBLE);
         shown.setLength(0);
         out.setText("Looking at the video…");
@@ -305,7 +311,7 @@ final class VideoLabScreen extends Screen {
                     ui.post(new Runnable() {
                         public void run() {
                             busy = false;
-                            for (Button b : runButtons) b.setEnabled(true);
+                            for (Button b : runButtons) { b.setEnabled(true); b.setAlpha(1f); }
                             spinner.setVisibility(View.GONE);
                         }
                     });
@@ -319,7 +325,7 @@ final class VideoLabScreen extends Screen {
         if (busy) return;
         if (video == null) { a.toast("Pick a video first."); return; }
         busy = true;
-        for (Button b : runButtons) b.setEnabled(false);
+        for (Button b : runButtons) { b.setEnabled(false); b.setAlpha(0.5f); }
         spinner.setVisibility(View.VISIBLE);
         a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         shown.setLength(0);
@@ -361,7 +367,7 @@ final class VideoLabScreen extends Screen {
                 ui.post(new Runnable() {
                     public void run() {
                         busy = false;
-                        for (Button b : runButtons) b.setEnabled(true);
+                        for (Button b : runButtons) { b.setEnabled(true); b.setAlpha(1f); }
                         spinner.setVisibility(View.GONE);
                         a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                         showMade();
@@ -412,7 +418,7 @@ final class VideoLabScreen extends Screen {
         orig.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { play(picked); } });
         add(results, orig, 6);
         for (final Made m : copy) {
-            add(results, Ui.text(a, m.label + (m.kept ? "" : " (not kept in a real run)"), 14, Ui.text, true), 12);
+            add(results, Ui.text(a, m.label + (m.kept ? "" : " (not kept in a real run)"), 14, m.kept ? Ui.text : Ui.amber, true), 12);
             add(results, Ui.text(a, m.facts, 12, Ui.text2, false), 2);
             LinearLayout row = Ui.row(a);
             Button p = Ui.button(a, "Play copy", false);

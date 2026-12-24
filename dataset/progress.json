@@ -1,0 +1,143 @@
+{
+  "target_images": 1000,
+  "index_size": 1000,
+  "batch_size": 50,
+  "seed": 1751340476,
+  "batches": {
+    "01": {
+      "rows": "1-50",
+      "status": "done",
+      "finished": "2026-12-09T20:58:17Z"
+    },
+    "02": {
+      "rows": "51-100",
+      "status": "done",
+      "finished": "2026-12-09T21:00:36Z"
+    },
+    "03": {
+      "rows": "101-150",
+      "status": "done",
+      "finished": "2026-12-09T21:02:51Z"
+    },
+    "04": {
+      "rows": "151-200",
+      "status": "done",
+      "finished": "2026-12-09T21:04:56Z"
+    },
+    "05": {
+      "rows": "201-250",
+      "status": "done",
+      "finished": "2026-12-09T21:07:13Z"
+    },
+    "06": {
+      "rows": "251-300",
+      "status": "done",
+      "finished": "2026-12-09T21:10:21Z"
+    },
+    "07": {
+      "rows": "301-350",
+      "status": "done",
+      "finished": "2026-12-09T21:12:35Z"
+    },
+    "08": {
+      "rows": "351-400",
+      "status": "done",
+      "finished": "2026-12-09T21:14:44Z"
+    },
+    "09": {
+      "rows": "401-450",
+      "status": "done",
+      "finished": "2026-12-09T21:16:57Z"
+    },
+    "10": {
+      "rows": "451-500",
+      "status": "done",
+      "finished": "2026-12-09T21:19:24Z"
+    },
+    "11": {
+      "rows": "501-550",
+      "status": "done",
+      "finished": "2026-12-10T00:44:10Z"
+    },
+    "12": {
+      "rows": "551-600",
+      "status": "done",
+      "finished": "2026-12-10T00:46:43Z"
+    },
+    "13": {
+      "rows": "601-650",
+      "status": "done",
+      "finished": "2026-12-10T00:49:09Z"
+    },
+    "14": {
+      "rows": "651-700",
+      "status": "done",
+      "finished": "2026-12-10T00:51:45Z"
+    },
+    "15": {
+      "rows": "701-750",
+      "status": "done",
+      "finished": "2026-12-10T00:56:50Z"
+    },
+    "16": {
+      "rows": "751-800",
+      "status": "done",
+      "finished": "2026-12-10T00:59:37Z"
+    },
+    "17": {
+      "rows": "801-850",
+      "status": "done",
+      "finished": "2026-12-10T01:02:26Z"
+    },
+    "18": {
+      "rows": "851-900",
+      "status": "done",
+      "finished": "2026-12-10T01:05:04Z"
+    },
+    "19": {
+      "rows": "901-950",
+      "status": "done",
+      "finished": "2026-12-10T01:07:37Z"
+    },
+    "20": {
+      "rows": "951-1000",
+      "status": "done",
+      "finished": "2026-12-10T01:10:11Z"
+    }
+  },
+  "report": {
+    "finished": "2026-12-10",
+    "labelled": 1000,
+    "batches_done": 20,
+    "labels": {
+      "delete": 670,
+      "compress": 316,
+      "extra_compress": 14
+    },
+    "confidence": {
+      "high": 536,
+      "medium": 239,
+      "low": 225
+    },
+    "low_confidence": 225,
+    "untagged": 0,
+    "errors": 0,
+    "rules_vs_label": {
+      "agree": 368,
+      "rules_compress_label_delete": 543
+    },
+    "webcam_frames_img_NNNNN": {
+      "count": 718,
+      "labels": {
+        "delete": 489,
+        "compress": 229
+      }
+    },
+    "notes": [
+      "batch 05: 1 image deleted by a labeller and 2 never saved; re-downloaded and tagged, run_batch.sh now refuses missing images",
+      "labeller prompt: parts go by row position; only Drive download, Bash and Read tools",
+      "extra_compress is rare (4 of 500): the Drive is mostly webcam test frames, sample images and WhatsApp photos",
+      "batch 16: 1 picture labelled but not saved; caught by the image check, re-downloaded"
+    ]
+  }
+}

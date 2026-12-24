@@ -1,0 +1,47 @@
+round,file_name,file_id,place,desktop_category,desktop_mirage_category,agent_label
+A,IMG-20201220-WA0004.jpg,1Lr3n3SB7b6tadtYJJVBkU3T8hrz-NXys,wa_image,accidental,people,delete
+A,IMG-20210102-WA0004.jpg,1JTVghf4JbOf-ZyXBwTQbrb72JBKqUUWO,wa_image,accidental,photo,delete
+A,IMG-20210108-WA0000.jpg,1CiSCjizwFf-D_HugC4nRIiRn_tet8z_R,wa_image,accidental,photo,delete
+A,IMG-20210214-WA0003.jpg,1ZmY5ggnXlnzDhn3RxN3ozVZ-2Mkmw4Qv,wa_image,accidental,people,delete
+A,IMG-20210102-WA0000.jpg,1oA9m3YIeA1z3QV2skFNrcz8jcJqUzym8,wa_image,document,document,compress
+A,IMG-20210102-WA0002.jpg,1GA8eDwBfa4TZfZP9bHHCTIEpGRfSnO9P,wa_image,document,document,extra_compress
+A,IMG-20210323-WA0001.jpg,1KVqEMDvaabpB968DPTrG7buxwSH-l-qC,wa_image,document,document,delete
+A,IMG-20250829-WA0004.jpg,1Oaf_R4U1U7cNQNBUimqohXgmSlIYCcgU,wa_image,document,document,delete
+A,IMG-20201218-WA0004.jpg,1HY5hy05ldVBnAJv4q8aDDcerYQawB-cm,wa_image,graphic,graphic,delete
+A,IMG-20210102-WA0005.jpg,1Id457nX1scSOhAqcsbKiicksPpVfIlnL,wa_image,graphic,graphic,compress
+A,IMG-20210110-WA0004.jpg,10y2dlPyb09CyUQzDTLjO8UT3pkHgyDQf,wa_image,graphic,document,delete
+A,IMG-20210224-WA0002.jpg,14arEFcmNHisWohI0DJpWojv-03JWphSe,wa_image,graphic,graphic,compress
+A,IMG-20250803-WA0066.jpg,1U7MmSWu_HO5bcBo1XWLlPQIYFwp08c6Y,wa_image,people,people,compress
+A,IMG-20250804-WA0064.jpg,1kDK2mRv2Co6jR1QaqLUXAdGR8-yltye3,wa_image,people,people,compress
+A,IMG-20250812-WA0004 (1).jpg,1TavJ440iImIh8btfqvzdir1cMKCWPuFq,wa_image,people,people,compress
+A,IMG-20210222-WA0005.jpg,1qRiPzbNA7qWWmLJvVFftveXSr8_XGBq0,wa_image,photo,photo,extra_compress
+A,IMG-20210401-WA0010.jpg,1iCt60hLMRgqjVou6zpaWK74RlAcFFP1z,wa_image,photo,photo,compress
+A,IMG-20210410-WA0001.jpg,1M21IZhw6GQPwuzUq9eC8N6qS3gR71Sbb,wa_image,photo,photo,delete
+A,IMG-20250819-WA0025.jpg,1uBRs8ZgPZeng69L-m3Cep-rCgIo9lrj0,wa_image,qr,qr,delete
+A,IMG-20250819-WA0027.jpg,1l9JdAOd9bY3bS-L9_tuUDNoOrnYViUnw,wa_image,qr,qr,delete
+B,20250616_170531.jpg,1DzSdyVM2txiRuEwoH1Xh0vqA_t7alWHx,pictures,accidental,photo,delete
+B,20250823_215044.jpg,19ThSwOsuZ-kg8K1zqWh0f0GrG5ypDCu_,pictures,accidental,photo,delete
+B,20251031_154903.jpg,1hZXAHc8R3YYOJNfVYmSyeJVf-lF-usgC,pictures,accidental,photo,extra_compress
+B,IMG_20210408_224055.jpg,1htfccE-YN9grUKKMHLiBP69OmOUZWdp4,camera,accidental,people,compress
+B,(ID document),1XTs-D3zi_fHKxMHkvJdDgqN2zhNGqBLq,camera,document,document,compress
+B,20250607_182933.jpg,1-zXFAf-SDu74HBHcsFzxZqDFnJHyuIsW,pictures,document,document,compress
+B,20250629_073300.jpg,177r5zK4PqRI4w_b5xU9nsodGEzCpgDCf,pictures,document,document,compress
+B,20250711_223022.jpg,1z9u5HECvrBdeTWXKfdYwYLowuJO8aEe-,pictures,graphic,graphic,compress
+B,20251206_221936.jpg,1va-5v7Sb9G_Uv0fi9v-qLFl5EyAI1Kz-,pictures,graphic,graphic,extra_compress
+B,20251213_222412.jpg,1wEOwT4eslY-8duKZQnJYmJE_UvL88B4L,pictures,graphic,graphic,delete
+B,20240914_161602.jpg,1lSQ8RlxhvgIX_Cb9e97RKVhBwVIQME8A,pictures,people,people,compress
+B,20251102_155451.jpg,15mzvl7ix324NUZaJZMqkga5t2XSajJrn,pictures,people,people,compress
+B,20251112_192309.jpg,1EXMbiW1K-_M4neNV4MWypzerNHeO2RNc,pictures,people,people,compress
+B,20250823_143600.jpg,1AIcD2OX3tOMSJtFX2IcF5MDTS6FRTLJA,pictures,photo,photo,extra_compress
+B,20250826_153936.jpg,1he0OK9H05sP1r04CEl-Ylg0cfUJjM6xb,pictures,photo,photo,delete
+B,20250906_024026.jpg,1wPuRdNCH2CXS8l68GF85g8J9qS-cespn,pictures,photo,photo,extra_compress
+B,20240922_164247.jpg,1-zUtD_mT17zO3uQe6J9dBEr_S5_Qasea,pictures,qr,qr,delete
+B,20250624_123414.jpg,1uyjTPtcu8qFkkMM67gjFOPEWvAwz1buk,pictures,qr,qr,delete
+B,20250823_130251.jpg,1Rcp_rcFinnL4GQWSbfKK6G3I43fwiac-,pictures,qr,qr,compress
+B,20250914_201731.jpg,1sXV68CyIUdGvK8roiZQXRxJ9PCRaRcVj,pictures,qr,qr,delete
+C,Screenshot_2020-12-15-20-51-15-330_com.whatsapp.jpg,150cuyG6IrI4i2vcTirwVAurfDdGk_71c,screenshot,screenshot,screenshot,compress
+C,Screenshot_2021-01-02-14-09-03-011_com.whatsapp.jpg,1h7qJb3l70LuDdiCQ1YUbSrOZaVRkc5CI,screenshot,screenshot,screenshot,delete
+C,Screenshot_20250618_004444_WhatsApp.jpg,12pVQx_aOMeBeV9nMk5b49HteEOwaUHxI,screenshot,screenshot,screenshot,delete
+C,Screenshot_20250628_114754_BookMyShow.jpg,1vRDsdqqnhnIZ8AvgdXGoYrkf8xf6qAqZ,screenshot,screenshot,screenshot,delete
+C,Screenshot_20250712_004942_One UI Home.jpg,1f5Lc1LW6jPM_a6_GoqrwzFmzkW0sCoL2,screenshot,screenshot,screenshot,delete
+C,Screenshot_20251211_141342_Instagram.jpg,1BdH5DdMnSEYvfAGCsP3inq670nAenaJ1,screenshot,screenshot,screenshot,delete

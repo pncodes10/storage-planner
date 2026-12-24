@@ -8,6 +8,7 @@ import com.storageplanner.core.Categories;
 import com.storageplanner.core.Estimates;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.Option;
+import com.storageplanner.core.PictureIndex;
 import com.storageplanner.core.Planner;
 import com.storageplanner.core.Report;
 import com.storageplanner.core.Review;
@@ -54,6 +55,64 @@ public final class Session {
 
     private static com.storageplanner.core.Tags.Context tagContext;
 
+    /** Search over the tags of the analysed pictures; built on a thread after set(), null until it is ready and after clear(). */
+    public static volatile PictureIndex index;
+    private static int indexGeneration;
+    private static boolean indexBuilding;
+
+    /** True while the search index of the newest results is being built. */
+    public static boolean indexBuilding() { return indexBuilding; }
+
+    /**
+     * Builds the search index of the current results on a thread (the tags are the ones the analysis already stored; nothing
+     * is measured). A newer set() or clear() makes an older build's answer unwanted. Main thread.
+     */
+    private static void startIndex() {
+        final int gen = ++indexGeneration;
+        index = null;
+        if (result == null || ub == null) { indexBuilding = false; return; }
+        indexBuilding = true;
+        final List<FileItem> files = new ArrayList<FileItem>(result.files);
+        final UnitBuilder.Detections det = ub.det;
+        new Thread(new Runnable() {
+            public void run() {
+                PictureIndex built = null;
+                try {
+                    built = PictureIndex.build(files, flagsFor(det));
+                    MirageGroupsAssets.logUnknown();
+                } catch (Throwable t) { android.util.Log.w("StoragePlanner", "search index failed: " + t); }
+                final PictureIndex fin = built;
+                AnalysisState.UI.post(new Runnable() {
+                    public void run() {
+                        if (gen != indexGeneration) return;                  // newer results arrived meanwhile
+                        index = fin; indexBuilding = false;
+                        if (fin != null) android.util.Log.i("StoragePlanner", "Search index: " + fin);
+                        MainActivity.planChanged();
+                    }
+                });
+            }
+        }, "search-index").start();
+    }
+
+    /** The plan flags the search index keeps for a picture (duplicate, blurry, ...). */
+    private static PictureIndex.Flags flagsFor(final UnitBuilder.Detections det) {
+        final Set<String> blurry = new HashSet<String>(det.blurry);
+        return new PictureIndex.Flags() {
+            public void flags(FileItem f, java.util.Collection<String> out) {
+                if (det.duplicateOf.containsKey(f.rel)) out.add("duplicate");
+                if (det.burstExtraOf.containsKey(f.rel)) out.add("burst_extra");
+                if (det.sentCopyOf.containsKey(f.rel)) out.add("sent_copy");
+                if (blurry.contains(f.rel)) out.add("blurry");
+                if (com.storageplanner.core.PhotoCategory.isScreenshot(f)) out.add("screenshot");
+                if (Boolean.TRUE.equals(f.favourite)) out.add("favourite");
+                if (f.code != null) out.add("code");
+            }
+        };
+    }
+
+    /** The same flags for a picture looked at on its own (the tags panel); null when there are no results. */
+    static PictureIndex.Flags flags() { return ub == null ? null : flagsFor(ub.det); }
+
     /** What the file tags need from the whole scan; built on first use, dropped when results change. */
     public static com.storageplanner.core.Tags.Context tags() {
         if (tagContext == null && result != null && ub != null) tagContext = com.storageplanner.core.Tags.context(result, ub.det);
@@ -63,6 +122,7 @@ public final class Session {
     /** No results any more (an analysis was thrown away). Main thread. */
     public static void clear() {
         result = null; ub = null; est = null; plan = null; safe = null; tagContext = null;
+        indexGeneration++; index = null; indexBuilding = false;
         unitById.clear(); fileByRel.clear(); copiesOf.clear(); pictures.clear();
         candidates = new HashMap<String, List<Unit>>(); breakdown = new HashMap<String, Long>();
     }
@@ -93,6 +153,7 @@ public final class Session {
             });
         breakdown = Categories.breakdown(r);
         replan();
+        startIndex();
     }
 
     private static boolean rebuilding, rebuildAgain;
@@ -220,58 +281,17 @@ public final class Session {
         replan();
     }
 
-    /** Pictures whose words or code contain the query (case-insensitive), newest first. */
-    public static List<FileItem> searchPictures(String q) {
-        String k = q.toLowerCase(java.util.Locale.ROOT).trim();
-        List<FileItem> out = new ArrayList<FileItem>();
-        if (k.isEmpty()) return out;
-        for (List<FileItem> l : pictures.values())
-            for (FileItem f : l)
-                if (f.text != null && f.text.contains(k) || f.code != null && f.code.toLowerCase(java.util.Locale.ROOT).contains(k)
-                        || f.name().toLowerCase(java.util.Locale.ROOT).contains(k)) out.add(f);
-        java.util.Collections.sort(out, new java.util.Comparator<FileItem>() {
-            public int compare(FileItem x, FileItem y) { return Long.compare(y.mtime, x.mtime); }
-        });
-        return out;
-    }
-
-    /** Approves deletion of pictures picked while browsing (their own delete option, else a picked deletion). */
-    public static Map<Unit, String[]> approvePictures(Context c, List<FileItem> files) {
-        Map<Unit, String[]> before = new java.util.LinkedHashMap<Unit, String[]>();
-        Map<Unit, String> acc = new java.util.LinkedHashMap<Unit, String>();
-        for (FileItem f : files) {
-            Unit u = unitById.get(f.rel);
-            if (u == null) continue;
-            before.put(u, state(u));
-            Option d = Review.deleteOption(u);
-            acc.put(u, d != null ? d.technique : Review.CHOSEN + com.storageplanner.core.Techniques.PICKED);
-        }
-        decide(c, new ArrayList<Unit>(), acc, new ArrayList<Unit>());
-        return before;
-    }
-
-    /** Keeps pictures picked while browsing (out of every plan). */
-    public static Map<Unit, String[]> keepPictures(Context c, List<FileItem> files) {
-        Map<Unit, String[]> before = new java.util.LinkedHashMap<Unit, String[]>();
-        List<Unit> keep = new ArrayList<Unit>();
-        for (FileItem f : files) {
-            Unit u = unitById.get(f.rel);
-            if (u == null) continue;
-            before.put(u, state(u)); keep.add(u);
-        }
-        decide(c, keep, new HashMap<Unit, String>(), new ArrayList<Unit>());
-        return before;
-    }
-
-    /** "deleted" (approved for deletion), "kept", "planned" (in the plan, not decided) or null. */
-    public static String pictureState(FileItem f) {
-        Unit u = unitById.get(f.rel);
-        if (u == null) return null;
-        if (kept.contains(u.id)) return "kept";
-        String t = accepted.get(u.id);
-        if (t != null) { Option o = Review.optionFor(u, t); if (o != null && o.action.equals("delete")) return "deleted"; return "approved"; }
-        Option p = plan == null ? null : plan.chosen.get(u);
-        return p != null ? "planned" : null;
+    /**
+     * What the final plan does with a picture: "deleted" (delete), "compressed", "kept" (you chose keep), "planned" (the
+     * rules plan something, nothing chosen) or null (nothing planned). The same answer as the Review plan sections give.
+     */
+    public static String pictureState(Context c, FileItem f) {
+        com.storageplanner.core.FinalPlan.Entry e = PlanStore.entry(c, f.rel);
+        if (e == null) return null;
+        boolean chosen = e.chosen;                       // you set it (or kept / approved it earlier)
+        if (com.storageplanner.core.FinalPlan.DELETE.equals(e.action)) return chosen ? "deleted" : "planned";
+        if (com.storageplanner.core.FinalPlan.COMPRESS.equals(e.action)) return chosen ? "compressed" : "planned";
+        return chosen ? "kept" : null;
     }
 
     /**

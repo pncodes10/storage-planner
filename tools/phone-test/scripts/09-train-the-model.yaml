@@ -1,0 +1,16 @@
+# T20 (3.4.0, 3.10.0): Train the model opens with Keep / Compress / Extra compress / Delete.
+# Gives no label (Skip is not tapped either): your labels are training data, so this test only looks.
+app: com.storageplanner
+timeout: 8
+steps:
+  - launch
+  - scroll: down
+  - scroll: down
+  - tap: {text: "Train the model", exact: true}
+  - wait_gone: {text: "Getting your pictures ready", timeout: 60}
+  - assert_visible: "Extra compress"
+  - assert_visible: "Keep"
+  - assert_visible: "Compress"
+  - assert_visible: "Delete"
+  - screenshot
+  - back

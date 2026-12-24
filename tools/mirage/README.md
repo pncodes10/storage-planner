@@ -41,3 +41,5 @@ Mirage names trees and grass in many pictures where they barely show (23 of 60 p
 images; photographed on a table (tilted, slightly blurred) a few letters wrong ("B4.10" for 84.10, "mufin",
 "Coppuccino", "Thank youl"), no line missed. The scene "style" said "document" / "screenshot" on the clean images but
 "graphic design" / "minimalist" on the photos.
+
+Mirage has no fixed object list (the names come from the language model), so the app groups them itself: see [docs/MIRAGE-TAGS-RESEARCH.md](../../docs/MIRAGE-TAGS-RESEARCH.md) and [tools/mirage-groups](../mirage-groups/README.md).

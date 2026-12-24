@@ -17,7 +17,7 @@ name: Build APK
 
 on:
   push:
-    paths: ["app/**", "tools/**", "jvmtest/**", ".github/workflows/build-apk.yml"]
+    paths: ["app/**", "tools/**", "jvmtest/**", "models/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -57,12 +57,21 @@ jobs:
             $T/Mp4.java $T/FrameScore.java $T/VideoLevel.java $T/VideoSearch.java $T/ZipCompressor.java $T/MotionPhoto.java \
             jvmtest/com/storageplanner/test/CompressionTest.java jvmtest/com/storageplanner/test/VideoTest.java \
             jvmtest/com/storageplanner/test/ZipTest.java jvmtest/com/storageplanner/test/MotionPhotoTest.java \
-            jvmtest/com/storageplanner/test/UpdateTest.java
+            jvmtest/com/storageplanner/test/UpdateTest.java jvmtest/com/storageplanner/test/TakeoutTest.java \
+            jvmtest/com/storageplanner/test/TagLexiconTest.java jvmtest/com/storageplanner/test/PictureIndexTest.java jvmtest/com/storageplanner/test/PictureTagsTest.java jvmtest/com/storageplanner/test/MirageSceneTest.java \
+            jvmtest/com/storageplanner/test/MirageGroupsTest.java jvmtest/com/storageplanner/test/LicencesTest.java
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.CompressionTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.VideoTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.ZipTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.MotionPhotoTest
           java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.UpdateTest
+          java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.TakeoutTest
+          java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.TagLexiconTest
+          java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.PictureIndexTest
+          java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.PictureTagsTest
+          java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.MirageSceneTest
+          java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.MirageGroupsTest
+          java -cp "$RUNNER_TEMP/jvm" com.storageplanner.test.LicencesTest
 
       - name: Scene, smile and aesthetic models (same numbers as Keras; scan, saving, tags)
         run: |
@@ -73,20 +82,34 @@ jobs:
             $T/MotionPhoto.java $T/CopyPaths.java $T/PdfWriter.java \
             jvmtest/com/storageplanner/test/JvmPlatform.java jvmtest/com/storageplanner/test/CategoryTest.java \
             jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java jvmtest/com/storageplanner/test/VersusTest.java \
-            jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java \
-            jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
+            jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/LearnerTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java jvmtest/com/storageplanner/test/TasteTrainerTest.java jvmtest/com/storageplanner/test/FaceGuardTest.java jvmtest/com/storageplanner/test/DecisionsTest.java \
+            jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/ReviewPlanTest.java jvmtest/com/storageplanner/test/LabelExportTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
             jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
-            jvmtest/com/storageplanner/test/PdfShrinkTest.java
+            jvmtest/com/storageplanner/test/PdfShrinkTest.java jvmtest/com/storageplanner/test/ClassifierTest.java \
+            jvmtest/com/storageplanner/test/StreamingTest.java jvmtest/com/storageplanner/test/RulesTest.java \
+            jvmtest/com/storageplanner/test/RulesEquivalenceTest.java jvmtest/com/storageplanner/test/LegacyUnitBuilder.java
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SceneTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.VersusTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTagsTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.FinalPlanTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.LearnerTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TrainSetTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TasteModelTest models/taste-model.tsv
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TasteTrainerTest models/taste-model.tsv dataset/train/test.csv
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.FaceGuardTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.DecisionsTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PilesTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ReviewPlanTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.LabelExportTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.VideoCheckTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.AnalysisOrderTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PdfCheckTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PdfShrinkTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ClassifierTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.StreamingTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesEquivalenceTest
 
       - name: Android SDK parts
         run: |
@@ -143,6 +166,7 @@ jobs:
             echo "- version $VN-$SHA (code $VC)"
             echo "- signed with: $SIGNED"
             echo "- signing certificate SHA-256: \`$(sha256sum "$KEYSTORE_DIR/cert.der" | cut -d' ' -f1)\` (the same for every APK that installs as an update)"
+            echo "- signing certificate SHA-1 (for the Google Photos sign-in setup, docs/GOOGLE-PHOTOS.md): \`$(openssl x509 -inform der -in "$KEYSTORE_DIR/cert.der" -noout -fingerprint -sha1 | cut -d= -f2)\`"
             echo "- size: $(du -h "build/offline/$NAME" | cut -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
 

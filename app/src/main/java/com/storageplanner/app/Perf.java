@@ -22,6 +22,10 @@ final class Perf {
     static boolean boost(Context c) { return c.getSharedPreferences(PREFS, 0).getBoolean("boost", true); }
     static void setBoost(Context c, boolean on) { c.getSharedPreferences(PREFS, 0).edit().putBoolean("boost", on).apply(); }
 
+    /** Keep the screen on while the analysis screen is open (default on): the analysis is about 3 times faster on screen. */
+    static boolean keepScreenOn(Context c) { return c.getSharedPreferences(PREFS, 0).getBoolean("keep_screen_on", true); }
+    static void setKeepScreenOn(Context c, boolean on) { c.getSharedPreferences(PREFS, 0).edit().putBoolean("keep_screen_on", on).apply(); }
+
     /** The last "Timing" line (kept so the Lab screen can show it again). */
     static String lastTiming(Context c) { return c.getSharedPreferences(PREFS, 0).getString("last_timing", ""); }
 

@@ -1,0 +1,1856 @@
+# Mirage groups: word -> concept -> group (sorted by group). Made by build_groups.py; change words in overrides.tsv.
+# 1730 words, 28237 bytes; 1129 distinct names Mirage produced in the repository datasets, 70 without a group
+
+== person (426)
+accused                      -> accused               
+activist                     -> activist              
+actor                        -> actor                 
+actress                      -> actress               
+administrator                -> administrator         
+admiral                      -> admiral               
+adult                        -> adult                 
+adviser                      -> adviser               
+advisor                      -> advisor               
+affiliate                    -> affiliate             
+alcoholic                    -> alcoholic             
+alumnus                      -> alumnus               
+amateur                      -> amateur               
+amazon                       -> amazon                
+ambassador                   -> ambassador            
+analyst                      -> analyst               
+ancestor                     -> ancestor              
+applicant                    -> applicant             
+archbishop                   -> archbishop            
+archer                       -> archer                
+architect                    -> architect             
+artist                       -> artist                
+assistant                    -> assistant             
+athlete                      -> athlete               
+attorney                     -> attorney              
+audience                     -> audience                 [2 pictures]
+aunt                         -> aunt                  
+author                       -> author                
+babe                         -> babe                  
+baby                         -> baby                     [4 pictures]
+bachelor                     -> bachelor              
+baker                        -> baker                 
+baron                        -> baron                 
+basketball player            -> basketball player        [3 pictures]
+batman                       -> batman                
+belle                        -> belle                 
+bishop                       -> bishop                
+blogger                      -> blogger               
+blonde                       -> blonde                
+bobby                        -> bobby                 
+boss                         -> boss                  
+boy                          -> boy                      [17 pictures]
+boyfriend                    -> boyfriend             
+breaker                      -> breaker               
+bride                        -> bride                 
+broker                       -> broker                
+brother                      -> brother               
+browser                      -> browser               
+buddy                        -> buddy                 
+bully                        -> bully                 
+bunny                        -> bunny                 
+businessman                  -> businessman           
+butler                       -> butler                
+buyer                        -> buyer                 
+calif                        -> calif                 
+candidate                    -> candidate             
+captain                      -> captain               
+cardinal                     -> cardinal              
+carpenter                    -> carpenter             
+carrier                      -> carrier               
+casualty                     -> casualty              
+celebrity                    -> celebrity             
+chairman                     -> chairman              
+champ                        -> champ                 
+champion                     -> champion              
+chef                         -> chef                  
+child                        -> child                    [17 pictures]
+chosen                       -> chosen                
+citizen                      -> citizen               
+clerk                        -> clerk                 
+client                       -> client                
+clown                        -> clown                 
+coach                        -> coach                 
+colleague                    -> colleague             
+collector                    -> collector             
+colonel                      -> colonel               
+comedian                     -> comedian              
+commander                    -> commander             
+commissioner                 -> commissioner          
+companion                    -> companion             
+competitor                   -> competitor            
+composer                     -> composer              
+conductor                    -> conductor             
+congressman                  -> congressman           
+consultant                   -> consultant            
+consumer                     -> consumer              
+contractor                   -> contractor            
+controller                   -> controller            
+cook                         -> cook                  
+coordinator                  -> coordinator           
+cop                          -> cop                   
+correspondent                -> correspondent         
+counsel                      -> counsel               
+cousin                       -> cousin                
+cowboy                       -> cowboy                
+criminal                     -> criminal              
+critic                       -> critic                
+crowd                        -> crowd                    [60 pictures]
+cub                          -> cub                   
+customer                     -> customer              
+cyclist                      -> cyclist                  [5 pictures]
+dad                          -> dad                   
+daddy                        -> daddy                 
+dame                         -> dame                  
+dancer                       -> dancer                
+darling                      -> darling               
+daughter                     -> daughter              
+dealer                       -> dealer                
+dean                         -> dean                  
+defendant                    -> defendant             
+defender                     -> defender              
+dentist                      -> dentist               
+deputy                       -> deputy                
+designer                     -> designer              
+detective                    -> detective             
+developer                    -> developer             
+director                     -> director              
+doc                          -> doc                   
+doctor                       -> doctor                
+dodger                       -> dodger                
+donna                        -> donna                 
+donor                        -> donor                 
+drunk                        -> drunk                 
+dude                         -> dude                  
+duke                         -> duke                  
+earl                         -> earl                  
+economist                    -> economist             
+editor                       -> editor                
+educator                     -> educator              
+elder                        -> elder                 
+emperor                      -> emperor               
+employee                     -> employee              
+employer                     -> employer              
+engineer                     -> engineer              
+entrepreneur                 -> entrepreneur          
+escort                       -> escort                
+executive                    -> executive             
+exile                        -> exile                 
+expert                       -> expert                
+explorer                     -> explorer              
+farmer                       -> farmer                
+father                       -> father                
+favourite                    -> favourite             
+fellow                       -> fellow                
+feminist                     -> feminist              
+fighter                      -> fighter               
+firefighter                  -> firefighter              [2 pictures]
+fisher                       -> fisher                
+fool                         -> fool                  
+foreigner                    -> foreigner             
+fossil                       -> fossil                
+freeman                      -> freeman               
+freshman                     -> freshman              
+friend                       -> friend                
+general                      -> general               
+genius                       -> genius                
+gentleman                    -> gentleman             
+girl                         -> girl                     [26 pictures]
+girlfriend                   -> girlfriend            
+governor                     -> governor              
+graduate                     -> graduate              
+grandfather                  -> grandfather           
+grandma                      -> grandma               
+grandmother                  -> grandmother           
+grandpa                      -> grandpa               
+grandparent                  -> grandparent           
+grandson                     -> grandson              
+guard                        -> guard                 
+guardian                     -> guardian              
+guest                        -> guest                 
+guru                         -> guru                  
+guy                          -> guy                   
+hack                         -> hack                  
+harper                       -> harper                
+heir                         -> heir                  
+herald                       -> herald                
+hero                         -> hero                  
+hiker                        -> hiker                    [24 pictures]
+historian                    -> historian             
+homeless                     -> homeless              
+host                         -> host                  
+hostage                      -> hostage               
+humanoid figure              -> person                   [2 pictures]
+hunter                       -> hunter                
+husband                      -> husband               
+idiot                        -> idiot                 
+immigrant                    -> immigrant             
+immune                       -> immune                
+individual                   -> individual            
+infant                       -> infant                
+inhabitant                   -> inhabitant            
+inmate                       -> inmate                
+inspector                    -> inspector             
+instructor                   -> instructor            
+intellectual                 -> intellectual          
+investigator                 -> investigator          
+investor                     -> investor              
+journalist                   -> journalist            
+judge                        -> judge                 
+junior                       -> junior                
+keeper                       -> keeper                
+khan                         -> khan                  
+kid                          -> kid                   
+killer                       -> killer                
+king                         -> king                  
+knight                       -> knight                
+lad                          -> lad                   
+lady                         -> lady                  
+lame                         -> lame                  
+landlord                     -> landlord              
+lawyer                       -> lawyer                
+leader                       -> leader                
+lesbian                      -> lesbian               
+liar                         -> liar                  
+liberal                      -> liberal               
+lieutenant                   -> lieutenant            
+loser                        -> loser                 
+lover                        -> lover                 
+madame                       -> madame                
+maid                         -> maid                  
+maiden                       -> maiden                
+maker                        -> maker                 
+mama                         -> mama                  
+man                          -> man                      [1314 pictures]
+manager                      -> manager               
+marshal                      -> marshal               
+master                       -> master                
+mate                         -> mate                  
+mayor                        -> mayor                 
+member                       -> member                
+mentor                       -> mentor                
+merchant                     -> merchant              
+messenger                    -> messenger             
+migrant                      -> migrant               
+miner                        -> miner                 
+minister                     -> minister              
+missionary                   -> missionary            
+mistress                     -> mistress              
+mob                          -> mob                   
+mod                          -> mod                   
+mom                          -> mom                   
+mommy                        -> mommy                 
+monk                         -> monk                  
+mortal                       -> mortal                
+mother                       -> mother                
+murderer                     -> murderer              
+musician                     -> musician              
+narrator                     -> narrator              
+nationalist                  -> nationalist           
+native                       -> native                
+neighbor                     -> neighbor              
+neighbour                    -> neighbour             
+nephew                       -> nephew                
+niece                        -> niece                 
+ninja                        -> ninja                 
+nobody                       -> nobody                
+nominee                      -> nominee               
+nurse                        -> nurse                 
+observer                     -> observer              
+officer                      -> officer               
+official                     -> official              
+opponent                     -> opponent              
+owner                        -> owner                 
+painter                      -> painter               
+pal                          -> pal                   
+papa                         -> papa                  
+parent                       -> parent                
+participant                  -> participant           
+partisan                     -> partisan              
+partner                      -> partner               
+passenger                    -> passenger             
+pastor                       -> pastor                
+patient                      -> patient               
+patriot                      -> patriot               
+pedestrian                   -> pedestrian               [2 pictures]
+people                       -> person                   [7 pictures]
+performer                    -> performer             
+person                       -> person                   [859 pictures]
+photographer                 -> photographer          
+physician                    -> physician             
+pilot                        -> pilot                 
+pioneer                      -> pioneer               
+pirate                       -> pirate                
+player                       -> player                
+poet                         -> poet                  
+politician                   -> politician            
+pope                         -> pope                  
+porter                       -> porter                
+potter                       -> potter                
+practitioner                 -> practitioner          
+predecessor                  -> predecessor           
+premier                      -> premier               
+president                    -> president             
+prey                         -> prey                  
+priest                       -> priest                
+prince                       -> prince                
+princess                     -> princess              
+printer                      -> printer               
+prisoner                     -> prisoner              
+producer                     -> producer              
+prof                         -> prof                  
+professor                    -> professor             
+prophet                      -> prophet               
+prosecutor                   -> prosecutor            
+protester                    -> protester             
+provider                     -> provider              
+psychic                      -> psychic               
+psychologist                 -> psychologist          
+punk                         -> punk                  
+pupil                        -> pupil                 
+pursued                      -> pursued               
+quarterback                  -> quarterback           
+racist                       -> racist                
+raider                       -> raider                
+rapper                       -> rapper                
+reader                       -> reader                
+recipient                    -> recipient             
+recruit                      -> recruit               
+ref                          -> ref                   
+referee                      -> referee               
+refugee                      -> refugee               
+relative                     -> relative              
+rep                          -> rep                   
+reporter                     -> reporter              
+representative               -> representative        
+researcher                   -> researcher            
+resident                     -> resident              
+retailer                     -> retailer              
+rider                        -> rider                    [2 pictures]
+rogue                        -> rogue                 
+romantic                     -> romantic              
+rookie                       -> rookie                
+roommate                     -> roommate              
+runner                       -> runner                
+sage                         -> sage                  
+scholar                      -> scholar               
+scientist                    -> scientist             
+scout                        -> scout                 
+secretary                    -> secretary             
+secular                      -> secular               
+seller                       -> seller                
+senator                      -> senator               
+senior                       -> senior                
+sergeant                     -> sergeant              
+servant                      -> servant               
+server                       -> server                
+shareholder                  -> shareholder           
+shepherd                     -> shepherd              
+sheriff                      -> sheriff               
+sibling                      -> sibling               
+singer                       -> singer                
+sir                          -> sir                   
+sister                       -> sister                
+slave                        -> slave                 
+socialist                    -> socialist             
+soldier                      -> soldier               
+somebody                     -> somebody              
+someone                      -> someone               
+son                          -> son                   
+sovereign                    -> sovereign             
+specialist                   -> specialist            
+spouse                       -> spouse                
+spy                          -> spy                   
+stranger                     -> stranger              
+striker                      -> striker               
+student                      -> student               
+subscriber                   -> subscriber            
+subsidiary                   -> subsidiary            
+successor                    -> successor             
+superintendent               -> superintendent        
+superman                     -> superman              
+superstar                    -> superstar             
+supervisor                   -> supervisor            
+supplier                     -> supplier              
+supporter                    -> supporter             
+surgeon                      -> surgeon               
+survivor                     -> survivor              
+tackle                       -> tackle                
+taxpayer                     -> taxpayer              
+teacher                      -> teacher               
+teammate                     -> teammate              
+teenager                     -> teenager              
+tenant                       -> tenant                
+terrorist                    -> terrorist             
+therapist                    -> therapist             
+thief                        -> thief                 
+tiger                        -> tiger                 
+titan                        -> titan                 
+toddler                      -> toddler               
+tourist                      -> tourist               
+trader                       -> trader                
+trailer                      -> trailer               
+trainer                      -> trainer               
+traveler                     -> traveler              
+treasurer                    -> treasurer             
+trustee                      -> trustee               
+twin                         -> twin                  
+uncle                        -> uncle                 
+undergraduate                -> undergraduate         
+user                         -> user                  
+vegan                        -> vegan                 
+vet                          -> vet                   
+veteran                      -> veteran               
+victim                       -> victim                
+victor                       -> victor                
+villain                      -> villain               
+virgin                       -> virgin                
+visitor                      -> visitor               
+volunteer                    -> volunteer             
+voter                        -> voter                 
+ward                         -> ward                  
+warrior                      -> warrior               
+whale                        -> whale                 
+whore                        -> whore                 
+widow                        -> widow                 
+wife                         -> wife                  
+winner                       -> winner                
+witch                        -> witch                 
+witness                      -> witness               
+wizard                       -> wizard                
+woman                        -> woman                    [986 pictures]
+worker                       -> worker                   [2 pictures]
+writer                       -> writer                
+yahoo                        -> yahoo                 
+youth                        -> youth                 
+zombie                       -> zombie                
+
+== body part (74)
+ankle                        -> ankle                 
+arm                          -> arm                      [31 pictures]
+back                         -> back                  
+beard                        -> beard                 
+belly                        -> belly                 
+bone                         -> bone                  
+brain                        -> brain                 
+breast                       -> breast                
+cheek                        -> cheek                 
+chest                        -> chest                 
+chin                         -> chin                  
+costa                        -> costa                 
+dug                          -> dug                   
+ear                          -> ear                   
+ear tuft                     -> ear                      [2 pictures]
+elbow                        -> elbow                 
+eye                          -> eye                      [15 pictures]
+eyelash                      -> eyelash               
+eyelashes                    -> eyelash                  [2 pictures]
+face                         -> face                     [2 pictures]
+facial                       -> facial                
+finger                       -> finger                   [7 pictures]
+fist                         -> fist                  
+flesh                        -> flesh                 
+foot                         -> foot                  
+forehead                     -> forehead              
+gut                          -> gut                   
+hair                         -> hair                     [9 pictures]
+hand                         -> hand                     [478 pictures]
+head                         -> head                     [2 pictures]
+heart                        -> heart                    [16 pictures]
+hip                          -> hip                   
+jaw                          -> jaw                   
+joint                        -> joint                 
+kidney                       -> kidney                
+knee                         -> knee                  
+lap                          -> lap                   
+leg                          -> leg                      [2 pictures]
+lid                          -> lid                      [2 pictures]
+lip                          -> lip                   
+liver                        -> liver                 
+lung                         -> lung                  
+mouth                        -> mouth                    [5 pictures]
+muscle                       -> muscle                
+mustache                     -> mustache                 [2 pictures]
+nail                         -> nail                  
+nail polish                  -> nail polish              [2 pictures]
+neck                         -> neck                  
+nerve                        -> nerve                 
+nose                         -> nose                     [13 pictures]
+organ                        -> organ                 
+palm                         -> palm                  
+pathway                      -> pathway               
+paw                          -> paw                      [8 pictures]
+shoulder                     -> shoulder              
+skin                         -> skin                     [4 pictures]
+skull                        -> skull                    [2 pictures]
+spine                        -> spine                 
+stomach                      -> stomach               
+tail                         -> tail                     [2 pictures]
+tattoo                       -> tattoo                   [3 pictures]
+throat                       -> throat                
+thumb                        -> thumb                 
+thumbnail                    -> thumbnail             
+tissue                       -> tissue                   [2 pictures]
+toe                          -> toe                   
+tongue                       -> tongue                   [4 pictures]
+tooth                        -> tooth                 
+valve                        -> valve                    [2 pictures]
+vessel                       -> vessel                
+waist                        -> waist                 
+whisker                      -> whisker                  [2 pictures]
+wing                         -> wing                  
+wrist                        -> wrist                 
+
+== animal (68)
+animal                       -> animal                
+ant                          -> ant                   
+bear                         -> bear                  
+beast                        -> beast                 
+bee                          -> bee                   
+beef                         -> beef                  
+bird                         -> bird                     [25 pictures]
+bot                          -> bot                   
+bronco                       -> bronco                
+buffalo                      -> buffalo               
+bug                          -> bug                   
+bull                         -> bull                  
+butterfly                    -> butterfly                [4 pictures]
+cat                          -> cat                      [195 pictures]
+cattle                       -> cattle                
+chick                        -> chick                 
+cow                          -> cow                   
+cows                         -> cows                  
+creature                     -> creature              
+cricket                      -> cricket               
+crow                         -> crow                  
+deer                         -> deer                  
+dinosaur                     -> dinosaur              
+dog                          -> dog                      [234 pictures]
+dog body                     -> dog                      [2 pictures]
+dolphin                      -> dolphin               
+drone                        -> drone                 
+duck                         -> duck                  
+eagle                        -> eagle                 
+elephant                     -> elephant                 [2 pictures]
+female                       -> female                
+fish                         -> fish                     [5 pictures]
+fox                          -> fox                   
+frog                         -> frog                     [2 pictures]
+giant                        -> giant                 
+goat                         -> goat                  
+goose                        -> goose                 
+hawk                         -> hawk                  
+horse                        -> horse                    [8 pictures]
+humans                       -> humans                
+insect                       -> insect                   [2 pictures]
+kitten                       -> cat                   
+lamb                         -> lamb                  
+lion                         -> lion                  
+livestock                    -> livestock             
+male                         -> male                  
+mankind                      -> mankind               
+molly                        -> molly                 
+monkey                       -> monkey                
+mount                        -> horse                 
+owl                          -> owl                   
+panther                      -> panther               
+pet                          -> pet                   
+pig                          -> pig                   
+pony                         -> pony                  
+puppy                        -> dog                      [35 pictures]
+queen                        -> queen                 
+rabbit                       -> rabbit                
+rat                          -> rat                   
+robin                        -> robin                 
+salmon                       -> salmon                
+shark                        -> shark                 
+sheep                        -> sheep                 
+snake                        -> snake                    [1 pictures]
+spider                       -> spider                
+swan                         -> swan                  
+turkey                       -> turkey                
+wolf                         -> wolf                  
+
+== food (84)
+apple                        -> apple                    [60 pictures]
+avocado                      -> avocado                  [2 pictures]
+avocado half                 -> avocado                  [2 pictures]
+bacon                        -> bacon                 
+bean                         -> bean                  
+berry                        -> berry                 
+bread                        -> bread                    [2 pictures]
+bread slice                  -> bread                    [6 pictures]
+breakfast                    -> breakfast             
+bun                          -> bread                 
+butter                       -> butter                
+cake                         -> cake                     [235 pictures]
+cake slice                   -> cake                     [2 pictures]
+candy                        -> candy                    [4 pictures]
+candy cane                   -> candy cane               [4 pictures]
+casserole                    -> dish                     [2 pictures]
+cereal                       -> cereal                   [2 pictures]
+cheese                       -> cheese                   [2 pictures]
+chicken                      -> chicken                  [2 pictures]
+chip                         -> chip                     [4 pictures]
+chips                        -> chips                 
+chocolate shavings           -> chocolate                [2 pictures]
+chuck                        -> chuck                 
+coconut                      -> coconut               
+cookie                       -> cookie                
+cucumber                     -> cucumber              
+cucumber slice               -> cucumber                 [2 pictures]
+cupcake                      -> cake                     [5 pictures]
+curry                        -> curry                 
+dessert                      -> dessert               
+diet                         -> diet                  
+dinner                       -> dinner                
+dough                        -> dough                 
+dressing                     -> dressing              
+eats                         -> eats                  
+egg                          -> egg                      [32 pictures]
+eggs                         -> eggs                  
+feed                         -> feed                  
+flour                        -> flour                 
+food                         -> food                     [191 pictures]
+fries                        -> fries                 
+fruit                        -> fruit                    [8 pictures]
+greens                       -> greens                
+gum                          -> gum                   
+ham                          -> ham                   
+hay                          -> hay                   
+honey                        -> honey                 
+jam                          -> jam                   
+juice                        -> juice                 
+lemon                        -> lemon                    [34 pictures]
+lemon slice                  -> lemon                    [2 pictures]
+lunch                        -> lunch                 
+meal                         -> meal                  
+meat                         -> meat                     [6 pictures]
+meatball                     -> dish                     [2 pictures]
+murphy                       -> murphy                
+noodle                       -> noodle                
+noodles                      -> noodle                   [2 pictures]
+orange                       -> orange                
+organs                       -> organs                
+pasta                        -> pasta                 
+pastry                       -> pastry                   [2 pictures]
+pear                         -> pear                     [3 pictures]
+pie                          -> pie                   
+pizza                        -> pizza                 
+pork                         -> pork                  
+potato                       -> potato                
+provisions                   -> provisions            
+rice                         -> rice                     [6 pictures]
+salad                        -> salad                    [2 pictures]
+sandwich                     -> sandwich                 [2 pictures]
+sauce                        -> sauce                    [13 pictures]
+sausage                      -> sausage               
+snack                        -> snack                 
+soup                         -> soup                     [6 pictures]
+steak                        -> steak                 
+stew                         -> dish                     [2 pictures]
+sugar                        -> sugar                 
+toast                        -> toast                 
+tomato                       -> tomato                   [2 pictures]
+truffle                      -> truffle               
+vegetable                    -> vegetable             
+vitamin                      -> vitamin               
+wedge                        -> wedge                 
+
+== drink (15)
+alcohol                      -> alcohol               
+beer                         -> beer                  
+champagne                    -> champagne             
+chocolate                    -> chocolate             
+cocktail                     -> cocktail              
+coffee                       -> coffee                
+generic                      -> generic               
+liquor                       -> liquor                
+marc                         -> marc                  
+milk                         -> milk                  
+spirits                      -> spirits               
+tea                          -> tea                   
+vintage                      -> vintage               
+vodka                        -> vodka                 
+wine                         -> wine                  
+
+== plant (60)
+banana                       -> banana                   [5 pictures]
+blade                        -> blade                 
+blueberry                    -> bush                     [2 pictures]
+branch                       -> branch                   [2 pictures]
+brush                        -> brush                 
+bud                          -> bud                   
+bulb                         -> stem                  
+bush                         -> bush                     [53 pictures]
+cannabis                     -> cannabis              
+cherry                       -> cherry                   [2 pictures]
+chess                        -> chess                 
+cole                         -> cole                  
+corn                         -> corn                  
+cube                         -> cube                     [4 pictures]
+falls                        -> falls                 
+flower                       -> flower                   [627 pictures]
+flower cluster               -> flower cluster           [2 pictures]
+flowers                      -> flower                   [16 pictures]
+foliage                      -> foliage                  [8 pictures]
+forest                       -> forest                   [4 pictures]
+garlic                       -> garlic                
+ginger                       -> ginger                
+grass                        -> grass                    [124 pictures]
+greenery                     -> greenery                 [10 pictures]
+grove                        -> grove                 
+heather                      -> heather               
+herb                         -> plant                    [4 pictures]
+holly                        -> holly                 
+ivy                          -> ivy                   
+leaf                         -> leaf                     [46 pictures]
+lichen                       -> lichen                   [2 pictures]
+lily                         -> lily                  
+marijuana                    -> marijuana             
+mushroom                     -> mushroom                 [3 pictures]
+needle                       -> needle                
+nut                          -> nut                   
+onion                        -> onion                    [2 pictures]
+peanut                       -> peanut                
+petal                        -> leaf                     [2 pictures]
+pine                         -> pine                  
+plant                        -> plant                    [136 pictures]
+pumpkin                      -> pumpkin               
+reed                         -> reed                  
+root                         -> root                  
+rose                         -> rose                     [28 pictures]
+sang                         -> sang                  
+seed                         -> seed                  
+stalk                        -> stalk                 
+stem                         -> stem                     [13 pictures]
+timothy                      -> timothy               
+tree                         -> tree                     [804 pictures]
+tree line                    -> tree line                [2 pictures]
+trunk                        -> trunk                    [2 pictures]
+twig                         -> branch                   [3 pictures]
+vanilla                      -> vanilla               
+vegetation                   -> vegetation               [53 pictures]
+violet                       -> violet                
+weed                         -> weed                  
+wheat                        -> wheat                 
+woods                        -> woods                 
+
+== vehicle (56)
+aircraft                     -> aircraft                 [2 pictures]
+airplane                     -> airplane                 [4 pictures]
+ambulance                    -> ambulance             
+auto                         -> auto                  
+automobile                   -> automobile            
+bicycle                      -> bicycle                  [69 pictures]
+bicycle display              -> bicycle                  [2 pictures]
+bike                         -> bicycle               
+boat                         -> boat                     [65 pictures]
+bomber                       -> bomber                
+bumper                       -> bumper                   [6 pictures]
+bus                          -> bus                      [6 pictures]
+canoe                        -> boat                     [2 pictures]
+car                          -> car                      [444 pictures]
+car body                     -> car                      [14 pictures]
+car seat                     -> car seat                 [27 pictures]
+carriage                     -> carriage              
+cart                         -> cart                  
+excavator                    -> excavator                [2 pictures]
+gear shift                   -> gear shift               [4 pictures]
+gig                          -> gig                   
+hatchback                    -> car                   
+headlight                    -> headlight                [56 pictures]
+helicopter                   -> helicopter            
+hood                         -> hood                  
+jeep                         -> car                   
+jet                          -> jet                   
+kayak                        -> kayak                    [4 pictures]
+license plate                -> license plate            [199 pictures]
+lighter                      -> lighter                  [2 pictures]
+minivan                      -> van                   
+missile                      -> missile               
+motorcycle                   -> motorcycle               [29 pictures]
+number plate                 -> license plate         
+pickup                       -> pickup                
+plane                        -> plane                 
+rocket                       -> rocket                
+sedan                        -> car                   
+ship                         -> ship                  
+steering wheel               -> steering wheel           [6 pictures]
+submarine                    -> submarine             
+suv                          -> car                      [63 pictures]
+tank                         -> tank                     [2 pictures]
+taxi                         -> taxi                     [2 pictures]
+tire                         -> tire                     [2 pictures]
+tractor                      -> tractor                  [3 pictures]
+train                        -> train                 
+transport                    -> transport             
+truck                        -> truck                    [8 pictures]
+tyre                         -> tire                  
+van                          -> van                      [4 pictures]
+vehicle                      -> vehicle                  [1 pictures]
+wagon                        -> wagon                 
+wheel                        -> wheel                    [119 pictures]
+windshield                   -> windshield               [5 pictures]
+yacht                        -> yacht                 
+
+== clothing (52)
+accessory                    -> accessory             
+blouse                       -> top                      [2 pictures]
+boot                         -> boot                     [5 pictures]
+boots                        -> boot                     [10 pictures]
+bra                          -> bra                   
+cap                          -> cap                      [26 pictures]
+cleats                       -> shoe                     [2 pictures]
+clothes                      -> clothes                  [2 pictures]
+clothing                     -> clothing                 [7 pictures]
+coat                         -> coat                  
+costume                      -> costume               
+derby                        -> derby                 
+dress                        -> dress                    [79 pictures]
+garment                      -> clothing                 [2 pictures]
+hard hat                     -> hard hat                 [3 pictures]
+hat                          -> hat                      [42 pictures]
+headdress                    -> clothing                 [2 pictures]
+headscarf                    -> headscarf                [1 pictures]
+helmet                       -> helmet                   [18 pictures]
+high heels                   -> shoe                     [2 pictures]
+hose                         -> clothing                 [5 pictures]
+jacket                       -> jacket                   [30 pictures]
+jean                         -> jean                  
+jeans                        -> jeans                    [71 pictures]
+jersey                       -> jersey                   [2 pictures]
+lace                         -> lace                     [2 pictures]
+laundry                      -> laundry               
+mac                          -> mac                   
+mask                         -> mask                     [2 pictures]
+mini                         -> mini                  
+pant                         -> clothing              
+pants                        -> pants                    [54 pictures]
+sandal                       -> shoe                     [2 pictures]
+scarf                        -> scarf                    [12 pictures]
+shirt                        -> shirt                    [123 pictures]
+shoe                         -> shoe                     [124 pictures]
+shoes                        -> shoe                     [15 pictures]
+shorts                       -> shorts                   [2 pictures]
+sneakers                     -> shoe                     [26 pictures]
+sock                         -> sock                     [2 pictures]
+stays                        -> stays                 
+stole                        -> stole                 
+suit                         -> suit                     [4 pictures]
+sweater                      -> clothing                 [3 pictures]
+swimsuit                     -> clothing                 [2 pictures]
+tank top                     -> tank top                 [6 pictures]
+threads                      -> threads               
+top                          -> top                      [6 pictures]
+turtle                       -> turtle                   [1 pictures]
+underwear                    -> underwear             
+uniform                      -> uniform               
+vest                         -> vest                     [6 pictures]
+
+== accessory (33)
+backpack                     -> backpack                 [165 pictures]
+bag                          -> bag                      [121 pictures]
+bangle                       -> bangle                   [2 pictures]
+bead                         -> bead                     [2 pictures]
+belt                         -> belt                     [8 pictures]
+bracelet                     -> bracelet                 [38 pictures]
+chain                        -> chain                    [8 pictures]
+clock                        -> clock                    [11 pictures]
+diamond                      -> diamond               
+earring                      -> earring                  [33 pictures]
+earrings                     -> earring                  [13 pictures]
+gemstone                     -> gemstone                 [4 pictures]
+glasses                      -> glasses                  [68 pictures]
+handbag                      -> handbag                  [9 pictures]
+jewelry                      -> jewelry               
+keychain                     -> keychain                 [6 pictures]
+keychain charm               -> keychain                 [2 pictures]
+necklace                     -> necklace                 [72 pictures]
+pearl                        -> pearl                 
+pin                          -> pin                   
+pocket                       -> pocket                   [2 pictures]
+purse                        -> purse                 
+ring                         -> ring                     [48 pictures]
+ruby                         -> ruby                  
+sack                         -> sack                  
+shades                       -> sunglasses            
+smartwatch                   -> watch                    [2 pictures]
+sunglasses                   -> sunglasses               [81 pictures]
+tie                          -> tie                      [9 pictures]
+umbrella                     -> umbrella                 [6 pictures]
+wallet                       -> wallet                   [4 pictures]
+watch                        -> watch                    [108 pictures]
+wristwatch                   -> wristwatch               [2 pictures]
+
+== electronics (45)
+amplifier                    -> amplifier                [2 pictures]
+application                  -> application           
+battery                      -> battery                  [7 pictures]
+cable                        -> cable                    [34 pictures]
+camera                       -> camera                   [24 pictures]
+camera body                  -> camera                   [2 pictures]
+card slot                    -> card slot                [2 pictures]
+charging case                -> charging case            [3 pictures]
+circuit board                -> circuit board            [15 pictures]
+computer                     -> computer              
+computer monitor             -> computer monitor         [15 pictures]
+digital display              -> digital display          [21 pictures]
+display board                -> display board            [2 pictures]
+earbud                       -> earbud                   [3 pictures]
+earbud tips                  -> earbud                   [3 pictures]
+headphones                   -> headphones               [4 pictures]
+iphone                       -> phone                 
+keyboard                     -> keyboard                 [31 pictures]
+keypad                       -> keypad                   [6 pictures]
+laptop                       -> laptop                   [237 pictures]
+mice                         -> mouse                 
+monitor                      -> monitor                  [8 pictures]
+mouse                        -> mouse                    [17 pictures]
+navigation bar               -> navigation bar           [6 pictures]
+phone                        -> phone                    [19 pictures]
+receiver                     -> receiver              
+screen                       -> screen                   [80 pictures]
+sidebar                      -> sidebar                  [3 pictures]
+smartphone                   -> phone                    [178 pictures]
+smartphone case              -> phone                    [2 pictures]
+software window              -> software window          [15 pictures]
+speaker                      -> speaker                  [6 pictures]
+speech bubble                -> speech bubble            [2 pictures]
+tablet                       -> tablet                   [2 pictures]
+tablet computer              -> tablet                
+telephone                    -> telephone             
+television                   -> television            
+toolbar                      -> toolbar                  [8 pictures]
+touchpad                     -> touchpad                 [2 pictures]
+tv                           -> television            
+usb flash drive              -> usb flash drive          [2 pictures]
+webpage                      -> webpage                  [2 pictures]
+website                      -> website               
+website header               -> website header           [9 pictures]
+wire                         -> wire                     [12 pictures]
+
+== appliance (7)
+cooler                       -> cooler                
+fan                          -> fan                   
+fridge                       -> fridge                
+oven                         -> oven                  
+refrigerator                 -> refrigerator             [2 pictures]
+stove                        -> stove                    [3 pictures]
+washing machine              -> washing machine          [2 pictures]
+
+== kitchenware (15)
+bowl                         -> bowl                     [91 pictures]
+chopsticks                   -> chopsticks            
+cup                          -> cup                      [58 pictures]
+dish                         -> dish                  
+fork                         -> fork                     [17 pictures]
+glass                        -> glass                    [29 pictures]
+knife                        -> knife                    [8 pictures]
+pan                          -> pan                   
+plate                        -> plate                    [134 pictures]
+pot                          -> pot                      [2 pictures]
+silverware                   -> silverware               [2 pictures]
+spoon                        -> spoon                    [17 pictures]
+teacup                       -> cup                      [2 pictures]
+teapot                       -> pot                      [4 pictures]
+wine glass                   -> wine glass               [18 pictures]
+
+== furniture (24)
+altar                        -> altar                 
+armchair                     -> chair                    [14 pictures]
+bed                          -> bed                      [28 pictures]
+bench                        -> bench                    [23 pictures]
+bookshelf                    -> bookshelf                [2 pictures]
+booth                        -> booth                 
+cabinet                      -> cabinet                  [9 pictures]
+chair                        -> chair                    [276 pictures]
+console                      -> console               
+couch                        -> couch                    [49 pictures]
+counter                      -> counter                  [7 pictures]
+desk                         -> desk                     [2 pictures]
+furniture                    -> furniture             
+metal shelving               -> shelf                    [2 pictures]
+nightstand                   -> nightstand               [2 pictures]
+seat                         -> seat                     [4 pictures]
+shelf                        -> shelf                    [170 pictures]
+shelving unit                -> shelf                    [2 pictures]
+sofa                         -> sofa                     [58 pictures]
+stool                        -> seat                     [6 pictures]
+table                        -> table                    [385 pictures]
+throne                       -> throne                
+wardrobe                     -> wardrobe              
+wheelchair                   -> wheelchair               [2 pictures]
+
+== lighting (10)
+candle                       -> candle                   [29 pictures]
+chandelier                   -> chandelier               [4 pictures]
+lamp                         -> lamp                     [36 pictures]
+lantern                      -> lantern                  [2 pictures]
+light                        -> light                    [8 pictures]
+light source                 -> light source             [2 pictures]
+light strip                  -> light                    [2 pictures]
+neon light beam              -> light                    [2 pictures]
+neon light installation      -> light                    [2 pictures]
+taillight                    -> taillight                [2 pictures]
+
+== decor (52)
+band                         -> band                  
+blanket                      -> blanket                  [31 pictures]
+bouquet                      -> bouquet                  [8 pictures]
+canvas                       -> canvas                   [12 pictures]
+carpet                       -> carpet                   [107 pictures]
+cartoon character            -> cartoon character        [6 pictures]
+centerpiece                  -> centerpiece           
+character                    -> character                [3 pictures]
+cloth                        -> cloth                    [30 pictures]
+crown                        -> crown                    [6 pictures]
+curtain                      -> curtain                  [195 pictures]
+cushion                      -> cushion                  [17 pictures]
+decoration                   -> decoration            
+design                       -> design                
+drawing                      -> drawing                  [7 pictures]
+fabric                       -> fabric                   [18 pictures]
+floral arrangement           -> bouquet                  [4 pictures]
+flower arrangement           -> bouquet                  [8 pictures]
+framed artwork               -> painting                 [2 pictures]
+graffiti                     -> graffiti                 [2 pictures]
+hanging                      -> hanging               
+illustration                 -> illustration             [11 pictures]
+image                        -> image                    [2 pictures]
+landscape                    -> landscape                [2 pictures]
+mandala                      -> mandala                  [2 pictures]
+mat                          -> mat                      [4 pictures]
+mirror                       -> mirror                   [16 pictures]
+motif                        -> motif                    [2 pictures]
+mural                        -> mural                    [4 pictures]
+nebula                       -> nebula                   [3 pictures]
+nude                         -> nude                  
+ornament                     -> ornament                 [4 pictures]
+painting                     -> painting                 [32 pictures]
+patch                        -> patch                 
+pattern                      -> pattern                  [6 pictures]
+pendant                      -> pendant                  [4 pictures]
+photo                        -> photograph               [5 pictures]
+photograph                   -> photograph               [11 pictures]
+picture                      -> picture               
+picture frame                -> picture frame            [31 pictures]
+pillow                       -> pillow                   [31 pictures]
+portrait                     -> portrait                 [2 pictures]
+rivet                        -> rivet                    [5 pictures]
+rug                          -> rug                      [27 pictures]
+sculpture                    -> sculpture                [2 pictures]
+speck                        -> speck                 
+statue                       -> statue                   [13 pictures]
+stripe                       -> stripe                
+tablecloth                   -> tablecloth               [17 pictures]
+vase                         -> vase                     [24 pictures]
+wall art                     -> wall art                 [7 pictures]
+wallpaper                    -> wallpaper                [30 pictures]
+
+== document (110)
+accidental                   -> accidental            
+act                          -> act                   
+adaptation                   -> adaptation            
+address                      -> address               
+archives                     -> archives              
+ballot                       -> ballot                
+ban                          -> ban                   
+bill                         -> bill                  
+blog                         -> blog                  
+book                         -> book                     [51 pictures]
+calendar                     -> calendar                 [2 pictures]
+card                         -> card                     [23 pictures]
+catalog                      -> catalog               
+certificate                  -> certificate           
+chad                         -> chad                  
+chapter                      -> chapter               
+chart                        -> chart                    [6 pictures]
+charter                      -> charter               
+check                        -> check                 
+code                         -> code                  
+compilation                  -> compilation           
+confetti                     -> paper                    [2 pictures]
+constitution                 -> constitution          
+contract                     -> contract              
+copyright                    -> copyright             
+correspondence               -> correspondence        
+coupon                       -> coupon                
+critique                     -> critique              
+decree                       -> decree                
+diagram                      -> diagram                  [15 pictures]
+diary                        -> diary                 
+dictionary                   -> dictionary            
+directory                    -> directory             
+document                     -> document                 [12 pictures]
+draft                        -> draft                 
+drama                        -> drama                 
+editing                      -> editing               
+edition                      -> edition               
+epic                         -> epic                  
+essay                        -> essay                 
+fiction                      -> fiction               
+finale                       -> finale                
+franchise                    -> franchise             
+garland                      -> garland               
+handbook                     -> handbook              
+handwriting                  -> handwriting              [23 pictures]
+infographic                  -> infographic              [2 pictures]
+instructions                 -> instructions          
+interface                    -> interface             
+journal                      -> journal               
+judgement                    -> judgement             
+legend                       -> legend                
+license                      -> license               
+line graph                   -> chart                    [2 pictures]
+list                         -> list                     [2 pictures]
+literature                   -> literature            
+magazine                     -> magazine              
+mandate                      -> mandate               
+manila                       -> manila                
+manual                       -> manual                
+manuscript                   -> manuscript            
+map                          -> map                      [15 pictures]
+map of the united states     -> map                      [2 pictures]
+map silhouette               -> map                      [2 pictures]
+measure                      -> document              
+menu                         -> menu                     [36 pictures]
+monthly                      -> monthly               
+myth                         -> myth                  
+note                         -> note                  
+notebook                     -> notebook                 [6 pictures]
+notes                        -> note                  
+novel                        -> novel                 
+option                       -> option                
+pad                          -> pad                   
+page                         -> page                     [4 pictures]
+paper                        -> paper                    [158 pictures]
+papers                       -> papers                   [2 pictures]
+paragraph                    -> paragraph             
+patent                       -> patent                
+poem                         -> poem                  
+postcard                     -> card                     [2 pictures]
+print                        -> print                 
+printing                     -> printing              
+publication                  -> publication           
+receipt                      -> receipt                  [123 pictures]
+report                       -> report                
+resolution                   -> resolution            
+return                       -> return                
+saga                         -> saga                  
+scenario                     -> scenario              
+script                       -> script                
+section                      -> section               
+sheet                        -> sheet                 
+signature                    -> signature                [8 pictures]
+software                     -> software              
+source                       -> source                
+spelling                     -> spelling              
+statute                      -> statute               
+supplement                   -> supplement            
+tab                          -> tab                   
+thriller                     -> thriller              
+ticket                       -> ticket                   [2 pictures]
+treaty                       -> treaty                
+trump                        -> trump                 
+typing                       -> typing                
+vocabulary                   -> vocabulary            
+weekly                       -> weekly                
+white paper                  -> white paper              [2 pictures]
+worksheet                    -> paper                    [4 pictures]
+yearly                       -> yearly                
+
+== sign (50)
+alpha                        -> alpha                 
+arrow                        -> arrow                    [54 pictures]
+badge                        -> badge                    [2 pictures]
+banner                       -> banner                   [15 pictures]
+barcode                      -> barcode                  [6 pictures]
+beta                         -> beta                  
+beth                         -> beth                  
+billboard                    -> billboard                [2 pictures]
+bracket                      -> bracket               
+citation                     -> citation              
+colors                       -> colors                
+colours                      -> colours               
+emblem                       -> emblem                   [2 pictures]
+flag                         -> flag                     [26 pictures]
+font                         -> font                  
+header                       -> header                   [3 pictures]
+heading                      -> heading               
+headline                     -> headline              
+honor                        -> honor                 
+icon                         -> icon                     [33 pictures]
+invitation                   -> invitation            
+label                        -> label                    [24 pictures]
+letter                       -> letter                   [2 pictures]
+letter a                     -> letter                   [2 pictures]
+letter e                     -> letter                   [4 pictures]
+logo                         -> logo                     [293 pictures]
+lyric                        -> lyric                 
+marking                      -> marking               
+medal                        -> medal                 
+number                       -> number                   [2 pictures]
+poster                       -> poster                   [64 pictures]
+posting                      -> posting               
+price tag                    -> price tag                [96 pictures]
+qr code                      -> qr code                  [4 pictures]
+ribbon                       -> ribbon                   [2 pictures]
+scoreboard                   -> scoreboard               [6 pictures]
+sign                         -> sign                     [271 pictures]
+sticker                      -> sticker                  [24 pictures]
+stop sign                    -> stop sign             
+street sign                  -> street sign           
+symbol                       -> symbol                   [2 pictures]
+tag                          -> tag                      [31 pictures]
+text                         -> text                  
+title                        -> title                 
+token                        -> token                 
+traffic light                -> traffic light            [2 pictures]
+trophy                       -> trophy                   [1 pictures]
+watermark                    -> watermark                [30 pictures]
+whiteboard                   -> whiteboard               [5 pictures]
+wooden spoon                 -> wooden spoon             [5 pictures]
+
+== toy (9)
+action figure                -> toy                      [2 pictures]
+balloon                      -> balloon                  [144 pictures]
+doll                         -> doll                     [4 pictures]
+game piece                   -> toy                      [2 pictures]
+sailboat model               -> toy                      [2 pictures]
+teddy                        -> teddy                 
+teddy bear                   -> teddy bear               [2 pictures]
+toy                          -> toy                      [10 pictures]
+toy car                      -> toy                      [10 pictures]
+
+== sport (10)
+ball                         -> ball                     [92 pictures]
+bars                         -> bars                  
+basketball                   -> basketball               [3 pictures]
+bat                          -> bat                   
+buck                         -> buck                  
+football                     -> football                 [2 pictures]
+glove                        -> glove                    [12 pictures]
+gloves                       -> glove                    [7 pictures]
+rings                        -> rings                 
+shooter                      -> shooter               
+
+== music (4)
+bones                        -> bones                 
+drum                         -> drum                  
+guitar                       -> guitar                
+piano                        -> piano                 
+
+== tool (33)
+assembly                     -> assembly              
+axe                          -> axe                   
+billy                        -> billy                 
+cane                         -> stick                 
+crosse                       -> crosse                
+drill                        -> tool                  
+drill bit                    -> drill bit                [4 pictures]
+engine                       -> engine                   [2 pictures]
+eraser                       -> eraser                   [2 pictures]
+implement                    -> implement             
+key                          -> key                   
+machine                      -> machine                  [4 pictures]
+machinery                    -> machinery             
+motor                        -> motor                 
+paddle                       -> club                     [4 pictures]
+pallet                       -> tool                  
+pen                          -> pen                      [20 pictures]
+pencil                       -> pencil                   [15 pictures]
+poker                        -> poker                 
+racket                       -> racket                   [2 pictures]
+rake                         -> rake                     [2 pictures]
+rod                          -> rod                      [2 pictures]
+ruler                        -> ruler                    [13 pictures]
+runway                       -> runway                
+sander                       -> sander                
+scissors                     -> scissors                 [2 pictures]
+screw                        -> screw                    [2 pictures]
+starter                      -> starter               
+stick                        -> stick                    [9 pictures]
+strap                        -> strap                    [2 pictures]
+tool                         -> tool                     [4 pictures]
+toothbrush                   -> brush                    [1 pictures]
+trigger                      -> trigger               
+
+== container (28)
+basin                        -> basin                 
+basket                       -> basket                   [8 pictures]
+bath                         -> bath                  
+bathtub                      -> bathtub                  [4 pictures]
+bin                          -> bin                   
+bottle                       -> bottle                   [47 pictures]
+box                          -> box                      [146 pictures]
+briefcase                    -> case                     [4 pictures]
+bucket                       -> bucket                
+bundle                       -> bundle                
+can                          -> can                   
+coffin                       -> coffin                
+compact                      -> compact               
+container                    -> container                [6 pictures]
+crate                        -> box                      [2 pictures]
+display case                 -> display case             [4 pictures]
+envelope                     -> envelope              
+jar                          -> jar                      [2 pictures]
+kit                          -> kit                   
+luggage                      -> luggage               
+packaging                    -> packaging                [2 pictures]
+packet                       -> packet                   [8 pictures]
+planter                      -> planter                  [2 pictures]
+portfolio                    -> portfolio             
+shook                        -> shook                 
+suitcase                     -> case                     [4 pictures]
+trash can                    -> trash can                [16 pictures]
+tub                          -> tub                   
+
+== building (126)
+abbey                        -> abbey                 
+apartment                    -> apartment             
+arch                         -> arch                  
+architecture                 -> architecture          
+asylum                       -> asylum                
+balcony                      -> balcony                  [4 pictures]
+bar                          -> bar                      [2 pictures]
+barn                         -> barn                  
+barrier                      -> barrier                  [2 pictures]
+basement                     -> basement              
+bathroom                     -> bathroom              
+beam                         -> beam                  
+bedroom                      -> bedroom               
+bridge                       -> bridge                   [2 pictures]
+building                     -> building                 [524 pictures]
+cab                          -> cab                   
+cabin                        -> cabin                    [2 pictures]
+cafe                         -> cafe                  
+cage                         -> cage                  
+camp                         -> camp                  
+capitol                      -> capitol               
+casino                       -> casino                
+castle                       -> castle                
+cathedral                    -> cathedral             
+ceiling                      -> ceiling                  [53 pictures]
+center                       -> center                
+chamber                      -> chamber               
+chapel                       -> chapel                
+church                       -> church                   [2 pictures]
+classroom                    -> classroom             
+closet                       -> closet                
+cockpit                      -> room                     [2 pictures]
+column                       -> column                   [2 pictures]
+cottage                      -> cottage               
+court                        -> court                 
+cross                        -> cross                    [4 pictures]
+dam                          -> dam                   
+dive                         -> dive                  
+dock                         -> dock                     [2 pictures]
+dome                         -> dome                     [2 pictures]
+door                         -> door                     [242 pictures]
+elevator                     -> elevator              
+embassy                      -> embassy               
+factory                      -> factory               
+fence                        -> fence                    [37 pictures]
+floor                        -> floor                    [209 pictures]
+fountain                     -> fountain              
+frame                        -> frame                 
+gable                        -> wall                     [2 pictures]
+garage                       -> garage                
+gate                         -> gate                  
+grate                        -> framework             
+grill                        -> grill                 
+grocery                      -> grocery               
+haven                        -> haven                 
+headquarters                 -> headquarters          
+hospital                     -> hospital              
+hotel                        -> hotel                 
+house                        -> house                    [20 pictures]
+housing                      -> housing               
+hut                          -> hut                   
+inn                          -> inn                   
+jail                         -> jail                  
+john                         -> john                  
+kirk                         -> kirk                  
+kitchen                      -> kitchen               
+library                      -> library               
+lighthouse                   -> tower                    [2 pictures]
+lobby                        -> lobby                 
+locker                       -> locker                
+manor                        -> manor                 
+marina                       -> marina                
+mill                         -> mill                  
+module                       -> module                
+monument                     -> monument              
+mosque                       -> mosque                
+nursery                      -> nursery               
+office                       -> office                
+outlet                       -> outlet                   [5 pictures]
+palace                       -> palace                
+pergola                      -> framework                [2 pictures]
+pillar                       -> pillar                   [27 pictures]
+plug                         -> plug                  
+pole                         -> pole                     [11 pictures]
+porch                        -> porch                    [2 pictures]
+post                         -> post                     [1 pictures]
+prison                       -> prison                
+pub                          -> pub                   
+quarters                     -> quarters              
+rack                         -> rack                     [3 pictures]
+rail                         -> rail                  
+railing                      -> railing                  [45 pictures]
+railway track                -> railway track            [2 pictures]
+restaurant                   -> restaurant            
+rim                          -> rim                      [2 pictures]
+roof                         -> roof                     [13 pictures]
+room                         -> room                  
+rooms                        -> rooms                 
+salon                        -> salon                 
+shelter                      -> shelter               
+shop                         -> shop                  
+skylight                     -> window                   [2 pictures]
+stadium                      -> stadium               
+stadium seating              -> stadium seating          [3 pictures]
+stage                        -> stage                    [2 pictures]
+staircase                    -> staircase                [33 pictures]
+stairs                       -> stairs                   [6 pictures]
+steps                        -> stairs                   [9 pictures]
+stocks                       -> stocks                
+store                        -> store                 
+store interior               -> store interior           [2 pictures]
+structure                    -> structure             
+temple                       -> temple                   [2 pictures]
+tent                         -> tent                     [24 pictures]
+terrace                      -> terrace               
+theater                      -> theater               
+theatre                      -> theatre               
+tile                         -> tile                     [2 pictures]
+toilet                       -> toilet                
+tower                        -> tower                    [8 pictures]
+vault                        -> vault                 
+wall                         -> wall                     [711 pictures]
+ways                         -> ways                  
+window                       -> window                   [325 pictures]
+window frame                 -> window frame             [4 pictures]
+works                        -> works                 
+
+== landscape (67)
+bank                         -> bank                  
+bay                          -> bay                   
+beach                        -> beach                    [182 pictures]
+ben                          -> ben                   
+canal                        -> canal                 
+canyon                       -> canyon                
+cape                         -> cape                  
+cave                         -> cave                  
+city                         -> city                     [2 pictures]
+cliff                        -> cliff                    [61 pictures]
+coast                        -> coast                 
+continent                    -> continent             
+creek                        -> creek                 
+dale                         -> dale                  
+delta                        -> delta                 
+desert                       -> desert                   [3 pictures]
+dirt                         -> dirt                     [2 pictures]
+field                        -> field                    [16 pictures]
+frost                        -> frost                 
+glen                         -> glen                  
+gravel                       -> gravel                   [8 pictures]
+ground                       -> ground                   [23 pictures]
+gulf                         -> gulf                  
+hill                         -> hill                     [90 pictures]
+hillside                     -> hillside                 [4 pictures]
+ice                          -> ice                   
+island                       -> island                
+isle                         -> isle                  
+lake                         -> lake                     [79 pictures]
+landmass                     -> landmass                 [2 pictures]
+ledge                        -> ledge                 
+mainland                     -> mainland              
+mineral                      -> mineral               
+mountain                     -> mountain                 [523 pictures]
+mountain range               -> mountain range           [4 pictures]
+ocean                        -> ocean                    [21 pictures]
+ore                          -> ore                   
+outcrop                      -> outcrop               
+path                         -> path                     [22 pictures]
+pavement                     -> pavement                 [2 pictures]
+peninsula                    -> peninsula             
+pit                          -> pit                   
+pond                         -> pond                     [4 pictures]
+pool                         -> pool                     [8 pictures]
+range                        -> range                 
+reef                         -> reef                  
+ridge                        -> ridge                 
+river                        -> river                    [6 pictures]
+road                         -> road                     [13 pictures]
+rock                         -> rock                     [252 pictures]
+rock formation               -> rock                     [112 pictures]
+rocky outcrop                -> rock                     [44 pictures]
+sand                         -> sand                     [4 pictures]
+sands                        -> sands                 
+sea                          -> sea                      [2 pictures]
+shore                        -> shore                    [2 pictures]
+sierra                       -> sierra                
+skyline                      -> city skyline          
+slope                        -> slope                 
+snow                         -> snow                     [4 pictures]
+soil                         -> soil                     [5 pictures]
+stone                        -> stone                    [3 pictures]
+stream                       -> stream                
+street                       -> street                   [9 pictures]
+valley                       -> valley                
+water                        -> water                    [121 pictures]
+waterfall                    -> waterfall                [34 pictures]
+
+== sky (28)
+binary                       -> binary                
+bolt                         -> bolt                     [8 pictures]
+breeze                       -> breeze                
+cloud                        -> cloud                    [65 pictures]
+earth                        -> earth                    [2 pictures]
+elements                     -> elements              
+firework                     -> firework                 [2 pictures]
+fog                          -> fog                      [13 pictures]
+globe                        -> globe                 
+hail                         -> hail                  
+hurricane                    -> hurricane             
+lightning                    -> lightning             
+mist                         -> fog                      [2 pictures]
+moon                         -> moon                     [6 pictures]
+nova                         -> nova                  
+planet                       -> planet                
+rain                         -> rain                  
+rainbow                      -> rainbow               
+rainfall                     -> rainfall              
+sky                          -> sky                      [277 pictures]
+smoke                        -> smoke                    [2 pictures]
+star                         -> star                     [19 pictures]
+storm                        -> storm                 
+sun                          -> sun                      [40 pictures]
+sunset                       -> sunset                
+tornado                      -> tornado               
+weather                      -> weather               
+wind                         -> wind                  
+
+== other (244)
+afghan                       -> afghan                
+airline                      -> airline               
+airport                      -> airport               
+album                        -> album                 
+alley                        -> alley                 
+ammunition                   -> ammunition            
+anchor                       -> anchor                
+android                      -> android               
+antenna                      -> antenna                  [2 pictures]
+archive                      -> archive               
+archway                      -> archway                  [4 pictures]
+armor                        -> armor                 
+arms                         -> arms                  
+arsenal                      -> arsenal               
+art                          -> art                   
+article                      -> article               
+artillery                    -> artillery             
+backdrop                     -> backdrop                 [3 pictures]
+barrel                       -> barrel                
+base                         -> base                     [4 pictures]
+bedding                      -> bedding                  [3 pictures]
+bell                         -> bell                     [2 pictures]
+black box                    -> black box                [1 pictures]
+block                        -> block                 
+board                        -> board                    [77 pictures]
+boards                       -> boards                
+bomb                         -> bomb                  
+bookmark                     -> bookmark                 [2 pictures]
+bow                          -> bow                      [5 pictures]
+brad                         -> brad                  
+brake                        -> brake                 
+brakes                       -> brakes                
+brick                        -> brick                 
+bullet                       -> bullet                
+button                       -> button                   [133 pictures]
+candelabra                   -> candelabra               [2 pictures]
+candlestick                  -> candlestick              [4 pictures]
+cannon                       -> cannon                
+cargo                        -> cargo                 
+cassette tape                -> cassette tape            [3 pictures]
+casting                      -> casting               
+cement                       -> cement                
+chains                       -> chains                
+chalkboard                   -> chalkboard               [2 pictures]
+chimney                      -> chimney                  [4 pictures]
+cinema                       -> cinema                
+circuit                      -> circuit               
+clasp                        -> clasp                    [2 pictures]
+clip                         -> clip                     [2 pictures]
+clock face                   -> clock face               [2 pictures]
+coin                         -> coin                     [9 pictures]
+collage                      -> collage                  [5 pictures]
+collar                       -> collar                   [17 pictures]
+commodity                    -> commodity             
+concrete                     -> concrete              
+cone                         -> cone                  
+connector                    -> connector                [2 pictures]
+control panel                -> control panel            [4 pictures]
+cord                         -> cord                     [4 pictures]
+corridor                     -> corridor              
+countertop                   -> countertop               [6 pictures]
+cover                        -> cover                 
+crane                        -> crane                    [2 pictures]
+dance                        -> dance                 
+dashboard                    -> dashboard                [2 pictures]
+deck                         -> deck                     [2 pictures]
+depot                        -> depot                 
+device                       -> device                
+dial                         -> dial                  
+disc                         -> disc                  
+ditch                        -> ditch                 
+documentary                  -> documentary           
+doorway                      -> doorway                  [18 pictures]
+editorial                    -> editorial             
+entrance                     -> entrance                 [4 pictures]
+equipment                    -> equipment             
+exit                         -> exit                  
+extinguisher                 -> extinguisher          
+face mask                    -> face mask                [4 pictures]
+facility                     -> facility              
+facing                       -> facing                
+felt                         -> felt                  
+figurine                     -> figurine              
+film                         -> film                  
+filter                       -> filter                
+fire                         -> fire                  
+firearm                      -> firearm               
+fishing lure                 -> fishing lure             [2 pictures]
+fixture                      -> fixture               
+flagpole                     -> flagpole                 [2 pictures]
+flame                        -> fire                     [2 pictures]
+footage                      -> footage               
+fort                         -> fort                  
+freight                      -> freight               
+gateway                      -> gateway               
+gauge                        -> gauge                 
+gear                         -> gear                  
+gem                          -> gem                   
+generator                    -> generator             
+grille                       -> grille                   [3 pictures]
+gun                          -> gun                   
+gym                          -> gym                   
+hall                         -> hall                  
+hammer                       -> hammer                
+handle                       -> handle                   [1 pictures]
+hanger                       -> hanger                   [2 pictures]
+hardware                     -> hardware              
+headboard                    -> headboard                [3 pictures]
+headphone                    -> headphone             
+highway                      -> highway               
+holder                       -> holder                
+hole                         -> hole                     [7 pictures]
+hook                         -> hook                     [3 pictures]
+horn                         -> horn                  
+idol                         -> idol                  
+import                       -> import                
+innovation                   -> innovation            
+instrument                   -> instrument            
+internet                     -> internet              
+item                         -> object                
+journalism                   -> journalism            
+knob                         -> knob                     [7 pictures]
+ladder                       -> ladder                   [2 pictures]
+lampshade                    -> lampshade                [2 pictures]
+lance                        -> lance                 
+landing                      -> landing               
+lane                         -> lane                  
+laser                        -> laser                 
+layer                        -> layer                 
+lens                         -> lens                     [2 pictures]
+lining                       -> lining                   [2 pictures]
+links                        -> links                 
+load                         -> load                  
+loading                      -> loading               
+lock                         -> lock                  
+loop                         -> loop                  
+makeup                       -> makeup                
+mall                         -> mall                  
+mark                         -> mark                  
+marker                       -> marker                
+masterpiece                  -> masterpiece           
+medium                       -> medium                
+membrane                     -> membrane              
+merchandise                  -> merchandise           
+microchip                    -> microchip                [2 pictures]
+microphone                   -> microphone               [4 pictures]
+mike                         -> mike                  
+mine                         -> mine                  
+modeling                     -> modeling              
+mousepad                     -> mousepad                 [4 pictures]
+movie                        -> movie                 
+museum                       -> museum                
+net                          -> net                      [2 pictures]
+newspaper                    -> newspaper             
+object                       -> object                   [7 pictures]
+output                       -> output                
+panel                        -> panel                    [2 pictures]
+paving                       -> paving                
+pedestal                     -> pedestal                 [2 pictures]
+pic                          -> pic                   
+pier                         -> pier                  
+pill                         -> pill                  
+pipe                         -> pipe                  
+pistol                       -> pistol                
+plank                        -> plank                 
+platform                     -> platform                 [2 pictures]
+portal                       -> portal                
+product                      -> product               
+projector                    -> projector                [2 pictures]
+pump                         -> pump                  
+puppet                       -> puppet                
+radar                        -> radar                 
+radio                        -> radio                 
+ramp                         -> ramp                  
+reactor                      -> reactor               
+release                      -> release               
+remote control               -> remote control           [3 pictures]
+rib                          -> rib                   
+rifle                        -> rifle                 
+rig                          -> rig                   
+robot                        -> robot                 
+rope                         -> rope                     [9 pictures]
+rotor                        -> rotor                 
+round                        -> round                 
+saddle                       -> saddle                   [2 pictures]
+satellite                    -> satellite             
+scaffolding                  -> scaffolding              [3 pictures]
+seal                         -> seal                     [2 pictures]
+sensor                       -> sensor                
+setup                        -> setup                 
+shell                        -> shell                    [1 pictures]
+shield                       -> shield                
+shotgun                      -> shotgun               
+shower                       -> shower                
+sidewalk                     -> sidewalk                 [4 pictures]
+sights                       -> sights                
+silk                         -> silk                  
+sketch                       -> sketch                
+ski                          -> ski                   
+skirt                        -> skirt                    [4 pictures]
+slat                         -> slat                  
+slate                        -> slate                 
+sleeve                       -> sleeve                   [4 pictures]
+slide                        -> slide                    [2 pictures]
+soundtrack                   -> soundtrack            
+speedometer                  -> speedometer              [2 pictures]
+spoke                        -> spoke                 
+sponge                       -> sponge                   [28 pictures]
+stand                        -> stand                    [3 pictures]
+station                      -> station               
+stopping                     -> stopping              
+storefront                   -> storefront               [6 pictures]
+string                       -> string                   [7 pictures]
+surface                      -> surface                  [4 pictures]
+swatch                       -> swatch                
+switch                       -> switch                   [3 pictures]
+sword                        -> sword                    [2 pictures]
+syringe                      -> syringe                  [2 pictures]
+system                       -> system                
+tape                         -> tape                     [4 pictures]
+tape measure                 -> tape measure             [2 pictures]
+tarp                         -> tarp                     [2 pictures]
+telecommunication            -> telecommunication     
+telegraph                    -> telegraph             
+terminal                     -> terminal              
+thing                        -> object                
+thread                       -> thread                
+timber                       -> timber                
+toilet paper roll            -> toilet paper roll        [2 pictures]
+towel                        -> towel                    [5 pictures]
+transit                      -> transit               
+transportation               -> transportation        
+trap                         -> trap                  
+tripod                       -> tripod                   [2 pictures]
+tube                         -> tube                  
+tunnel                       -> tunnel                
+vent                         -> vent                  
+warehouse                    -> warehouse             
+wash                         -> wash                  
+weapon                       -> weapon                
+wireless                     -> wireless              
+wool                         -> wool                  
+wristband                    -> wristband                [1 pictures]
+zoo                          -> zoo                   
+
+== names Mirage produced that end up without a group (by number of pictures)
+border                                22   -> concept border
+shadow                                11   -> concept shadow
+black square                           8   -> concept black square
+red circle                             8   -> concept red circle
+circle                                 6   -> concept circle
+geometric shape                        6   -> concept geometric shape
+grid                                   6   -> concept grid
+square                                 6   -> concept square
+dot                                    6   -> concept dot
+silhouette                             5   -> concept silhouette
+figure                                 5   -> concept figure
+bubble                                 4   -> concept bubble
+green square                           4   -> concept green square
+heart shape                            4   -> concept heart shape
+cylindrical component                  4   -> concept cylindrical component
+light trail                            4   -> concept light trail
+white background                       3   -> concept white background
+yellow circle                          3   -> concept yellow circle
+geometric shapes                       3   -> concept geometric shape
+paint splatters                        3   -> concept paint splatter
+checkered square                       2   -> concept checkered square
+vertical line                          2   -> concept vertical line
+white shape                            2   -> concept white shape
+grid line                              2   -> concept grid line
+circular indentation                   2   -> concept circular indentation
+white square                           2   -> concept white square
+heart outline                          2   -> concept heart outline
+dark shape                             2   -> concept dark shape
+red dot                                2   -> concept red dot
+abstract shape                         2   -> concept abstract shape
+floral border                          2   -> concept floral border
+knot                                   2   -> concept knot
+wavy line                              2   -> concept wavy line
+background blur                        2   -> concept background blur
+black shape                            2   -> concept black shape
+geometric triangle                     2   -> concept geometric triangle
+red shape                              2   -> concept red shape
+blue shape                             2   -> concept blue shape
+white circle                           2   -> concept white circle
+apple silhouette                       2   -> concept apple silhouette
+line                                   2   -> concept line
+red border                             2   -> concept red border
+star shape                             2   -> concept star shape
+rounded rectangle                      2   -> concept rounded rectangle
+white rounded rectangle                2   -> concept white rounded rectangle
+trail                                  2   -> concept trail
+starburst                              2   -> concept starburst
+background                             2   -> concept background
+swirl                                  2   -> concept swirl
+decorative swirl                       2   -> concept decorative swirl
+metal piece                            2   -> concept metal piece
+wake                                   2   -> concept wake
+crack                                  2   -> concept crack
+reflection                             2   -> concept reflection
+black rectangle                        2   -> concept black rectangle
+pencil tip                             2   -> concept pencil tip
+float                                  2   -> concept float
+carved figure                          2   -> concept carved figure
+background texture                     2   -> concept background texture
+red background                         2   -> concept red background
+yellow line                            2   -> concept yellow line
+liquid                                 2   -> concept liquid
+white powder                           2   -> concept white powder
+grid lines                             2   -> concept grid line
+green circle                           2   -> concept green circle
+tip                                    2   -> concept tip
+sphere                                 1   -> concept sphere
+frisbee                                1   -> concept frisbee
+yellow fragment                        1   -> concept yellow fragment
+sunlight                               1   -> concept sunlight

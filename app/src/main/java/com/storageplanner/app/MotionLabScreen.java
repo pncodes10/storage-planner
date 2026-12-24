@@ -67,56 +67,61 @@ final class MotionLabScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(10), dp(14), dp(24));
+        root.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(root);
-        Ui.add(root, Ui.text(a, "Debug tool. A Motion Photo stores a short video after the photo. Pick photos to make test copies "
+        LinearLayout hero = Ui.heroCard(a);
+        LinearLayout hr = Ui.row(a);
+        hr.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_photo, Ui.purple, 44));
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -2, 1); hl.leftMargin = dp(12);
+        hr.addView(Ui.heading(a, "Motion Photo Lab", 20), hl);
+        hero.addView(hr);
+        Ui.add(hero, Ui.text(a, "Debug tool. A Motion Photo stores a short video after the photo. Pick photos to make test copies "
                 + "without the video: the photo itself stays byte for byte the same. The originals are only read, never changed. "
-                + "Copies, and each removed video so you can check it, go to Download/StoragePlanner/compressed/.", 14, Ui.text2, false), 0);
+                + "Copies, and each removed video so you can check it, go to Download/StoragePlanner/compressed/.", 14, Ui.text2, false), 12);
         LinearLayout pickRow = Ui.row(a);
-        Button pick = Ui.button(a, "Pick photos", true);
+        LinearLayout pick = Ui.pill(a, "Pick photos", com.storageplanner.R.drawable.ic_photo, true);
         pick.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (!busy) a.pickFiles(MotionLabScreen.this, "image/*"); } });
-        Button clear = Ui.button(a, "Clear", false);
+        LinearLayout clear = Ui.pill(a, "Clear", com.storageplanner.R.drawable.ic_trash, false);
         clear.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (!busy) { photos.clear(); showInfo(); } } });
-        LinearLayout.LayoutParams l0 = new LinearLayout.LayoutParams(0, -2, 2); l0.rightMargin = dp(8);
-        pickRow.addView(pick, l0); pickRow.addView(clear, new LinearLayout.LayoutParams(0, -2, 1));
-        add(root, pickRow, 10);
+        LinearLayout.LayoutParams l0 = new LinearLayout.LayoutParams(0, -2, 1); l0.rightMargin = dp(8);
+        pickRow.addView(pick, l0); pickRow.addView(clear, new LinearLayout.LayoutParams(-2, -2));
+        add(hero, pickRow, 14);
         info = Ui.text(a, "", 13, Ui.text2, false);
-        add(root, info, 6);
+        add(hero, info, 10);
         spinner = new ProgressBar(a);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.accent));
         spinner.setVisibility(View.GONE);
-        add(root, spinner, 6);
+        add(hero, spinner, 6);
+        add(root, hero, 0);
 
-        Ui.add(root, Ui.heading(a, "Picked photos", 17), 14);
-        addRun(root, "Remove the videos (test copies)", true, new Runnable() { public void run() { strip(); } });
-        addRun(root, "Check only (what each photo holds)", false, new Runnable() { public void run() { checkOnly(); } });
+        LinearLayout ph = LabKit.section(a, root, com.storageplanner.R.drawable.ic_photo, Ui.purple, "Picked photos", 14);
+        addRun(ph, "Remove the videos (test copies)", true, new Runnable() { public void run() { strip(); } });
+        addRun(ph, "Check only (what each photo holds)", false, new Runnable() { public void run() { checkOnly(); } });
 
-        Ui.add(root, Ui.heading(a, "Camera folder", 17), 14);
-        addRun(root, "Survey DCIM: how much would removing the videos free?", false, new Runnable() { public void run() { survey(); } });
+        LinearLayout cam = LabKit.section(a, root, com.storageplanner.R.drawable.ic_folder, Ui.amber, "Camera folder", 14);
+        addRun(cam, "Survey DCIM: how much would removing the videos free?", false, new Runnable() { public void run() { survey(); } });
         stopButton = Ui.button(a, "Stop", false);
         stopButton.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { stop = true; } });
         stopButton.setVisibility(View.GONE);
-        add(root, stopButton, 6);
+        add(cam, stopButton, 8);
 
-        Ui.add(root, Ui.heading(a, "Results", 17), 14);
-        out = Ui.text(a, "Pick photos, then remove the videos or check them.", 12, Ui.text, false);
-        out.setTypeface(Typeface.MONOSPACE);
-        out.setTextIsSelectable(true);
-        out.setBackground(Ui.round(Ui.surface, dp(8)));
-        out.setPadding(dp(10), dp(8), dp(10), dp(8));
-        add(root, out, 6);
+        LinearLayout res = LabKit.section(a, root, com.storageplanner.R.drawable.ic_chart, Ui.green, "Results", 14);
+        out = LabKit.mono(a, "Pick photos, then remove the videos or check them.");
+        add(res, out, 12);
         results = new LinearLayout(a);
         results.setOrientation(LinearLayout.VERTICAL);
-        add(root, results, 6);
+        add(res, results, 6);
         showMade();
 
+        LinearLayout logCard = LabKit.section(a, root, com.storageplanner.R.drawable.ic_history, Ui.pink, "Log", 14);
         LinearLayout logRow = Ui.row(a);
-        Button save = Ui.button(a, "Save log", false);
+        Button save = Ui.button(a, "Save log", true);
         save.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { saveLog(false); } });
         Button share = Ui.button(a, "Share log", false);
         share.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { saveLog(true); } });
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1); l1.rightMargin = dp(8);
         logRow.addView(save, l1); logRow.addView(share, new LinearLayout.LayoutParams(0, -2, 1));
-        add(root, logRow, 14);
+        add(logCard, logRow, 12);
         showInfo();
         if (!locationAccess() && Build.VERSION.SDK_INT >= 29)    // without it Android hides the GPS in what the app reads
             a.requestPermissions(new String[]{android.Manifest.permission.ACCESS_MEDIA_LOCATION}, 4);
@@ -256,7 +261,7 @@ final class MotionLabScreen extends Screen {
 
     private void start(final String what, final Job job) {
         busy = true; stop = false;
-        for (Button b : runButtons) b.setEnabled(false);
+        for (Button b : runButtons) { b.setEnabled(false); b.setAlpha(0.5f); }
         spinner.setVisibility(View.VISIBLE);
         a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         shown.setLength(0);
@@ -272,7 +277,7 @@ final class MotionLabScreen extends Screen {
                 ui.post(new Runnable() {
                     public void run() {
                         busy = false;
-                        for (Button b : runButtons) b.setEnabled(true);
+                        for (Button b : runButtons) { b.setEnabled(true); b.setAlpha(1f); }
                         spinner.setVisibility(View.GONE);
                         stopButton.setVisibility(View.GONE);
                         a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

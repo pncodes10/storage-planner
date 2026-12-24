@@ -52,14 +52,24 @@ svcs = [c for c in app_el if c.tag == "service"]
 launchers = [attr(c, "name") for c in acts
              if any(attr(x, "name") == "android.intent.action.MAIN" for f in c.findall("intent-filter") for x in f.findall("action"))
              and any(attr(x, "name") == "android.intent.category.LAUNCHER" for f in c.findall("intent-filter") for x in f.findall("category"))]
-check("single exported launcher activity", [attr(c, "name") for c in acts] == ["com.storageplanner.app.MainActivity"]
-      and launchers == ["com.storageplanner.app.MainActivity"] and a.get_activities() == ["com.storageplanner.app.MainActivity"],
+# 4.1: plus OAuthActivity, where the browser returns after "Sign in with Google" (Google Photos, optional): it takes only
+# VIEW links of the app's own scheme (com.storageplanner:/oauth2redirect), shows nothing and hands the answer on
+oauth = [c for c in acts if attr(c, "name") == "com.storageplanner.app.OAuthActivity"]
+oauth_ok = len(oauth) == 1 and all(
+    [attr(x, "name") for x in f.findall("action")] == ["android.intent.action.VIEW"]
+    and all(attr(d, "scheme") == "com.storageplanner" and attr(d, "host") is None for d in f.findall("data")) and f.findall("data")
+    for f in oauth[0].findall("intent-filter"))
+check("one launcher activity, and the sign-in return (only the app's own com.storageplanner: links)",
+      sorted(attr(c, "name") for c in acts) == ["com.storageplanner.app.MainActivity", "com.storageplanner.app.OAuthActivity"]
+      and launchers == ["com.storageplanner.app.MainActivity"] and oauth_ok
+      and sorted(a.get_activities()) == ["com.storageplanner.app.MainActivity", "com.storageplanner.app.OAuthActivity"],
       str(a.get_activities()))
 # only the analysis (the compression tools have no service: nothing in the app runs them in the background)
-SERVICES = ["com.storageplanner.app.AnalysisService"]
+# 4.1: and the Google Photos check (reads a Takeout export the user picked, or the photos picked in Google Photos)
+SERVICES = ["com.storageplanner.app.AnalysisService", "com.storageplanner.app.GPhotosService"]
 fgs = [attr(c, "foregroundServiceType") for c in svcs]
 provs = [c for c in app_el if c.tag == "provider"]
-check("exactly one non-exported dataSync service (the analysis), no receivers",
+check("only the analysis and Google Photos dataSync services, not exported, no receivers",
       sorted(attr(c, "name") for c in svcs) == SERVICES
       and sorted(a.get_services()) == SERVICES
       and all(attr(c, "exported") in ("false", "0") for c in svcs)
@@ -94,15 +104,20 @@ FACE_ASSETS = {"assets/faces/yunet.bin", "assets/faces/LICENSE-yunet.txt"}
 SCENE_ASSETS = {"assets/scene/scene.bin", "assets/scene/LICENSE-keras-applications.txt"}
 # 1.11: Mirage (Algorithm Lab only): its licence, and the native bridge to the Cactus engine (64-bit ARM)
 MIRAGE_ASSETS = {"assets/mirage/LICENSE-cactus.txt"}      # the 22 MB model itself is not packed: the app downloads it (MirageModel)
+MIRAGE_GROUPS = {"assets/mirage/mirage_groups.tsv"}       # the word -> concept -> group table (tools/mirage-groups), plain text, checked against the repository's copy
 NATIVE = {"lib/arm64-v8a/libmirage.so"}
+# 4.5: the Open-source licences page (core/Licences): the app's own MIT licence (a copy of the root LICENSE), ZXing's licence and
+# notice (copies of the files next to its source) and the WordNet licence. Checked against the repository below.
+LICENCE_ASSETS = {"assets/licences/LICENSE-app.txt", "assets/licences/LICENSE-zxing.txt", "assets/licences/NOTICE-zxing.txt", "assets/licences/LICENSE-wordnet.txt"}
 other = [n for n in names if n not in ("AndroidManifest.xml", "classes.dex", "resources.arsc")]
 check("zip entries", set(names) >= {"AndroidManifest.xml", "classes.dex", "resources.arsc"}
-      and all(n.startswith("res/") or n in OCR_ASSETS or n in FACE_ASSETS or n in SCENE_ASSETS or n in MIRAGE_ASSETS or n in NATIVE for n in other)
-      and OCR_ASSETS <= set(names) and FACE_ASSETS <= set(names) and SCENE_ASSETS <= set(names) and MIRAGE_ASSETS <= set(names) and NATIVE <= set(names),
+      and all(n.startswith("res/") or n in OCR_ASSETS or n in FACE_ASSETS or n in SCENE_ASSETS or n in MIRAGE_ASSETS or n in MIRAGE_GROUPS or n in LICENCE_ASSETS or n in NATIVE for n in other)
+      and OCR_ASSETS <= set(names) and FACE_ASSETS <= set(names) and SCENE_ASSETS <= set(names) and MIRAGE_ASSETS <= set(names) and MIRAGE_GROUPS <= set(names) and LICENCE_ASSETS <= set(names) and NATIVE <= set(names),
       ", ".join(n for n in names if not n.startswith("assets/")) + " + " + str(len([n for n in names if n.startswith("assets/ocr/")])) + " text-reader files + "
       + str(len([n for n in names if n.startswith("assets/faces/")])) + " face-detector files + "
       + str(len([n for n in names if n.startswith("assets/scene/")])) + " scene-network files + "
-      + str(len([n for n in names if n.startswith("assets/mirage/")])) + " Mirage files")
+      + str(len([n for n in names if n.startswith("assets/mirage/")])) + " Mirage files + "
+      + str(len([n for n in names if n.startswith("assets/licences/")])) + " licence files")
 import hashlib
 pinned = {}
 pin_file = os.path.join(os.path.dirname(__file__), "ocr_assets.sha256")
@@ -130,6 +145,19 @@ for line in open(os.path.join(os.path.dirname(__file__), "mirage", "files.sha256
 with zipfile.ZipFile(apk_path) as z:
     mbad = [n for n in MIRAGE_ASSETS if n not in mpinned or hashlib.sha256(z.read(n)).hexdigest() != mpinned[n]]
 check("Mirage files are the pinned release (engine licence)", not mbad, "; ".join(mbad))
+table_src = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets", "mirage", "mirage_groups.tsv")
+with zipfile.ZipFile(apk_path) as z:
+    gbad = [n for n in MIRAGE_GROUPS if hashlib.sha256(z.read(n)).hexdigest() != hashlib.sha256(open(table_src, "rb").read()).hexdigest()]
+check("the Mirage groups table in the APK is the one in the repository (tools/mirage-groups)", not gbad, "; ".join(gbad))
+# the licence page's texts in the APK are the repository's: the app's own licence is the root LICENSE, ZXing's are the ones beside its source
+_root = os.path.join(os.path.dirname(__file__), "..")
+_zx = os.path.join(_root, "app", "src", "main", "java", "com", "google", "zxing")
+lic_src = {"assets/licences/LICENSE-app.txt": os.path.join(_root, "LICENSE"), "assets/licences/LICENSE-zxing.txt": os.path.join(_zx, "LICENSE"),
+           "assets/licences/NOTICE-zxing.txt": os.path.join(_zx, "NOTICE"),
+           "assets/licences/LICENSE-wordnet.txt": os.path.join(_root, "app", "src", "main", "assets", "licences", "LICENSE-wordnet.txt")}
+with zipfile.ZipFile(apk_path) as z:
+    lbad = [n for n, f in lic_src.items() if hashlib.sha256(z.read(n)).hexdigest() != hashlib.sha256(open(f, "rb").read()).hexdigest()]
+check("the licence files in the APK are the repository's (root LICENSE, ZXing's LICENSE and NOTICE)", not lbad, "; ".join(lbad))
 check("the Mirage model is not packed in the APK (the app downloads it once and keeps it across updates)",
       "assets/mirage/mirage.cact" not in names, "assets/mirage/mirage.cact is in the APK")
 # the hash and revision the app downloads against must be the pinned ones
@@ -222,8 +250,11 @@ ALLOWED = {"deletes / renames files": {
     # 1.11: the Mirage bridge (lib/arm64-v8a/libmirage.so, checked above), loaded by name from the APK only
     "Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V": {"Lcom/storageplanner/app/MirageEngine;"},
 }}
-ALLOWED_ANY = {"network": UPDATER}        # any matching reference, from these classes only
-EXCEPT = {"deletes / renames files": " (except image compression and the Updater's and Mirage model's own downloads)", "loads code / reflection": " (except the Mirage bridge library)", "network": " (except the Updater and the Mirage model download)"}
+# 4.1: GoogleAccount, the optional Google sign-in (Google Photos screen): talks only to Google (the addresses are checked
+# below), only after the user signs in; a local 127.0.0.1 listener receives the sign-in answer for Desktop-type clients.
+GOOGLE = {"Lcom/storageplanner/app/GoogleAccount;"}
+ALLOWED_ANY = {"network": UPDATER | GOOGLE}        # any matching reference, from these classes only
+EXCEPT = {"deletes / renames files": " (except image compression and the Updater's and Mirage model's own downloads)", "loads code / reflection": " (except the Mirage bridge library)", "network": " (except the Updater, the Mirage model download and the optional Google sign-in)"}
 for k, pat in BAD.items():
     allowed = ALLOWED.get(k, {})
     anyok = ALLOWED_ANY.get(k, set())
@@ -233,12 +264,15 @@ for k, pat in BAD.items():
     check(f"no code that {k}" + EXCEPT.get(k, ""), not hits,
           "; ".join(r + " from " + ", ".join(sorted(callers.get(r, ()))) for r in hits[:5]))
 net_users = sorted(set(c for r in ext if re.search(BAD["network"], r) for c in callers.get(r, ())))
-check("network code exists only in Updater (the update check) and MirageModel (the model download)", set(net_users) <= UPDATER and net_users, ", ".join(net_users))
+check("network code exists only in Updater (the update check), MirageModel (the model download) and GoogleAccount (optional Google sign-in)",
+      set(net_users) <= UPDATER | GOOGLE and net_users, ", ".join(net_users))
 # the Updater may only talk to this project's GitHub releases, and MirageModel only to the pinned Mirage file (the strings are in the dex)
 dex_bytes = zipfile.ZipFile(apk_path).read("classes.dex")
 urls = sorted(set(m.decode() for m in re.findall(rb"https?://[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+", dex_bytes)))
 mine = [u for u in urls if u.startswith("https://api.github.com/repos/pncodes10/storage-planner/") or u.startswith("https://github.com/pncodes10/storage-planner/")
-        or u.startswith("https://huggingface.co/Cactus-Compute/mirage/resolve/")]
+        or u.startswith("https://huggingface.co/Cactus-Compute/mirage/resolve/")
+        # 4.1: Google sign-in, Drive's storage figures and the Photos Picker (GoogleAccount); scope names are addresses too
+        or re.match(r"https://(accounts\.google\.com/o/oauth2/v2/auth|oauth2\.googleapis\.com/(token|revoke)|www\.googleapis\.com/(drive/v3/about|auth/)|photospicker\.googleapis\.com/v1/)", u)]
 others = [u for u in urls if u not in mine and not re.match(r"https?://(schemas\.android\.com|www\.w3\.org|localhost|appassets|127\.0\.0\.1)", u)]
 report["web addresses in the code"] = {"pass": True, "detail": "; ".join(mine) + (" | other (not fetched by the app): " + "; ".join(others[:8]) if others else "")}
 # 2.2 (owner's approval): Clean up moves files to Android's Recycle bin, so createTrashRequest is allowed, from TrashAction

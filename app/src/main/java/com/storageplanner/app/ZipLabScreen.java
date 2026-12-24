@@ -58,52 +58,57 @@ final class ZipLabScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(10), dp(14), dp(24));
+        root.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(root);
-        Ui.add(root, Ui.text(a, "Debug tool. Pick any files and put them into one .zip at each level, with the same code and checks a real "
+        LinearLayout hero = Ui.heroCard(a);
+        LinearLayout hr = Ui.row(a);
+        hr.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_compress, Ui.amber, 44));
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -2, 1); hl.leftMargin = dp(12);
+        hr.addView(Ui.heading(a, "Zip Lab", 20), hl);
+        hero.addView(hr);
+        Ui.add(hero, Ui.text(a, "Debug tool. Pick any files and put them into one .zip at each level, with the same code and checks a real "
                 + "run will use. The files are only read, never changed. Archives go to Download/StoragePlanner/compressed/. "
-                + "Photos, videos and music are already compressed: a zip barely shrinks them, so they are stored as they are.", 14, Ui.text2, false), 0);
+                + "Photos, videos and music are already compressed: a zip barely shrinks them, so they are stored as they are.", 14, Ui.text2, false), 12);
         LinearLayout pickRow = Ui.row(a);
-        Button pick = Ui.button(a, "Pick files", true);
+        LinearLayout pick = Ui.pill(a, "Pick files", com.storageplanner.R.drawable.ic_folder, true);
         pick.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (!busy) a.pickFiles(ZipLabScreen.this, "*/*"); } });
-        Button clear = Ui.button(a, "Clear", false);
+        LinearLayout clear = Ui.pill(a, "Clear", com.storageplanner.R.drawable.ic_trash, false);
         clear.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { if (!busy) { files.clear(); showInfo(); } }
         });
-        LinearLayout.LayoutParams l0 = new LinearLayout.LayoutParams(0, -2, 2); l0.rightMargin = dp(8);
-        pickRow.addView(pick, l0); pickRow.addView(clear, new LinearLayout.LayoutParams(0, -2, 1));
-        add(root, pickRow, 10);
+        LinearLayout.LayoutParams l0 = new LinearLayout.LayoutParams(0, -2, 1); l0.rightMargin = dp(8);
+        pickRow.addView(pick, l0); pickRow.addView(clear, new LinearLayout.LayoutParams(-2, -2));
+        add(hero, pickRow, 14);
         info = Ui.text(a, "", 13, Ui.text2, false);
-        add(root, info, 6);
+        add(hero, info, 10);
         spinner = new ProgressBar(a);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.accent));
         spinner.setVisibility(View.GONE);
-        add(root, spinner, 6);
+        add(hero, spinner, 6);
+        add(root, hero, 0);
 
-        Ui.add(root, Ui.heading(a, "Zip (test archives)", 17), 14);
-        addRun(root, "All four levels", true, null);
+        LinearLayout zip = LabKit.section(a, root, com.storageplanner.R.drawable.ic_compress, Ui.amber, "Zip (test archives)", 14);
+        addRun(zip, "All four levels", true, null);
         for (ZipCompressor.Level l : ZipCompressor.Level.values())
-            addRun(root, "Level " + l.number() + ": " + l.label + (l == ZipCompressor.Level.STORE ? " (no compression)" : " (Deflate " + l.deflate + ")"), false, l);
+            addRun(zip, "Level " + l.number() + ": " + l.label + (l == ZipCompressor.Level.STORE ? " (no compression)" : " (Deflate " + l.deflate + ")"), false, l);
 
-        Ui.add(root, Ui.heading(a, "Results", 17), 14);
-        out = Ui.text(a, "Pick files, then a level.", 12, Ui.text, false);
-        out.setTypeface(Typeface.MONOSPACE);
-        out.setTextIsSelectable(true);
-        out.setBackground(Ui.round(Ui.surface, dp(8)));
-        out.setPadding(dp(10), dp(8), dp(10), dp(8));
-        add(root, out, 6);
+        LinearLayout res = LabKit.section(a, root, com.storageplanner.R.drawable.ic_chart, Ui.green, "Results", 14);
+        out = LabKit.mono(a, "Pick files, then a level.");
+        add(res, out, 12);
         results = new LinearLayout(a);
         results.setOrientation(LinearLayout.VERTICAL);
-        add(root, results, 6);
+        add(res, results, 6);
         showMade();
 
+        LinearLayout logCard = LabKit.section(a, root, com.storageplanner.R.drawable.ic_history, Ui.pink, "Log", 14);
         LinearLayout logRow = Ui.row(a);
-        Button save = Ui.button(a, "Save log", false);
+        Button save = Ui.button(a, "Save log", true);
         save.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { saveLog(false); } });
         Button share = Ui.button(a, "Share log", false);
         share.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { saveLog(true); } });
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1); l1.rightMargin = dp(8);
         logRow.addView(save, l1); logRow.addView(share, new LinearLayout.LayoutParams(0, -2, 1));
-        add(root, logRow, 14);
+        add(logCard, logRow, 12);
         showInfo();
         return sv;
     }
@@ -191,7 +196,7 @@ final class ZipLabScreen extends Screen {
         if (busy) return;
         if (files.isEmpty()) { a.toast("Pick files first."); return; }
         busy = true;
-        for (Button b : runButtons) b.setEnabled(false);
+        for (Button b : runButtons) { b.setEnabled(false); b.setAlpha(0.5f); }
         spinner.setVisibility(View.VISIBLE);
         a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         shown.setLength(0);
@@ -232,7 +237,7 @@ final class ZipLabScreen extends Screen {
                 ui.post(new Runnable() {
                     public void run() {
                         busy = false;
-                        for (Button b : runButtons) b.setEnabled(true);
+                        for (Button b : runButtons) { b.setEnabled(true); b.setAlpha(1f); }
                         spinner.setVisibility(View.GONE);
                         a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                         showMade();

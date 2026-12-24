@@ -19,7 +19,6 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -73,7 +72,7 @@ public final class VersusScreen extends Screen {
     private int current = -1;
     private boolean animating;
     private TextView scoreBig, scoreLine, status, hint;
-    private ProgressBar bar;
+    private BarView bar;
     private EditText countBox;
     private CheckBox newestBox, agreeBox;
     private Button startBtn, stopBtn, v2Btn, v3Btn, skipBtn, undoBtn;
@@ -97,11 +96,11 @@ public final class VersusScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(14), dp(10), dp(14), dp(24));
+        root.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(root);
 
         // score
-        LinearLayout head = Ui.card(a);
+        LinearLayout head = Ui.heroCard(a);
         scoreBig = Ui.text(a, "", 26, Ui.text, true);
         scoreBig.setGravity(Gravity.CENTER_HORIZONTAL);
         scoreBig.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -113,25 +112,24 @@ public final class VersusScreen extends Screen {
         root.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         // run
+        LinearLayout runCard = LabKit.section(a, root, com.storageplanner.R.drawable.ic_play, Ui.lightBlue, "Run", 14);
         LinearLayout runRow = Ui.row(a);
         TextView l = Ui.text(a, "Pictures", 15, Ui.text, false);
         runRow.addView(l, new LinearLayout.LayoutParams(-2, -2));
-        countBox = new EditText(a);
+        countBox = LabKit.field(new EditText(a));
         countBox.setInputType(InputType.TYPE_CLASS_NUMBER);
         countBox.setText(String.valueOf(prefs().getInt("count", 1000)));
         countBox.setSelectAllOnFocus(true);
-        countBox.setTextColor(Ui.text);
         countBox.setGravity(Gravity.END);
         countBox.setContentDescription("How many pictures to compare");
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(90), -2); cl.leftMargin = dp(8);
         runRow.addView(countBox, cl);
-        newestBox = new CheckBox(a);
+        newestBox = LabKit.check(new CheckBox(a));
         newestBox.setText("newest");
-        newestBox.setTextColor(Ui.text);
         newestBox.setChecked(prefs().getBoolean("newest", true));
         runRow.addView(newestBox, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(10);
-        root.addView(runRow, rl);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(12);
+        runCard.addView(runRow, rl);
 
         LinearLayout runBtns = Ui.row(a);
         startBtn = Ui.button(a, "Start", true);
@@ -146,20 +144,18 @@ public final class VersusScreen extends Screen {
         LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, -2, 1); b2.rightMargin = dp(8);
         runBtns.addView(stopBtn, b2);
         runBtns.addView(fresh, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams rbl = new LinearLayout.LayoutParams(-1, -2); rbl.topMargin = dp(6);
-        root.addView(runBtns, rbl);
-        bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(6);
-        root.addView(bar, bl);
+        LinearLayout.LayoutParams rbl = new LinearLayout.LayoutParams(-1, -2); rbl.topMargin = dp(10);
+        runCard.addView(runBtns, rbl);
+        bar = Ui.progress(a, 0f, Ui.gradViolet);
+        Ui.addView(runCard, bar, 14);
         status = Ui.text(a, "", 13, Ui.text2, false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        Ui.add(root, status, 2);
+        Ui.add(runCard, status, 8);
 
         // the card
         hint = Ui.text(a, "← swipe left: v2 is right   ·   swipe right: v3 is right →", 13, Ui.text2, false);
         hint.setGravity(Gravity.CENTER_HORIZONTAL);
-        Ui.add(root, hint, 12);
+        Ui.add(root, hint, 16);
         cardBox = new FrameLayout(a);
         LinearLayout.LayoutParams cbl = new LinearLayout.LayoutParams(-1, -2); cbl.topMargin = dp(6);
         root.addView(cardBox, cbl);
@@ -185,9 +181,8 @@ public final class VersusScreen extends Screen {
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2); ml.topMargin = dp(6);
         root.addView(more, ml);
 
-        agreeBox = new CheckBox(a);
+        agreeBox = LabKit.check(new CheckBox(a));
         agreeBox.setText("Also show pictures where v2 and v3 agree (same category and suggestion)");
-        agreeBox.setTextColor(Ui.text);
         agreeBox.setChecked(withAgreeing());
         agreeBox.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(android.widget.CompoundButton b, boolean on) { prefs().edit().putBoolean("agreeing", on).apply(); current = -1; showCard(); }
@@ -201,7 +196,7 @@ public final class VersusScreen extends Screen {
                 a.toast("Written to the Lab log (Algorithm Lab > Save log or Share log).");
             }
         });
-        LinearLayout.LayoutParams svl = new LinearLayout.LayoutParams(-1, -2); svl.topMargin = dp(6);
+        LinearLayout.LayoutParams svl = new LinearLayout.LayoutParams(-1, -2); svl.topMargin = dp(8);
         root.addView(save, svl);
         MirageCard.addTo(a, root);
         Ui.add(root, Ui.text(a, "v2 is the app's sorting today (its own text reader, Tesseract). v3 sorts with Mirage, Cactus Compute's vision model: "
@@ -326,10 +321,11 @@ public final class VersusScreen extends Screen {
         startBtn.setText(running ? "Running…" : todoLeft ? "Continue" : "Start");
         startBtn.setEnabled(!running && (todoLeft || runTotal == 0));
         stopBtn.setEnabled(running);
+        startBtn.setAlpha(startBtn.isEnabled() ? 1f : 0.5f); stopBtn.setAlpha(running ? 1f : 0.5f);
         countBox.setEnabled(!running && runTotal == 0);
         newestBox.setEnabled(!running && runTotal == 0);
         bar.setVisibility(running || todoLeft ? View.VISIBLE : View.GONE);
-        if (runTotal > 0) bar.setProgress((int) (1000L * runDone / runTotal));
+        if (runTotal > 0) bar.set(runDone / (float) runTotal, null);
         String s = runStatus;
         if (s.isEmpty()) s = cards.isEmpty() ? "Type how many pictures (from camera, screenshots, downloads, WhatsApp and other pictures) and tap Start."
                 : cards.size() + " pictures compared so far.";
@@ -353,7 +349,8 @@ public final class VersusScreen extends Screen {
         current = Versus.next(cards, current < 0 ? 0 : current, withAgreeing());
         boolean have = current >= 0;
         v2Btn.setEnabled(have); v3Btn.setEnabled(have); skipBtn.setEnabled(have);
-        undoBtn.setEnabled(!undo.isEmpty());
+        v2Btn.setAlpha(have ? 1f : 0.5f); v3Btn.setAlpha(have ? 1f : 0.5f); skipBtn.setAlpha(have ? 1f : 0.5f);
+        undoBtn.setEnabled(!undo.isEmpty()); undoBtn.setAlpha(undo.isEmpty() ? 0.5f : 1f);
         hint.setVisibility(have ? View.VISIBLE : View.GONE);
         if (!have) {
             Versus.Score s = Versus.score(cards, withAgreeing());
@@ -367,7 +364,7 @@ public final class VersusScreen extends Screen {
                 if (s.problems > 0) msg += String.format(Locale.US, " %d could not be compared (see the Lab log).", s.problems);
             }
             TextView t = Ui.text(a, msg, 15, Ui.text, false);
-            t.setBackground(Ui.round(Ui.surface, dp(12)));
+            t.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 20));
             t.setPadding(dp(16), dp(16), dp(16), dp(16));
             cardBox.addView(t, new FrameLayout.LayoutParams(-1, -2));
             return;
@@ -380,7 +377,8 @@ public final class VersusScreen extends Screen {
         card.addView(Ui.text(a, place(c.area) + " · " + Ui.date(c.mtime) + String.format(Locale.US, " · %.1f MB", c.size / 1e6), 12, Ui.text2, false));
         ImageView iv = new ImageView(a);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        iv.setBackgroundColor(Ui.surface2);
+        iv.setBackground(Ui.round(Ui.track, dp(12)));
+        iv.setClipToOutline(true);
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-1, dp(280)); il.topMargin = dp(8);
         card.addView(iv, il);
         FileItem f = new FileItem(c.rel, c.path, c.size, c.mtime);
@@ -389,7 +387,7 @@ public final class VersusScreen extends Screen {
         LinearLayout cols = Ui.row(a);
         cols.setGravity(Gravity.TOP);
         cols.addView(column(AlgorithmV3.V2_NAME, c.v2), new LinearLayout.LayoutParams(0, -2, 1));
-        View sep = new View(a); sep.setBackgroundColor(Ui.divider);
+        View sep = new View(a); sep.setBackgroundColor(Ui.cardBorder);
         LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(dp(1), -1); spl.leftMargin = dp(8); spl.rightMargin = dp(8);
         cols.addView(sep, spl);
         cols.addView(column(AlgorithmV3.NAME, c.v3), new LinearLayout.LayoutParams(0, -2, 1));
@@ -417,7 +415,7 @@ public final class VersusScreen extends Screen {
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(2);
         l.addView(cat, cl);
         boolean del = s.action.startsWith("Delete");
-        TextView act = Ui.text(a, s.action, 14, del ? 0xFFD84315 : s.action.startsWith("Keep") ? Ui.text2 : Ui.accent, true);
+        TextView act = Ui.text(a, s.action, 14, del ? Ui.removeInk : s.action.startsWith("Keep") ? Ui.text2 : Ui.accent, true);
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(4);
         l.addView(act, al);
         String why = s.why + (s.date > 0 ? (s.why.isEmpty() ? "" : "; ") + "date " + Report.day(s.date) : "");

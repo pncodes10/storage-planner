@@ -1,7 +1,6 @@
 package com.storageplanner.app;
 
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -53,38 +52,48 @@ public final class RulesScreen extends Screen {
         RuleSet rs = RulesStore.get(a);
         startCounting(rs);
 
-        LinearLayout intro = Ui.card(a);
+        LinearLayout intro = Ui.heroCard(a);
+        LinearLayout ih = Ui.row(a);
+        ih.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_rules, Ui.lightBlue, 44));
+        TextView it = Ui.heading(a, "How rules work", 20);
+        LinearLayout.LayoutParams itl = new LinearLayout.LayoutParams(0, -2, 1); itl.leftMargin = dp(12);
+        ih.addView(it, itl);
+        intro.addView(ih);
         Ui.add(intro, Ui.text(a, "Rules decide what this app suggests for each file. Nothing is ever deleted by the app: it only suggests, "
                 + "and every file your own delete rules suggest needs your confirmation. ID documents are never suggested for deletion. "
-                + "A file is matched when all the conditions of a rule are true; a file the app could not measure never matches.", 15, Ui.text, false), 0);
+                + "A file is matched when all the conditions of a rule are true; a file the app could not measure never matches.", 15, Ui.text2, false), 10);
         content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
 
-        status = Ui.text(a, "", 15, Ui.text, true);
+        status = Ui.text(a, "", 15, Ui.lightBlue, true);
+        status.setBackground(Ui.bordered(a, Ui.keepTint, Ui.alpha(Ui.keepInk, 0x55), 16));
+        status.setPadding(dp(14), dp(10), dp(14), dp(10));
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         Ui.add(content, status, 12);
         showStatus();
 
         if (!rs.warnings.isEmpty()) {
-            Ui.add(content, Ui.heading(a, "Notes about your saved rules", 16), 16);
-            for (String w : rs.warnings) Ui.add(content, Ui.text(a, "• " + w, 14, Ui.tier[3], false), 4);
+            LinearLayout wc = Ui.card(a);
+            wc.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_warning, Ui.amber, "Notes about your saved rules", 17, Ui.text, null, null));
+            for (String w : rs.warnings) Ui.add(wc, Ui.text(a, "• " + w, 14, Ui.amber, false), 6);
+            Ui.addView(content, wc, 14);
         }
         if (!Session.hasResults())
-            Ui.add(content, Ui.text(a, "Analyse your storage to see how many files each rule matches.", 14, Ui.text2, false), 8);
+            Ui.add(content, Ui.text(a, "Analyse your storage to see how many files each rule matches.", 14, Ui.text2, false), 12);
 
-        Button add = Ui.button(a, "Add a rule", true);
+        LinearLayout add = Ui.pill(a, "Add a rule", com.storageplanner.R.drawable.ic_rules, true);
         add.setContentDescription("Add a rule of your own");
         add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { confirmDelete = null; a.push(new RuleEditScreen(a, null)); } });
-        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(16);
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(14);
         content.addView(add, al);
 
-        Ui.add(content, Ui.heading(a, "Your rules", 20), 24);
+        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_star, Ui.pink, "Your rules", 22, Ui.text, null, null), 24);
         int mine = 0;
         for (Rule r : rs.rules) if (!r.builtIn) { row(rs, r); mine++; }
         if (mine == 0)
-            Ui.add(content, Ui.text(a, "You have no rules of your own yet. A rule can suggest deleting, suggest compressing, or protect files from every suggestion.", 14, Ui.text2, false), 6);
+            Ui.add(content, Ui.text(a, "You have no rules of your own yet. A rule can suggest deleting, suggest compressing, or protect files from every suggestion.", 14, Ui.text2, false), 10);
 
-        Ui.add(content, Ui.heading(a, "Built-in rules", 20), 28);
-        Ui.add(content, Ui.text(a, "These make today's suggestions. Switch one off, or tap it to change its numbers. Reset puts it back.", 14, Ui.text2, false), 4);
+        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_shield, Ui.green, "Built-in rules", 22, Ui.text, null, null), 28);
+        Ui.add(content, Ui.text(a, "These make today's suggestions. Switch one off, or tap it to change its numbers. Reset puts it back.", 14, Ui.text2, false), 6);
         for (Rule r : rs.rules) if (r.builtIn) row(rs, r);
     }
 
@@ -149,13 +158,13 @@ public final class RulesScreen extends Screen {
         text.setMinimumHeight(dp(48));
         final String problem = r.problem();
         final boolean on = r.enabled && problem == null;
-        TextView name = Ui.text(a, r.name + (on ? "" : "  ·  Off"), 16, Ui.text, true);
+        TextView name = Ui.text(a, r.name + (on ? "" : "  ·  Off"), 16, on ? Ui.text : Ui.text2, true);
         text.addView(name);
         Ui.add(text, Ui.text(a, RuleText.appliesTo(r) + ". " + RuleText.conditions(r), 14, Ui.text2, false), 2);
         LinearLayout act = Ui.row(a);
         int risk = r.effectiveRisk();
         if (risk >= 0) { act.addView(Ui.badge(a, risk)); }
-        TextView actText = Ui.text(a, (risk >= 0 ? "  " : "") + RuleText.action(r) + (risk == com.storageplanner.core.Option.R4 ? ": needs your confirmation" : risk < 0 ? ": no risk, nothing is touched" : ""), 14, Ui.text, true);
+        TextView actText = Ui.text(a, (risk >= 0 ? "  " : "") + RuleText.action(r) + (risk == com.storageplanner.core.Option.R4 ? ": needs your confirmation" : risk < 0 ? ": no risk, nothing is touched" : ""), 14, Ui.lavender, true);
         act.addView(actText);
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2); alp.topMargin = dp(6);
         text.addView(act, alp);
@@ -163,9 +172,9 @@ public final class RulesScreen extends Screen {
         if (Session.hasResults()) {
             RuleSet.Matches m = tally == null ? null : tally.get(r.id);
             matchText = m == null ? "Counting matches…" : matchLine(r, m);
-            Ui.add(text, Ui.text(a, matchText, 14, Ui.text, false), 4);
+            Ui.add(text, Ui.text(a, matchText, 14, Ui.lightBlue, false), 4);
         }
-        if (problem != null) Ui.add(text, Ui.text(a, "Cannot run: " + problem + ". Tap to fix it.", 14, Ui.tier[4], true), 4);
+        if (problem != null) Ui.add(text, Ui.text(a, "Cannot run: " + problem + ". Tap to fix it.", 14, Ui.pink, true), 4);
         text.setClickable(true); text.setFocusable(true);
         text.setContentDescription(r.name + (on ? ", on" : ", off") + ". " + RuleText.appliesTo(r) + ". " + RuleText.conditions(r) + ". " + RuleText.action(r) + ". "
                 + (risk >= 0 ? Ui.TIER_SPOKEN[risk] + ". " : "No risk. ") + (matchText != null ? matchText + ". " : "")
@@ -177,6 +186,7 @@ public final class RulesScreen extends Screen {
         sw.setChecked(on);
         sw.setEnabled(problem == null);
         sw.setMinimumHeight(dp(48)); sw.setMinimumWidth(dp(56));
+        tintSwitch(sw);
         sw.setContentDescription(r.name + (problem != null ? ", cannot run" : ""));
         sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
@@ -194,7 +204,7 @@ public final class RulesScreen extends Screen {
         card.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         if (r.builtIn && RuleSet.changed(r)) {
-            Button reset = Ui.button(a, "Reset to default", false);
+            LinearLayout reset = Ui.pill(a, "Reset to default", com.storageplanner.R.drawable.ic_history, false);
             reset.setContentDescription("Reset " + r.name + " to the built-in default");
             reset.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -205,12 +215,12 @@ public final class RulesScreen extends Screen {
                 }
             });
             LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(8);
-            Ui.add(card, Ui.text(a, "Changed from the default", 13, Ui.tier[3], true), 6);
+            Ui.add(card, Ui.text(a, "Changed from the default", 13, Ui.amber, true), 10);
             card.addView(reset, rl);
         }
         if (!r.builtIn) {
             boolean sure = r.id.equals(confirmDelete);
-            Button del = Ui.button(a, sure ? "Tap again to delete this rule" : "Delete rule", false);
+            LinearLayout del = Ui.pill(a, sure ? "Tap again to delete this rule" : "Delete rule", com.storageplanner.R.drawable.ic_trash, false);
             del.setContentDescription(sure ? "Confirm: delete the rule " + r.name : "Delete the rule " + r.name);
             del.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -225,8 +235,15 @@ public final class RulesScreen extends Screen {
             LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2); dl.topMargin = dp(8);
             card.addView(del, dl);
         }
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(10);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(12);
         content.addView(card, cl);
+    }
+
+    /** Accent-tinted switch (light-blue when on, muted when off). */
+    private static void tintSwitch(Switch sw) {
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x55)}));
     }
 
     /** Saves the rules, rebuilds the plan from the scan in memory, and shows the result. */

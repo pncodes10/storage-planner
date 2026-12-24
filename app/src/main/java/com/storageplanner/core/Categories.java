@@ -35,7 +35,8 @@ public final class Categories {
         if (a.equals("music")) return MUSIC;
         if (a.equals("document")) return DOCUMENTS;
         if (a.equals("trash")) return TRASH;
-        if (a.equals("thumbnails") || a.equals("temp") || a.equals("residue")) return JUNK;
+        if (a.equals("thumbnails") || a.equals("temp") || a.equals("residue") || a.equals("pc_junk") || a.equals("lost_dir")
+                || a.equals("logs") || a.equals("ota") || a.equals("hidden_cache") || a.equals("transfer_backup")) return JUNK;
         if (a.equals("app_obb") || a.equals("app_media") || a.startsWith("ext_")) return null;
         if ("music".equals(a) || "mp3".equals(f.type) || "flac".equals(f.type) || "ogg".equals(f.type) || "m4a".equals(f.type)) return MUSIC;
         return OTHER;

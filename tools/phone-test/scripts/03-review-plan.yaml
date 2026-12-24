@@ -1,0 +1,17 @@
+# T05 (4.0.0): Review plan shows the split, the reviewed count and the type cards; Continue reviewing opens a section.
+# Needs a finished analysis (a plan). Only opens screens: changes no decision.
+app: com.storageplanner
+timeout: 8
+steps:
+  - launch
+  - assert_visible: "Your plan frees"
+  - tap: {text: "Review plan", exact: true}
+  - assert_visible: "Reviewed"
+  - assert_visible: "Continue reviewing"
+  - screenshot
+  - tap: "Continue reviewing"
+  - assert_visible: "Grid"
+  - assert_visible: "Cards"
+  - screenshot
+  - back
+  - back

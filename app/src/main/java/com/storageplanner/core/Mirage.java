@@ -25,7 +25,8 @@ public final class Mirage {
     }
 
     public static final class Answer {
-        public final List<String> scene = new ArrayList<String>();     // "key value" pairs
+        public final List<String> scene = new ArrayList<String>();     // "key value" pairs, for showing
+        public final Map<String, String> sceneFields = new java.util.LinkedHashMap<String, String>();   // name (as Mirage wrote it, lower case) -> value
         public final List<Thing> objects = new ArrayList<Thing>();
         public final List<Thing> text = new ArrayList<Thing>();
 
@@ -42,7 +43,10 @@ public final class Mirage {
         Object root = Json.parse(json);
         Answer a = new Answer();
         Map<String, Object> sc = Json.obj(root, "scene");
-        if (sc != null) for (Map.Entry<String, Object> e : sc.entrySet()) if (e.getValue() != null) a.scene.add(e.getKey().replace('_', ' ') + " " + e.getValue());
+        if (sc != null) for (Map.Entry<String, Object> e : sc.entrySet()) if (e.getValue() != null) {
+            a.scene.add(e.getKey().replace('_', ' ') + " " + e.getValue());
+            a.sceneFields.put(e.getKey().toLowerCase(Locale.ROOT), String.valueOf(e.getValue()));
+        }
         for (Object o : Json.list(root, "objects")) {
             String n = Json.str(o, "name");
             if (n == null) continue;

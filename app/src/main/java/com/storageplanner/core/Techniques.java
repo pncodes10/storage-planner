@@ -57,9 +57,10 @@ public final class Techniques {
     static {
         put(CACHE, "Temporary files that apps rebuild automatically. Clearing them loses nothing (you stay signed in).",
             "Open each app below (tap it) > Storage > Clear cache. Android does not let one app clear another app's cache.");
-        put(JUNK, "Gallery thumbnail caches, unfinished downloads, expired WhatsApp statuses and files left behind by apps you uninstalled.",
-            "Delete them with your file manager. Nothing you use is lost.");
-        put(TRASH, "Photos and videos you already deleted. Android removes them by itself after 30 days.",
+        put(JUNK, "Gallery thumbnail caches, unfinished downloads, expired WhatsApp statuses, files left behind by apps you uninstalled, log files, hidden caches, "
+            + "files a computer left when you copied files over, downloaded system updates, recovered fragments (LOST.DIR) and copies made by phone-transfer tools.",
+            "Delete them with your file manager. Look at recovered fragments and transfer copies first; the rest loses nothing you use.");
+        put(TRASH, "Files you already deleted, still in a recycle bin: Android's, your gallery's or file manager's, or one a computer made. Android empties its own bin after 30 days.",
             "Gallery > Trash (or Recycle bin) > Empty.");
         put(DUPLICATES, "Byte-for-byte identical copies of a file that is also somewhere else on the phone. One copy is always kept (shown in each item).",
             "Delete the listed copies in your file manager. Open an item to see which copy is kept.");

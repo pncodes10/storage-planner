@@ -1,0 +1,20 @@
+# T16, T17, T21 (3.2.0, 3.3.1, 3.5.0, 3.8.0, 3.13.0): Settings shows learning, the trained model and the export.
+# Forget is opened and cancelled: nothing learned is lost.
+app: com.storageplanner
+timeout: 6
+steps:
+  - launch
+  - tap: {text: "Settings", exact: true}
+  - scroll: down
+  - assert_visible: "Learning"
+  - assert_visible: "Learn from my changes"
+  - tap: {text: "Forget what was learned", exact: true}
+  - assert_visible: "Forget what was learned?"
+  - tap: {text: "Cancel", exact: true}
+  - assert_gone: "Forget what was learned?"
+  - scroll: down
+  - assert_visible: "Trained model"
+  - assert_visible: "Check for a new model"
+  - assert_visible: "Export my plan decisions (CSV)"
+  - screenshot
+  - back

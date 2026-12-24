@@ -2,7 +2,6 @@ package com.storageplanner.app;
 
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -39,7 +38,7 @@ public final class SimilarScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(12), dp(10), dp(12), dp(24));
+        content.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(content);
         refresh();
         return sv;
@@ -50,42 +49,50 @@ public final class SimilarScreen extends Screen {
         if (content == null) return;
         content.removeAllViews();
         g = Group.of(focus);
-        if (g == null) { Ui.add(content, Ui.text(a, "This photo has no similar copies.", 15, Ui.text2, false), 8); return; }
-        Ui.add(content, Ui.text(a, g.relation(), 20, Ui.text, true), 0);
+        if (g == null) {
+            LinearLayout none = Ui.card(a);
+            none.addView(Ui.text(a, "This photo has no similar copies.", 15, Ui.text2, false));
+            none.setFocusable(true);
+            Ui.addView(content, none, 8);
+            return;
+        }
+        LinearLayout hero = Ui.heroCard(a);
+        hero.addView(Ui.heading(a, g.relation(), 20));
         int del = 0; long bytes = 0;
         for (FileItem m : g.members) { FinalPlan.Entry e = PlanStore.entry(a, m.rel); if (e != null && FinalPlan.DELETE.equals(e.action)) { del++; bytes += m.size; } }
-        Ui.add(content, Ui.text(a, "★ marks the best shot, which stays. " + del + " of " + g.members.size() + " to remove · frees "
-                + Report.size(bytes) + ". Tap a photo to keep or remove it, press and hold to look at it.", 13, Ui.text2, false), 4);
+        Ui.add(hero, Ui.text(a, "★ marks the best shot, which stays. " + del + " of " + g.members.size() + " to remove · frees "
+                + Report.size(bytes) + ". Tap a photo to keep or remove it, press and hold to look at it.", 13, Ui.text2, false), 6);
+        content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout actions = Ui.row(a);
-        Button best = Ui.button(a, "Keep best only", true);
+        LinearLayout best = Ui.pill(a, "Keep best only", com.storageplanner.R.drawable.ic_star, true);
         best.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { keepOnly(Collections.singleton(g.best.rel)); } });
-        Button all = Ui.button(a, "Keep all", false);
+        LinearLayout all = Ui.pill(a, "Keep all", 0, false);
         all.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { Set<String> s = new HashSet<String>(); for (FileItem m : g.members) s.add(m.rel); keepOnly(s); }
         });
         LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, -2, 1); b1.rightMargin = dp(8);
         actions.addView(best, b1);
         actions.addView(all, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(10);
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(12);
         content.addView(actions, al);
-        Button cmp = Ui.button(a, "Compare two side by side", false);
+        LinearLayout cmp = Ui.pill(a, "Compare two side by side", 0, com.storageplanner.R.drawable.ic_chevron_right, false);
         cmp.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { compare(a, g, focus); } });
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(8);
         content.addView(cmp, cl);
 
         // two columns of large photos
-        int w = (a.getResources().getDisplayMetrics().widthPixels - dp(24) - dp(8)) / 2;
+        int w = (a.getResources().getDisplayMetrics().widthPixels - dp(32) - dp(10)) / 2;
         LinearLayout row = null;
         for (int i = 0; i < g.members.size(); i++) {
             if (i % 2 == 0) {
                 row = Ui.row(a);
                 row.setGravity(Gravity.TOP);
-                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(10);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(14);
                 content.addView(row, rl);
             }
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(w, -2);
-            if (i % 2 == 0) tl.rightMargin = dp(8);
+            if (i % 2 == 0) tl.rightMargin = dp(10);
             row.addView(tile(g.members.get(i), w), tl);
         }
     }
@@ -96,7 +103,7 @@ public final class SimilarScreen extends Screen {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         FrameLayout box = new FrameLayout(a);
-        box.setBackground(Ui.round(0xFF1C1C22, dp(10)));
+        box.setBackground(Ui.round(Ui.surface2, dp(16)));
         box.setClipToOutline(true);
         ImageView iv = new ImageView(a);
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);

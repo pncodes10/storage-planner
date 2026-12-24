@@ -1,0 +1,17 @@
+# T08 (4.6.0): the finalize screen covers only reviewed files.
+# SAFETY: this script stops on the confirm screen and taps "Look again first". It never taps "Clean up now":
+# that moves files to the Recycle bin. Do not add a tap on it.
+app: com.storageplanner
+timeout: 8
+steps:
+  - launch
+  - tap: {text: "Review plan", exact: true}
+  - scroll: down
+  - scroll: down
+  - tap: "Finalize and clean up"
+  - assert_visible: "Ready to free up"
+  - assert_visible: "Look again first"
+  - screenshot
+  - tap: {text: "Look again first", exact: true}
+  - assert_visible: "Continue reviewing"
+  - back

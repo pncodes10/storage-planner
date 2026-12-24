@@ -46,6 +46,7 @@ public final class DeckScreen extends Screen {
     private long bytesAccepted, bytesKept;
 
     private TextView progress;
+    private BarView deckBar;
     private FrameLayout host;
     private Button keepBtn, undoBtn, acceptBtn;
     private View front;
@@ -132,9 +133,11 @@ public final class DeckScreen extends Screen {
         progress = Ui.text(a, "", 15, Ui.text, true);
         progress.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(progress);
+        deckBar = Ui.progress(a, 0f, Ui.gradViolet);
+        Ui.addView(root, deckBar, 8);
         TextView hint = Ui.text(a, "← Swipe left to keep the file  ·  swipe right to accept →", 13, Ui.text2, false);
         hint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        root.addView(hint);
+        Ui.add(root, hint, 8);
 
         host = new FrameLayout(a);
         host.setClipChildren(false); host.setClipToPadding(false);
@@ -178,6 +181,7 @@ public final class DeckScreen extends Screen {
         progress.setText(index >= queue.size() ? "All reviewed" :
                 (done + 1) + " of " + (done + left) + "   ·   accepted " + nAccepted + "   ·   kept " + nKept);
         undoBtn.setEnabled(!history.isEmpty());
+        deckBar.set(index >= queue.size() ? 1f : (done + left) == 0 ? 0f : (float) done / (done + left), Ui.gradViolet);
         boolean any = index < queue.size();
         keepBtn.setEnabled(any); acceptBtn.setEnabled(any);
         if (!any) { doneView(); return; }
@@ -200,7 +204,7 @@ public final class DeckScreen extends Screen {
         final FileItem file = u.file;
         LinearLayout card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.round(Ui.surface, dp(18)));
+        card.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 24));
         card.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         card.setClipToOutline(true);
         card.setElevation(dp(isFront ? 6 : 2));
@@ -215,12 +219,12 @@ public final class DeckScreen extends Screen {
             gc.card = card;
         }
         FrameLayout pv = new FrameLayout(a);
-        pv.setBackgroundColor(0xFF101014);
+        pv.setBackgroundColor(Ui.track);
         if (gc != null) pv.addView(groupPreview(gc), new FrameLayout.LayoutParams(-1, -1));
         else singlePreview(pv, u, file);
-        TextView keepTag = stamp(gc != null ? "KEEP ALL" : "KEEP", Ui.night ? 0xFF8AB4F8 : 0xFF1A56C4, -12);
-        TextView accTag = gc != null ? stamp("DELETE", Ui.night ? 0xFFF2B8B5 : 0xFFB3261E, 12)
-                : stamp("ACCEPT", Ui.night ? 0xFF7DD88F : 0xFF1E6B2E, 12);
+        TextView keepTag = stamp(gc != null ? "KEEP ALL" : "KEEP", Ui.keepInk, -12);
+        TextView accTag = gc != null ? stamp("DELETE", Ui.tier[4], 12)
+                : stamp("ACCEPT", Ui.green, 12);
         int vg = gc != null ? Gravity.CENTER_VERTICAL : Gravity.TOP;
         FrameLayout.LayoutParams kl = new FrameLayout.LayoutParams(-2, -2, vg | Gravity.START); kl.setMargins(dp(16), dp(20), 0, 0);
         FrameLayout.LayoutParams al = new FrameLayout.LayoutParams(-2, -2, vg | Gravity.END); al.setMargins(0, dp(20), dp(16), 0);
@@ -250,7 +254,7 @@ public final class DeckScreen extends Screen {
             w.setMaxLines(3);
             TextView hint = Ui.add(info, Ui.text(a, "Tick the photos to delete. Swipe right to apply, left to keep all.", 13, Ui.text, true), 6);
             hint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            gc.warn = Ui.add(info, Ui.text(a, "", 13, Ui.night ? 0xFFF2B8B5 : 0xFFB3261E, true), 4);
+            gc.warn = Ui.add(info, Ui.text(a, "", 13, Ui.tier[4], true), 4);
             gc.frees = frees;
             gc.accTag = accTag;
             name = file.name(); sub = Group.facts(file);
@@ -346,7 +350,7 @@ public final class DeckScreen extends Screen {
     }
 
     private void singlePreview(FrameLayout pv, Unit u, FileItem file) {
-        TextView ext = Ui.text(a, file != null ? ListScreen.ext(file) : "APP", 30, 0xFF8E8A98, true);
+        TextView ext = Ui.text(a, file != null ? ListScreen.ext(file) : "APP", 30, Ui.text2, true);
         ext.setGravity(Gravity.CENTER);
         pv.addView(ext, new FrameLayout.LayoutParams(-1, -1));
         ImageView iv = new ImageView(a);
@@ -362,8 +366,8 @@ public final class DeckScreen extends Screen {
             pv.addView(iv, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
         }
         TextView tap = Ui.text(a, file != null && FileKind.of(file) != FileKind.NONE ? FileKind.label(FileKind.of(file)) + " ›" : "Details ›", 12, 0xFFFFFFFF, true);
-        tap.setBackground(Ui.round(0x99000000, dp(12)));
-        tap.setPadding(dp(10), dp(4), dp(10), dp(4));
+        tap.setBackground(Ui.round(0x99000000, dp(14)));
+        tap.setPadding(dp(12), dp(5), dp(12), dp(5));
         tap.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END); tl.setMargins(0, 0, dp(10), dp(10));
         pv.addView(tap, tl);
@@ -388,8 +392,8 @@ public final class DeckScreen extends Screen {
         Group g = gc.g;
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        TextView rel = Ui.text(a, (g.members.size() > 2 ? g.members.size() + " copies" : g.relation()) + "  ·  tap a photo to compare", 12, 0xFFFFFFFF, true);
-        rel.setBackgroundColor(0xFF24252C);
+        TextView rel = Ui.text(a, (g.members.size() > 2 ? g.members.size() + " copies" : g.relation()) + "  ·  tap a photo to compare", 12, Ui.text, true);
+        rel.setBackgroundColor(Ui.surface2);
         rel.setPadding(dp(12), dp(6), dp(12), dp(6));
         rel.setGravity(Gravity.CENTER);
         Ui.ellipsizeMiddle(rel);
@@ -424,8 +428,8 @@ public final class DeckScreen extends Screen {
         h.setOrientation(LinearLayout.VERTICAL);
         h.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         FrameLayout box = new FrameLayout(a);
-        box.setBackgroundColor(0xFF18181D);
-        TextView ext = Ui.text(a, ListScreen.ext(f), 20, 0xFF8E8A98, true);
+        box.setBackgroundColor(Ui.track);
+        TextView ext = Ui.text(a, ListScreen.ext(f), 20, Ui.text2, true);
         ext.setGravity(Gravity.CENTER);
         box.addView(ext, new FrameLayout.LayoutParams(-1, -1));
         ImageView iv = new ImageView(a);
@@ -450,16 +454,16 @@ public final class DeckScreen extends Screen {
         h.addView(box, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout cap = new LinearLayout(a);
         cap.setOrientation(LinearLayout.VERTICAL);
-        cap.setBackgroundColor(f == g.best ? 0xFF15261A : 0xFF1E1F24);
+        cap.setBackgroundColor(f == g.best ? Ui.blend(Ui.surface, Ui.green, 0.14f) : Ui.surface2);
         cap.setPadding(dp(8), dp(4), dp(8), dp(5));
-        TextView nt = Ui.text(a, g.note(f), small ? 11 : 13, f == g.best ? 0xFF9BE3AA : 0xFFE6E1E5, true);
+        TextView nt = Ui.text(a, g.note(f), small ? 11 : 13, f == g.best ? Ui.green : Ui.text, true);
         Ui.ellipsizeMiddle(nt);
         cap.addView(nt);
-        TextView fa = Ui.text(a, Group.facts(f), 11, 0xFFC9C5D0, false);
+        TextView fa = Ui.text(a, Group.facts(f), 11, Ui.text2, false);
         Ui.ellipsizeMiddle(fa);
         cap.addView(fa);
         if (!small) {
-            TextView fo = Ui.text(a, Group.folder(f), 11, 0xFFB4B0BC, false);
+            TextView fo = Ui.text(a, Group.folder(f), 11, Ui.text2, false);
             Ui.ellipsizeMiddle(fo);
             cap.addView(fo);
         }
@@ -470,7 +474,7 @@ public final class DeckScreen extends Screen {
 
     private TextView stamp(String s, int color, float rot) {
         TextView t = Ui.text(a, s, 22, color, true);
-        android.graphics.drawable.GradientDrawable g = Ui.round(Ui.night ? 0xE6121316 : 0xE6FFFFFF, dp(8));
+        android.graphics.drawable.GradientDrawable g = Ui.round(Ui.alpha(Ui.bg, 0xE6), dp(12));
         g.setStroke(dp(3), color);
         t.setBackground(g);
         t.setPadding(dp(12), dp(4), dp(12), dp(4));
@@ -633,7 +637,7 @@ public final class DeckScreen extends Screen {
     }
 
     private void doneView() {
-        LinearLayout c = Ui.card(a);
+        LinearLayout c = Ui.heroCard(a);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView h = Ui.heading(a, nKept + nAccepted == 0 ? "Nothing left to review" : "✓ All reviewed", 22);
         h.setGravity(Gravity.CENTER);
@@ -646,12 +650,12 @@ public final class DeckScreen extends Screen {
         TextView n = Ui.add(c, Ui.text(a, "Accepted items are marked “Approved by you” in the plan. Storage Planner never deletes anything: "
                 + "use Open with or Show in folder on each item, or the app's settings for apps.", 14, Ui.text2, false), 10);
         n.setGravity(Gravity.CENTER);
-        Button back = Ui.button(a, "Back to the plan", true);
+        LinearLayout back = Ui.pill(a, "Back to the plan", com.storageplanner.R.drawable.ic_back, true);
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.onBackPressed(); } });
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(16);
         c.addView(back, bl);
         if (Session.acceptedInResults() > 0) {
-            Button see = Ui.button(a, "See approved items", false);
+            LinearLayout see = Ui.pill(a, "See approved items", com.storageplanner.R.drawable.ic_check_circle, false);
             see.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ListScreen.accepted(a)); } });
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(10);
             c.addView(see, sl);

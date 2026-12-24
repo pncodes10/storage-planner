@@ -86,12 +86,13 @@ public final class ListScreen extends Screen {
 
     protected View build() {
         ListView lv = new ListView(a);
-        lv.setDivider(new android.graphics.drawable.ColorDrawable(Ui.divider));
-        lv.setDividerHeight(Math.max(1, dp(1) / 2));
+        lv.setDivider(null);
+        lv.setDividerHeight(0);
+        lv.setSelector(new android.graphics.drawable.ColorDrawable(0x00000000));
         lv.setPadding(0, 0, 0, dp(24)); lv.setClipToPadding(false);
         header = new LinearLayout(a);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(16), dp(12), dp(16), dp(12));
+        header.setPadding(dp(16), dp(8), dp(16), dp(8));
         lv.addHeaderView(header, null, false);
         adapter = new Adapter();
         lv.setAdapter(adapter);
@@ -110,13 +111,18 @@ public final class ListScreen extends Screen {
         header.removeAllViews();
         if (kind == TECH) {
             int tier = Review.tier(key, Session.candidates.containsKey(key) ? Session.candidates.get(key) : new ArrayList<Unit>());
+            LinearLayout hero = Ui.heroCard(a);
             LinearLayout b = Ui.row(a); b.addView(Ui.badge(a, tier));
-            header.addView(b);
-            Ui.add(header, Ui.heading(a, key, 21), 8);
+            hero.addView(b);
+            Ui.add(hero, Ui.heading(a, key, 22), 10);
             Techniques.Info info = Techniques.info(key);
-            Ui.add(header, Ui.text(a, info.what, 15, Ui.text, false), 6);
-            Ui.add(header, Ui.text(a, "How to do it", 15, Ui.text, true), 12);
-            Ui.add(header, Ui.text(a, info.how, 15, Ui.text2, false), 2);
+            Ui.add(hero, Ui.text(a, info.what, 15, Ui.text, false), 6);
+            header.addView(hero, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout how = Ui.card(a);
+            how.addView(Ui.sectionLabel(a, "How to do it"));
+            Ui.add(how, Ui.text(a, info.how, 15, Ui.text2, false), 6);
+            how.setFocusable(true);
+            Ui.addView(header, how, 12);
             int inPlan = 0, total = 0; long planB = 0, totB = 0;
             for (Row r : rows) {
                 Option o = Review.optionFor(r.units.get(0), key);
@@ -125,50 +131,63 @@ public final class ListScreen extends Screen {
                 Option ch = Session.plan.chosen.get(r.units.get(0));
                 if (ch != null && ch.technique.equals(key)) { inPlan++; planB += o.saved; }
             }
-            Ui.add(header, Ui.text(a, "In the plan: " + inPlan + " of " + total + " items, " + Report.size(planB)
-                    + (inPlan < total ? "  ·  all " + total + ": " + Report.size(totB) : ""), 15, Ui.text, true), 12);
+            LinearLayout planCard = Ui.card(a);
+            planCard.addView(Ui.text(a, "In the plan: " + inPlan + " of " + total + " items, " + Report.size(planB)
+                    + (inPlan < total ? "  ·  all " + total + ": " + Report.size(totB) : ""), 15, Ui.text, true));
+            Ui.addView(planCard, Ui.progress(a, total == 0 ? 0f : (float) inPlan / total, Ui.gradViolet), 10);
+            planCard.setFocusable(true);
+            Ui.addView(header, planCard, 12);
             if (tier >= Option.R4)
-                Ui.add(header, Ui.text(a, "Each of these deletes something unique. Open an item to look at it before you decide.", 14, Ui.tier[4], true), 6);
+                Ui.add(header, Ui.text(a, "Each of these deletes something unique. Open an item to look at it before you decide.", 14, Ui.tier[4], true), 10);
             final int undecided = Session.undecided(key).size();
             if (undecided > 0) {
-                Button cards = Ui.button(a, "Review " + undecided + " with swipe cards", true);
+                LinearLayout cards = Ui.pill(a, "Review " + undecided + " with swipe cards", com.storageplanner.R.drawable.ic_sparkle, true);
                 cards.setContentDescription("Review the " + undecided + " planned items one by one: keep or accept each");
                 cards.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new DeckScreen(a, key)); } });
                 LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(12);
                 header.addView(cards, cl);
             }
             LinearLayout btns = Ui.row(a);
-            Button keepAll = Ui.button(a, "Keep all", false);
+            LinearLayout keepAll = Ui.pill(a, "Keep all", 0, false);
             keepAll.setContentDescription("Keep all items in " + key + ", removing them from the plan");
             keepAll.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setAll(true); } });
-            Button incAll = Ui.button(a, "Include all", false);
+            LinearLayout incAll = Ui.pill(a, "Include all", 0, false);
             incAll.setContentDescription("Include all items in " + key + " in planning again");
             incAll.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setAll(false); } });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.rightMargin = dp(12);
-            btns.addView(keepAll, lp); btns.addView(incAll);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.rightMargin = dp(10);
+            btns.addView(keepAll, lp); btns.addView(incAll, new LinearLayout.LayoutParams(0, -2, 1));
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(12);
             header.addView(btns, bl);
         } else if (kind == CAT) {
             long size = 0; int flagged = 0, inPlan = 0;
             for (Row r : rows) { size += r.size(); if (r.flagged()) flagged++; if (r.chosen() != null) inPlan++; }
-            Ui.add(header, Ui.heading(a, key, 21), 0);
-            Ui.add(header, Ui.text(a, rows.size() + " files · " + Report.size(size) + " · " + flagged + " flagged · " + inPlan + " in the plan", 15, Ui.text, false), 6);
-            Ui.add(header, Ui.text(a, "Largest first. Flagged files show why; open any file for details.", 14, Ui.text2, false), 4);
+            LinearLayout hero = Ui.heroCard(a);
+            hero.addView(Ui.medium(Ui.text(a, key, 14, Ui.text2, false)));
+            hero.addView(Ui.heading(a, Report.size(size), 32));
+            Ui.add(hero, Ui.text(a, rows.size() + " files · " + flagged + " flagged · " + inPlan + " in the plan", 15, Ui.text, false), 2);
+            Ui.add(hero, Ui.text(a, "Largest first. Flagged files show why; open any file for details.", 13, Ui.text2, false), 6);
+            header.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         } else if (kind == APPS) {
-            Ui.add(header, Ui.heading(a, key, 21), 0);
-            Ui.add(header, Ui.text(a, Session.appStats ? "App size, data and cache from Android, largest first, with when you last opened each app."
+            LinearLayout hero = Ui.heroCard(a);
+            hero.addView(Ui.heading(a, key, 22));
+            Ui.add(hero, Ui.text(a, Session.appStats ? "App size, data and cache from Android, largest first, with when you last opened each app."
                     : "Usage access is off, so sizes and last-opened dates are not available.", 15, Ui.text2, false), 6);
+            header.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         } else if (kind == ACCEPTED) {
             long total = 0;
             for (Row r : rows) { Option o = r.chosen(); if (o != null) total += o.saved; }
-            Ui.add(header, Ui.heading(a, key, 21), 0);
-            Ui.add(header, Ui.text(a, rows.size() + (rows.size() == 1 ? " item, " : " items, ") + Report.size(total) + ". You accepted the planned action for these.", 15, Ui.text, true), 6);
-            Ui.add(header, Ui.text(a, "Storage Planner never deletes anything. Open an item to act on it yourself: view it, open it with another app, "
+            LinearLayout hero = Ui.heroCard(a);
+            hero.addView(Ui.heading(a, key, 22));
+            Ui.add(hero, Ui.text(a, rows.size() + (rows.size() == 1 ? " item, " : " items, ") + Report.size(total) + ". You accepted the planned action for these.", 15, Ui.text, true), 6);
+            Ui.add(hero, Ui.text(a, "Storage Planner never deletes anything. Open an item to act on it yourself: view it, open it with another app, "
                     + "show it in your file manager, or open the app's settings. Undo removes the approval.", 14, Ui.text2, false), 6);
+            header.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         } else {
-            Ui.add(header, Ui.heading(a, key, 21), 0);
-            Ui.add(header, Ui.text(a, rows.isEmpty() ? "Nothing kept. Use Keep on any item to protect it from every plan."
+            LinearLayout hero = Ui.heroCard(a);
+            hero.addView(Ui.heading(a, key, 22));
+            Ui.add(hero, Ui.text(a, rows.isEmpty() ? "Nothing kept. Use Keep on any item to protect it from every plan."
                     : "These items are left out of every plan, also in future scans. Tap Include to allow them again.", 15, Ui.text2, false), 6);
+            header.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         }
     }
 
@@ -182,7 +201,7 @@ public final class ListScreen extends Screen {
 
     // ------------------------------------------------------------------ rows
     private static final class Holder {
-        ImageView thumb; TextView ext, title, sub, flag, status; Button keep;
+        View card; ImageView thumb; TextView ext, title, sub, flag, status; Button keep;
     }
 
     private final class Adapter extends BaseAdapter {
@@ -201,13 +220,18 @@ public final class ListScreen extends Screen {
 
     private View rowView() {
         Holder h = new Holder();
+        LinearLayout wrap = new LinearLayout(a);
+        wrap.setPadding(dp(16), dp(5), dp(16), dp(5));
         LinearLayout row = Ui.row(a);
-        row.setPadding(dp(16), dp(10), dp(8), dp(10));
+        row.setBackground(Ui.bordered(a, Ui.surface, Ui.cardBorder, 18));
+        row.setPadding(dp(12), dp(12), dp(12), dp(12));
         row.setMinimumHeight(dp(76));
         row.setGravity(Gravity.CENTER_VERTICAL);
+        wrap.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        h.card = Ui.pressable(row);
 
         FrameLayout box = new FrameLayout(a);
-        box.setBackground(Ui.round(Ui.surface2, dp(8)));
+        box.setBackground(Ui.round(Ui.surface2, dp(12)));
         h.thumb = new ImageView(a);
         h.thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
         h.thumb.setClipToOutline(true);
@@ -233,9 +257,11 @@ public final class ListScreen extends Screen {
         h.keep = Ui.button(a, "Keep", false);
         h.keep.setTextSize(14);
         h.keep.setPadding(dp(14), 0, dp(14), 0);
+        h.keep.setBackground(Ui.bordered(a, Ui.btnDark, Ui.cardBorder, 24));
+        Ui.pressable(h.keep);
         row.addView(h.keep, new LinearLayout.LayoutParams(-2, -2));
-        row.setTag(h);
-        return row;
+        wrap.setTag(h);
+        return wrap;
     }
 
     private void bind(Holder h, View v, final Row r) {
@@ -267,16 +293,16 @@ public final class ListScreen extends Screen {
             if (r.anyKept()) { statusText = "Kept by you · not in plan"; }
             else if (ch != null && r.anyAccepted()) {
                 statusText = "✓ Approved by you · frees " + Report.size(ch.saved) + (ch.exact ? "" : " (estimate)");
-                statusColor = Ui.tier[0];
+                statusColor = Ui.green;
             }
             else if (ch == null) {
                 statusText = Session.mode == Session.MODE_SAFE && shown.risk > Option.R2 ? "Not included at this risk level" : "Not needed for your target";
             } else if (kind == TECH && !ch.technique.equals(key)) {
                 statusText = "In plan as: " + ch.technique;
-                statusColor = Ui.accent;
+                statusColor = Ui.lightBlue;
             } else {
                 statusText = "✓ In plan · frees " + Report.size(ch.saved) + (ch.exact ? "" : " (estimate)");
-                statusColor = Ui.accent;
+                statusColor = Ui.lightBlue;
             }
         }
         h.flag.setText(flagText); h.flag.setTextColor(flagColor);
@@ -294,8 +320,8 @@ public final class ListScreen extends Screen {
                     b.announceForAccessibility("Approval removed. Plan updated.");
                 }
             });
-            v.setContentDescription(r.title() + ". " + sub.replace(" · ", ", ") + ". " + statusText + ". Double tap for details.");
-            v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { a.push(new DetailScreen(a, r)); } });
+            h.card.setContentDescription(r.title() + ". " + sub.replace(" · ", ", ") + ". " + statusText + ". Double tap for details.");
+            h.card.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { a.push(new DetailScreen(a, r)); } });
             return;
         }
         final boolean kept = r.anyKept();
@@ -309,10 +335,10 @@ public final class ListScreen extends Screen {
                 b.announceForAccessibility(kept ? r.title() + " included. Plan updated." : r.title() + " kept. Plan updated.");
             }
         });
-        v.setContentDescription(r.title() + ". " + sub.replace(" · ", ", ") + ". "
+        h.card.setContentDescription(r.title() + ". " + sub.replace(" · ", ", ") + ". "
                 + (shown == null ? "Not flagged." : (kind == TECH ? "" : shown.technique + ". ") + shown.why + ". Risk: " + Ui.TIER_SPOKEN[shown.risk] + ". " + statusText + ".")
                 + " Double tap for details.");
-        v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { a.push(new DetailScreen(a, r)); } });
+        h.card.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { a.push(new DetailScreen(a, r)); } });
     }
 
     private Drawable icon(String pkg) {

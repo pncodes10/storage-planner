@@ -1,0 +1,10 @@
+# Object names seen in the Algorithm Lab's Mirage output (one line per name) that are not in the datasets. Added to the table's word list.
+tree
+building
+license plate
+suv
+wheel
+vehicle
+car
+trees
+wooden table

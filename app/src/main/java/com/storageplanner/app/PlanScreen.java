@@ -2,10 +2,7 @@ package com.storageplanner.app;
 
 import android.app.AlertDialog;
 import android.content.DialogInterface;
-import android.graphics.drawable.GradientDrawable;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -13,21 +10,22 @@ import android.widget.TextView;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Report;
+import com.storageplanner.core.ReviewPlan;
 
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Your plan: what the analysis suggests for every file, by file type, with how much space it frees. Tap a type to see
- * its files by action (delete, compress, keep) and change any of them. Finalize the plan, then move the files to delete
- * to the phone's Recycle bin (Android 11+), after your confirmation and Android's.
+ * Review plan: the single way in to reviewing. What the plan frees split into delete / compress / keep, how much of the
+ * planned files you have reviewed (with a Continue button that opens the first section not fully reviewed), a card for
+ * each file type that leads with the planned figures, and Finalize and clean up at the bottom.
  */
 public final class PlanScreen extends Screen {
     private LinearLayout content;
 
     public PlanScreen(MainActivity a) { super(a); }
 
-    public String title() { return "Your plan"; }
+    public String title() { return "Review plan"; }
 
     @Override public String descriptor() { return "plan"; }
 
@@ -35,17 +33,18 @@ public final class PlanScreen extends Screen {
         ScrollView sv = new ScrollView(a);
         content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), dp(12), dp(16), dp(32));
+        content.setPadding(dp(16), dp(8), dp(16), dp(32));
         sv.addView(content);
         refresh();
         return sv;
     }
 
     // ---- colours and words shared by the plan screens
-    static final int DELETE_COLOR = 0xFFE5484D, KEEP_COLOR = 0xFF2E9E5B;
+    /** DELETE_COLOR: solid fill (white text on it); KEEP_COLOR: bright green; {@link #color} gives the on-dark ink of an action. */
+    static final int DELETE_COLOR = Ui.REMOVE, KEEP_COLOR = Ui.keepInk;
 
     static int color(String action) {
-        return FinalPlan.DELETE.equals(action) ? DELETE_COLOR : FinalPlan.COMPRESS.equals(action) ? Ui.accent : KEEP_COLOR;
+        return FinalPlan.DELETE.equals(action) ? Ui.removeInk : FinalPlan.COMPRESS.equals(action) ? Ui.smallerInk : Ui.keepInk;
     }
 
     static String icon(String type) {
@@ -59,64 +58,89 @@ public final class PlanScreen extends Screen {
         }
     }
 
+    /** Solid fill of an action (white text on it): removed orange, smaller purple, kept blue. */
+    static int fill(String action) {
+        return FinalPlan.DELETE.equals(action) ? Ui.REMOVE : FinalPlan.COMPRESS.equals(action) ? Ui.SMALLER : Ui.KEEP;
+    }
+
+    static int iconRes(String type) {
+        switch (type) {
+            case "image": return com.storageplanner.R.drawable.ic_photo;
+            case "video": return com.storageplanner.R.drawable.ic_video;
+            case "audio": return com.storageplanner.R.drawable.ic_music;
+            case "document": return com.storageplanner.R.drawable.ic_doc;
+            case "apk": return com.storageplanner.R.drawable.ic_apps;
+            default: return com.storageplanner.R.drawable.ic_folder;
+        }
+    }
+
+    static int tint(String type) {
+        switch (type) {
+            case "image": return Ui.purple;
+            case "video": return Ui.pink;
+            case "audio": return Ui.blue;
+            case "document": return Ui.lightBlue;
+            case "apk": return Ui.green;
+            default: return Ui.amber;
+        }
+    }
+
     static String count(int n, String one) { return String.format(Locale.US, "%,d", n) + " " + (n == 1 ? one : one + "s"); }
 
     @Override public void refresh() {
         if (content == null) return;
+        PlanStore.relearn(a);
         content.removeAllViews();
         if (!Session.hasResults()) {
-            Ui.add(content, Ui.text(a, "No analysis yet. Go back and tap Analyse my storage.", 15, Ui.text2, false), 8);
+            LinearLayout c = Ui.card(a);
+            c.addView(Ui.heading(a, "No analysis yet", 18));
+            Ui.add(c, Ui.text(a, "Go back and tap Start analysing.", 15, Ui.text2, false), 4);
+            c.setFocusable(true);
+            Ui.addView(content, c, 8);
             return;
         }
-        List<FinalPlan.Entry> all = PlanStore.entries(a);
-        FinalPlan.Totals t = FinalPlan.totals(all, null);
+        final List<FinalPlan.Entry> all = PlanStore.entries(a);
+        final java.util.Set<String> reviewed = Reviews.set(a, all);
+        FinalPlan.Totals t = ReviewPlan.plannedTotals(all, null);
+        ReviewPlan.Progress pr = ReviewPlan.progress(all, null, reviewed);
         long fin = PlanStore.finalized(a);
-        hero(t, fin);
+        hero(t, pr, fin, all, reviewed);
 
-        Ui.add(content, Ui.heading(a, "By file type", 19), 26);
-        Ui.add(content, Ui.text(a, "Tap a type to see its files by action. Untick anything you want to keep.", 14, Ui.text2, false), 4);
+        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_folder, "By file type", null, null), 24);
         for (final String type : FinalPlan.TYPES) {
-            FinalPlan.Totals tt = FinalPlan.totals(all, type);
-            if (tt.files == 0) continue;
-            typeRow(type, tt);
+            FinalPlan.Totals whole = FinalPlan.totals(all, type);
+            if (whole.files == 0) continue;
+            typeRow(type, whole, ReviewPlan.plannedTotals(all, type), ReviewPlan.progress(all, type, reviewed));
         }
         if (Session.appStats && !Session.result.apps.isEmpty()) {
-            LinearLayout c = row("📱", "Installed apps", Session.result.apps.size() + " apps · unused apps and caches", null);
+            LinearLayout c = row(com.storageplanner.R.drawable.ic_apps, Ui.green, "Installed apps", Session.result.apps.size() + " apps · unused apps and caches", null);
             c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ListScreen.apps(a)); } });
         }
 
         // the finish line
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(28);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(24);
         content.addView(box, bl);
-        final int del = t.count(FinalPlan.DELETE);
-        if (fin == 0) {
-            Button finalize = Ui.button(a, "Finalize plan", true);
-            finalize.setContentDescription("Finalize the plan: " + count(del, "file") + " to delete, " + count(t.count(FinalPlan.COMPRESS), "file") + " to compress");
-            finalize.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { confirmFinalize(); } });
-            box.addView(finalize, new LinearLayout.LayoutParams(-1, dp(54)));
-            Ui.add(box, Ui.text(a, "Finalizing locks your choices. Nothing is deleted until you confirm the next step.", 13, Ui.text2, false), 8);
+        LinearLayout go;
+        if (CleanupRun.busy()) {
+            go = Ui.pill(a, "See the clean-up", com.storageplanner.R.drawable.ic_broom, true);
+            go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new CleaningScreen(a)); } });
         } else {
-            Button trash = Ui.button(a, del == 0 ? "Nothing to delete" : "Move " + count(del, "file") + " to Recycle bin", true);
-            trash.setBackground(Ui.round(del == 0 ? Ui.surface2 : DELETE_COLOR, dp(24)));
-            trash.setTextColor(0xFFFFFFFF);
-            trash.setEnabled(del > 0);
-            trash.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { confirmTrash(); } });
-            box.addView(trash, new LinearLayout.LayoutParams(-1, dp(54)));
-            Button edit = Ui.button(a, "Edit plan", false);
+            go = Ui.pill(a, "Finalize and clean up · " + Report.size(t.freed()), com.storageplanner.R.drawable.ic_broom, true);
+            go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new ConfirmScreen(a)); } });
+        }
+        go.setMinimumHeight(dp(56));
+        box.addView(go, new LinearLayout.LayoutParams(-1, -2));
+        Ui.add(box, Ui.text(a, "Only files you have reviewed are cleaned up. Nothing is deleted until you confirm the next step.", 13, Ui.text2, false), 10);
+        if (fin != 0) {
+            LinearLayout edit = Ui.pill(a, "Edit plan (finalized " + Ui.date(fin) + ")", com.storageplanner.R.drawable.ic_rules, false);
             edit.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { PlanStore.setFinalized(a, false); refresh(); a.toast("The plan is a draft again: change anything you like."); }
             });
-            LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, -2); el.topMargin = dp(10);
-            box.addView(edit, el);
-            Ui.add(box, Ui.text(a, TrashAction.supported()
-                    ? "Files go to your phone's Recycle bin and stay there for 30 days, so you can restore them. Android asks you to confirm first."
-                    : TrashAction.why(), 13, Ui.text2, false), 8);
+            Ui.addView(box, edit, 10);
         }
-        TextView reset = Ui.text(a, "Start over (back to the suggestions)", 14, Ui.accent, true);
-        reset.setMinHeight(dp(48));
-        reset.setGravity(Gravity.CENTER);
+        LinearLayout reset = Ui.pill(a, "Start over (back to the suggestions)", com.storageplanner.R.drawable.ic_history, false);
         reset.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 new AlertDialog.Builder(a).setTitle("Start over?").setMessage("Every file goes back to what the analysis suggests, and the plan becomes a draft.")
@@ -125,138 +149,150 @@ public final class PlanScreen extends Screen {
                         }).setNegativeButton("Cancel", null).show();
             }
         });
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(12);
-        content.addView(reset, rl);
+        Ui.addView(content, reset, 12);
     }
 
-    /** The big card: what the plan frees, the three actions as a bar, and its state. */
-    private void hero(FinalPlan.Totals t, long fin) {
-        LinearLayout c = Ui.card(a);
-        c.setPadding(dp(20), dp(18), dp(20), dp(18));
-        TextView state = Ui.text(a, fin == 0 ? "DRAFT · review and finalize" : "✓ FINALIZED · " + Ui.date(fin), 12, fin == 0 ? Ui.text2 : KEEP_COLOR, true);
+    /** The hero card: what the plan frees, delete / compress / keep, how far the review is, and Continue reviewing. */
+    private void hero(FinalPlan.Totals t, ReviewPlan.Progress pr, long fin, final List<FinalPlan.Entry> all, final java.util.Set<String> reviewed) {
+        LinearLayout c = Ui.heroCard(a);
+        TextView state = Ui.text(a, fin == 0 ? "DRAFT" : "FINALIZED · " + Ui.date(fin) + (pr.done() || pr.planned == 0 ? "" : " · " + String.format(Locale.US, "%,d", pr.reviewed) + " of " + String.format(Locale.US, "%,d", pr.planned) + " reviewed"), 12, fin == 0 ? Ui.lavender : Ui.green, true);
         state.setLetterSpacing(0.06f);
-        c.addView(state);
-        Ui.add(c, Ui.text(a, "You can free up", 15, Ui.text2, false), 10);
+        LinearLayout top = Ui.row(a);
+        top.addView(state, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout find = new LinearLayout(a);
+        find.setGravity(android.view.Gravity.CENTER);
+        find.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_search, Ui.accent, 22));
+        find.setContentDescription("Search your pictures by tag. Double tap to open.");
+        find.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new SearchScreen(a)); } });
+        Ui.pressable(find);
+        top.addView(find, new LinearLayout.LayoutParams(dp(48), dp(40)));
+        c.addView(top, new LinearLayout.LayoutParams(-1, -2));
+        Ui.add(c, Ui.medium(Ui.text(a, "This plan frees", 14, Ui.text2, false)), 8);
         TextView big = Ui.text(a, Report.size(t.freed()), 40, Ui.text, true);
-        c.addView(big);
-        Ui.add(c, Ui.text(a, "of " + Report.size(t.size) + " in " + count(t.files, "file") + ". Compressing is an estimate.", 13, Ui.text2, false), 2);
+        big.setMaxLines(1);
+        big.setAutoSizeTextTypeUniformWithConfiguration(24, 40, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        c.addView(big, new LinearLayout.LayoutParams(-1, -2));
+        Ui.add(c, Ui.text(a, "Compressing is an estimate.", 13, Ui.text2, false), 2);
 
-        LinearLayout bar = Ui.row(a);
-        long sum = Math.max(1, t.bytes(FinalPlan.DELETE) + t.bytes(FinalPlan.COMPRESS) + t.bytes(FinalPlan.KEEP));
-        for (String act : FinalPlan.ACTIONS) {
-            long b = t.bytes(act);
-            if (b <= 0) continue;
-            View seg = new View(a);
-            seg.setBackground(Ui.round(color(act), dp(4)));
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, dp(10), Math.max(0.02f, b / (float) sum)); sl.rightMargin = dp(3);
-            bar.addView(seg, sl);
-        }
-        bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        LinearLayout.LayoutParams brl = new LinearLayout.LayoutParams(-1, -2); brl.topMargin = dp(16);
-        c.addView(bar, brl);
         LinearLayout legend = Ui.row(a);
-        for (String act : FinalPlan.ACTIONS) legend.addView(chip(act, t.count(act), act.equals(FinalPlan.KEEP) ? t.bytes(act) : t.saved(act)), new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2); ll.topMargin = dp(12);
+        legend.setGravity(android.view.Gravity.TOP);
+        for (String act : FinalPlan.ACTIONS) legend.addView(chip(act, t.count(act), FinalPlan.KEEP.equals(act) ? t.bytes(act) : t.saved(act)), new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2); ll.topMargin = dp(14);
         c.addView(legend, ll);
-        c.setContentDescription("You can free up " + Report.size(t.freed()) + ". " + count(t.count(FinalPlan.DELETE), "file") + " to delete, "
-                + count(t.count(FinalPlan.COMPRESS), "file") + " to compress, " + count(t.count(FinalPlan.KEEP), "file") + " to keep. "
-                + (fin == 0 ? "The plan is a draft." : "The plan is finalized."));
+
+        LinearLayout rv = Ui.row(a);
+        rv.addView(Ui.medium(Ui.text(a, "Reviewed " + String.format(Locale.US, "%,d", pr.reviewed) + " of " + String.format(Locale.US, "%,d", pr.planned), 15, Ui.text, true)),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        rv.addView(Ui.text(a, pr.percent() + "%", 15, Ui.green, true));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2); rl.topMargin = dp(18);
+        c.addView(rv, rl);
+        BarView bar = Ui.progress(a, pr.planned == 0 ? 0f : pr.reviewed / (float) pr.planned, Ui.gradGreen);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(8);
+        c.addView(bar, bl);
+
+        final String[] first = ReviewPlan.firstOpen(all, reviewed);
+        LinearLayout cont = Ui.pill(a, first == null ? (pr.planned == 0 ? "Nothing to review" : "All reviewed") : "Continue reviewing",
+                first == null ? com.storageplanner.R.drawable.ic_check_circle : 0, first != null ? com.storageplanner.R.drawable.ic_arrow_right : 0, first != null);
+        cont.setMinimumHeight(dp(52));
+        if (first != null) cont.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new SectionScreen(a, first[0], first[1])); } });
+        else { cont.setEnabled(false); cont.setAlpha(0.7f); }
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(14);
+        c.addView(cont, cl);
+        c.setContentDescription("This plan frees " + Report.size(t.freed()) + ". " + count(t.count(FinalPlan.DELETE), "file") + " to delete, "
+                + count(t.count(FinalPlan.COMPRESS), "file") + " to compress, " + count(t.count(FinalPlan.KEEP), "file") + " you keep. Reviewed "
+                + pr.reviewed + " of " + pr.planned + ".");
         content.addView(c, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    /** "● Delete / 1,203 · 4.1 GB". */
+    /** "● Delete / 1,203 / 4.1 GB". */
     private LinearLayout chip(String action, int n, long bytes) {
         LinearLayout l = new LinearLayout(a);
         l.setOrientation(LinearLayout.VERTICAL);
-        TextView head = Ui.text(a, FinalPlan.actionLabel(action), 13, Ui.text2, false);
-        GradientDrawable dot = Ui.round(color(action), dp(5));
-        dot.setSize(dp(10), dp(10));
-        head.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
-        head.setCompoundDrawablePadding(dp(6));
+        LinearLayout head = Ui.row(a);
+        head.addView(Ui.actionIconView(a, action, 16));
+        TextView w = Ui.text(a, FinalPlan.KEEP.equals(action) ? "you keep" : FinalPlan.actionLabel(action).toLowerCase(Locale.ROOT), 13, Ui.text2, false);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-2, -2); wl.leftMargin = dp(6);
+        head.addView(w, wl);
         l.addView(head);
-        l.addView(Ui.text(a, String.format(Locale.US, "%,d", n), 17, Ui.text, true));
-        l.addView(Ui.text(a, Report.size(bytes), 12, Ui.text2, false));
+        l.addView(Ui.text(a, String.format(Locale.US, "%,d", n), 18, Ui.text, true));
+        l.addView(Ui.text(a, Report.size(bytes), 12, Ui.actionInk(action), false));
         return l;
     }
 
-    private void typeRow(final String type, FinalPlan.Totals tt) {
-        String sub = count(tt.files, "file") + " · " + Report.size(tt.size);
-        LinearLayout c = row(icon(type), FinalPlan.typeLabel(type), sub, tt);
-        c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new PlanTypeScreen(a, type, null)); } });
+    static String noun(String type) {
+        switch (type) {
+            case "image": return "photos and images";
+            case "video": return "videos";
+            case "audio": return "music";
+            case "document": return "documents";
+            case "apk": return "app installers";
+            default: return "other files";
+        }
     }
 
-    /** A tappable card: icon, title, subtitle, and (for a type) the three action counts. */
-    private LinearLayout row(String icon, String title, String sub, FinalPlan.Totals tt) {
+    /** A type card: leads with what is planned ("4 to delete · frees 12 MB"), then the type's total, then how far the review is. */
+    private void typeRow(final String type, FinalPlan.Totals whole, FinalPlan.Totals planned, ReviewPlan.Progress pr) {
         LinearLayout c = Ui.card(a);
-        c.setPadding(dp(16), dp(14), dp(16), dp(14));
+        c.setPadding(dp(14), dp(14), dp(14), dp(14));
         LinearLayout top = Ui.row(a);
-        TextView ic = Ui.text(a, icon, 22, Ui.text, false);
-        ic.setGravity(Gravity.CENTER);
-        ic.setBackground(Ui.round(Ui.surface2, dp(12)));
-        top.addView(ic, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        top.addView(Ui.iconTile(a, iconRes(type), tint(type), 48));
+        LinearLayout mid = new LinearLayout(a);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.addView(Ui.text(a, FinalPlan.typeLabel(type), 16, Ui.text, true));
+        StringBuilder spoken = new StringBuilder(FinalPlan.typeLabel(type));
+        for (String act : FinalPlan.ACTIONS) {
+            int n = planned.count(act);
+            if (n == 0) continue;
+            String s = FinalPlan.KEEP.equals(act) ? String.format(Locale.US, "%,d", n) + " you keep"
+                    : String.format(Locale.US, "%,d", n) + " to " + act + " · frees " + (FinalPlan.COMPRESS.equals(act) ? "about " : "") + Report.size(planned.saved(act));
+            LinearLayout line = Ui.row(a);
+            line.addView(Ui.actionIconView(a, act, 14));
+            TextView tv = Ui.text(a, s, 13, Ui.actionInk(act), true);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2); tl.leftMargin = dp(6);
+            line.addView(tv, tl);
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2); ll.topMargin = dp(3);
+            mid.addView(line, ll);
+            spoken.append(", ").append(s);
+        }
+        if (planned.files == 0) { mid.addView(Ui.text(a, "Nothing planned", 13, Ui.text2, false)); spoken.append(", nothing planned"); }
+        String all = Report.size(whole.size) + " of " + noun(type) + " in all";
+        mid.addView(Ui.text(a, all, 12, Ui.text2, false));
+        spoken.append(", ").append(all);
+        if (pr.planned > 0) {
+            String r = pr.done() ? "All reviewed" : String.format(Locale.US, "%,d of %,d reviewed · %d%%", pr.reviewed, pr.planned, pr.percent());
+            mid.addView(Ui.text(a, r, 12, pr.done() ? Ui.green : Ui.text2, pr.done()));
+            spoken.append(", ").append(r);
+        }
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(14);
+        top.addView(mid, ml);
+        if (pr.done()) top.addView(Ui.statusDisc(a, com.storageplanner.R.drawable.ic_check_circle, Ui.green, 30));
+        top.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_chevron_right, Ui.text2, 22));
+        c.addView(top);
+        c.setContentDescription(spoken + ". Double tap to open.");
+        c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new TypeScreen(a, type)); } });
+        Ui.pressable(c);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(12);
+        content.addView(c, lp);
+    }
+
+    /** A tappable card: icon tile, title, subtitle, chevron. */
+    private LinearLayout row(int iconRes, int tint, String title, String sub, FinalPlan.Totals tt) {
+        LinearLayout c = Ui.card(a);
+        c.setPadding(dp(14), dp(14), dp(14), dp(14));
+        LinearLayout top = Ui.row(a);
+        top.addView(Ui.iconTile(a, iconRes, tint, 48));
         LinearLayout mid = new LinearLayout(a);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.addView(Ui.text(a, title, 16, Ui.text, true));
         mid.addView(Ui.text(a, sub, 13, Ui.text2, false));
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(14);
         top.addView(mid, ml);
-        top.addView(Ui.text(a, "›", 24, Ui.text2, false));
+        top.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_chevron_right, Ui.text2, 22));
         c.addView(top);
-        StringBuilder spoken = new StringBuilder(title + ", " + sub);
-        if (tt != null) {
-            LinearLayout chips = Ui.row(a);
-            for (String act : FinalPlan.ACTIONS) {
-                int n = tt.count(act);
-                if (n == 0) continue;
-                TextView p = Ui.text(a, FinalPlan.actionLabel(act) + " " + String.format(Locale.US, "%,d", n), 12, color(act), true);
-                GradientDrawable bg = Ui.round(0x00000000, dp(12));
-                bg.setStroke(dp(1), color(act));
-                p.setBackground(bg);
-                p.setPadding(dp(10), dp(3), dp(10), dp(3));
-                LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2); pl.rightMargin = dp(8);
-                chips.addView(p, pl);
-                spoken.append(", ").append(n).append(" to ").append(FinalPlan.actionLabel(act).toLowerCase(Locale.ROOT));
-            }
-            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(10); cl.leftMargin = dp(60);
-            c.addView(chips, cl);
-        }
-        c.setContentDescription(spoken + ". Double tap to open.");
-        c.setClickable(true); c.setFocusable(true);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(10);
+        c.setContentDescription(title + ", " + sub + ". Double tap to open.");
+        Ui.pressable(c);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(12);
         content.addView(c, lp);
         return c;
-    }
-
-    private void confirmFinalize() {
-        FinalPlan.Totals t = FinalPlan.totals(PlanStore.entries(a), null);
-        String msg = count(t.count(FinalPlan.DELETE), "file") + " to delete (" + Report.size(t.saved(FinalPlan.DELETE)) + ")\n"
-                + count(t.count(FinalPlan.COMPRESS), "file") + " to compress (about " + Report.size(t.saved(FinalPlan.COMPRESS)) + ")\n"
-                + count(t.count(FinalPlan.KEEP), "file") + " to keep\n\nYou can still edit the plan afterwards.";
-        new AlertDialog.Builder(a).setTitle("Finalize your plan?").setMessage(msg)
-                .setPositiveButton("Finalize", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { PlanStore.setFinalized(a, true); refresh(); a.toast("Plan finalized."); }
-                }).setNegativeButton("Not yet", null).show();
-    }
-
-    private void confirmTrash() {
-        // only reviewed files (scrolled past on their pile's page in Clean up) are moved to the bin
-        final List<FileItem> files = new java.util.ArrayList<FileItem>();
-        final List<FinalPlan.Entry> deletes = new java.util.ArrayList<FinalPlan.Entry>();
-        for (FinalPlan.Entry e : ReviewStore.ready(a)) if (FinalPlan.DELETE.equals(e.action)) { files.add(e.file); deletes.add(e); }
-        int waiting = PlanStore.files(a, FinalPlan.DELETE).size() - files.size();
-        if (files.isEmpty()) { a.toast("Review the piles in Clean up first: only files you have scrolled past are removed."); return; }
-        if (!TrashAction.supported()) { a.toast(TrashAction.why()); return; }
-        if (AnalysisState.running) { a.toast("Pause the analysis first."); return; }
-        if (CleanupRun.busy()) { a.push(new CleaningScreen(a)); return; }
-        long b = 0; for (FileItem f : files) b += f.size;
-        new AlertDialog.Builder(a).setTitle("Move to Recycle bin?")
-                .setMessage("Move " + count(files.size(), "file") + " (" + Report.size(b) + ") to your phone's Recycle bin?\n\n"
-                        + "They stay in the bin for 30 days and can be restored from there (Files, Google Photos or your gallery's bin). "
-                        + "After 30 days Android removes them for good."
-                        + (waiting > 0 ? "\n\n" + count(waiting, "file") + " not reviewed yet stay: scroll through their pile in Clean up first." : "")
-                        + "\n\nAndroid will ask you to confirm next.")
-                .setPositiveButton("Move to bin", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { CleanupRun.start(a, deletes); }
-                }).setNegativeButton("Cancel", null).show();
     }
 }

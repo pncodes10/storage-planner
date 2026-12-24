@@ -1,19 +1,18 @@
 package com.storageplanner.app;
 
-import android.app.ActionBar;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.Configuration;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.storageplanner.core.Report;
@@ -41,7 +40,6 @@ public final class MainActivity extends Activity {
 
     private final List<Screen> stack = new ArrayList<Screen>();
     private SetupScreen setup;
-    private boolean night;
     /** Screen descriptors waiting for the results to finish loading from disk (null = fresh start). */
     private ArrayList<String> pendingStack;
     private boolean awaitingLoad;
@@ -64,7 +62,8 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         current = this;
-        Ui.init(this); night = Ui.night;
+        Ui.init(this);
+        MirageGroupsAssets.ensure(this);         // the word -> concept -> group table for Mirage's names
         PlanStore.applyPdfLimits(this);          // the large-PDF size from Settings, before any plan is built
         Session.loadKept(this);
         styleBars();
@@ -83,15 +82,16 @@ public final class MainActivity extends Activity {
             pendingStack = saved; awaitingLoad = true;
             loadSavedResults();
         }
-        if (AnalysisState.running) push(new AnalysisScreen(this));     // reopened while it runs: show the progress
         setup.refresh();
         Updater.cleanUp(this);
         if (b == null && Updater.autoCheck(this)) checkForUpdates(false);       // on every start (not on a rotation or restore)
+        if (b == null && Updater.autoCheck(this)) TrainedModel.check(this, false, null);   // and a newer trained model
     }
 
     @Override protected void onResume() {
         super.onResume();
         current = this;
+        resumed = true;
         AnalysisState.listener = listener;
         if (AnalysisState.pendingOverview && !AnalysisState.running && Session.hasResults()) {
             AnalysisState.pendingOverview = false;       // finished while we were away
@@ -102,10 +102,14 @@ public final class MainActivity extends Activity {
             if (!stack.isEmpty()) top().refresh();
         }
         if (!AnalysisState.running) AnalysisService.clearResultNotification(this);
+        updateKeepScreenOn();
     }
 
     @Override protected void onPause() {
+        resumed = false;
+        updateKeepScreenOn();
         if (AnalysisState.listener == listener) AnalysisState.listener = null;
+        PlanStore.flush();
         if (!stack.isEmpty()) top().onHide();             // stop audio/video when the app goes to the background
         super.onPause();
     }
@@ -172,7 +176,7 @@ public final class MainActivity extends Activity {
 
     /** Rebuilds the stack above the setup screen; null = fresh start (open the Overview). Stale entries are skipped. */
     private void restoreStack(List<String> descriptors) {
-        if (descriptors == null) { push(new CleanupScreen(this)); return; }
+        if (descriptors == null) return;                  // fresh start: the home screen shows the plan
         for (String d : descriptors) {
             Screen s = null;
             try { s = fromDescriptor(d); } catch (Throwable ignored) {}
@@ -185,7 +189,7 @@ public final class MainActivity extends Activity {
         if (d == null) return null;
         if (d.equals("overview")) return new OverviewScreen(this);
         if (d.equals("plan")) return new PlanScreen(this);
-        if (d.equals("cleanup")) return new CleanupScreen(this);
+        if (d.equals("cleanup")) return new PlanScreen(this);
         if (d.equals("confirm")) return new ConfirmScreen(this);
         if (d.startsWith("pile:")) return new PileScreen(this, d.substring(5));
         if (d.startsWith("item:") || d.startsWith("why:")) {
@@ -194,13 +198,20 @@ public final class MainActivity extends Activity {
             return f == null ? null : item ? new ItemScreen(this, f) : new WhyScreen(this, f);
         }
         if (d.equals("settings")) return new SettingsScreen(this);
+        if (d.equals("licences")) return new LicencesScreen(this);
+        if (d.startsWith("licence:")) return new LicenceTextScreen(this, d.substring(8));
+        if (d.equals("train")) return new TrainScreen(this);
         if (d.startsWith("similar:")) {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(8));
             return f != null ? new SimilarScreen(this, f) : null;
         }
         if (d.startsWith("plantype:")) {
             String[] p = d.split(":", -1);
-            return p.length >= 3 ? new PlanTypeScreen(this, p[1], p[2].isEmpty() ? null : p[2]) : null;
+            return p.length >= 2 ? new TypeScreen(this, p[1]) : null;
+        }
+        if (d.startsWith("section:")) {
+            String[] p = d.split(":", -1);
+            return p.length >= 3 ? new SectionScreen(this, p[1], p[2]) : null;
         }
         if (d.equals("list:APPS")) return ListScreen.apps(this);
         if (d.equals("list:KEPT")) return ListScreen.kept(this);
@@ -209,15 +220,27 @@ public final class MainActivity extends Activity {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(7));
             return f != null ? new ViewerScreen(this, f) : null;
         }
+        if (d.equals("gphotos")) return new GooglePhotosScreen(this);
+        if (d.equals("gphotos-setup")) return new GoogleSetupScreen(this);
+        if (d.startsWith("gphotos-result:")) return new GPhotosResultScreen(this, d.substring(15));
+        if (d.startsWith("gphotos-section:")) {
+            String[] p = d.split(":", -1);
+            return p.length >= 3 ? new GPhotosSectionScreen(this, p[1], p[2]) : null;
+        }
         if (d.equals("rules")) return new RulesScreen(this);
         if (d.equals("lab")) return new LabScreen(this);
+        if (d.startsWith("lab:")) {                       // opened with a picture ("Open in Algorithm Lab"): the picture again, or an empty Lab if it is gone
+            com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(4));
+            return f != null ? LabScreen.with(this, java.util.Collections.singletonList(f)) : new LabScreen(this);
+        }
         if (d.equals("sample")) return new SampleScreen(this);
         if (d.equals("versus")) return new VersusScreen(this);
         if (d.equals("videolab")) return new VideoLabScreen(this);
         if (d.equals("ziplab")) return new ZipLabScreen(this);
         if (d.equals("motionlab")) return new MotionLabScreen(this);
+        if (d.equals("streaming")) return Session.result != null ? new StreamingScreen(this) : null;
         if (d.startsWith("pics:")) return Session.pictures.containsKey(d.substring(5)) ? PicturesScreen.category(this, d.substring(5)) : null;
-        if (d.startsWith("search:")) return PicturesScreen.search(this, d.substring(7));
+        if (d.startsWith("search:")) return SearchScreen.restore(this, d.substring(7));
         if (d.startsWith("compare:")) {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(8));
             Group g = Group.of(f);
@@ -254,10 +277,18 @@ public final class MainActivity extends Activity {
         if (!stack.isEmpty()) top().onHide();
         while (stack.size() > 1) stack.remove(stack.size() - 1);
         PlanStore.invalidate();
-        push(new CleanupScreen(this));
+        setup.refresh();
+        show(top());
+        if (reviewAfterPause) { reviewAfterPause = false; if (Session.hasResults()) push(new PlanScreen(this)); }
     }
 
+    /** Set when you tap Review plan while the analysis runs: it pauses, then the plan opens. */
+    static boolean reviewAfterPause;
+
     private Screen top() { return stack.get(stack.size() - 1); }
+
+    /** Refreshes the screen on top (background work that changed what it shows). */
+    void refreshTop() { if (!stack.isEmpty() && resumed) top().refresh(); }
 
     /** Takes the progress screen off the stack (the analysis stopped without a plan to show). */
     private void closeProgress() {
@@ -268,8 +299,7 @@ public final class MainActivity extends Activity {
 
     /** The analysis screen: opens the running analysis's progress. */
     void showProgress() {
-        if (!stack.isEmpty() && top() instanceof AnalysisScreen) { top().refresh(); return; }
-        push(new AnalysisScreen(this));
+        if (stack.size() > 1) showStart(); else if (!stack.isEmpty()) top().refresh();
     }
 
     /** Play: carries on a paused analysis (unchanged files done before are taken over in seconds). */
@@ -302,19 +332,126 @@ public final class MainActivity extends Activity {
         show(s);
     }
 
+    private TextView barTitle;
+
     private void show(Screen s) {
         View v = s.view();
         if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
-        setContentView(v);
-        ActionBar ab = getActionBar();
-        if (ab != null) {
-            ab.setTitle(s.title());
-            ab.setDisplayHomeAsUpEnabled(stack.size() > 1);
-            ab.setHomeActionContentDescription("Back");
-        }
+        LinearLayout frame = new LinearLayout(this);
+        frame.setOrientation(LinearLayout.VERTICAL);
+        frame.setBackgroundColor(Ui.bg);
+        frame.addView(topBar(s), new LinearLayout.LayoutParams(-1, -2));
+        frame.addView(v, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(frame);
         setTitle(s.title());                                   // announced by TalkBack on screen change
-        invalidateOptionsMenu();
+        updateKeepScreenOn();
         v.post(new Runnable() { public void run() { getWindow().getDecorView().sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED); } });
+    }
+
+    // ------------------------------------------------------------------ keep the screen on while analysing
+    // Android gives an app that is not on screen much less speed (measured on an S23 FE: about 3 times slower, more with the
+    // phone locked), and no priority setting gets that back. So while the analysis screen is open and the analysis runs, the
+    // screen is kept on (if the user leaves that on), and dimmed after a while to save battery. The touch that brightens the
+    // dimmed screen does nothing else, so it cannot press Pause by accident.
+    private static final long DIM_AFTER_MS = 30000;
+    private static final float DIM_LEVEL = 0.02f;
+    private boolean resumed, keepOn, dimmed, swallowTouch;
+    private final Runnable dimLater = new Runnable() { public void run() { if (keepOn) setDim(true); } };
+
+    /** Turns keep-screen-on (and the dimming) on or off to match what is showing; call after anything that may change it. */
+    void updateKeepScreenOn() {
+        boolean want = resumed && !stack.isEmpty() && stack.size() == 1 && AnalysisState.running && Perf.keepScreenOn(this);
+        if (want == keepOn) return;
+        keepOn = want;
+        if (want) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            dimSoon();
+        } else {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            AnalysisState.UI.removeCallbacks(dimLater);
+            setDim(false);
+        }
+    }
+
+    /** Whether the screen is being kept on right now (for the analysis screen's line). */
+    boolean keepingScreenOn() { return keepOn; }
+
+    private void dimSoon() {
+        AnalysisState.UI.removeCallbacks(dimLater);
+        AnalysisState.UI.postDelayed(dimLater, DIM_AFTER_MS);
+    }
+
+    private void setDim(boolean on) {
+        if (dimmed == on) return;
+        dimmed = on;
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.screenBrightness = on ? DIM_LEVEL : android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        getWindow().setAttributes(lp);
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        int act = ev.getActionMasked();
+        if (dimmed && act == android.view.MotionEvent.ACTION_DOWN) {        // first touch on the dimmed screen: only brighten it
+            setDim(false);
+            swallowTouch = true;
+        }
+        if (swallowTouch) {
+            if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) swallowTouch = false;
+            if (keepOn) dimSoon();
+            return true;
+        }
+        if (keepOn) dimSoon();
+        return super.dispatchTouchEvent(ev);
+    }
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent ev) {
+        if (dimmed) setDim(false);
+        if (keepOn) dimSoon();
+        return super.dispatchKeyEvent(ev);
+    }
+
+    /** Changes the title in the compact bar (and the spoken one) of the screen on top, e.g. when a screen changes phase. */
+    void setBarTitle(String t) {
+        setTitle(t);
+        if (barTitle != null) barTitle.setText(t);
+    }
+
+    /** The app's own top bar: the big header on the home screens, else back button + title (+ the settings gear). */
+    private View topBar(Screen s) {
+        final MainActivity a = this;
+        boolean home = s instanceof SetupScreen || s instanceof CleanupScreen || (s instanceof PlanScreen && stack.size() <= 2);
+        boolean gear = home || s instanceof PlanScreen;
+        View.OnClickListener openSettings = new View.OnClickListener() { public void onClick(View x) { push(new SettingsScreen(a)); } };
+        LinearLayout bar = Ui.row(this);
+        bar.setPadding(Ui.dp(this, 16), Ui.dp(this, home ? 14 : 10), Ui.dp(this, 16), Ui.dp(this, home ? 8 : 6));
+        barTitle = null;
+        if (home) {
+            bar.addView(Ui.appTile(this, 56));
+            LinearLayout mid = new LinearLayout(this);
+            mid.setOrientation(LinearLayout.VERTICAL);
+            TextView t = Ui.heading(this, "Storage Planner", 26);
+            mid.addView(t);
+            mid.addView(Ui.text(this, "Free up space. Keep your phone running smoothly.", 14, Ui.text2, false));
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1);
+            ml.leftMargin = Ui.dp(this, 14); ml.rightMargin = Ui.dp(this, 10);
+            bar.addView(mid, ml);
+        } else {
+            View back = Ui.iconButton(this, com.storageplanner.R.drawable.ic_back, "Back");
+            back.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { onBackPressed(); } });
+            bar.addView(back);
+            barTitle = Ui.heading(this, s.title(), 20);
+            barTitle.setMaxLines(2);
+            barTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
+            tl.leftMargin = Ui.dp(this, 14); tl.rightMargin = Ui.dp(this, 10);
+            bar.addView(barTitle, tl);
+        }
+        if (gear) {
+            View g = Ui.iconButton(this, com.storageplanner.R.drawable.ic_settings, "Settings");
+            g.setOnClickListener(openSettings);
+            bar.addView(g);
+        }
+        return bar;
     }
 
     @Override public void onBackPressed() {
@@ -327,44 +464,15 @@ public final class MainActivity extends Activity {
         } else super.onBackPressed();
     }
 
-    private static final int MENU_SETTINGS = 1;
-
-    @Override public boolean onCreateOptionsMenu(android.view.Menu menu) {
-        Screen t = stack.isEmpty() ? null : top();
-        if (t instanceof SetupScreen || t instanceof PlanScreen || t instanceof CleanupScreen) {
-            MenuItem m = menu.add(0, MENU_SETTINGS, 0, "Settings");
-            m.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
-        }
-        return true;
-    }
-
-    @Override public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) { onBackPressed(); return true; }
-        if (item.getItemId() == MENU_SETTINGS) { push(new SettingsScreen(this)); return true; }
-        return super.onOptionsItemSelected(item);
-    }
-
-    /** Dark/light switch without restarting (configChanges=uiMode): rebuild every screen with the new palette. */
-    @Override public void onConfigurationChanged(Configuration c) {
-        super.onConfigurationChanged(c);
-        Ui.init(this);
-        if (Ui.night != night) {
-            night = Ui.night;
-            styleBars();
-            for (Screen s : stack) s.invalidate();
-            show(top());
-        }
-    }
-
+    /** Status and navigation bars in the page colour with light icons (the app is always dark). */
     private void styleBars() {
         getWindow().setBackgroundDrawable(new ColorDrawable(Ui.bg));
-        if (Build.VERSION.SDK_INT >= 26) {
-            getWindow().setNavigationBarColor(Ui.bg);
-            View d = getWindow().getDecorView();
-            int flags = d.getSystemUiVisibility();
-            flags = Ui.night ? flags & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : flags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-            d.setSystemUiVisibility(flags);
-        }
+        getWindow().setStatusBarColor(Ui.bg);
+        getWindow().setNavigationBarColor(Ui.bg);
+        View d = getWindow().getDecorView();
+        int flags = d.getSystemUiVisibility();
+        flags &= ~(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        d.setSystemUiVisibility(flags);
     }
 
     // ------------------------------------------------------------------ permissions
@@ -463,7 +571,9 @@ public final class MainActivity extends Activity {
 
     /** sample: only the pictures picked on Try on my pictures; the start screen shows the progress, the overview the plan. */
     void startAnalysis(final double targetGb, final boolean measure, final boolean sample) {
+        if (TrainRun.running) { toast("Train the model is analysing its pictures. Pause it there first (Train the model > Pause analysis)."); return; }
         if (!AnalysisState.begin()) { showProgress(); return; }
+        if (!sample && AnalysisRunner.paused(this) == null) Reviews.clear(this);     // a new analysis: nothing is reviewed yet
         if (!sample) showProgress();
         // the scan runs whether or not this is granted; it only decides whether the notification shows
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
@@ -530,9 +640,49 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static final int REQ_TAKEOUT_ZIPS = 4714, REQ_TAKEOUT_TREE = 4715;
+
+    /** Lets the user pick the zip files of a Google Takeout export (read only). */
+    void pickTakeoutZips() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream"})
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(i, REQ_TAKEOUT_ZIPS); } catch (Throwable t) { toast("No file picker on this phone."); }
+    }
+
+    /** Lets the user pick the folder of an extracted Takeout export (read only). */
+    void pickTakeoutFolder() {
+        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_TAKEOUT_TREE); }
+        catch (Throwable t) { toast("No folder picker on this phone."); }
+    }
+
+    private void keepRead(android.net.Uri u) {
+        try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Throwable ignored) {}
+    }
+
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_TAKEOUT_ZIPS || req == REQ_TAKEOUT_TREE) {
+            if (res != RESULT_OK || data == null) return;
+            if (GPhotosRun.running) { toast("A Google Photos check is already running."); return; }
+            if (req == REQ_TAKEOUT_TREE) {
+                if (data.getData() == null) return;
+                keepRead(data.getData());
+                GPhotosRun.startTakeout(this, null, data.getData());
+            } else {
+                java.util.List<android.net.Uri> got = new ArrayList<android.net.Uri>();
+                if (data.getClipData() != null)
+                    for (int i = 0; i < data.getClipData().getItemCount(); i++) got.add(data.getClipData().getItemAt(i).getUri());
+                else if (data.getData() != null) got.add(data.getData());
+                if (got.isEmpty()) return;
+                for (android.net.Uri u : got) keepRead(u);
+                GPhotosRun.startTakeout(this, got, null);
+            }
+            refreshTop();
+            return;
+        }
         if (req == TrashAction.REQ) { TrashAction.onResult(this, res == RESULT_OK); return; }
+        if (req == AppSpace.REQ_CLEAR_CACHES) { AppSpace.onClearResult(this, res == RESULT_OK); return; }
         if (req == REQ_PICK_FILES) {
             Screen z = pickingFiles;
             if (z == null && !stack.isEmpty() && (top() instanceof ZipLabScreen || top() instanceof MotionLabScreen || top() instanceof PdfLabScreen)) z = top();   // the app was restarted meanwhile

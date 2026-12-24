@@ -1,0 +1,1731 @@
+# word<TAB>concept (empty: the word itself)<TAB>group; made by tools/mirage-groups/build_groups.py, see its README
+abbey		building
+accessory		clothing
+accidental		document
+accused		person
+act		document
+action figure	toy	toy
+activist		person
+actor		person
+actress		person
+adaptation		document
+address		document
+administrator		person
+admiral		person
+adult		person
+adviser		person
+advisor		person
+affiliate		person
+afghan		other
+aircraft		vehicle
+airline		other
+airplane		vehicle
+airport		other
+album		other
+alcohol		drink
+alcoholic		person
+alley		other
+alpha		sign
+altar		furniture
+alumnus		person
+amateur		person
+amazon		person
+ambassador		person
+ambulance		vehicle
+ammunition		other
+amplifier		electronics
+analyst		person
+ancestor		person
+anchor		other
+android		other
+animal		animal
+ankle		body part
+ant		animal
+antenna		other
+apartment		building
+apple		food
+applicant		person
+application		electronics
+arch		building
+archbishop		person
+archer		person
+architect		person
+architecture		building
+archive		other
+archives		document
+archway		other
+arm		body part
+armchair	chair	furniture
+armor		other
+arms		other
+arrow		sign
+arsenal		other
+art		other
+article		other
+artillery		other
+artist		person
+assembly		tool
+assistant		person
+asylum		building
+athlete		person
+attorney		person
+audience		person
+aunt		person
+author		person
+auto		vehicle
+automobile		vehicle
+avocado		food
+avocado half	avocado	food
+axe		tool
+babe		person
+baby		person
+bachelor		person
+back		body part
+backdrop		other
+backpack		accessory
+bacon		food
+badge		sign
+bag		accessory
+baker		person
+balcony		building
+ball		sport
+balloon		toy
+ballot		document
+ban		document
+banana		plant
+band		decor
+bangle		accessory
+bank		landscape
+banner		sign
+bar		building
+barcode		sign
+barn		building
+baron		person
+barrel		other
+barrier		building
+bars		sport
+base		other
+basement		building
+basin		container
+basket		container
+basketball		sport
+basketball player		person
+bat		sport
+bath		container
+bathroom		building
+bathtub		container
+batman		person
+battery		electronics
+bay		landscape
+beach		landscape
+bead		accessory
+beam		building
+bean		food
+bear		animal
+beard		body part
+beast		animal
+bed		furniture
+bedding		other
+bedroom		building
+bee		animal
+beef		animal
+beer		drink
+bell		other
+belle		person
+belly		body part
+belt		accessory
+ben		landscape
+bench		furniture
+berry		food
+beta		sign
+beth		sign
+bicycle		vehicle
+bicycle display	bicycle	vehicle
+bike	bicycle	vehicle
+bill		document
+billboard		sign
+billy		tool
+bin		container
+binary		sky
+bird		animal
+bishop		person
+black box		other
+blade		plant
+blanket		decor
+block		other
+blog		document
+blogger		person
+blonde		person
+blouse	top	clothing
+blueberry	bush	plant
+board		other
+boards		other
+boat		vehicle
+bobby		person
+bolt		sky
+bomb		other
+bomber		vehicle
+bone		body part
+bones		music
+book		document
+bookmark		other
+bookshelf		furniture
+boot		clothing
+booth		furniture
+boots	boot	clothing
+boss		person
+bot		animal
+bottle		container
+bouquet		decor
+bow		other
+bowl		kitchenware
+box		container
+boy		person
+boyfriend		person
+bra		clothing
+bracelet		accessory
+bracket		sign
+brad		other
+brain		body part
+brake		other
+brakes		other
+branch		plant
+bread		food
+bread slice	bread	food
+breaker		person
+breakfast		food
+breast		body part
+breeze		sky
+brick		other
+bride		person
+bridge		building
+briefcase	case	container
+broker		person
+bronco		animal
+brother		person
+browser		person
+brush		plant
+buck		sport
+bucket		container
+bud		plant
+buddy		person
+buffalo		animal
+bug		animal
+building		building
+bulb	stem	plant
+bull		animal
+bullet		other
+bully		person
+bumper		vehicle
+bun	bread	food
+bundle		container
+bunny		person
+bus		vehicle
+bush		plant
+businessman		person
+butler		person
+butter		food
+butterfly		animal
+button		other
+buyer		person
+cab		building
+cabin		building
+cabinet		furniture
+cable		electronics
+cafe		building
+cage		building
+cake		food
+cake slice	cake	food
+calendar		document
+calif		person
+camera		electronics
+camera body	camera	electronics
+camp		building
+can		container
+canal		landscape
+candelabra		other
+candidate		person
+candle		lighting
+candlestick		other
+candy		food
+candy cane		food
+cane	stick	tool
+cannabis		plant
+cannon		other
+canoe	boat	vehicle
+canvas		decor
+canyon		landscape
+cap		clothing
+cape		landscape
+capitol		building
+captain		person
+car		vehicle
+car body	car	vehicle
+car seat		vehicle
+card		document
+card slot		electronics
+cardinal		person
+cargo		other
+carpenter		person
+carpet		decor
+carriage		vehicle
+carrier		person
+cart		vehicle
+cartoon character		decor
+casino		building
+casserole	dish	food
+cassette tape		other
+casting		other
+castle		building
+casualty		person
+cat		animal
+catalog		document
+cathedral		building
+cattle		animal
+cave		landscape
+ceiling		building
+celebrity		person
+cement		other
+center		building
+centerpiece		decor
+cereal		food
+certificate		document
+chad		document
+chain		accessory
+chains		other
+chair		furniture
+chairman		person
+chalkboard		other
+chamber		building
+champ		person
+champagne		drink
+champion		person
+chandelier		lighting
+chapel		building
+chapter		document
+character		decor
+charging case		electronics
+chart		document
+charter		document
+check		document
+cheek		body part
+cheese		food
+chef		person
+cherry		plant
+chess		plant
+chest		body part
+chick		animal
+chicken		food
+child		person
+chimney		other
+chin		body part
+chip		food
+chips		food
+chocolate		drink
+chocolate shavings	chocolate	food
+chopsticks		kitchenware
+chosen		person
+chuck		food
+church		building
+cinema		other
+circuit		other
+circuit board		electronics
+citation		sign
+citizen		person
+city		landscape
+clasp		other
+classroom		building
+cleats	shoe	clothing
+clerk		person
+client		person
+cliff		landscape
+clip		other
+clock		accessory
+clock face		other
+closet		building
+cloth		decor
+clothes		clothing
+clothing		clothing
+cloud		sky
+clown		person
+coach		person
+coast		landscape
+coat		clothing
+cockpit	room	building
+cocktail		drink
+coconut		food
+code		document
+coffee		drink
+coffin		container
+coin		other
+cole		plant
+collage		other
+collar		other
+colleague		person
+collector		person
+colonel		person
+colors		sign
+colours		sign
+column		building
+comedian		person
+commander		person
+commissioner		person
+commodity		other
+compact		container
+companion		person
+competitor		person
+compilation		document
+composer		person
+computer		electronics
+computer monitor		electronics
+concrete		other
+conductor		person
+cone		other
+confetti	paper	document
+congressman		person
+connector		other
+console		furniture
+constitution		document
+consultant		person
+consumer		person
+container		container
+continent		landscape
+contract		document
+contractor		person
+control panel		other
+controller		person
+cook		person
+cookie		food
+cooler		appliance
+coordinator		person
+cop		person
+copyright		document
+cord		other
+corn		plant
+correspondence		document
+correspondent		person
+corridor		other
+costa		body part
+costume		clothing
+cottage		building
+couch		furniture
+counsel		person
+counter		furniture
+countertop		other
+coupon		document
+court		building
+cousin		person
+cover		other
+cow		animal
+cowboy		person
+cows		animal
+crane		other
+crate	box	container
+creature		animal
+creek		landscape
+cricket		animal
+criminal		person
+critic		person
+critique		document
+cross		building
+crosse		tool
+crow		animal
+crowd		person
+crown		decor
+cub		person
+cube		plant
+cucumber		food
+cucumber slice	cucumber	food
+cup		kitchenware
+cupcake	cake	food
+curry		food
+curtain		decor
+cushion		decor
+customer		person
+cyclist		person
+dad		person
+daddy		person
+dale		landscape
+dam		building
+dame		person
+dance		other
+dancer		person
+darling		person
+dashboard		other
+daughter		person
+dealer		person
+dean		person
+deck		other
+decoration		decor
+decree		document
+deer		animal
+defendant		person
+defender		person
+delta		landscape
+dentist		person
+depot		other
+deputy		person
+derby		clothing
+desert		landscape
+design		decor
+designer		person
+desk		furniture
+dessert		food
+detective		person
+developer		person
+device		other
+diagram		document
+dial		other
+diamond		accessory
+diary		document
+dictionary		document
+diet		food
+digital display		electronics
+dinner		food
+dinosaur		animal
+director		person
+directory		document
+dirt		landscape
+disc		other
+dish		kitchenware
+display board		electronics
+display case		container
+ditch		other
+dive		building
+doc		person
+dock		building
+doctor		person
+document		document
+documentary		other
+dodger		person
+dog		animal
+dog body	dog	animal
+doll		toy
+dolphin		animal
+dome		building
+donna		person
+donor		person
+door		building
+doorway		other
+dough		food
+draft		document
+drama		document
+drawing		decor
+dress		clothing
+dressing		food
+drill	tool	tool
+drill bit		tool
+drone		animal
+drum		music
+drunk		person
+duck		animal
+dude		person
+dug		body part
+duke		person
+eagle		animal
+ear		body part
+ear tuft	ear	body part
+earbud		electronics
+earbud tips	earbud	electronics
+earl		person
+earring		accessory
+earrings	earring	accessory
+earth		sky
+eats		food
+economist		person
+editing		document
+edition		document
+editor		person
+editorial		other
+educator		person
+egg		food
+eggs		food
+elbow		body part
+elder		person
+elements		sky
+elephant		animal
+elevator		building
+embassy		building
+emblem		sign
+emperor		person
+employee		person
+employer		person
+engine		tool
+engineer		person
+entrance		other
+entrepreneur		person
+envelope		container
+epic		document
+equipment		other
+eraser		tool
+escort		person
+essay		document
+excavator		vehicle
+executive		person
+exile		person
+exit		other
+expert		person
+explorer		person
+extinguisher		other
+eye		body part
+eyelash		body part
+eyelashes	eyelash	body part
+fabric		decor
+face		body part
+face mask		other
+facial		body part
+facility		other
+facing		other
+factory		building
+falls		plant
+fan		appliance
+farmer		person
+father		person
+favourite		person
+feed		food
+fellow		person
+felt		other
+female		animal
+feminist		person
+fence		building
+fiction		document
+field		landscape
+fighter		person
+figurine		other
+film		other
+filter		other
+finale		document
+finger		body part
+fire		other
+firearm		other
+firefighter		person
+firework		sky
+fish		animal
+fisher		person
+fishing lure		other
+fist		body part
+fixture		other
+flag		sign
+flagpole		other
+flame	fire	other
+flesh		body part
+floor		building
+floral arrangement	bouquet	decor
+flour		food
+flower		plant
+flower arrangement	bouquet	decor
+flower cluster		plant
+flowers	flower	plant
+fog		sky
+foliage		plant
+font		sign
+food		food
+fool		person
+foot		body part
+footage		other
+football		sport
+forehead		body part
+foreigner		person
+forest		plant
+fork		kitchenware
+fort		other
+fossil		person
+fountain		building
+fox		animal
+frame		building
+framed artwork	painting	decor
+franchise		document
+freeman		person
+freight		other
+freshman		person
+fridge		appliance
+friend		person
+fries		food
+frog		animal
+frost		landscape
+fruit		food
+furniture		furniture
+gable	wall	building
+game piece	toy	toy
+garage		building
+garland		document
+garlic		plant
+garment	clothing	clothing
+gate		building
+gateway		other
+gauge		other
+gear		other
+gear shift		vehicle
+gem		other
+gemstone		accessory
+general		person
+generator		other
+generic		drink
+genius		person
+gentleman		person
+giant		animal
+gig		vehicle
+ginger		plant
+girl		person
+girlfriend		person
+glass		kitchenware
+glasses		accessory
+glen		landscape
+globe		sky
+glove		sport
+gloves	glove	sport
+goat		animal
+goose		animal
+governor		person
+graduate		person
+graffiti		decor
+grandfather		person
+grandma		person
+grandmother		person
+grandpa		person
+grandparent		person
+grandson		person
+grass		plant
+grate	framework	building
+gravel		landscape
+greenery		plant
+greens		food
+grill		building
+grille		other
+grocery		building
+ground		landscape
+grove		plant
+guard		person
+guardian		person
+guest		person
+guitar		music
+gulf		landscape
+gum		food
+gun		other
+guru		person
+gut		body part
+guy		person
+gym		other
+hack		person
+hail		sky
+hair		body part
+hall		other
+ham		food
+hammer		other
+hand		body part
+handbag		accessory
+handbook		document
+handle		other
+handwriting		document
+hanger		other
+hanging		decor
+hard hat		clothing
+hardware		other
+harper		person
+hat		clothing
+hatchback	car	vehicle
+haven		building
+hawk		animal
+hay		food
+head		body part
+headboard		other
+headdress	clothing	clothing
+header		sign
+heading		sign
+headlight		vehicle
+headline		sign
+headphone		other
+headphones		electronics
+headquarters		building
+headscarf		clothing
+heart		body part
+heather		plant
+heir		person
+helicopter		vehicle
+helmet		clothing
+herald		person
+herb	plant	plant
+hero		person
+high heels	shoe	clothing
+highway		other
+hiker		person
+hill		landscape
+hillside		landscape
+hip		body part
+historian		person
+holder		other
+hole		other
+holly		plant
+homeless		person
+honey		food
+honor		sign
+hood		vehicle
+hook		other
+horn		other
+horse		animal
+hose	clothing	clothing
+hospital		building
+host		person
+hostage		person
+hotel		building
+house		building
+housing		building
+humanoid figure	person	person
+humans		animal
+hunter		person
+hurricane		sky
+husband		person
+hut		building
+ice		landscape
+icon		sign
+idiot		person
+idol		other
+illustration		decor
+image		decor
+immigrant		person
+immune		person
+implement		tool
+import		other
+individual		person
+infant		person
+infographic		document
+inhabitant		person
+inmate		person
+inn		building
+innovation		other
+insect		animal
+inspector		person
+instructions		document
+instructor		person
+instrument		other
+intellectual		person
+interface		document
+internet		other
+investigator		person
+investor		person
+invitation		sign
+iphone	phone	electronics
+island		landscape
+isle		landscape
+item	object	other
+ivy		plant
+jacket		clothing
+jail		building
+jam		food
+jar		container
+jaw		body part
+jean		clothing
+jeans		clothing
+jeep	car	vehicle
+jersey		clothing
+jet		vehicle
+jewelry		accessory
+john		building
+joint		body part
+journal		document
+journalism		other
+journalist		person
+judge		person
+judgement		document
+juice		food
+junior		person
+kayak		vehicle
+keeper		person
+key		tool
+keyboard		electronics
+keychain		accessory
+keychain charm	keychain	accessory
+keypad		electronics
+khan		person
+kid		person
+kidney		body part
+killer		person
+king		person
+kirk		building
+kit		container
+kitchen		building
+kitten	cat	animal
+knee		body part
+knife		kitchenware
+knight		person
+knob		other
+label		sign
+lace		clothing
+lad		person
+ladder		other
+lady		person
+lake		landscape
+lamb		animal
+lame		person
+lamp		lighting
+lampshade		other
+lance		other
+landing		other
+landlord		person
+landmass		landscape
+landscape		decor
+lane		other
+lantern		lighting
+lap		body part
+laptop		electronics
+laser		other
+laundry		clothing
+lawyer		person
+layer		other
+leader		person
+leaf		plant
+ledge		landscape
+leg		body part
+legend		document
+lemon		food
+lemon slice	lemon	food
+lens		other
+lesbian		person
+letter		sign
+letter a	letter	sign
+letter e	letter	sign
+liar		person
+liberal		person
+library		building
+license		document
+license plate		vehicle
+lichen		plant
+lid		body part
+lieutenant		person
+light		lighting
+light source		lighting
+light strip	light	lighting
+lighter		vehicle
+lighthouse	tower	building
+lightning		sky
+lily		plant
+line graph	chart	document
+lining		other
+links		other
+lion		animal
+lip		body part
+liquor		drink
+list		document
+literature		document
+liver		body part
+livestock		animal
+load		other
+loading		other
+lobby		building
+lock		other
+locker		building
+logo		sign
+loop		other
+loser		person
+lover		person
+luggage		container
+lunch		food
+lung		body part
+lyric		sign
+mac		clothing
+machine		tool
+machinery		tool
+madame		person
+magazine		document
+maid		person
+maiden		person
+mainland		landscape
+maker		person
+makeup		other
+male		animal
+mall		other
+mama		person
+man		person
+manager		person
+mandala		decor
+mandate		document
+manila		document
+mankind		animal
+manor		building
+manual		document
+manuscript		document
+map		document
+map of the united states	map	document
+map silhouette	map	document
+marc		drink
+marijuana		plant
+marina		building
+mark		other
+marker		other
+marking		sign
+marshal		person
+mask		clothing
+master		person
+masterpiece		other
+mat		decor
+mate		person
+mayor		person
+meal		food
+measure	document	document
+meat		food
+meatball	dish	food
+medal		sign
+medium		other
+member		person
+membrane		other
+mentor		person
+menu		document
+merchandise		other
+merchant		person
+messenger		person
+metal shelving	shelf	furniture
+mice	mouse	electronics
+microchip		other
+microphone		other
+migrant		person
+mike		other
+milk		drink
+mill		building
+mine		other
+miner		person
+mineral		landscape
+mini		clothing
+minister		person
+minivan	van	vehicle
+mirror		decor
+missile		vehicle
+missionary		person
+mist	fog	sky
+mistress		person
+mob		person
+mod		person
+modeling		other
+module		building
+molly		animal
+mom		person
+mommy		person
+monitor		electronics
+monk		person
+monkey		animal
+monthly		document
+monument		building
+moon		sky
+mortal		person
+mosque		building
+mother		person
+motif		decor
+motor		tool
+motorcycle		vehicle
+mount	horse	animal
+mountain		landscape
+mountain range		landscape
+mouse		electronics
+mousepad		other
+mouth		body part
+movie		other
+mural		decor
+murderer		person
+murphy		food
+muscle		body part
+museum		other
+mushroom		plant
+musician		person
+mustache		body part
+myth		document
+nail		body part
+nail polish		body part
+narrator		person
+nationalist		person
+native		person
+navigation bar		electronics
+nebula		decor
+neck		body part
+necklace		accessory
+needle		plant
+neighbor		person
+neighbour		person
+neon light beam	light	lighting
+neon light installation	light	lighting
+nephew		person
+nerve		body part
+net		other
+newspaper		other
+niece		person
+nightstand		furniture
+ninja		person
+nobody		person
+nominee		person
+noodle		food
+noodles	noodle	food
+nose		body part
+note		document
+notebook		document
+notes	note	document
+nova		sky
+novel		document
+nude		decor
+number		sign
+number plate	license plate	vehicle
+nurse		person
+nursery		building
+nut		plant
+object		other
+observer		person
+ocean		landscape
+office		building
+officer		person
+official		person
+onion		plant
+opponent		person
+option		document
+orange		food
+ore		landscape
+organ		body part
+organs		food
+ornament		decor
+outcrop		landscape
+outlet		building
+output		other
+oven		appliance
+owl		animal
+owner		person
+packaging		container
+packet		container
+pad		document
+paddle	club	tool
+page		document
+painter		person
+painting		decor
+pal		person
+palace		building
+pallet	tool	tool
+palm		body part
+pan		kitchenware
+panel		other
+pant	clothing	clothing
+panther		animal
+pants		clothing
+papa		person
+paper		document
+papers		document
+paragraph		document
+parent		person
+participant		person
+partisan		person
+partner		person
+passenger		person
+pasta		food
+pastor		person
+pastry		food
+patch		decor
+patent		document
+path		landscape
+pathway		body part
+patient		person
+patriot		person
+pattern		decor
+pavement		landscape
+paving		other
+paw		body part
+peanut		plant
+pear		food
+pearl		accessory
+pedestal		other
+pedestrian		person
+pen		tool
+pencil		tool
+pendant		decor
+peninsula		landscape
+people	person	person
+performer		person
+pergola	framework	building
+person		person
+pet		animal
+petal	leaf	plant
+phone		electronics
+photo	photograph	decor
+photograph		decor
+photographer		person
+physician		person
+piano		music
+pic		other
+pickup		vehicle
+picture		decor
+picture frame		decor
+pie		food
+pier		other
+pig		animal
+pill		other
+pillar		building
+pillow		decor
+pilot		person
+pin		accessory
+pine		plant
+pioneer		person
+pipe		other
+pirate		person
+pistol		other
+pit		landscape
+pizza		food
+plane		vehicle
+planet		sky
+plank		other
+plant		plant
+planter		container
+plate		kitchenware
+platform		other
+player		person
+plug		building
+pocket		accessory
+poem		document
+poet		person
+poker		tool
+pole		building
+politician		person
+pond		landscape
+pony		animal
+pool		landscape
+pope		person
+porch		building
+pork		food
+portal		other
+porter		person
+portfolio		container
+portrait		decor
+post		building
+postcard	card	document
+poster		sign
+posting		sign
+pot		kitchenware
+potato		food
+potter		person
+practitioner		person
+predecessor		person
+premier		person
+president		person
+prey		person
+price tag		sign
+priest		person
+prince		person
+princess		person
+print		document
+printer		person
+printing		document
+prison		building
+prisoner		person
+producer		person
+product		other
+prof		person
+professor		person
+projector		other
+prophet		person
+prosecutor		person
+protester		person
+provider		person
+provisions		food
+psychic		person
+psychologist		person
+pub		building
+publication		document
+pump		other
+pumpkin		plant
+punk		person
+pupil		person
+puppet		other
+puppy	dog	animal
+purse		accessory
+pursued		person
+qr code		sign
+quarterback		person
+quarters		building
+queen		animal
+rabbit		animal
+racist		person
+rack		building
+racket		tool
+radar		other
+radio		other
+raider		person
+rail		building
+railing		building
+railway track		building
+rain		sky
+rainbow		sky
+rainfall		sky
+rake		tool
+ramp		other
+range		landscape
+rapper		person
+rat		animal
+reactor		other
+reader		person
+receipt		document
+receiver		electronics
+recipient		person
+recruit		person
+reed		plant
+reef		landscape
+ref		person
+referee		person
+refrigerator		appliance
+refugee		person
+relative		person
+release		other
+remote control		other
+rep		person
+report		document
+reporter		person
+representative		person
+researcher		person
+resident		person
+resolution		document
+restaurant		building
+retailer		person
+return		document
+rib		other
+ribbon		sign
+rice		food
+rider		person
+ridge		landscape
+rifle		other
+rig		other
+rim		building
+ring		accessory
+rings		sport
+river		landscape
+rivet		decor
+road		landscape
+robin		animal
+robot		other
+rock		landscape
+rock formation	rock	landscape
+rocket		vehicle
+rocky outcrop	rock	landscape
+rod		tool
+rogue		person
+romantic		person
+roof		building
+rookie		person
+room		building
+roommate		person
+rooms		building
+root		plant
+rope		other
+rose		plant
+rotor		other
+round		other
+ruby		accessory
+rug		decor
+ruler		tool
+runner		person
+runway		tool
+sack		accessory
+saddle		other
+saga		document
+sage		person
+sailboat model	toy	toy
+salad		food
+salmon		animal
+salon		building
+sand		landscape
+sandal	shoe	clothing
+sander		tool
+sands		landscape
+sandwich		food
+sang		plant
+satellite		other
+sauce		food
+sausage		food
+scaffolding		other
+scarf		clothing
+scenario		document
+scholar		person
+scientist		person
+scissors		tool
+scoreboard		sign
+scout		person
+screen		electronics
+screw		tool
+script		document
+sculpture		decor
+sea		landscape
+seal		other
+seat		furniture
+secretary		person
+section		document
+secular		person
+sedan	car	vehicle
+seed		plant
+seller		person
+senator		person
+senior		person
+sensor		other
+sergeant		person
+servant		person
+server		person
+setup		other
+shades	sunglasses	accessory
+shareholder		person
+shark		animal
+sheep		animal
+sheet		document
+shelf		furniture
+shell		other
+shelter		building
+shelving unit	shelf	furniture
+shepherd		person
+sheriff		person
+shield		other
+ship		vehicle
+shirt		clothing
+shoe		clothing
+shoes	shoe	clothing
+shook		container
+shooter		sport
+shop		building
+shore		landscape
+shorts		clothing
+shotgun		other
+shoulder		body part
+shower		other
+sibling		person
+sidebar		electronics
+sidewalk		other
+sierra		landscape
+sights		other
+sign		sign
+signature		document
+silk		other
+silverware		kitchenware
+singer		person
+sir		person
+sister		person
+sketch		other
+ski		other
+skin		body part
+skirt		other
+skull		body part
+sky		sky
+skylight	window	building
+skyline	city skyline	landscape
+slat		other
+slate		other
+slave		person
+sleeve		other
+slide		other
+slope		landscape
+smartphone	phone	electronics
+smartphone case	phone	electronics
+smartwatch	watch	accessory
+smoke		sky
+snack		food
+snake		animal
+sneakers	shoe	clothing
+snow		landscape
+socialist		person
+sock		clothing
+sofa		furniture
+software		document
+software window		electronics
+soil		landscape
+soldier		person
+somebody		person
+someone		person
+son		person
+soundtrack		other
+soup		food
+source		document
+sovereign		person
+speaker		electronics
+specialist		person
+speck		decor
+speech bubble		electronics
+speedometer		other
+spelling		document
+spider		animal
+spine		body part
+spirits		drink
+spoke		other
+sponge		other
+spoon		kitchenware
+spouse		person
+spy		person
+stadium		building
+stadium seating		building
+stage		building
+staircase		building
+stairs		building
+stalk		plant
+stand		other
+star		sky
+starter		tool
+station		other
+statue		decor
+statute		document
+stays		clothing
+steak		food
+steering wheel		vehicle
+stem		plant
+steps	stairs	building
+stew	dish	food
+stick		tool
+sticker		sign
+stocks		building
+stole		clothing
+stomach		body part
+stone		landscape
+stool	seat	furniture
+stop sign		sign
+stopping		other
+store		building
+store interior		building
+storefront		other
+storm		sky
+stove		appliance
+stranger		person
+strap		tool
+stream		landscape
+street		landscape
+street sign		sign
+striker		person
+string		other
+stripe		decor
+structure		building
+student		person
+submarine		vehicle
+subscriber		person
+subsidiary		person
+successor		person
+sugar		food
+suit		clothing
+suitcase	case	container
+sun		sky
+sunglasses		accessory
+sunset		sky
+superintendent		person
+superman		person
+superstar		person
+supervisor		person
+supplement		document
+supplier		person
+supporter		person
+surface		other
+surgeon		person
+survivor		person
+suv	car	vehicle
+swan		animal
+swatch		other
+sweater	clothing	clothing
+swimsuit	clothing	clothing
+switch		other
+sword		other
+symbol		sign
+syringe		other
+system		other
+tab		document
+table		furniture
+tablecloth		decor
+tablet		electronics
+tablet computer	tablet	electronics
+tackle		person
+tag		sign
+tail		body part
+taillight		lighting
+tank		vehicle
+tank top		clothing
+tape		other
+tape measure		other
+tarp		other
+tattoo		body part
+taxi		vehicle
+taxpayer		person
+tea		drink
+teacher		person
+teacup	cup	kitchenware
+teammate		person
+teapot	pot	kitchenware
+teddy		toy
+teddy bear		toy
+teenager		person
+telecommunication		other
+telegraph		other
+telephone		electronics
+television		electronics
+temple		building
+tenant		person
+tent		building
+terminal		other
+terrace		building
+terrorist		person
+text		sign
+theater		building
+theatre		building
+therapist		person
+thief		person
+thing	object	other
+thread		other
+threads		clothing
+thriller		document
+throat		body part
+throne		furniture
+thumb		body part
+thumbnail		body part
+ticket		document
+tie		accessory
+tiger		person
+tile		building
+timber		other
+timothy		plant
+tire		vehicle
+tissue		body part
+titan		person
+title		sign
+toast		food
+toddler		person
+toe		body part
+toilet		building
+toilet paper roll		other
+token		sign
+tomato		food
+tongue		body part
+tool		tool
+toolbar		electronics
+tooth		body part
+toothbrush	brush	tool
+top		clothing
+tornado		sky
+touchpad		electronics
+tourist		person
+towel		other
+tower		building
+toy		toy
+toy car	toy	toy
+tractor		vehicle
+trader		person
+traffic light		sign
+trailer		person
+train		vehicle
+trainer		person
+transit		other
+transport		vehicle
+transportation		other
+trap		other
+trash can		container
+traveler		person
+treasurer		person
+treaty		document
+tree		plant
+tree line		plant
+trigger		tool
+tripod		other
+trophy		sign
+truck		vehicle
+truffle		food
+trump		document
+trunk		plant
+trustee		person
+tub		container
+tube		other
+tunnel		other
+turkey		animal
+turtle		clothing
+tv	television	electronics
+twig	branch	plant
+twin		person
+typing		document
+tyre	tire	vehicle
+umbrella		accessory
+uncle		person
+undergraduate		person
+underwear		clothing
+uniform		clothing
+usb flash drive		electronics
+user		person
+valley		landscape
+valve		body part
+van		vehicle
+vanilla		plant
+vase		decor
+vault		building
+vegan		person
+vegetable		food
+vegetation		plant
+vehicle		vehicle
+vent		other
+vessel		body part
+vest		clothing
+vet		person
+veteran		person
+victim		person
+victor		person
+villain		person
+vintage		drink
+violet		plant
+virgin		person
+visitor		person
+vitamin		food
+vocabulary		document
+vodka		drink
+volunteer		person
+voter		person
+wagon		vehicle
+waist		body part
+wall		building
+wall art		decor
+wallet		accessory
+wallpaper		decor
+ward		person
+wardrobe		furniture
+warehouse		other
+warrior		person
+wash		other
+washing machine		appliance
+watch		accessory
+water		landscape
+waterfall		landscape
+watermark		sign
+ways		building
+weapon		other
+weather		sky
+webpage		electronics
+website		electronics
+website header		electronics
+wedge		food
+weed		plant
+weekly		document
+whale		person
+wheat		plant
+wheel		vehicle
+wheelchair		furniture
+whisker		body part
+white paper		document
+whiteboard		sign
+whore		person
+widow		person
+wife		person
+wind		sky
+window		building
+window frame		building
+windshield		vehicle
+wine		drink
+wine glass		kitchenware
+wing		body part
+winner		person
+wire		electronics
+wireless		other
+witch		person
+witness		person
+wizard		person
+wolf		animal
+woman		person
+wooden spoon		sign
+woods		plant
+wool		other
+worker		person
+works		building
+worksheet	paper	document
+wrist		body part
+wristband		other
+wristwatch		accessory
+writer		person
+yacht		vehicle
+yahoo		person
+yearly		document
+youth		person
+zombie		person
+zoo		other

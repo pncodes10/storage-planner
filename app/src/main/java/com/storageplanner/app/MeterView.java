@@ -33,13 +33,13 @@ public final class MeterView extends View {
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight(), bar = Ui.dp(getContext(), 18), top = (h - bar) / 2, rad = bar / 2;
         r.set(0, top, w, top + bar);
-        p.setColor(Ui.surface2); c.drawRoundRect(r, rad, rad, p);                       // free space
+        p.setColor(Ui.track); c.drawRoundRect(r, rad, rad, p);                          // free space
         float xAfter = w * (used - saved) / total, xUsed = w * used / total;
         c.save(); c.clipRect(0, top, xUsed, top + bar);
-        p.setColor(Ui.accent); c.drawRoundRect(r, rad, rad, p);                          // freed by plan
+        p.setColor(Ui.lightBlue); c.drawRoundRect(r, rad, rad, p);                      // freed by plan
         c.restore();
         c.save(); c.clipRect(0, top, xAfter, top + bar);
-        p.setColor(Ui.meterUsed); c.drawRoundRect(r, rad, rad, p);                       // still used after plan
+        p.setColor(Ui.blue); c.drawRoundRect(r, rad, rad, p);                            // still used after plan
         c.restore();
         float xt = w * target / total;                                                    // target marker
         p.setColor(Ui.text);

@@ -1,9 +1,7 @@
 package com.storageplanner.app;
 
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.util.Locale;
@@ -16,22 +14,24 @@ final class MirageCard {
     private MirageCard() {}
 
     static void addTo(final MainActivity a, LinearLayout root) {
-        final LinearLayout box = new LinearLayout(a);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(Ui.round(Ui.surface, Ui.dp(a, 8)));
-        box.setPadding(Ui.dp(a, 10), Ui.dp(a, 8), Ui.dp(a, 10), Ui.dp(a, 8));
-        final TextView status = Ui.text(a, "", 13, Ui.text, false);
-        final ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
+        final LinearLayout box = Ui.card(a);
+        LinearLayout head = Ui.row(a);
+        head.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_database, Ui.purple, 40));
+        TextView ht = Ui.heading(a, "Mirage model", 17);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -2, 1); hl.leftMargin = Ui.dp(a, 12);
+        head.addView(ht, hl);
+        box.addView(head);
+        final TextView status = Ui.text(a, "", 13, Ui.text2, false);
+        Ui.add(box, status, 10);
+        final BarView bar = Ui.progress(a, 0f, Ui.gradViolet);
         bar.setVisibility(View.GONE);
-        final Button go = Ui.button(a, "Download Mirage model (22 MB)", true);
-        final Button remove = Ui.button(a, "Remove Mirage model (frees 22 MB)", false);
+        final View go = Ui.pill(a, "Download Mirage model (22 MB)", com.storageplanner.R.drawable.ic_download, true);
+        final View remove = Ui.pill(a, "Remove Mirage model (frees 22 MB)", com.storageplanner.R.drawable.ic_trash, false);
         remove.setContentDescription("Remove the Mirage model from this phone. The next analysis downloads it again.");
-        box.addView(status);
-        box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(go, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(remove, new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = Ui.dp(a, 10);
+        Ui.addView(box, bar, 12);
+        Ui.addView(box, go, 12);
+        Ui.addView(box, remove, 12);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = Ui.dp(a, 12);
         root.addView(box, lp);
 
         final Runnable refresh = new Runnable() {
@@ -52,12 +52,12 @@ final class MirageCard {
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 go.setVisibility(View.GONE);
-                bar.setProgress(0);
+                bar.set(0f, null);
                 bar.setVisibility(View.VISIBLE);
                 status.setText("Downloading the Mirage model...");
                 MirageModel.download(a, new MirageModel.Listener() {
                     public void progress(long done, long total) {
-                        bar.setProgress((int) (1000L * done / Math.max(1, total)));
+                        bar.set(done / (float) Math.max(1, total), null);
                         status.setText(String.format(Locale.US, "Downloading the Mirage model... %.1f of %.1f MB", done / 1e6, total / 1e6));
                     }
                     public void done(String error) {
@@ -77,5 +77,60 @@ final class MirageCard {
             }
         });
         refresh.run();
+    }
+}
+
+/** Small styling helpers shared by the Lab screens (dark fields, tinted check boxes, titled cards, monospace result boxes). */
+final class LabKit {
+    private LabKit() {}
+
+    /** Dark rounded field with a border; text and hint in theme colours. */
+    static <T extends android.widget.EditText> T field(T e) {
+        android.content.Context c = e.getContext();
+        e.setTextColor(Ui.text);
+        e.setHintTextColor(Ui.text2);
+        e.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        e.setMinHeight(Ui.dp(c, 48));
+        e.setBackground(Ui.bordered(c, Ui.track, Ui.cardBorder, 14));
+        e.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10));
+        e.setHighlightColor(Ui.alpha(Ui.accent, 0x55));
+        return e;
+    }
+
+    private static android.content.res.ColorStateList accentList() {
+        return new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.accent, Ui.text2});
+    }
+
+    /** Check box with accent tint, theme text colour, 15sp, and a 48dp touch height. */
+    static <T extends android.widget.CompoundButton> T check(T b) {
+        b.setButtonTintList(accentList());
+        b.setTextColor(Ui.text);
+        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setMinHeight(Ui.dp(b.getContext(), 48));
+        return b;
+    }
+
+    static void tint(android.widget.SeekBar s) {
+        s.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.accent));
+        s.setThumbTintList(android.content.res.ColorStateList.valueOf(Ui.accent));
+        s.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.alpha(Ui.text2, 0x55)));
+    }
+
+    /** A card with a titled header (icon + title) added to {@code root} with a top margin; returns the card for its content. */
+    static LinearLayout section(android.content.Context c, LinearLayout root, int icon, int tint, String title, int topDp) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.sectionHeader(c, icon, tint, title, 18, Ui.text, null, null));
+        Ui.addView(root, card, topDp);
+        return card;
+    }
+
+    /** Selectable monospace text on a dark field (results, logs). */
+    static TextView mono(android.content.Context c, String s) {
+        TextView t = Ui.text(c, s, 12, Ui.text, false);
+        t.setTypeface(android.graphics.Typeface.MONOSPACE);
+        t.setTextIsSelectable(true);
+        t.setBackground(Ui.bordered(c, Ui.track, Ui.cardBorder, 14));
+        t.setPadding(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12), Ui.dp(c, 10));
+        return t;
     }
 }

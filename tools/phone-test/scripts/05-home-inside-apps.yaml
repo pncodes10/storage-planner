@@ -1,0 +1,17 @@
+# T04 / T09 (4.0.0, 3.9.0): the finished Home shows the plan card, biggest wins, what uses space and Inside your apps.
+# Only looks: it does not open Android's clear-all-caches dialog (that is done by hand in T09, then backed out of).
+app: com.storageplanner
+timeout: 6
+steps:
+  - launch
+  - assert_visible: "Your plan frees"
+  - assert_visible: "Biggest wins"
+  - scroll: down
+  - assert_visible: "What's using space"
+  - scroll: down
+  - assert_visible: "Inside your apps"
+  - assert_visible: "Clear all app caches"
+  - assert_visible: "Downloads in video and music apps"
+  - screenshot
+  - scroll: down
+  - assert_visible: "Freed so far"

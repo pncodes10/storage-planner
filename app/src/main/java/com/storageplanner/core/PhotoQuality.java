@@ -36,6 +36,7 @@ public final class PhotoQuality {
         public double clipHi, clipLo;      // share of pixels blown out (>= 250) / crushed (<= 5)
         public int smiling = -1;           // faces smiling; -1 = not known (no mouth positions)
         public int facing = -1;            // faces turned to the camera; -1 = not known
+        public int cutOff = -1;            // judged faces cut off by the edge of the picture (Faces.cutOff); -1 = not known (measured before 3.7)
         /** per face: x, y (fractions of width/height, point between the eyes), eye distance (fraction of width),
          *  eyes-open probability, detector confidence, smile probability (NaN = not known), turned to the camera (1/0, NaN = not known) */
         public float[] face = new float[0];
@@ -61,6 +62,7 @@ public final class PhotoQuality {
         q.sharp = sharpness(luma, w, h);
         List<float[]> kept = new ArrayList<float[]>();
         double eyes = 0, fs = 0, fl = 0;
+        int cut = 0;
         double biggest = biggest(faces);                        // people far in the background don't decide the shot
         if (faces != null)
             for (int i = 0; i + Faces.F - 1 < faces.length; i += Faces.F) {
@@ -74,8 +76,10 @@ public final class PhotoQuality {
                 float turned = Faces.hasMouth(faces, i) ? (Smile.facing(faces, i) ? 1f : 0f) : Float.NaN;
                 if (sm == sm) { q.smiling = Math.max(0, q.smiling) + (sm >= Smile.SMILING ? 1 : 0); q.facing = Math.max(0, q.facing) + (int) turned; }
                 kept.add(new float[]{(float) (mx / w), (float) (my / h), (float) (d / w), (float) p, (float) conf, (float) sm, turned});
+                if (Faces.cutOff(faces, i, w, h)) cut++;
             }
         q.faces = kept.size();
+        q.cutOff = cut;
         if (q.faces > 0) { q.eyes = eyes / q.faces; q.faceSharp = fs / q.faces; q.faceLuma = fl / q.faces; }
         q.face = new float[q.faces * FACE_FIELDS];
         for (int i = 0; i < q.faces; i++) System.arraycopy(kept.get(i), 0, q.face, i * FACE_FIELDS, FACE_FIELDS);
@@ -251,7 +255,7 @@ public final class PhotoQuality {
 
     /** Names of the parts of a score, in the order terms() returns them. */
     public static final String[] TERMS = {"eyes open (3 per face)", "people missing or blinking (-3 each)", "face sharpness", "overall sharpness", "lighting",
-            "smiling (0.75 per face)", "turned to the camera (0.5 per face)"};
+            "smiling (0.75 per face)", "turned to the camera (0.5 per face)", "face cut off by the edge (-1.5 each)"};
 
     /** How surely a face smiles, 0..1 (0 below p=0.3, 1 above p=0.7); 0 when not known. */
     static double smiles(double p) { return p == p ? Math.max(0, Math.min(1, (p - 0.3) / 0.4)) : 0; }
@@ -260,7 +264,7 @@ public final class PhotoQuality {
     public static double[][] terms(List<Q> g) {
         int maxFaces = 0; double maxFS = 0, maxS = 0;
         for (Q q : g) { maxFaces = Math.max(maxFaces, q.faces); maxFS = Math.max(maxFS, q.faceSharp); maxS = Math.max(maxS, q.sharp); }
-        double[][] t = new double[g.size()][7];
+        double[][] t = new double[g.size()][TERMS.length];
         for (int i = 0; i < g.size(); i++) {
             Q q = g.get(i);
             double rs = maxS > 0 && q.sharp > 0 ? q.sharp / maxS : 0;
@@ -275,6 +279,7 @@ public final class PhotoQuality {
                         t[i][5] += 0.75 * smiles(q.face[k * st + 5]);
                         if (q.face[k * st + 6] == 1f) t[i][6] += 0.5;
                     }
+                if (q.cutOff > 0) t[i][7] = -1.5 * q.cutOff;     // someone half out of the frame: a worse shot than one with all of them in it
             } else t[i][3] = 1.5 * rs;
             t[i][4] = 1.0 * exposure(q);
         }
@@ -310,6 +315,7 @@ public final class PhotoQuality {
             if (ta > tb) r.add(a.faces <= 1 ? "Looking at the camera" : "More people looking at the camera");
         }
         if (a.faces > b.faces) r.add("More faces visible (" + a.faces + " vs " + b.faces + ")");
+        if (a.cutOff >= 0 && b.cutOff > a.cutOff && a.faces >= b.faces) r.add(a.cutOff == 0 ? "Nobody cut off by the edge" : "Fewer faces cut off by the edge");
         if (a.faceSharp > 0 && b.faceSharp >= 0 && a.faceSharp > 1.25 * b.faceSharp) r.add("Face sharper");
         double ea = exposure(a), eb = exposure(b);
         if (ea - eb > 0.06) {
