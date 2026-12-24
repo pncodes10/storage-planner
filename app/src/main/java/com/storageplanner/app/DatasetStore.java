@@ -56,7 +56,7 @@ final class DatasetStore {
         String text = PlanStore.readAtomic(f);
         Dataset d = Dataset.fromText(text);
         if (d != null) return d;
-        if (!text.isEmpty() && !f.renameTo(new File(c.getFilesDir(), FILE + ".bad"))) android.util.Log.w(TAG, "Dataset: a file that is not one is in the way");
+        if (!text.isEmpty()) PlanStore.writeAtomic(new File(c.getFilesDir(), FILE + ".bad"), text);       // not a dataset: put aside, not lost
         OldChoices.Moved m = OldChoices.move(PlanStore.readAtomic(new File(c.getFilesDir(), OLD_DECISIONS)), PlanStore.readAtomic(new File(c.getFilesDir(), OLD_LEARNER)),
                 TrainRun.savedLabels(c), TrainRun.savedLabelRows(c), new java.util.Random());
         String made = m.data.toText();
