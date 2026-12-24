@@ -122,7 +122,7 @@ public final class SettingsScreen extends Screen {
                 + "After " + com.storageplanner.core.Dataset.ROUND + " new choices it trains itself again. The new one is used if it did better on some of your choices that it hadn't seen. If not, it waits for "
                 + com.storageplanner.core.Dataset.LAST + " new choices, and is then used.\n\n"
                 + "The advice on your rules (Settings, Your rules) counts the same choices. With this off, neither gets new ones. What it has learned stays.",
-                PlanStore.learning(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); } });
+                PlanStore.learning(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); refresh(); } });
         com.storageplanner.core.TasteModel model = TrainedModel.get(a);
         final com.storageplanner.core.Dataset data = DatasetStore.get(a);
         line(tm, TrainedModel.inUse(a), "the model in use", TrainedModel.details(a), 14);

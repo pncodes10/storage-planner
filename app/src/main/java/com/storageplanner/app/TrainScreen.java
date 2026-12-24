@@ -49,7 +49,7 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
         LinearLayout mid = new LinearLayout(a);
         mid.setOrientation(LinearLayout.VERTICAL);
         counts = Ui.text(a, "", 15, Ui.text, true);
-        mid.addView(Ui.titled(counts, Ui.info(a, "Train the model", "Say for each picture whether you would keep it, make it smaller or delete it. No picture is changed or deleted here.\n\n"
+        mid.addView(Ui.titled(counts, Ui.info(a, "Train the model", "Say for each picture whether you would keep it, make it smaller or delete it.\n\n"
                 + "The trained model learns from your answers, on this phone. Nothing is sent anywhere."
                 + (Dev.TOOLS ? "\n\nOnly the pictures' tags and your answers go in the CSV: no pictures, no file names." : ""))));
         status = Ui.text(a, "", 13, Ui.text2, false);
@@ -81,7 +81,8 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
         pos = Ui.add(card, Ui.text(a, "", 13, Ui.text2, false), 2);
         choices = new LinearLayout(a);                // two rows of two answers
         choices.setOrientation(LinearLayout.VERTICAL);
-        Ui.addView(card, choices, 12);
+        Ui.add(card, Ui.text(a, "No picture is changed or deleted here.", 13, Ui.text, false), 8);
+        Ui.addView(card, choices, 8);
         LinearLayout nav = Ui.row(a);
         TextView back = Ui.link(a, "‹ Previous", new View.OnClickListener() { public void onClick(View v) { show(index - 1); } });
         TextView skip = Ui.link(a, "Skip ›", new View.OnClickListener() { public void onClick(View v) { show(index + 1); } });

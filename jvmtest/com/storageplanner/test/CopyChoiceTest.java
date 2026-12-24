@@ -65,6 +65,14 @@ public final class CopyChoiceTest {
         check("nothing kept as it is", "Delete 1, make smaller 2".equals(CopyChoice.summary(all, ticks("b"), now(C, D, C))));
         check("nothing changes", "Keep all 3".equals(CopyChoice.summary(all, ticks(), now(K, D, K))));
 
+        // ---- another copy stays than the best one: not a "no" to the rule
+        List<String> others = Arrays.asList(D, K);
+        check("kept in place of the best one", CopyChoice.swapped(K, false, D, null) && CopyChoice.swapped(C, false, D, null) && CopyChoice.swapped(K, false, null, null));
+        check("the best one goes, a copy stays", CopyChoice.swapped(D, true, D, others) && CopyChoice.swapped(D, true, D, Arrays.asList(C, D)));
+        check("all kept is a no to the rule", !CopyChoice.swapped(K, false, K, null) && !CopyChoice.swapped(K, false, C, null) && !CopyChoice.swapped(K, true, K, Arrays.asList(K, K)));
+        check("deleted as the rule said", !CopyChoice.swapped(D, false, K, null) && !CopyChoice.swapped(D, false, D, null));
+        check("all deleted, or no copy left", !CopyChoice.swapped(D, true, D, Arrays.asList(D, D)) && !CopyChoice.swapped(D, true, D, Arrays.asList(null, D)) && !CopyChoice.swapped(D, true, D, new java.util.ArrayList<String>()));
+
         System.out.println((checks - fails) + "/" + checks + " copy choice checks pass");
         if (fails > 0) System.exit(1);
     }

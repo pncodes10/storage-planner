@@ -303,16 +303,28 @@ final class PlanStore {
     /** A choice on its way into the dataset: its tags are worked out off the main thread. */
     private static final class Choice {
         final FinalPlan.Entry e; final String action, source; final Dataset.State state;
-        Choice(FinalPlan.Entry e, String source, Dataset.State state) { this.e = e; this.action = e.action; this.source = source; this.state = state; }
+        final boolean swapped;                       // another copy stays than the best one: says nothing about the rule
+        Choice(Context c, FinalPlan.Entry e, String source, Dataset.State state) { this.e = e; this.action = e.action; this.source = source; this.state = state; this.swapped = swapped(c, e); }
 
         Dataset.Row row(com.storageplanner.core.RuleSet rules, Tags.Context ctx, long now, long when) {
             FileItem f = e.file;
             Tags.T t = Tags.of(f, ctx, now);
-            String id = e.suggested == null || e.suggested.rule == null ? "" : e.suggested.rule;
+            String id = swapped || e.suggested == null || e.suggested.rule == null ? "" : e.suggested.rule;
             com.storageplanner.core.Rule rule = rules.find(id);
             return new Dataset.Row(f.rel, f.area, f.type, f.size / 1000, action, source, e.suggestedAction, e.reason(), id, rule == null ? "" : rule.saw(t),
                     com.storageplanner.core.Features.of(t), when);
         }
+    }
+
+    /** CopyChoice.swapped for a file of the plan as it is now (main thread, before the clean-up's files leave it). */
+    private static boolean swapped(Context c, FinalPlan.Entry e) {
+        String best = groupKey(e.file);
+        if (best == null) return false;
+        FinalPlan.Entry b = entry(c, best);
+        List<String> copies = new ArrayList<String>();
+        List<String> l = Session.copiesOf.get(best);
+        if (l != null) for (String rel : l) { FinalPlan.Entry x = entry(c, rel); copies.add(x == null ? null : x.action); }
+        return com.storageplanner.core.CopyChoice.swapped(e.action, best.equals(e.file.rel), b == null ? null : b.action, copies);
     }
 
     private static Dataset.State stateFor(FinalPlan.Entry e) {
@@ -342,10 +354,10 @@ final class PlanStore {
             for (FinalPlan.Entry e : done) {
                 if (DatasetStore.picture(e)) pictures++;
                 Dataset.State s = stateFor(e);
-                if (s != null) own.add(new Choice(e, Dataset.YOU, s));
+                if (s != null) own.add(new Choice(c, e, Dataset.YOU, s));
             }
             java.util.Collections.shuffle(left);                             // their tags are worked out only for as many as can count
-            for (FinalPlan.Entry e : left.subList(0, Math.min(pictures, left.size()))) seen.add(new Choice(e, Dataset.SEEN, Dataset.State.NEW));
+            for (FinalPlan.Entry e : left.subList(0, Math.min(pictures, left.size()))) seen.add(new Choice(c, e, Dataset.SEEN, Dataset.State.NEW));
             TrainedModel.count(c, done);
             keep(c.getApplicationContext(), own, seen, pictures, rest.size());
         }

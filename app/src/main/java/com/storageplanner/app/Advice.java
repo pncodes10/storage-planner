@@ -47,7 +47,8 @@ final class Advice {
             String id = x.getKey().substring(LEFT.length());
             RuleAdvice.Changes now = all.get(id);
             int n = now == null ? 0 : now.total(), was = (Integer) x.getValue();
-            if (n < was) {                                                     // its number was changed since: from there on
+            com.storageplanner.core.Rule r = RulesStore.get(c).find(id);
+            if (n < was && r != null && r.enabled) {                          // its number was changed since: from there on (switched off, it only rests)
                 if (e == null) e = prefs(c).edit();
                 e.putInt(x.getKey(), n);
             }

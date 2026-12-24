@@ -244,7 +244,7 @@ public final class Ui {
         f.setContentDescription("More about " + title);
         f.setTooltipText("More about " + title);
         f.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            new android.app.AlertDialog.Builder(c).setTitle(title).setMessage(text).setPositiveButton("OK", null).show();
+            new android.app.AlertDialog.Builder(c).setTitle(title.substring(0, 1).toUpperCase(Locale.ROOT) + title.substring(1)).setMessage(text).setPositiveButton("OK", null).show();
         } });
         return pressable(f);
     }

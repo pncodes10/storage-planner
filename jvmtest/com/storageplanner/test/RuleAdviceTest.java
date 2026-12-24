@@ -179,8 +179,9 @@ public final class RuleAdviceTest {
         check("title", RuleAdvice.title(c).equals("You changed 5 of this rule's suggestions"));
         String w = RuleAdvice.words(c, v, 53, 41);
         check(w, w.equals("You kept 5 files it wanted to delete. With 100 days instead of 90, this rule would have left out all 5. It would match 41 files instead of 53. Files like these then come after 100 days instead of 90."));
+        check("a number that helps nobody", RuleAdvice.words(c, null, -1, -1).equals("You kept 5 files it wanted to delete. No other number would have left them out and still found files. If you don't want this rule, you can switch it off."));
         w = RuleAdvice.words(of(dup, rs, "exact_duplicate"), null, -1, -1);
-        check(w, w.equals("You kept 5 files it wanted to delete. No other number would have left them out and still found files. If you don't want this rule, you can switch it off."));
+        check(w, w.equals("You kept 5 files it wanted to delete. This rule has no number to change. If you don't want it, you can switch it off."));
         w = RuleAdvice.words(of(small, rs, "reencode_chat_image"), null, -1, -1);
         check(w, w.equals("You kept 5 files it wanted to make smaller, and deleted 5. No number of this rule would have done that. A rule of your own can delete such files."));
 

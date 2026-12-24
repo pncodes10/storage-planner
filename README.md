@@ -1084,6 +1084,8 @@ Open **Your rules** from the top of Settings. Your own rules come first, then th
   - The number is the nearest round one that leaves those files out. When at most one in five needs more than twice the step of the
     others, it is not included, and the card says so. With several numbers in a rule, the one that leaves the rule the most files
     of your scan. Without a number that helps, the card says that too.
+  - Swapping which copy stays (another shot than the best one) is not a "no" to the rule and doesn't count (`CopyChoice.swapped`);
+    keeping all of them does.
   - Only changes the rule would still suggest count. A new rule, or one that became another rule (another condition, action or file
     type), starts at none. Choices from before 4.6 don't say which rule they were about, so they don't count. What you agreed with
     is not all kept, so the app never says how large a part you changed.

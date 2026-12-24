@@ -34,6 +34,20 @@ public final class CopyChoice {
         return out;
     }
 
+    /**
+     * Whether another copy than the best one stays, and this file's action only follows from that: a copy that stays because the
+     * best one goes, or the best one that goes because a copy stays. That is a choice between copies, not a "no" to the rule
+     * that found them (core/RuleAdvice). Keeping them all, or deleting them all, is not a swap.
+     * action: this file's; isBest: whether it is the best copy; best: the best copy's action (null: it is gone already);
+     * copies: the actions of the other copies (null: gone).
+     */
+    public static boolean swapped(String action, boolean isBest, String best, java.util.Collection<String> copies) {
+        if (!isBest) return !FinalPlan.DELETE.equals(action) && (best == null || FinalPlan.DELETE.equals(best));
+        if (!FinalPlan.DELETE.equals(action)) return false;
+        for (String c : copies) if (c != null && !FinalPlan.DELETE.equals(c)) return true;
+        return false;
+    }
+
     /** What happens to one copy with these ticks: deleted, made smaller (the plan does that and it has no tick) or kept. */
     public static String after(String m, Set<String> delete, Map<String, String> now) {
         if (delete.contains(m)) return FinalPlan.DELETE;

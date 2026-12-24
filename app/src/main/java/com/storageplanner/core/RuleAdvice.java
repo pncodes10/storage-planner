@@ -298,6 +298,9 @@ public final class RuleAdvice {
         b.append(". ");
         if (v == null) {
             if (c.milder() <= c.deleted) return b + "No number of this rule would have done that. A rule of your own can delete such files.";
+            boolean number = false;
+            for (Condition q : c.rule.when) number |= way(q) != 0;
+            if (!number) return b + "This rule has no number to change. If you don't want it, you can switch it off.";
             return b + "No other number would have left them out and still found files. If you don't want this rule, you can switch it off.";
         }
         b.append("With ").append(v.words()).append(" instead of ").append(v.wasWords()).append(", this rule would have left out ")
