@@ -66,7 +66,7 @@ public final class MirageTagsTest {
         Tags.Context ctx0 = Tags.context(r0, new UnitBuilder.Detections());
         Tags.T t0 = Tags.of(not, ctx0, NOW);
         check("not looked at: the Mirage facts are unknown", t0.mirageStyle == null && t0.miragePeople == Tags.UNKNOWN && t0.mirageObjects == null
-                && t0.mirageScene == null && t0.referencePhoto == null && t0.v3Category == null && !t0.get(Tags.MIRAGE_STYLE).known);
+                && t0.mirageScene == null && t0.referencePhoto == null && !t0.get(Tags.MIRAGE_STYLE).known);
         check("not looked at: mirage_looked and mirage_sees are known, and no", Boolean.FALSE.equals(t0.flagTag(Tags.MIRAGE_LOOKED))
                 && Boolean.FALSE.equals(t0.flagTag(Tags.MIRAGE_SEES)));
         FileItem seen = pic("WhatsApp/Media/WhatsApp Images/b.jpg", "wa_image", PhotoCategory.PEOPLE, 5);
@@ -74,11 +74,11 @@ public final class MirageTagsTest {
         Tags.T t1 = Tags.of(seen, ctx0, NOW);
         check("looked at: style, people, things, scene, category", "photograph".equals(t1.textTag(Tags.MIRAGE_STYLE)) && t1.numTag(Tags.MIRAGE_PEOPLE) == 3
                 && t1.textTag(Tags.MIRAGE_OBJECTS).equals("woman, man, red car, flag") && t1.textTag(Tags.MIRAGE_SCENE).startsWith("setting outdoor")
-                && Boolean.FALSE.equals(t1.flagTag(Tags.REFERENCE_PHOTO)) && "people".equals(t1.textTag(Tags.V3_CATEGORY))
+                && Boolean.FALSE.equals(t1.flagTag(Tags.REFERENCE_PHOTO)) && "people".equals(t1.textTag(Tags.CATEGORY))
                 && Boolean.TRUE.equals(t1.flagTag(Tags.MIRAGE_LOOKED)) && Boolean.TRUE.equals(t1.flagTag(Tags.MIRAGE_SEES))
-                && t1.get(Tags.V3_CATEGORY).value.equals("People"));
-        check("every new tag is listed for the rule editor", Tags.info(Tags.MIRAGE_OBJECTS) != null && Tags.info(Tags.V3_CATEGORY) != null
-                && Tags.info(Tags.REFERENCE_PHOTO) != null && Tags.choices(Tags.MIRAGE_STYLE).size() == 5 && Tags.choices(Tags.V3_CATEGORY).size() == PhotoCategory.ALL.length);
+                && t1.get(Tags.CATEGORY).value.equals("People"));
+        check("every new tag is listed for the rule editor", Tags.info(Tags.MIRAGE_OBJECTS) != null && Tags.info("mirage_category") == null
+                && Tags.info(Tags.REFERENCE_PHOTO) != null && Tags.choices(Tags.MIRAGE_STYLE).size() == 5);
 
         // ---- contains
         Rule.Condition car = Rule.Condition.parse("mirage_objects contains car, price tag");
@@ -92,8 +92,7 @@ public final class MirageTagsTest {
         Rule.Condition notCar = Rule.Condition.parse("NOT mirage_objects contains car");
         check("NOT contains: unknown never matches", notCar.matches(Tags.of(seen, ctx0, NOW)) && !notCar.matches(t0));
         check("contains needs a text tag", Rule.Condition.parse("faces contains 2").problem() != null);
-        check("v3 category matches its name too", Rule.Condition.parse("mirage_category = Photos without faces").matches(Tags.of(pic("x", "camera", PhotoCategory.PHOTO, 1), ctx0, NOW)) == false
-                && new Rule.Condition(Tags.V3_CATEGORY, Rule.Op.EQ, "People", false).matches(t1));
+        check("the category matches its name too", new Rule.Condition(Tags.CATEGORY, Rule.Op.EQ, "People", false).matches(t1));
 
         // ---- the rules
         FileItem acc = pic("DCIM/Camera/acc.jpg", "camera", PhotoCategory.ACCIDENTAL, 3);
@@ -105,6 +104,9 @@ public final class MirageTagsTest {
         looked(ref, AlgorithmV3.PHOTOGRAPH, 0, true, true, "sign, parking");
         FileItem refNew = pic("DCIM/Camera/ref2.jpg", "camera", PhotoCategory.PHOTO, 30);
         looked(refNew, AlgorithmV3.PHOTOGRAPH, 0, true, true, "price tag");
+        FileItem refCode = pic("DCIM/Camera/ref3.jpg", "camera", PhotoCategory.QR, 90), refPaper = pic("DCIM/Camera/ref4.jpg", "camera", PhotoCategory.DOCUMENT, 90),
+                refBill = pic("DCIM/Camera/ref5.jpg", "camera", PhotoCategory.BILL, 70);
+        for (FileItem f : new FileItem[] {refCode, refPaper, refBill}) looked(f, AlgorithmV3.PHOTOGRAPH, 0, true, true, "sign, paper");
         FileItem crowd = pic("WhatsApp/Media/WhatsApp Images/crowd.jpg", "wa_image", PhotoCategory.GRAPHIC, 20);
         looked(crowd, AlgorithmV3.PHOTOGRAPH, 5, true, false, "woman, man");
         FileItem comic = pic("WhatsApp/Media/WhatsApp Images/comic.jpg", "wa_image", PhotoCategory.GRAPHIC, 20);
@@ -114,13 +116,15 @@ public final class MirageTagsTest {
         looked(dupA, AlgorithmV3.PHOTOGRAPH, 2, true, false, "man"); looked(dupB, AlgorithmV3.PHOTOGRAPH, 2, true, false, "man");
         Scanner.Result r = new Scanner.Result();
         r.now = NOW;
-        for (FileItem f : new FileItem[] {acc, accSeen, accNothing, ref, refNew, crowd, comic, dupA, dupB}) r.files.add(f);
+        for (FileItem f : new FileItem[] {acc, accSeen, accNothing, ref, refNew, refCode, refPaper, refBill, crowd, comic, dupA, dupB}) r.files.add(f);
         UnitBuilder ub = new UnitBuilder(r, new Estimates(), 34, RuleSet.defaults());
         check("accidental shot, Mirage did not look (no model yet): held back", !has(options(ub, acc), Techniques.ACCIDENTAL));
         check("accidental shot, but Mirage sees a dog: not suggested", !has(options(ub, accSeen), Techniques.ACCIDENTAL));
         check("accidental shot, Mirage looked and sees nothing: suggested", has(options(ub, accNothing), Techniques.ACCIDENTAL));
         check("a photo of a sign, 90 days old: deleted as a reference photo", has(options(ub, ref), Techniques.REFERENCE));
         check("a reference photo 30 days old: not yet", !has(options(ub, refNew), Techniques.REFERENCE));
+        check("reference photos: a code too; a paper or a bill is not one", has(options(ub, refCode), Techniques.REFERENCE)
+                && !has(options(ub, refPaper), Techniques.REFERENCE) && !has(options(ub, refBill), Techniques.REFERENCE));
         List<Option> co = options(ub, crowd);
         check("a real photo of people (graphic for v2): never deleted, still compressed", !deletes(co) && has(co, Techniques.CHAT_IMAGES));
         check("a comic (collage) with drawn people: the meme rule still deletes it", has(options(ub, comic), Techniques.FORWARDS));
@@ -187,6 +191,8 @@ public final class MirageTagsTest {
         check("scan with Mirage: style, people with a good score, things (no 'text', no weak guesses), scene, v3 category", w1.mirageVersion == AlgorithmV3.VERSION
                 && "photograph".equals(w1.mirageStyle) && w1.miragePeople == 2 && w1.mirageObjects.equals("woman, car") && w1.mirageScene.equals("setting=street; style=photograph")
                 && w1.mirageSees && !w1.mirageReference && "people".equals(w1.v3Category));
+        check("scan with Mirage: its category is the picture's category, the app's own answer is kept beside it", "people".equals(w1.category) && w1.v2Category != null
+                && w1.v2Category.equals(w0.category));
         check("scan with Mirage: the score of each thing is kept (for search ranking)", w1.mirageScores != null && w1.mirageScores.length == 2
                 && Math.abs(w1.mirageScores[0] - 0.7f) < 1e-6 && Math.abs(w1.mirageScores[1] - 0.55f) < 1e-6);
         ResultStore.Saved sv18 = new ResultStore.Saved();

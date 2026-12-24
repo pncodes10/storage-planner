@@ -35,7 +35,7 @@ final class PictureActions {
 
     /** Whether any of them is an ID document (asks for a second tap before deleting). */
     static boolean hasId(List<FileItem> l) {
-        for (FileItem f : l) if (PhotoCategory.ID.equals(f.category)) return true;
+        for (FileItem f : l) if (PhotoCategory.idDocument(f)) return true;
         return false;
     }
 

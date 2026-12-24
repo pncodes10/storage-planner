@@ -31,6 +31,10 @@ public final class ResultStoreTest {
     public static void main(String[] args) throws Exception {
         Scanner.Result r = RulesEquivalenceTest.scan(new Random(7));
         for (FileItem f : r.files) if (f.quality != null) faces(f.quality);
+        for (FileItem f : r.files) if (f.category != null && PhotoCategory.sortable(f)) {      // as the sorter leaves them: both answers, settled
+            f.v2Category = f.category; f.v2Date = f.catDate;
+            PhotoCategory.settle(f);
+        }
         r.files.add(0, picture());
         r.files.add(1, video());
         r.files.add(2, document());
@@ -71,6 +75,12 @@ public final class ResultStoreTest {
         }
         check("fixture has hashes, phashes, videos, dims", sha > 0 && ph > 0 && vid > 0 && dims > 0);
         for (String name : unset(FileItem.class, new FileItem("a", "b", 0, 0), r.files)) check("the fixture sets FileItem." + name, false);
+
+        // ---- one category: the file keeps both answers, and loading settles them again
+        FileItem two = null;
+        for (FileItem f : l.result.files) if (f.rel.equals("DCIM/Camera/all.jpg")) two = f;
+        check("both answers are kept, Mirage's is the category", PhotoCategory.BILL.equals(two.category) && two.catDate == 1690000000456L
+                && PhotoCategory.RECEIPT.equals(two.v2Category) && two.v2Date == 1690000000000L);
 
         // ---- rebuilt units are identical
         UnitBuilder a = new UnitBuilder(r, s.est, s.sdk), b = new UnitBuilder(l.result, l.est, l.sdk);
@@ -171,7 +181,7 @@ public final class ResultStoreTest {
         boolean v3ok = l3.result.files.size() == r.files.size();
         for (int i = 0; v3ok && i < r.files.size(); i++) {
             FileItem x = r.files.get(i), y = l3.result.files.get(i);
-            v3ok = y.signals == null && x.rel.equals(y.rel) && Objects.equals(x.category, y.category) && x.faces == y.faces && x.sharp == y.sharp;
+            v3ok = y.signals == null && x.rel.equals(y.rel) && Objects.equals(x.v2Category != null ? x.v2Category : x.category, y.category) && x.faces == y.faces && x.sharp == y.sharp;
         }
         check("format 3 file loads (signals null, the rest intact)", v3ok);
         r.files.remove(r.files.size() - 1); r.files.remove(r.files.size() - 1);
@@ -219,13 +229,14 @@ public final class ResultStoreTest {
         FileItem f = new FileItem("DCIM/Camera/all.jpg", "/sdcard/DCIM/Camera/all.jpg", 4000000, 1700000000000L);
         f.area = "camera"; f.type = "jpeg"; f.pkg = "com.a.one"; f.sha256 = "sha-all"; f.hasPhash = true; f.phash = 0x123456789ABCDEFL; f.sharp = 41.5;
         f.width = 4000; f.height = 3000;
-        f.category = PhotoCategory.ID; f.code = "UPI"; f.catDate = 1690000000000L; f.text = "some words ✓ é"; f.textPending = true;
+        f.v2Category = PhotoCategory.RECEIPT; f.code = "UPI"; f.v2Date = 1690000000000L; f.text = "some words ✓ é"; f.textPending = true;
         f.faces = 3; f.eyeFaces = 2; f.eyesOpen = 1; f.faceEdge = 1; f.facesUnsure = 2; f.sortVersion = 4;
         f.favourite = Boolean.TRUE; f.taken = 1690000000123L; f.motionBytes = 1234;
         f.scene = new float[]{0.125f, 0.25f, 0.375f, 0.5f, 0.0625f}; f.aesthetic = 5.25f; f.sceneVersion = 3;
         f.faceSize = 0.25f; f.smiling = 2; f.looking = 1;
         f.mirageVersion = 2; f.mirageStyle = "photograph"; f.miragePeople = 2; f.mirageObjects = "person, dog"; f.mirageScores = new float[]{0.75f, 0.5f};
-        f.mirageScene = "setting=outdoor"; f.mirageReference = true; f.mirageSees = true; f.v3Category = PhotoCategory.ID; f.v3Date = 1690000000456L;
+        f.mirageScene = "setting=outdoor"; f.mirageReference = true; f.mirageSees = true; f.v3Category = PhotoCategory.BILL; f.v3Date = 1690000000456L;
+        PhotoCategory.settle(f);                               // the one category: Mirage's, once it has looked
         f.pending = true;
         PhotoQuality.Q q = new PhotoQuality.Q();
         q.faces = 2; q.openFaces = 1; q.eyes = 0.5; q.faceSharp = 12.5; q.faceLuma = 99.5; q.sharp = 41.5; q.meanLuma = 120.25; q.clipHi = 0.125; q.clipLo = 0.0625; q.cutOff = 1;

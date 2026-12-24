@@ -739,7 +739,8 @@ the analysis carries on without Mirage and its "Done" message says so; the rules
 photos taken to remember something) then hold back rather than suggest more deletions, and the next analysis tries again.
 
 In the Lab you can try it on any picture (below). Since 1.11 the analysis also runs it and turns what it sees into tags
-for the rules ("Mirage in the decision engine", below); the picture category the plan uses stays the app's own (v2).
+for the rules ("Mirage in the decision engine", below); since 4.6 its answer is also the picture's
+one category ("The two sortings", below).
 - **Mirage: scene, objects, text (22 MB model)** on the selected picture: how long it took, the scene (background,
   lighting, style), each object it named with its detection score and description, and each line of text with its score
   and box. Then the app's own text reader (Tesseract) on the same copy, with its time and the words it read, to compare.
@@ -780,8 +781,17 @@ not accidental).
 
 ### The two sortings, v2 and v3
 
-**v2** is the app's sorting today (its own text reader, Tesseract, and the picture checks). **v3** is a separate
-algorithm (`AlgorithmV3`) that sorts with Mirage; it never changes v2 or the scan. Mirage has no fixed list of labels:
+**One category per picture (4.6).** Every picture has one category, and the plan, the rules, the search and the trained
+model all read that one. It is **v3's** once Mirage has looked at the picture; until then, and on phones Mirage cannot
+run on, **v2's** stands in. `PhotoCategory.settle` makes it from the two answers, after sorting and when saved results are
+loaded (the results file keeps both, in the format it had). Two corrections belong to it: a photo v3 calls People stays
+one only when the app found a face or Mirage names a man, woman, child or the like ("person" alone is not enough, it says
+that for hands and for people far in the background), and a photo with a face is a photo of People. An ID document is one
+when either answer says so. A rule of yours that tested `mirage_category` (gone) now tests `category` AND `mirage_looked is
+yes`; because of the People check it can match a few files fewer or more than before.
+
+**v2** is the app's own sorting (its own text reader, Tesseract, and the picture checks). **v3** (`AlgorithmV3`) sorts
+with Mirage and never changes v2's answer. Mirage has no fixed list of labels:
 its decoder writes object names, scene words and a style freely (an 8,192-token vocabulary, up to 64 detections), so v3
 maps what it says onto the app's 15 categories: its text through the same text rules (one-time codes, payments, tickets,
 receipts, bills, chats, greetings, ID documents, documents), memes and forwards from its style (drawn, or a collage
@@ -798,8 +808,7 @@ next analysis.
 ## Mirage in the decision engine (new in 1.11)
 
 The analysis runs Mirage (v3, `AlgorithmV3`) on every sorted picture and keeps what it saw as **tags** the rules can test.
-The picture category the plan uses stays **v2's** (the app's own sorting); v3's category is a tag of its own, so nothing
-in your plan changes by category.
+Since 4.6 its category is also the picture's one category (`category`, see "The two sortings").
 
 **How it runs.** After the scene pass: screenshots, chat images, downloads and other pictures first, then camera
 photos, newest first in each, within 20 minutes a scan (`Scanner.Options.mirageBudgetMs`); the rest is done at the next
@@ -821,7 +830,6 @@ app's face detector (YuNet) still gives `faces`, eyes open, smiles and looking a
 | `mirage_objects` | text | the things it names (score 0.3+), e.g. "woman, man, red car"; test with `contains` |
 | `mirage_scene` | text | its scene words, e.g. "setting outdoor festival; lighting bright; time of day night" |
 | `reference_photo` | yes/no | a photo taken to remember something: a sign, price tag, label, screen, notice, menu... with nobody in it, not drawn, not a screenshot |
-| `mirage_category` | text | the category v3 gives (the same 15 categories as `category`) |
 
 Every tag but `mirage_looked` and `mirage_sees` is unknown until Mirage has looked, and an unknown tag never matches.
 
@@ -837,15 +845,18 @@ except an identical copy, a sent copy (the original is kept) or a worse shot of 
   accidental shot is suggested only once Mirage has looked and sees no people, things or text in it. Where Mirage has not
   looked yet (model not downloaded, the scan's Mirage time ran out, or a phone it can't run on) the rule holds back.
   Rules saved by an earlier version with this rule unchanged get the new conditions; a rule you edited keeps yours.
-- **Old photo taken to remember something** (new, delete, your call): `reference_photo is yes` AND `age_days > 60`.
+- **Old photo taken to remember something** (new, delete, your call): `reference_photo is yes` AND
+  `category in photo, qr` AND `age_days > 60` (the category since 4.6: a letter, receipt or ticket photographed the same
+  way is not one of these). A rule you edited keeps yours.
 - **People seen by Mirage: never delete** (new, protect): `mirage_people >= 1` AND NOT `mirage_style in drawn, collage`
   (drawn people in comics and memes are not protected).
 
 Rule ideas: `mirage_objects contains car` AND `source = download` -> delete; `mirage_style = drawn` AND `chat_media is yes`
-AND `age_days > 30` -> delete; `mirage_category = greeting` -> delete (v3's greetings).
+AND `age_days > 30` -> delete.
 
-In the Lab, **Mirage verdict** now shows the Mirage tags of the picture and three plans: today (v2, no Mirage tags), the
-scan now (v2's category with Mirage's tags) and with Mirage (v3's category and tags). `MirageTagsTest` checks the tags,
+In the Lab, **Mirage verdict** now shows the Mirage tags of the picture and two plans: without
+Mirage (v2's category, no Mirage tags) and with it, as the scan has it (the one category and Mirage's tags). `OneCategoryTest` checks
+how the category is settled and what old rules become; `MirageTagsTest` checks the tags,
 `contains`, the protect action, the three rules, saving and loading, and the Mirage pass of a scan with a saved answer.
 
 ## Runs in the background

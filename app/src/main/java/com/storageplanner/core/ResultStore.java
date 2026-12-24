@@ -105,9 +105,9 @@ public final class ResultStore {
             out.writeLong(f.apkVersion);
             if (version >= 2) writeQuality(out, version >= 10 ? f.quality : null);   // older formats had fewer numbers per face
             if (version >= 3) {
-                pool.write(out, f.category);
+                pool.write(out, PhotoCategory.own(f));      // the app's own answer; Mirage's is below, and settle (read) makes the one from both
                 str(out, f.code);
-                out.writeLong(f.catDate);
+                out.writeLong(PhotoCategory.ownDate(f));
                 str(out, f.text);
                 out.writeBoolean(f.textPending);
                 out.writeInt(f.faces);
@@ -308,6 +308,7 @@ public final class ResultStore {
                 if (ns < -1 || ns > 4096) throw new IOException("results file damaged (Mirage scores)");
                 if (ns >= 0) { f.mirageScores = new float[ns]; for (int k = 0; k < ns; k++) f.mirageScores[k] = in.readFloat(); }
             }
+            if (f.category != null && PhotoCategory.sortable(f)) { f.v2Category = f.category; f.v2Date = f.catDate; PhotoCategory.settle(f); }
             r.files.add(f);
         }
 

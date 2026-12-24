@@ -30,6 +30,8 @@ public final class BuiltInRules {
             out.add(whenText(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL)));                                       // up to 1.10
             out.add(whenText(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_SEES, Op.IS_NO, "")));  // 1.11-1.12
         }
+        if ("old_reference_photo".equals(id))
+            out.add(whenText(new Rule().when(Tags.REFERENCE_PHOTO, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "60")));                // up to 4.6.1: any category
         return out;
     }
 
@@ -110,10 +112,11 @@ public final class BuiltInRules {
         // plain photos that matter, so without Mirage (model not downloaded yet, or a phone it can't run on) it holds back
         l.add(del("accidental_shot", "Accidental shot", Techniques.ACCIDENTAL, Option.R4, "Almost nothing visible in this shot")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_LOOKED, Op.IS_YES, "").when(Tags.MIRAGE_SEES, Op.IS_NO, ""));
-        // a photo of a sign, price tag, screen, label... with no people, kept 2 months (Mirage)
+        // a photo of a sign, price tag, screen, label... with no people, kept 2 months (Mirage). Plain photos and codes only:
+        // a letter, receipt or ticket photographed the same way has its own rule, or none
         l.add(del("old_reference_photo", "Old photo taken to remember something", Techniques.REFERENCE, Option.R4,
                 "Photo of something to remember (a sign, label, screen...), {age} days old")
-                .when(Tags.REFERENCE_PHOTO, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "60"));
+                .when(Tags.REFERENCE_PHOTO, Op.IS_YES, "").when(Tags.CATEGORY, Op.IN, PhotoCategory.PHOTO + "," + PhotoCategory.QR).when(Tags.AGE_DAYS, Op.GT, "60"));
         // ---- PDFs: what kind of paper (PdfCheck, from the name and the text on page 1), each with its time limit
         l.add(del("pdf_expired_ticket", "PDF ticket whose date has passed", Techniques.PDF_TICKETS, Option.R4, "Ticket for {date}, which has passed")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.TICKET).when(Tags.DAYS_SINCE_DATE, Op.GT, "7"));

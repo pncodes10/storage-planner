@@ -502,9 +502,8 @@ public final class Lab {
         TextRules.Verdict v = null;
         if (read) v = readAndJudge(pf, f, s, prep.aspect, now, o);
         PhotoCategory.Result r = PhotoCategory.classify(f, s, f.code, v, f.faces);
-        f.category = r.category; f.faces = f.faces;
         o.line("  => " + PhotoCategory.label(r.category) + (r.why.isEmpty() ? "" : "  (" + r.why + ")") + (r.date > 0 ? "; date " + Report.day(r.date) : ""));
-        f.category = r.category; f.catDate = r.date; f.textPending = read && v == null;
+        f.category = f.v2Category = r.category; f.catDate = f.v2Date = r.date; f.textPending = read && v == null;
         if (f.faceSize > 0 || f.smiling >= 0)
             o.line(f("  people: biggest face %.1f%% of the short side apart at the eyes (selfie from %.0f%%); smiling %s, looking at the camera %s",
                     100 * Math.max(0, f.faceSize), 100 * Scene.SELFIE_FACE, f.smiling < 0 ? "not known" : f.smiling + " of " + f.eyeFaces,
@@ -853,8 +852,15 @@ public final class Lab {
         sh.v3Note = a != null ? null : json == null ? (pf.mirageNote() == null ? "Mirage is not available" : pf.mirageNote()) : "Mirage's answer could not be read";
         if (withMirage != null) {
             copyMirage(recorded, f);
-            List<Option> scan = planFor(f, today, rules, now, o, "in the scan now (v2's category with Mirage's tags)");
-            o.line("  => the scan now: " + verdict(scan, today));
+            f.v2Category = today.category; f.v2Date = today.date;
+            PhotoCategory.settle(f);                                          // as in a scan: the one category from both answers
+            if (!withMirage.category.equals(f.category)) {
+                PhotoCategory.Result one = new PhotoCategory.Result();
+                one.category = f.category; one.date = f.catDate;
+                one.why = PhotoCategory.PHOTO.equals(f.category) ? "Mirage says people, but no face was found and it names no man, woman or child" : "a face was found";
+                withMirage = one;
+                o.line("  settled as: " + catLine(withMirage));
+            }
             List<Option> after = planFor(f, withMirage, rules, now, o, "with Mirage");
             sh.v3 = withMirage; sh.v3Options.addAll(after);
             sh.options.addAll(after);
@@ -896,6 +902,7 @@ public final class Lab {
         if (a != null && f.signals != null) {
             double aspect = f.width > 0 && f.height > 0 ? f.width / (double) f.height : 1;
             AlgorithmV3.record(f, AlgorithmV3.sort(f, f.signals, aspect, PhotoCategory.worthReading(f, f.signals), a, now), a);
+            PhotoCategory.settle(f);
             o.line(f("  measured as a scan does: %s; Mirage %d ms (%s, people %d, things: %s)", PhotoCategory.label(f.category), ms, f.mirageStyle,
                     f.miragePeople, f.mirageObjects == null || f.mirageObjects.isEmpty() ? "none" : f.mirageObjects));
         } else o.line("  measured as a scan does: " + PhotoCategory.label(f.category) + "; ! Mirage gave nothing ("

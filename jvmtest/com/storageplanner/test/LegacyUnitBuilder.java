@@ -171,7 +171,8 @@ public final class LegacyUnitBuilder {
                     u.add(new Option("delete", Techniques.ACCIDENTAL, s, Option.R4, true, "Almost nothing visible in this shot"));
             }
             boolean image = Tags.IMAGE.equals(Tags.kind(f));
-            if (image && f.mirageVersion > 0 && f.mirageReference && age > 60)                                 // 1.11: Mirage reference photos
+            if (image && f.mirageVersion > 0 && f.mirageReference && age > 60                                  // 1.11: Mirage reference photos
+                    && (PhotoCategory.PHOTO.equals(f.category) || PhotoCategory.QR.equals(f.category)))        // 4.6: plain photos and codes only
                 u.add(new Option("delete", Techniques.REFERENCE, s, Option.R4, true,
                         "Photo of something to remember (a sign, label, screen...), " + Math.round(age) + " days old"));
             boolean video = Tags.VIDEO.equals(Tags.kind(f));                                                     // 1.12: videos

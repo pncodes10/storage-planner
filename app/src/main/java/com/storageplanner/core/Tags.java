@@ -37,7 +37,7 @@ public final class Tags {
             APK_PACKAGE = "apk_package",
             // what Mirage (v3, AlgorithmV3) saw; known only after it looked, except the two yes/no tags marked "always known"
             MIRAGE_LOOKED = "mirage_looked", MIRAGE_SEES = "mirage_sees", MIRAGE_STYLE = "mirage_style", MIRAGE_PEOPLE = "mirage_people",
-            MIRAGE_OBJECTS = "mirage_objects", MIRAGE_SCENE = "mirage_scene", REFERENCE_PHOTO = "reference_photo", V3_CATEGORY = "mirage_category",
+            MIRAGE_OBJECTS = "mirage_objects", MIRAGE_SCENE = "mirage_scene", REFERENCE_PHOTO = "reference_photo",
             // videos: length and frame rate from the file; the rest from a few frames (VideoCheck), known once they were looked at
             VIDEO_SECONDS = "video_seconds", VIDEO_FPS = "video_fps", VIDEO_VERTICAL = "vertical_video", VIDEO_LOOKED = "video_looked",
             VIDEO_DARK = "dark_video", VIDEO_BLURRY = "blurry_video", VIDEO_STILL = "still_video", VIDEO_PEOPLE = "video_people",
@@ -181,7 +181,6 @@ public final class Tags {
         public String mirageObjects;                    // things it named, comma-separated ("" = none); null = not looked at
         public String mirageScene;                      // its scene words ("" = none); null = not looked at
         public Boolean referencePhoto;                  // a photo taken to remember something; null = not looked at
-        public String v3Category;                       // v3's category (PhotoCategory id); null = not looked at
 
         /** All tags in a fixed order, unknown ones included (for rules and tests). */
         public List<Entry> all() {
@@ -264,7 +263,6 @@ public final class Tags {
             l.add(text(MIRAGE_OBJECTS, "Things seen by Mirage", mirageObjects == null ? null : mirageObjects.isEmpty() ? "none" : mirageObjects));
             l.add(text(MIRAGE_SCENE, "Scene (Mirage)", mirageScene == null ? null : mirageScene.isEmpty() ? "none" : readableScene(mirageScene)));
             l.add(flag(REFERENCE_PHOTO, "Photo taken to remember something (Mirage)", referencePhoto, null));
-            l.add(text(V3_CATEGORY, "Picture category by v3 (Mirage)", v3Category == null ? null : PhotoCategory.label(v3Category)));
             return l;
         }
 
@@ -324,7 +322,6 @@ public final class Tags {
                 case MIRAGE_STYLE: return mirageStyle;
                 case MIRAGE_OBJECTS: return mirageObjects;
                 case MIRAGE_SCENE: return mirageScene;
-                case V3_CATEGORY: return v3Category;
                 default: return null;
             }
         }
@@ -405,7 +402,7 @@ public final class Tags {
                 GRAPHIC_SHARE, PAPER_SHARE, INK_SHARE, SIZE_MB, BITS_PER_PIXEL, BITRATE_KBPS, DAYS_SINCE_DATE, TAKEN_DAYS, MOTION_VIDEO_MB,
                 AESTHETIC, SMILING, LOOKING, MIRAGE_PEOPLE, VIDEO_SECONDS, VIDEO_FPS, VIDEO_PEOPLE, VIDEO_WORDS, VIDEO_JUNK, PDF_PAGES}) TYPES.put(id, Type.NUMBER);
         for (String id : new String[] {SOURCE, AREA, KIND, CATEGORY, TEXT_READ, TEXT_AMOUNT, FILE_TYPE, VIDEO_CODEC, APK_PACKAGE, SCREENSHOT_APP, CODE_TYPE, SCENE,
-                MIRAGE_STYLE, MIRAGE_OBJECTS, MIRAGE_SCENE, V3_CATEGORY}) TYPES.put(id, Type.TEXT);
+                MIRAGE_STYLE, MIRAGE_OBJECTS, MIRAGE_SCENE}) TYPES.put(id, Type.TEXT);
         for (String id : new String[] {HAS_CODE, DUPLICATE, BURST_EXTRA, BURST_KEEPER, SENT_COPY, BLURRY, INSTALLER_INSTALLED, INSTALLER_NOT_INSTALLED,
                 ID_DOCUMENT, EYES_CLOSED, FACE_CUT_OFF, SCREENSHOT, CHAT_MEDIA, CAMERA_PHOTO, DATE_IN_PICTURE, LOOKS_LIKE_PAGE, FAVOURITE, MOTION_PHOTO,
                 MIRAGE_LOOKED, MIRAGE_SEES, REFERENCE_PHOTO, VIDEO_VERTICAL, VIDEO_LOOKED, VIDEO_DARK, VIDEO_BLURRY, VIDEO_STILL,
@@ -445,7 +442,7 @@ public final class Tags {
         {MIRAGE_LOOKED, "", "has been looked at by Mirage"}, {MIRAGE_SEES, "", "has something Mirage clearly sees"},
         {MIRAGE_STYLE, "", "kind of picture (Mirage)"}, {MIRAGE_PEOPLE, "", "number of people seen by Mirage"},
         {MIRAGE_OBJECTS, "", "things seen by Mirage"}, {MIRAGE_SCENE, "", "scene seen by Mirage"},
-        {REFERENCE_PHOTO, "", "is a photo taken to remember something"}, {V3_CATEGORY, "", "picture category by v3"},
+        {REFERENCE_PHOTO, "", "is a photo taken to remember something"},
         {VIDEO_SECONDS, "s", "video length"}, {VIDEO_FPS, "fps", "frame rate"}, {VIDEO_VERTICAL, "", "is an upright video"},
         {VIDEO_LOOKED, "", "has had its frames looked at"}, {VIDEO_DARK, "", "is a dark or covered video"}, {VIDEO_BLURRY, "", "is blurred all through"},
         {VIDEO_STILL, "", "has nothing moving in it"}, {VIDEO_PEOPLE, "", "number of faces in the video"}, {VIDEO_WORDS, "", "number of words in the video"},
@@ -513,7 +510,6 @@ public final class Tags {
             case CODE_TYPE: for (String c : PhotoMeta.CODE_TYPES) l.add(new Choice(c, c)); break;
             case SCENE: for (String c : Scene.ALL) l.add(new Choice(c, c)); break;
             case MIRAGE_STYLE: for (String c : AlgorithmV3.STYLES) l.add(new Choice(c, c)); break;
-            case V3_CATEGORY: for (String c : PhotoCategory.ALL) l.add(new Choice(c, PhotoCategory.label(c))); break;
             default: break;
         }
         return l;
@@ -521,7 +517,7 @@ public final class Tags {
 
     /** What to show for a value of a text tag: the name of a picture category, the name of a storage area, else the value itself. */
     public static String valueLabel(String id, String value) {
-        if (CATEGORY.equals(id) || V3_CATEGORY.equals(id)) {
+        if (CATEGORY.equals(id)) {
             for (String c : PhotoCategory.ALL) if (c.equalsIgnoreCase(value)) return PhotoCategory.label(c);
             String l = PhotoCategory.label(value);              // the PDF kinds (important, unread, reading)
             if (l != null && !l.equals(value)) return l;
@@ -607,7 +603,7 @@ public final class Tags {
             t.installerAlreadyInstalled = installed;
             t.installerNotInstalled = !installed;
         }
-        t.idDocument = PhotoCategory.ID.equals(f.category);
+        t.idDocument = PhotoCategory.idDocument(f);
         // eyes: measured more carefully for near-identical shots (quality), else by the sorter on every photo with a face
         // (no faces: nobody has eyes closed, and "faces with eyes open" stays unknown rather than 0)
         if (f.quality != null) {
@@ -662,7 +658,6 @@ public final class Tags {
             t.mirageObjects = f.mirageObjects == null ? "" : f.mirageObjects;
             t.mirageScene = f.mirageScene == null ? "" : f.mirageScene;
             t.referencePhoto = f.mirageReference;
-            t.v3Category = f.v3Category;
         }
         if ("pdf".equals(f.type)) {
             t.pdfLarge = f.size >= PdfCheck.largeBytes;

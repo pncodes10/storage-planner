@@ -180,7 +180,7 @@ public final class Rule {
             }
         }
 
-        private boolean categoryTag() { return tag.equals(Tags.CATEGORY) || tag.equals(Tags.V3_CATEGORY); }
+        private boolean categoryTag() { return tag.equals(Tags.CATEGORY); }
 
         private boolean same(String v) {
             if (v.equalsIgnoreCase(value)) return true;
