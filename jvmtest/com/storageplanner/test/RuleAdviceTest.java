@@ -192,6 +192,9 @@ public final class RuleAdviceTest {
                 && RuleText.list(rs.find("old_download")).contains("\u2022 Age more than 180 days"));
         check("exact_duplicate has none", RuleText.numbers(rs.find("exact_duplicate")).isEmpty());
 
+        // ---- the size in the page's messages ("Your plan now frees ...")
+        check("small amounts are not 0.0 GB", com.storageplanner.core.Report.size(65000000L).equals("65.0 MB") && com.storageplanner.core.Report.size(24140000000L).equals("24.14 GB"));
+
         // ---- saved and loaded, nothing changed, quick
         Dataset d = new Dataset();
         for (Dataset.Row x : dl) d.put(x, Dataset.State.ASIDE);

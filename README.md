@@ -248,8 +248,8 @@ learner of 3.2 and the trained model of 3.5 to 3.13.
   base's weights), `EPOCHS` 30, `RATE` 0.005, `MIN_COUNT` 5.
 - **Settings > Trained model:** *Use it in my plan*, *Learn from my choices*, what is in use, how many new choices there are until it
   trains again, how the last training went, *Check for a new model*, *Forget what it learned*. The screen says it in plain words;
-  version, test numbers and how it learns are behind the info icons (`TrainedModel.inUse`, `details`, `words`, `numbers`). Debug
-  builds, under Developer: the limits, how often "over 90% sure" was right on what you cleaned up (`core/SureCount`, counted anew for
+  version, test numbers and how it learns are behind the info icons (`TrainedModel.inUse`, `details`, `numbers`; the sentence on the
+  last training is `TasteTrainer.words`). Debug builds, under Developer: the limits, how often "over 90% sure" was right on what you cleaned up (`core/SureCount`, counted anew for
   each model), *Train now* (from 10 new choices), *Export my choices (CSV)*, and *Load a model file*. The export has IDs, sizes, choices
   and tags with fixed values only (numbers in ranges, yes/no, the app's own lists): no file names, nothing Mirage named, no app
   names, no rule names. What *Train now* and *Export* came to stays under their buttons until the app is closed.

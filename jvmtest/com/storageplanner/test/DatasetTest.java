@@ -50,6 +50,7 @@ public final class DatasetTest {
         check("200: a round", w.due());
         w.notBetter();
         check("not better: nothing is lost, the next round waits for 400", w.count(NEW) == 200 && !w.due() && w.needed() == 400);
+        check("and the sentence says the number the line on new choices says", com.storageplanner.core.TasteTrainer.words(false, false, false, w.needed()).endsWith("Next try at 400 new choices."));
         for (int i = 200; i < 400; i++) w.put(row("p" + i, "keep", Dataset.YOU), NEW);
         check("400: the last round", w.due() && w.count(NEW) == 400);
         w.put(row("p400", "keep", Dataset.YOU), NEW);
@@ -58,6 +59,7 @@ public final class DatasetTest {
         Dataset early = filled(50);
         early.notBetter();
         check("a try with fewer than 200 (debug builds) is no round", !early.tried() && early.needed() == 200);
+        check("so its next try is at 200, not 400", com.storageplanner.core.TasteTrainer.words(false, false, false, early.needed()).equals("It wasn't better, so the earlier one stays. Next try at 200 new choices."));
 
         // ---- a big clean-up into a full dataset: one pass, not one per row
         Dataset full20 = new Dataset();
