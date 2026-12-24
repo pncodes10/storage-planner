@@ -305,13 +305,18 @@ public final class MainActivity extends Activity {
         if (m != null && !m.stack.isEmpty()) m.top().refresh();
     }
 
-    private static boolean refreshQueued;
+    private static boolean cleanupQueued;
 
-    /** From any thread: refresh the screen on top soon (at most every 300 ms). */
-    static void planChangedLater() {
-        if (refreshQueued) return;
-        refreshQueued = true;
-        AnalysisState.UI.postDelayed(new Runnable() { public void run() { refreshQueued = false; planChanged(); } }, 300);
+    /** From any thread, while smaller copies are made: the clean-up screen shows them; Home only changes its line (a rebuild would drop a tap). */
+    static void cleanupProgress() {
+        if (cleanupQueued) return;
+        cleanupQueued = true;
+        AnalysisState.UI.postDelayed(new Runnable() { public void run() {
+            cleanupQueued = false;
+            MainActivity m = current;
+            if (m == null || m.stack.isEmpty()) return;
+            if (m.top() instanceof CleaningScreen) m.top().refresh(); else m.setup.cleanupProgress();
+        } }, 300);
     }
 
     /** Whether the screen on top is of this kind (and the app is open). */
@@ -570,7 +575,7 @@ public final class MainActivity extends Activity {
     /** sample: only the pictures picked on Try on my pictures; the start screen shows the progress, then the plan. */
     void startAnalysis(final boolean measure, final boolean sample) {
         if (TrainRun.running) { toast("Train the model is analysing its pictures. Pause it there first (Train the model > Pause analysis)."); return; }
-        if (CleanupRun.busy()) { toast("A clean-up is running. Analyse again when it is done."); return; }
+        if (CleanupRun.busy()) { toast(CleanupRun.waiting() ? "Your clean-up waits for you to confirm it. Analyse again after that." : "A clean-up is running. Analyse again when it is done."); return; }
         if (!AnalysisState.begin()) { showProgress(); return; }
         PlanStore.share(this);
         if (!sample && AnalysisRunner.paused(this) == null) Reviews.clear(this);     // a new analysis: nothing is reviewed yet

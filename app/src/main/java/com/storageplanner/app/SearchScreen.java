@@ -466,7 +466,7 @@ public final class SearchScreen extends Screen implements PictureGrid.Host {
     private void act(String action) {
         List<FileItem> l = pickedFiles();
         if (l.isEmpty()) return;
-        if (locked()) { a.toast(PlanStore.LOCKED); return; }
+        if (locked()) { a.toast(PlanStore.lockedText()); return; }
         if (FinalPlan.DELETE.equals(action) && PictureActions.hasId(l) && !confirmId) {     // sensitive: a second tap, no dialog
             confirmId = true; updateActions();
             a.toast("Some of these look like ID documents. Tap Delete again to delete them anyway.");

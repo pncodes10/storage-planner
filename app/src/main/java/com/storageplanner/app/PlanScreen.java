@@ -148,7 +148,7 @@ public final class PlanScreen extends Screen {
             public void onClick(View v) {
                 new AlertDialog.Builder(a).setTitle("Start over?").setMessage("Every file goes back to what the analysis suggests, and nothing counts as reviewed. Files you kept in earlier clean-ups are suggested again. No file is changed.")
                         .setPositiveButton("Start over", new DialogInterface.OnClickListener() {
-                            public void onClick(DialogInterface d, int w) { if (PlanStore.locked()) a.toast(PlanStore.LOCKED); else PlanStore.reset(a); refresh(); }
+                            public void onClick(DialogInterface d, int w) { if (PlanStore.locked()) a.toast(PlanStore.lockedText()); else PlanStore.reset(a); refresh(); }
                         }).setNegativeButton("Cancel", null).show();
             }
         });

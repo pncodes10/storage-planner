@@ -120,7 +120,7 @@ public final class AnalysisService extends Service {
                         lastNotify = now;
                         try { NotificationManager nm = nm(); if (nm != null) nm.notify(ID_PROGRESS, cleanupNotification()); } catch (Throwable ignored) {}
                     }
-                    MainActivity.planChangedLater();
+                    MainActivity.cleanupProgress();
                 }
             });
         } catch (Throwable t) {
@@ -179,7 +179,7 @@ public final class AnalysisService extends Service {
                 if (o != null && o.ok && o.paused) {
                     b.setSmallIcon(android.R.drawable.stat_notify_sdcard)
                      .setContentTitle("Analysis paused: frees " + Report.gb(o.saved) + " so far")
-                     .setContentText("Tap to review what is ready, or carry on.");
+                     .setContentText("Tap to review what is ready, or resume.");
                 } else if (o != null && o.ok) {
                     b.setSmallIcon(android.R.drawable.stat_notify_sdcard)
                      .setContentTitle("Your storage plan is ready: frees " + Report.gb(o.saved))

@@ -84,7 +84,7 @@ public final class SectionScreen extends Screen {
 
     private boolean locked() { return PlanStore.locked(); }
 
-    private void lockedToast() { a.toast(PlanStore.LOCKED); }
+    private void lockedToast() { a.toast(PlanStore.lockedText()); }
 
     protected View build() {
         root = new LinearLayout(a);

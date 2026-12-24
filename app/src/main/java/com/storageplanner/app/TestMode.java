@@ -87,7 +87,7 @@ final class TestMode {
     /** Why the app cannot restart now, or null: work is running that a restart would cut off. */
     private static String busy() {
         if (AnalysisState.running) return "An analysis is running. Pause it first.";
-        if (CleanupRun.busy()) return "A clean-up is running. Let it finish first.";
+        if (CleanupRun.busy()) return CleanupRun.waiting() ? "A clean-up waits for you to confirm it. Open it from Home first." : "A clean-up is running. Let it finish first.";
         if (TrainRun.running) return "Train the model is analysing its pictures. Pause it there first.";
         if (TrainedModel.training()) return "The model is being trained. Try again in a moment.";
         if (GPhotosRun.running) return "A Google Photos check is running. Stop it first.";

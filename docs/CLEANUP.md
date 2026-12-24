@@ -12,6 +12,8 @@ Android has no dialog for), `core/BinCheck` looks at the phone, not at the plan:
   delete yourself needs any other copy of the group. A file that goes for a reason of its own (an old meme) needs none.
 - **Made smaller:** the new copy is there, whole.
 
+A file also needs to be reviewed still: when a rule edited meanwhile gives it another action or another reason, it stays.
+
 What fails stays where it is, and in the plan. The summary says how many and why.
 
 ## Removing

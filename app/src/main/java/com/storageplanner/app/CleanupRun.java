@@ -85,6 +85,15 @@ final class CleanupRun {
 
     private static boolean binAsked;                                 // the bin step runs once per clean-up
 
+    /** The copies are made (or none were needed) and the Recycle bin step has not been asked yet: it waits for you. */
+    static boolean waiting() { return BIN.equals(phase) && !binAsked; }
+
+    /** The clean-up in one line, for Home, while there is one. */
+    static String line() {
+        return waiting() ? "Your clean-up waits for you to confirm it" : COPIES.equals(phase) ? String.format(java.util.Locale.US, "Making smaller copies: %,d of %,d", copiesDone, copiesTotal)
+                : "Moving files to the Recycle bin";
+    }
+
     static boolean busy() { return COPIES.equals(phase) || BIN.equals(phase); }
 
     /** Starts the clean-up of the reviewed part of the plan and shows its screen; nothing else is touched. */
@@ -245,7 +254,8 @@ final class CleanupRun {
         for (Item it : items) {
             if (it.smaller && it.copy == null) continue;
             FinalPlan.Entry e = PlanStore.entry(a, it.f.rel);
-            if (e == null || copies == null || !it.action.equals(e.action)) { left("your plan changed meanwhile"); continue; }   // a rule was edited while the copies were made
+            // a rule may have been edited while the copies were made: only what you reviewed goes, for the reason you saw
+            if (e == null || copies == null || !it.action.equals(e.action) || !Reviews.is(a, e)) { left("the plan has another action or reason for them now: review them again"); continue; }
             files.add(it.f);
             check.add(it.smaller ? new BinCheck.Item(it.f, it.copy, it.copySize) : new BinCheck.Item(it.f, copies.stayers(e)).rank(BinCheck.rank(e)));
         }
@@ -289,7 +299,7 @@ final class CleanupRun {
         }
         for (Item it : keeps) {
             FinalPlan.Entry e = PlanStore.entry(a, it.f.rel);
-            if (e == null || !it.action.equals(e.action)) continue;              // changed while the copies were made
+            if (e == null || !it.action.equals(e.action) || !Reviews.is(a, e)) continue;       // changed while the copies were made
             kept++;
             lines.add(kept(it, it.why));
             done.add(it.f);

@@ -132,7 +132,10 @@ final class PlanStore {
 
     /** The plan cannot be changed while a clean-up carries it out; shown when a change is asked for then. */
     static boolean locked() { return CleanupRun.busy(); }
-    static final String LOCKED = "A clean-up is running. You can change the plan when it is done.";
+    static String lockedText() {
+        return CleanupRun.waiting() ? "Your clean-up waits for you to confirm it: open it from Home. Then you can change the plan."
+                : "A clean-up is running. You can change the plan when it is done.";
+    }
 
     /** A file goes back to the plan's own suggestion: forgets your choice, and a keep or approval from an earlier version. */
     static void clearChoice(Context c, String rel) {

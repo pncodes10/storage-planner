@@ -214,6 +214,18 @@ public final class SetupScreen extends Screen {
         shownState = sig;
         stateBox.removeAllViews();
         runTitle = null; runLine = null; runPct = null; runBar = null; runFound = null; runReview = null; runPause = null;
+        cleanupLine = null;
+        if (CleanupRun.busy()) {                                          // the way back to a clean-up you left
+            LinearLayout c = Ui.card(a);
+            cleanupLine = Ui.text(a, CleanupRun.line(), 15, Ui.text, true);
+            c.addView(cleanupLine);
+            LinearLayout see = Ui.pill(a, "See the clean-up", com.storageplanner.R.drawable.ic_broom, true);
+            see.setMinimumHeight(dp(52));
+            see.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new CleaningScreen(a)); } });
+            Ui.addView(c, see, 12);
+            put(stateBox, c, 0);
+            put(stateBox, new View(a), 16);
+        }
         if (running) running();
         else if (loading) {
             LinearLayout c = Ui.card(a);
@@ -348,6 +360,10 @@ public final class SetupScreen extends Screen {
         a.updateKeepScreenOn();
         updateRunning();
     }
+
+    /** From MainActivity while smaller copies are made: only the line changes, so a tap is not dropped. */
+    void cleanupProgress() { if (cleanupLine != null) cleanupLine.setText(CleanupRun.line()); }
+    private TextView cleanupLine;
 
     private void updateRunning() {
         if (runTitle == null) return;

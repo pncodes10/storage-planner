@@ -136,7 +136,7 @@ public final class CompareScreen extends Screen {
         apply = Ui.button(a, "", true);
         apply.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                if (PlanStore.locked()) { a.toast(PlanStore.LOCKED); return; }
+                if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
                 if (!g.allowed(sel)) { a.toast("At least one copy stays."); return; }
                 g.apply(a, sel);
                 a.toast(g.summary(sel, now) + ". Your plan is updated; nothing is deleted until you confirm the clean-up.");

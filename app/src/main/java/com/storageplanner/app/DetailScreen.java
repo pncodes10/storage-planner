@@ -345,7 +345,7 @@ public final class DetailScreen extends Screen {
             LinearLayout k = Ui.pill(a, "Keep this file", com.storageplanner.R.drawable.ic_shield, false);
             k.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (PlanStore.locked()) { a.toast(PlanStore.LOCKED); return; }
+                    if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
                     PlanStore.set(a, java.util.Collections.singletonList(e), FinalPlan.KEEP);
                     refresh();
                     content.announceForAccessibility("Kept. Plan updated.");
@@ -357,7 +357,7 @@ public final class DetailScreen extends Screen {
             LinearLayout k = Ui.pill(a, "Suggest it again", com.storageplanner.R.drawable.ic_history, false);
             k.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (PlanStore.locked()) { a.toast(PlanStore.LOCKED); return; }
+                    if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
                     PlanStore.unsettle(a, row.file.rel);
                     refresh();
                     content.announceForAccessibility("The suggestion applies again. Plan updated.");
@@ -369,7 +369,7 @@ public final class DetailScreen extends Screen {
             LinearLayout k = Ui.pill(a, "Undo my choice, use the suggestion", com.storageplanner.R.drawable.ic_history, false);
             k.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (PlanStore.locked()) { a.toast(PlanStore.LOCKED); return; }
+                    if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
                     PlanStore.clearChoice(a, row.file.rel);
                     refresh();
                     content.announceForAccessibility("The suggestion applies again. Plan updated.");
