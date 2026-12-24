@@ -35,6 +35,8 @@ import java.util.Locale;
  * onSaveInstanceState descriptors.
  */
 public final class MainActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(TestMode.wrap(base)); }
+
     private static final String KEY_STACK = "stack";
     static MainActivity current;
 
@@ -342,6 +344,13 @@ public final class MainActivity extends Activity {
         frame.setOrientation(LinearLayout.VERTICAL);
         frame.setBackgroundColor(Ui.bg);
         frame.addView(topBar(s), new LinearLayout.LayoutParams(-1, -2));
+        if (TestMode.on()) {
+            TextView t = Ui.text(this, "TEST MODE: only the test folder, separate data", 13, 0xFF1B1300, true);
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setBackgroundColor(Ui.amber);
+            t.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+            frame.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        }
         frame.addView(v, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(frame);
         setTitle(s.title());                                   // announced by TalkBack on screen change
@@ -628,7 +637,7 @@ public final class MainActivity extends Activity {
     private static final int REQ_PICK_FILES = 4713;
     private Screen pickingFiles;
 
-    /** Lets the user pick several files of type {@code mime}; they go to {@code s.picked} (a Zip Lab or Motion Photo Lab). */
+    /** Lets the user pick several files of type {@code mime}; they go to {@code s.picked} (a lab, or Settings for a model file). */
     void pickFiles(Screen s, String mime) {
         pickingFiles = s;
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
@@ -686,7 +695,7 @@ public final class MainActivity extends Activity {
         if (req == AppSpace.REQ_CLEAR_CACHES) { AppSpace.onClearResult(this, res == RESULT_OK); return; }
         if (req == REQ_PICK_FILES) {
             Screen z = pickingFiles;
-            if (z == null && !stack.isEmpty() && (top() instanceof ZipLabScreen || top() instanceof MotionLabScreen || top() instanceof PdfLabScreen)) z = top();   // the app was restarted meanwhile
+            if (z == null && !stack.isEmpty() && (top() instanceof ZipLabScreen || top() instanceof MotionLabScreen || top() instanceof PdfLabScreen || top() instanceof SettingsScreen)) z = top();   // the app was restarted meanwhile
             pickingFiles = null;
             if (z == null || res != RESULT_OK || data == null) return;
             java.util.List<android.net.Uri> got = new ArrayList<android.net.Uri>();
@@ -697,6 +706,7 @@ public final class MainActivity extends Activity {
             if (z instanceof ZipLabScreen) ((ZipLabScreen) z).picked(got);
             else if (z instanceof MotionLabScreen) ((MotionLabScreen) z).picked(got);
             else if (z instanceof PdfLabScreen) ((PdfLabScreen) z).picked(got);
+            else if (z instanceof SettingsScreen) ((SettingsScreen) z).pickedModel(got.get(0));
             return;
         }
         if (req == REQ_PICK_VIDEO) {

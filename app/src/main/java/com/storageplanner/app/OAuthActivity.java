@@ -10,6 +10,8 @@ import android.os.Bundle;
  * answer to {@link GoogleAccount} and brings the app back to the front. Shows nothing itself.
  */
 public final class OAuthActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(TestMode.wrap(base)); }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Uri u = getIntent() != null ? getIntent().getData() : null;

@@ -25,6 +25,7 @@ final class AppSpace {
 
     /** Android's screen that clears every app's cache; before Android 11, the list of apps to clear one by one. */
     static void clearAllCaches(MainActivity a) {
+        if (TestMode.on()) { a.toast("Off in test mode: this would clear your real apps' caches."); return; }
         if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
             try {
                 a.startActivityForResult(new Intent(StorageManager.ACTION_CLEAR_APP_CACHE), REQ_CLEAR_CACHES);

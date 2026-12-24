@@ -298,6 +298,77 @@ public final class SettingsScreen extends Screen {
             LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2); ll.topMargin = dp(12);
             dev.addView(lab, ll);
         }
+        testMode(dev);
+        loadedModel(dev);
+    }
+
+    /** Debug builds: test mode (see TestMode) and its test files. */
+    private void testMode(LinearLayout dev) {
+        Ui.add(dev, Ui.text(a, "Test mode", 16, Ui.text, true), 20);
+        Ui.add(dev, Ui.text(a, TestMode.on()
+                ? "On. The app sees only the folder " + com.storageplanner.core.TestFolder.NAME + " and keeps its own data for it. Your real plan, choices and files are not touched."
+                : "Off. Turning it on restarts the app on the folder " + com.storageplanner.core.TestFolder.NAME + ", with its own separate data. Your real plan, choices and files stay as they are.",
+                13, Ui.text2, false), 2);
+        action(dev, TestMode.on() ? "Turn test mode off" : "Turn test mode on", com.storageplanner.R.drawable.ic_lab, new View.OnClickListener() {
+            public void onClick(View v) { String why = TestFiles.busy ? "The test files are still being made." : TestMode.set(a, !TestMode.on()); if (why != null) a.toast(why); }
+        });
+        if (!TestMode.on()) return;
+        action(dev, TestFiles.busy ? "Making test files…" : "Make test files", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
+            public void onClick(View v) {
+                if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Allow access to files first."); return; }
+                TestFiles.make(a, new TestFiles.Done() { public void done(String m) { a.toast(m); if (MainActivity.current == a) refresh(); } });
+                refresh();
+            }
+        });
+        action(dev, "Clear test data", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
+            public void onClick(View v) {
+                new android.app.AlertDialog.Builder(a).setTitle("Clear test data?")
+                        .setMessage("Forgets test mode's own plan, choices, history and settings, and restarts the app. The test files and your real data stay.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Clear", new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface d, int w) { String why = TestFiles.busy ? "The test files are still being made." : TestMode.clear(a); if (why != null) a.toast(why); }
+                        }).show();
+            }
+        });
+    }
+
+    /** Debug builds: try a trained model from a file before it is published. */
+    private void loadedModel(LinearLayout dev) {
+        final boolean from = TrainedModel.fromFile(a);
+        com.storageplanner.core.TasteModel m = from ? TrainedModel.published(a) : null;
+        Ui.add(dev, Ui.text(a, "Model file", 16, Ui.text, true), 20);
+        Ui.add(dev, Ui.text(a, !from ? "Try a trained model from a file on this phone. The published model is kept."
+                : "In use from a file: " + (m == null ? "it cannot be read" : "version " + m.version + ", from " + m.examples + " labelled pictures") + ". The published model is kept.",
+                13, Ui.text2, false), 2);
+        final Screen self = this;
+        action(dev, "Load a model file", com.storageplanner.R.drawable.ic_sparkle, new View.OnClickListener() { public void onClick(View v) { a.pickFiles(self, "*/*"); } });
+        if (from) action(dev, "Remove the loaded model", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
+            public void onClick(View v) { a.toast(TrainedModel.unload(a)); refresh(); }
+        });
+    }
+
+    /** Debug builds, from MainActivity: the model file picked in Android's file picker. */
+    void pickedModel(android.net.Uri u) {
+        if (!Dev.TOOLS) return;
+        String msg;
+        try {
+            java.io.InputStream in = a.getContentResolver().openInputStream(u);
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            try {
+                byte[] buf = new byte[1 << 16]; int n;
+                while ((n = in.read(buf)) > 0) { o.write(buf, 0, n); if (o.size() > 16 << 20) throw new Exception("too large for a model"); }
+            } finally { in.close(); }
+            msg = TrainedModel.load(a, new String(o.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception e) { msg = "Could not read the file (" + e.getMessage() + ")."; }
+        a.toast(msg);
+        refresh();
+    }
+
+    private void action(LinearLayout parent, String label, int icon, View.OnClickListener l) {
+        LinearLayout b = Ui.pill(a, label, icon, false);
+        b.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.topMargin = dp(10);
+        parent.addView(b, lp);
     }
 
     private LinearLayout section(String title, int icon, int tint) {

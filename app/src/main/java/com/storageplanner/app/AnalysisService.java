@@ -24,6 +24,8 @@ import com.storageplanner.core.Scanner;
  * START_NOT_STICKY: if the process is killed anyway, MainActivity reports the interrupted scan.
  */
 public final class AnalysisService extends Service {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(TestMode.wrap(base)); }
+
     static final String ACTION_START = "com.storageplanner.app.action.START";
     static final String ACTION_CANCEL = "com.storageplanner.app.action.CANCEL";
     /** Clean up: make the smaller copies (CleanupRun.copies), then the app asks Android to move the originals to the bin. */

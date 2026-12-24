@@ -18,6 +18,8 @@ import com.storageplanner.core.Report;
  * foreground service with a progress notification and a Stop button. It only reads what the user picked.
  */
 public final class GPhotosService extends Service {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(TestMode.wrap(base)); }
+
     static final String ACTION_STOP = "com.storageplanner.app.action.GPHOTOS_STOP";
     private static final int ID = 7;
     private static GPhotosService live;

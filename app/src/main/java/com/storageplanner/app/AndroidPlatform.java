@@ -48,7 +48,7 @@ public final class AndroidPlatform implements Platform {
 
     public AndroidPlatform(Context c) { this.ctx = c.getApplicationContext(); }
 
-    public String storageRoot() { return Environment.getExternalStorageDirectory().getAbsolutePath(); }
+    public String storageRoot() { return TestMode.storageRoot(); }
     public int sdkInt() { return Build.VERSION.SDK_INT; }
 
     /**

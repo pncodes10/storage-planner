@@ -26,7 +26,7 @@ public final class FileAccessProvider extends ContentProvider {
     public static final String AUTHORITY = "com.storageplanner.files";
 
     public static Uri uriFor(FileItem f) {
-        return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("f").appendEncodedPath(encode(f.rel)).build();
+        return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("f").appendEncodedPath(encode(TestMode.fromTop(f))).build();
     }
 
     /** The downloaded update installer (app-private cache), served so the system installer can read it. */

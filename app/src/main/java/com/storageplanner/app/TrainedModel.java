@@ -37,8 +37,38 @@ final class TrainedModel {
     private static TasteModel published;
     /** Changes whenever the published model or the choice of model changes: a training started before is not used. */
     private static int generation;
-    private static AtomicFile file(Context c) { return new AtomicFile(new File(c.getFilesDir(), Updater.MODEL_FILE)); }
-    private static AtomicFile phoneFile(Context c) { return new AtomicFile(new File(c.getFilesDir(), PHONE_FILE)); }
+    /** Debug builds: a model file loaded from the phone (Settings > Developer), and what the phone trained on top of it. */
+    private static final String LOADED_FILE = "taste-model-loaded.tsv", LOADED_PHONE_FILE = "taste-model-loaded-phone.tsv";
+
+    /** Debug builds: a loaded model file is used instead of the published one, which stays as it is next to it. */
+    static boolean fromFile(Context c) { return Dev.TOOLS && new File(c.getFilesDir(), LOADED_FILE).isFile(); }
+
+    private static AtomicFile file(Context c) { return new AtomicFile(new File(c.getFilesDir(), fromFile(c) ? LOADED_FILE : Updater.MODEL_FILE)); }
+    private static AtomicFile phoneFile(Context c) { return new AtomicFile(new File(c.getFilesDir(), fromFile(c) ? LOADED_PHONE_FILE : PHONE_FILE)); }
+
+    /** Debug builds: tries a model file before it is published (its own check answers must be right); says what happened. */
+    static String load(Context c, String text) {
+        if (!Dev.TOOLS) return "";
+        if (training) return "The model is being trained. Try again in a moment.";
+        TasteModel m;
+        try { m = TasteModel.parse(text); } catch (Exception e) { return "Not a usable model file (" + e.getMessage() + ")."; }
+        try { saveTo(new AtomicFile(new File(c.getFilesDir(), LOADED_FILE)), text); } catch (Exception e) { return "Could not save the model file (" + e.getMessage() + ")."; }
+        new AtomicFile(new File(c.getFilesDir(), LOADED_PHONE_FILE)).delete();
+        changed(c);
+        return "Loaded: version " + m.version + ", from " + m.examples + " labelled pictures.";
+    }
+
+    /** Debug builds: back to the published model (and what the phone trained on it), which were never touched. */
+    static String unload(Context c) {
+        if (!Dev.TOOLS) return "";
+        if (training) return "The model is being trained. Try again in a moment.";
+        new AtomicFile(new File(c.getFilesDir(), LOADED_FILE)).delete();
+        new AtomicFile(new File(c.getFilesDir(), LOADED_PHONE_FILE)).delete();
+        changed(c);
+        return "The loaded model was removed.";
+    }
+
+    private static void changed(Context c) { generation++; loaded = false; model = null; published = null; trainStatus = ""; status = ""; PlanStore.modelChanged(c); }
 
     /** The model in use: the one trained on this phone when there is one for the published version, else the published one; null when none. */
     static TasteModel get(Context c) {
@@ -78,11 +108,13 @@ final class TrainedModel {
     static void check(Context ctx, final boolean manual, final Done done) {
         final Context c = ctx.getApplicationContext();
         if (Updater.modelBusy()) { if (done != null) done.done("Already checking."); return; }
+        if (fromFile(c)) { if (done != null) done.done(manual ? "A model loaded from a file is in use. Remove it first (Developer)." : ""); return; }
         status = "Checking for a new model…";
         Updater.checkModel(version(c), new Updater.ModelListener() {
             public void done(String text, int v, String error) {
                 String msg;
-                if (error != null) msg = manual ? error : "";
+                if (fromFile(c)) msg = "";                             // a model file was loaded meanwhile: it stays
+                else if (error != null) msg = manual ? error : "";
                 else if (text == null) msg = version(c) == 0 ? "No trained model is published yet." : "You have the latest model (version " + version(c) + ").";
                 else {
                     try {

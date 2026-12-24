@@ -263,6 +263,8 @@ ALLOWED = {"deletes / renames files": {
 }}
 # 4.1: GoogleAccount, the optional Google sign-in (Google Photos screen): talks only to Google (the addresses are checked
 # below), only after the user signs in; a local 127.0.0.1 listener receives the sign-in answer for Desktop-type clients.
+# 4.6: test mode's "Clear test data" empties its own app-private folder; the code is compiled into the debug build only
+if kind == "debug": ALLOWED["deletes / renames files"]["Ljava/io/File;->delete()Z"] |= {"Lcom/storageplanner/app/TestMode;"}
 GOOGLE = {"Lcom/storageplanner/app/GoogleAccount;"}
 ALLOWED_ANY = {"network": UPDATER | GOOGLE}        # any matching reference, from these classes only
 EXCEPT = {"deletes / renames files": " (except image compression and the Updater's and Mirage model's own downloads)", "loads code / reflection": " (except the Mirage bridge library)", "network": " (except the Updater, the Mirage model download and the optional Google sign-in)"}

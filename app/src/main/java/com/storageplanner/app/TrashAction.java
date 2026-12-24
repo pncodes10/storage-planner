@@ -79,6 +79,12 @@ final class TrashAction {
     static void start(final MainActivity a, List<FileItem> files, final Done d) {
         lastError = null;
         if (!supported()) { a.toast(why()); if (d != null) d.finished(new HashSet<String>(), 0, false); return; }
+        for (FileItem f : files) if (!TestMode.allows(f.abs)) {              // test mode: only the test folder's files, or nothing at all
+            lastError = "Test mode: " + f.name() + " is outside the test folder. Nothing was moved.";
+            LabLog.line(a, lastError);
+            if (d != null) d.finished(new HashSet<String>(), 0, false); else a.toast(lastError);
+            return;
+        }
         queue.clear(); queuePaths.clear(); moved.clear(); direct.clear(); directUri.clear(); declined = false; notIndexed = 0;
         done = d;
         final List<String> paths = new ArrayList<String>();
@@ -270,6 +276,7 @@ final class TrashAction {
     // ------------------------------------------------------------------ putting a file back
     /** Puts a file from the bin back where it was (its path in the bin, ".trashed-...-NAME"); off the main thread. True if it is back. */
     static boolean putBack(Context c, String binPath, String originalPath) {
+        if (!TestMode.allows(binPath) || !TestMode.allows(originalPath)) return false;
         try {
             List<String> l = new ArrayList<String>();
             l.add(binPath);

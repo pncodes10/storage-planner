@@ -35,6 +35,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
+        android:name="com.storageplanner.app.App"
         android:label="Storage Planner"
         android:icon="@drawable/ic_launcher"
         android:theme="@style/AppTheme"

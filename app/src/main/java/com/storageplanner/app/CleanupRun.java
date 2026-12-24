@@ -126,6 +126,7 @@ final class CleanupRun {
 
     private static void copy(Context c, Item it, Map<String, Integer> hints, File work) {
         File src = new File(it.f.abs);
+        if (!TestMode.allows(it.f.abs)) { it.skipped = "it is outside the test folder (test mode)"; return; }
         if (!src.isFile()) { it.skipped = "no longer on the phone"; return; }
         if (src.length() != it.f.size || Math.abs(src.lastModified() - it.f.mtime) > 2000) { it.skipped = "it changed since the analysis"; return; }
         String base = CopyPaths.base(src.getPath()) + SUFFIX;
