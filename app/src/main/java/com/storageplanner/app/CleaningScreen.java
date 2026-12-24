@@ -90,7 +90,7 @@ public final class CleaningScreen extends Screen {
     // ------------------------------------------------------------------ the Recycle bin step
     private void bin() {
         CleanupRun.prepareAsk(a);
-        final CleanupRun.Ask q = CleanupRun.ask;
+        final CleanupRun.Ask q = CleanupRun.question();
         boolean waiting = CleanupRun.waiting();
         LinearLayout hero = Ui.heroCard(a);
         LinearLayout hr = Ui.row(a);
