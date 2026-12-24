@@ -49,7 +49,8 @@ public final class ReviewPlan {
     /**
      * What finalizing the plan covers: only the planned files you have reviewed. They leave the plan: deleted, made
      * smaller, or kept for good. Unreviewed files are left exactly as they are (not removed, not made smaller, not
-     * counted) and stay open to review and finalize later.
+     * counted) and stay open to review and finalize later. A file with a day to delete it on (Later) is in neither: it
+     * waits for that day.
      */
     public static final class Finalization {
         public final List<FinalPlan.Entry> reviewed = new ArrayList<FinalPlan.Entry>();    // planned and reviewed
@@ -70,7 +71,7 @@ public final class ReviewPlan {
     public static Finalization finalization(List<FinalPlan.Entry> all, Set<String> reviewed) {
         Finalization f = new Finalization();
         for (FinalPlan.Entry e : all) {
-            if (!planned(e)) continue;
+            if (!planned(e) || e.later != 0) continue;
             if (reviewed.contains(e.file.rel)) {
                 f.reviewed.add(e);
                 (FinalPlan.KEEP.equals(e.action) ? f.kept : f.acting).add(e);
@@ -82,7 +83,7 @@ public final class ReviewPlan {
     /** What the reviewed ones of these files free. */
     public static long freed(List<FinalPlan.Entry> l, Set<String> reviewed) {
         long b = 0;
-        for (FinalPlan.Entry e : l) if (reviewed.contains(e.file.rel)) b += e.saved();
+        for (FinalPlan.Entry e : l) if (e.later == 0 && reviewed.contains(e.file.rel)) b += e.saved();
         return b;
     }
 
@@ -91,10 +92,10 @@ public final class ReviewPlan {
         return FinalPlan.totals(finalization(all, reviewed).acting, type);
     }
 
-    /** Totals of the planned files of a type (null: all): counts and bytes by their final action, and what they free. */
+    /** Totals of the planned files of a type (null: all): counts and bytes by their final action, and what they free; not the files that wait for their day (Later). */
     public static FinalPlan.Totals plannedTotals(List<FinalPlan.Entry> all, String type) {
         List<FinalPlan.Entry> l = new ArrayList<FinalPlan.Entry>();
-        for (FinalPlan.Entry e : all) if (planned(e)) l.add(e);
+        for (FinalPlan.Entry e : all) if (planned(e) && e.later == 0) l.add(e);
         return FinalPlan.totals(l, type);
     }
 
@@ -106,7 +107,7 @@ public final class ReviewPlan {
         Section(String id, String title) { this.id = id; this.title = title; }
 
         public int count(String action) { int n = 0; for (FinalPlan.Entry e : files) if (action.equals(e.action)) n++; return n; }
-        public long saved() { long b = 0; for (FinalPlan.Entry e : files) b += e.saved(); return b; }
+        public long saved() { long b = 0; for (FinalPlan.Entry e : files) if (e.later == 0) b += e.saved(); return b; }
 
         /** The action the rules suggest for most of the section's files. */
         public String action() {
