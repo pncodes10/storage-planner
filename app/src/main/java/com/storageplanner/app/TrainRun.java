@@ -54,7 +54,6 @@ final class TrainRun {
     static Listener listener;
 
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
-    private static final ExecutorService WRITER = Executors.newSingleThreadExecutor();
 
     private static void post(final Runnable r) { AnalysisState.UI.post(r); }
     private static void changed() { post(new Runnable() { public void run() { if (listener != null) listener.changed(); } }); }
@@ -171,7 +170,7 @@ final class TrainRun {
         if (savedRows == null) savedRows = TrainSet.rowsFromText(read(app, ROWS));
         savedRows.putAll(rows);
         final String text = TrainSet.rowsText(savedRows);
-        WRITER.execute(new Runnable() { public void run() { write(app, ROWS, text); } });
+        Saver.run(new Runnable() { public void run() { write(app, ROWS, text); } });
     }
 
     /**
@@ -190,7 +189,7 @@ final class TrainRun {
                 rows = rows(app, prev.result);
                 final String t = TrainSet.rowsText(rows);
                 final Context c = app;
-                WRITER.execute(new Runnable() { public void run() { if (read(c, ROWS) == null) write(c, ROWS, t); } });
+                Saver.run(new Runnable() { public void run() { if (read(c, ROWS) == null) write(c, ROWS, t); } });
             }
         }
         return TrainSet.trainingRows(labels, rows);
@@ -216,7 +215,7 @@ final class TrainRun {
         set.labels.put(rel, action);
         final Context app = c.getApplicationContext();
         final String text = set.labelsText();
-        WRITER.execute(new Runnable() { public void run() { write(app, LABELS, text); } });
+        Saver.run(new Runnable() { public void run() { write(app, LABELS, text); } });
     }
 
     /** Writes Download/StoragePlanner/training-<time>.csv; returns the message to show. */

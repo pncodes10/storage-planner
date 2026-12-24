@@ -9,11 +9,8 @@ import com.storageplanner.core.Decisions;
 import com.storageplanner.core.Learner;
 import com.storageplanner.core.Tags;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -37,7 +34,7 @@ final class PlanStore {
     private static Object builtFor;                       // the UnitBuilder the entries were built from
 
     static Map<String, String> choices(Context c) {
-        if (choices == null) choices = FinalPlan.fromText(read(new File(c.getFilesDir(), FILE)));
+        if (choices == null) choices = FinalPlan.fromText(readAtomic(new File(c.getFilesDir(), FILE)));
         return choices;
     }
 
@@ -199,7 +196,7 @@ final class PlanStore {
                 pendingSeenSave = null;
                 final java.util.List<String> copy = new ArrayList<String>(seenFiles(c));
                 final File f = new File(c.getFilesDir(), SEEN_FILE);
-                IO.execute(new Runnable() {
+                Saver.run(new Runnable() {
                     public void run() {
                         StringBuilder b = new StringBuilder();
                         for (String r : copy) if (r.indexOf('\n') < 0) b.append(r).append('\n');
@@ -211,10 +208,12 @@ final class PlanStore {
         MAIN.postDelayed(pendingSeenSave, 2000);
     }
 
-    /** The app goes to the background: writes now what was waiting for its delay (what you looked at, your decisions). */
+    /** Hands everything that waits for its delay to the writer now (the app goes to the background, or restarts). */
     static void flush() {
         if (pendingSeenSave != null) { MAIN.removeCallbacks(pendingSeenSave); pendingSeenSave.run(); }
         if (pendingDecisionsSave != null) { MAIN.removeCallbacks(pendingDecisionsSave); pendingDecisionsSave.run(); }
+        if (pendingLearnerSave != null) { MAIN.removeCallbacks(pendingLearnerSave); pendingLearnerSave.run(); }
+        ReviewStore.flush();
     }
 
     /** Whether you looked at this file since the last finalize or new analysis. */
@@ -228,7 +227,7 @@ final class PlanStore {
         seenFiles(c).clear();
         if (pendingSeenSave != null) { MAIN.removeCallbacks(pendingSeenSave); pendingSeenSave = null; }
         final File f = new File(c.getFilesDir(), SEEN_FILE);
-        IO.execute(new Runnable() { public void run() { writeAtomic(f, ""); } });
+        Saver.run(new Runnable() { public void run() { writeAtomic(f, ""); } });
     }
 
     private static void teach(Context c, FinalPlan.Entry e, String action, double weight) {
@@ -302,7 +301,7 @@ final class PlanStore {
                 pendingDecisionsSave = null;
                 final Decisions copy = decisions(c).copy();           // the text is made off the main thread (thousands of pictures)
                 final File f = new File(c.getFilesDir(), DECISIONS_FILE);
-                IO.execute(new Runnable() { public void run() { writeAtomic(f, copy.toText()); } });
+                Saver.run(new Runnable() { public void run() { writeAtomic(f, copy.toText()); } });
             }
         };
         MAIN.postDelayed(pendingDecisionsSave, 1500);
@@ -380,7 +379,7 @@ final class PlanStore {
         final Context c = ctx.getApplicationContext();
         training = true;
         final Learner.Snapshot snap = learner(c).snapshot();
-        IO.execute(new Runnable() {
+        Saver.run(new Runnable() {
             public void run() {
                 long t0 = System.currentTimeMillis();
                 snap.train();
@@ -400,7 +399,6 @@ final class PlanStore {
     }
 
     // ---- saving: one writer thread, one save a moment after the changes stop, written to a temp file and renamed
-    private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor();
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
     private static Runnable pendingLearnerSave;
 
@@ -411,7 +409,7 @@ final class PlanStore {
                 pendingLearnerSave = null;
                 final String text = learner(c).toText();
                 final File f = new File(c.getFilesDir(), LEARN_FILE);
-                IO.execute(new Runnable() { public void run() { writeAtomic(f, text); } });
+                Saver.run(new Runnable() { public void run() { writeAtomic(f, text); } });
             }
         };
         MAIN.postDelayed(pendingLearnerSave, 1500);
@@ -498,29 +496,7 @@ final class PlanStore {
     private static void save(Context c) {
         final File f = new File(c.getFilesDir(), FILE);
         final String text = FinalPlan.toText(new LinkedHashMap<String, String>(choices(c)));
-        new Thread(new Runnable() {
-            public void run() {
-                synchronized (PlanStore.class) {
-                    try {
-                        FileOutputStream o = new FileOutputStream(f, false);
-                        try { o.write(text.getBytes(UTF8)); } finally { o.close(); }
-                    } catch (Throwable ignored) {}
-                }
-            }
-        }, "save-plan").start();
-    }
-
-    private static String read(File f) {
-        if (!f.exists()) return "";
-        try {
-            InputStream in = new FileInputStream(f);
-            try {
-                ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                byte[] b = new byte[1 << 16]; int n;
-                while ((n = in.read(b)) > 0) bo.write(b, 0, n);
-                return new String(bo.toByteArray(), UTF8);
-            } finally { in.close(); }
-        } catch (Throwable t) { return ""; }
+        Saver.run(new Runnable() { public void run() { writeAtomic(f, text); } });
     }
 
     /** Files with this final action, for the Recycle bin. */

@@ -163,6 +163,7 @@ public final class Scanner {
                     if (isSymlink(k)) continue;
                     // per-app private dirs: unreadable on Android 11+, and already counted by StorageStats
                     if (rel.equals("Android/data")) continue;
+                    if (TestFolder.covers(rel)) continue;                 // test files of a debug build: never part of the plan
                     stack.push(k);
                     continue;
                 }

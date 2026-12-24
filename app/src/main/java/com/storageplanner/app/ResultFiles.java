@@ -89,9 +89,9 @@ final class ResultFiles {
         if (!Session.hasResults()) return;
         final ResultStore.Saved s = snapshot();
         final Context app = c.getApplicationContext();
-        new Thread(new Runnable() {
+        Saver.run(new Runnable() {
             public void run() { synchronized (LOCK) { if (s.result == current) write(app, s); } }
-        }, "save-results").start();
+        });
     }
 
     static ResultStore.Saved snapshot() {
