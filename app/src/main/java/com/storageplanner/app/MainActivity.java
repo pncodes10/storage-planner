@@ -73,6 +73,7 @@ public final class MainActivity extends Activity {
         setup.refresh();
         Updater.cleanUp(this);
         if (b == null && Updater.autoCheck(this)) checkForUpdates(false);       // on every start (not on a rotation or restore)
+        DatasetStore.prepare(this);
         if (b == null && Updater.autoCheck(this)) TrainedModel.check(this, false, null);   // and a newer trained model
         DailyJob.sync(this);
         if (b == null) NoticeTap.take(this, getIntent());

@@ -86,7 +86,7 @@ public final class ReviewPlanTest {
         check("exact copies section", copies);
         check("memes section holds the meme", forwards);
         check("make-smaller section holds the camera photo", smaller);
-        for (int i = 1; i < imgs.size(); i++) check("sections biggest first", imgs.get(i - 1).bytes >= imgs.get(i).bytes);
+        for (int i = 1; i < imgs.size(); i++) check("sections biggest saving first", imgs.get(i - 1).worth() >= imgs.get(i).worth());
         check("rest holds the untouched text file", ReviewPlan.rest(l, eDoc.type).contains(eDoc));
         check("rest is not planned", ReviewPlan.section(l, eDoc.type, ReviewPlan.REST).contains(eDoc));
         check("section by id", ReviewPlan.section(l, Tags.IMAGE, "forwards").contains(eMeme));
@@ -94,7 +94,7 @@ public final class ReviewPlanTest {
 
         // first open
         String[] first = ReviewPlan.firstOpen(l, new HashSet<String>());
-        check("first open is the first type with a section", first != null && first[0].equals(Tags.IMAGE));
+        check("first open is the type with most to win", first != null && first[0].equals(ReviewPlan.types(l).get(0)));
         Set<String> all = new HashSet<String>();
         for (FinalPlan.Entry e : l) all.add(e.file.rel);
         check("nothing open when everything is reviewed", ReviewPlan.firstOpen(l, all) == null);

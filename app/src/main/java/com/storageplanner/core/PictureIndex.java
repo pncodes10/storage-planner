@@ -143,7 +143,6 @@ public final class PictureIndex {
 
     private static void tag(Map<String, Post> m, int i, FileItem f) {
         if (f.category != null) put(m, "cat:" + f.category, i, 1f);
-        if (f.v3Category != null && !f.v3Category.equals(f.category)) put(m, "cat:" + f.v3Category, i, 0.8f);
         words(m, "w:", f.text, i, 1f, 300);
         words(m, "w:", f.code, i, 1f, 40);
         // scene network

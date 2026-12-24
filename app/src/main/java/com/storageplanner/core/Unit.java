@@ -37,7 +37,7 @@ public final class Unit {
     }
 
     public void add(Option o) {
-        if (o.saved <= 0) return;
+        if (o.saved <= 0 && !Techniques.EMPTY.equals(o.technique)) return;      // an empty file frees nothing, and may still go
         // a file has at most one delete option: keep the lowest-risk reason
         if (o.action.equals("delete")) {
             for (int i = 0; i < options.size(); i++) {

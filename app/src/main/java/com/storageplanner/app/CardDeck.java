@@ -20,6 +20,7 @@ import com.storageplanner.core.Piles;
 import com.storageplanner.core.Report;
 import com.storageplanner.core.ReviewMarks;
 import com.storageplanner.core.ReviewPlan;
+import com.storageplanner.core.Sureness;
 import com.storageplanner.core.Swipe;
 
 import java.util.ArrayList;
@@ -286,6 +287,7 @@ final class CardDeck {
         Ui.add(col, name, 10);
         Ui.add(col, Ui.text(a, status(e), 13, Ui.text2, false), 2);
         String why = Piles.why(e);
+        if (FinalPlan.DELETE.equals(e.suggestedAction)) why = (why == null ? "" : why + " ") + Sureness.label(Sureness.of(e)) + ".";
         Ui.add(col, Ui.text(a, host.rest() || why == null || why.isEmpty() ? "Nothing is planned for this file." : why, 15, Ui.text, false), 8);
         links(col, e, null);
     }

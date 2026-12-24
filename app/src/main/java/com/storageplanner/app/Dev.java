@@ -20,6 +20,16 @@ final class Dev {
 
     static void setOn(Context c, boolean on) { c.getSharedPreferences("finalplan", 0).edit().putBoolean("developer", on).apply(); }
 
+    /** What the trained model may not do: all limits, always, in a release build; here each can be switched off (Settings > Developer). */
+    static com.storageplanner.core.ModelLimits limits(Context c) {
+        if (!TOOLS) return com.storageplanner.core.ModelLimits.ALL;
+        return new com.storageplanner.core.ModelLimits(limit(c, LIMITS[0]), limit(c, LIMITS[1]), limit(c, LIMITS[2]));
+    }
+
+    static final String[] LIMITS = {"limit_added_delete", "limit_protected_delete", "limit_spared_copy"};
+    static boolean limit(Context c, String id) { return !TOOLS || c.getSharedPreferences("trained_model", 0).getBoolean(id, true); }
+    static void setLimit(Context c, String id, boolean on) { c.getSharedPreferences("trained_model", 0).edit().putBoolean(id, on).apply(); PlanStore.invalidate(); MainActivity.planChanged(); }
+
     /** Whether a saved screen (Screen.descriptor) is one of the developer tools: opened again only in a debug build. */
     static boolean screen(String d) {
         return d.equals("lab") || d.startsWith("lab:") || d.equals("sample") || d.equals("videolab") || d.equals("ziplab")

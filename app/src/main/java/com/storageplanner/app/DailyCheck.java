@@ -126,10 +126,10 @@ final class DailyCheck {
     private String refuse(FinalPlan.Entry e, BinCheck.Item i) {
         String why = Notices.refuse(e.file, favourite(e.file));
         if (why == null && !TestMode.allows(e.file.abs)) why = "it is outside the test folder";
-        return why != null ? why : new BinCheck(Collections.singletonList(i), TrashAction.PHONE).refuse(e.file.abs);
+        return why != null ? why : new BinCheck(Collections.singletonList(i), TrashAction.phone(c)).refuse(e.file.abs);
     }
 
-    static BinCheck.Item item(BinCheck.Copies copies, FinalPlan.Entry e) { return new BinCheck.Item(e.file, copies.stayers(e)).rank(BinCheck.rank(e)); }
+    static BinCheck.Item item(BinCheck.Copies copies, FinalPlan.Entry e) { return BinCheck.Item.of(e, copies); }
 
     private Bitmap picture(FileItem f) {
         int k = FileKind.of(f);

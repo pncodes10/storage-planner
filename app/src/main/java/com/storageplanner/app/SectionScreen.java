@@ -21,6 +21,8 @@ import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Report;
 import com.storageplanner.core.Piles;
 import com.storageplanner.core.ReviewPlan;
+import com.storageplanner.core.SortOrder;
+import com.storageplanner.core.Sureness;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,6 +39,7 @@ import java.util.Set;
  * long-press opens keep / compress / delete. Cards: one group (copies) or one file at a time (CardDeck). A file counts as reviewed when
  * its tile was on screen for a quarter of a second (at least half visible, not while the list flies past), or its card was
  * shown, or you decided on it. Its size strip turns green then. A group's heading marks nothing: only tiles do.
+ * "Sort" puts both in another order (core/SortOrder), which is remembered; by how sure, each group has a heading.
  */
 public final class SectionScreen extends Screen {
     private static final int GOLD = 0xFFFFC83D;
@@ -50,12 +53,14 @@ public final class SectionScreen extends Screen {
     /** A group of copies (g != null) or one file on its own. members: the ★ best copy first; planned: those the plan acts on. */
     static final class Unit {
         Group g; FileItem best; String title;
+        SortOrder.Key key;
         final List<FinalPlan.Entry> members = new ArrayList<FinalPlan.Entry>(), planned = new ArrayList<FinalPlan.Entry>();
     }
 
     private final List<Unit> units = new ArrayList<Unit>();
     private final Map<String, Unit> unitOf = new HashMap<String, Unit>();
-    private final List<Object[]> rows = new ArrayList<Object[]>();       // {"h", Unit} or {"c", List<Entry>, Unit}
+    private String order;                                          // SortOrder, as this section has it
+    private final List<Object[]> rows = new ArrayList<Object[]>();       // {"h", Unit}, {"c", List<Entry>, Unit} or {"s", heading}
     private Set<String> reviewed = new java.util.HashSet<String>();
     private boolean copySection;
 
@@ -66,7 +71,7 @@ public final class SectionScreen extends Screen {
     private ListView grid;
     private DwellWatch watch;
     private Adapter adapter;
-    private TextView gridBtn, cardsBtn;
+    private TextView gridBtn, cardsBtn, sortBtn;
 
     public SectionScreen(MainActivity a, String type, String id) {
         super(a);
@@ -74,6 +79,7 @@ public final class SectionScreen extends Screen {
         android.content.SharedPreferences p = a.getSharedPreferences("review", 0);
         cards = p.getBoolean("cards", false);
         zoom = Math.max(0, Math.min(2, p.getInt("zoom", 1)));
+        order = SortOrder.of(p.getString("sort", SortOrder.SAVING), SortOrder.forSection(id));
     }
 
     public String title() { return ReviewPlan.sectionTitle(id); }
@@ -92,8 +98,15 @@ public final class SectionScreen extends Screen {
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
         summary = Ui.text(a, "", 13, Ui.text2, false);
         summary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout line = Ui.row(a);
+        line.addView(summary, new LinearLayout.LayoutParams(0, -2, 1));
+        sortBtn = Ui.chip(a, "Sort", false);
+        sortBtn.setMinHeight(dp(40));
+        sortBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { chooseOrder(); } });
+        LinearLayout.LayoutParams so = new LinearLayout.LayoutParams(-2, -2); so.leftMargin = dp(8);
+        line.addView(sortBtn, so);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(8);
-        root.addView(summary, sl);
+        root.addView(line, sl);
         body = new FrameLayout(a);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1); bl.topMargin = dp(6);
         root.addView(body, bl);
@@ -164,7 +177,8 @@ public final class SectionScreen extends Screen {
         } else {
             for (FinalPlan.Entry e : files) { Unit u = new Unit(); u.members.add(e); u.planned.add(e); units.add(u); }
         }
-        for (Unit u : units) for (FinalPlan.Entry e : u.members) unitOf.put(e.file.rel, u);
+        for (Unit u : units) { u.key = SortOrder.key(u.planned); for (FinalPlan.Entry e : u.members) unitOf.put(e.file.rel, u); }
+        sortUnits();
         if (end) cardAt = units.size();
         else if (cardAt >= units.size()) cardAt = 0;
         if (card != null && unitOf.containsKey(card)) cardAt = units.indexOf(unitOf.get(card));
@@ -181,6 +195,37 @@ public final class SectionScreen extends Screen {
         updateSummary();
     }
 
+    private void sortUnits() {
+        final java.util.Comparator<SortOrder.Key> by = SortOrder.by(order);
+        Collections.sort(units, new java.util.Comparator<Unit>() { public int compare(Unit x, Unit y) { return by.compare(x.key, y.key); } });
+    }
+
+    private void chooseOrder() {
+        final String[] have = SortOrder.forSection(id), labels = new String[have.length];
+        int now = 0;
+        for (int i = 0; i < have.length; i++) { labels[i] = SortOrder.label(have[i]); if (have[i].equals(order)) now = i; }
+        new AlertDialog.Builder(a).setTitle("Sort").setSingleChoiceItems(labels, now, new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int i) { d.dismiss(); if (!have[i].equals(order)) setOrder(have[i]); }
+        }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Another order: the list starts at its top again, the cards at the first one not reviewed. */
+    private void setOrder(String to) {
+        order = to;
+        a.getSharedPreferences("review", 0).edit().putString("sort", order).apply();
+        sortUnits();
+        openAtFirst();
+        buildRows();
+        show();
+        updateSummary();
+    }
+
+    /** The cards open on the first group or file not reviewed yet. */
+    private void openAtFirst() {
+        deck.go(0);
+        for (int i = 0; i < units.size(); i++) if (!unitReviewed(units.get(i))) { deck.go(i); break; }
+    }
+
     @SuppressWarnings("unchecked") private List<FinalPlan.Entry> tiles(int row) { return (List<FinalPlan.Entry>) rows.get(row)[1]; }
 
     private static String stripExt(String n) { int d = n.lastIndexOf('.'); return d > 0 ? n.substring(0, d) : n; }
@@ -191,7 +236,16 @@ public final class SectionScreen extends Screen {
         rows.clear();
         int cols = cols();
         List<FinalPlan.Entry> cur = null;
-        for (Unit u : units) {
+        String under = null;
+        for (int i = 0; i < units.size(); i++) {
+            Unit u = units.get(i);
+            if (SortOrder.SURE.equals(order) && (i == 0 || !same(under, u.key.group))) {
+                under = u.key.group;
+                int n = 0;
+                for (Unit x : units) if (same(under, x.key.group)) n++;
+                rows.add(new Object[]{"s", Sureness.label(under), Piles.count(n, copySection ? "group" : "file") + " · " + Sureness.hint(under)});
+                cur = null;
+            }
             if (u.g != null) {
                 rows.add(new Object[]{"h", u});
                 for (int k = 0; k < u.members.size(); k += cols)
@@ -203,6 +257,8 @@ public final class SectionScreen extends Screen {
             }
         }
     }
+
+    private static boolean same(String x, String y) { return x == null ? y == null : x.equals(y); }
 
     private boolean unitReviewed(Unit u) { return ReviewPlan.allReviewed(u.planned, reviewed); }
 
@@ -221,6 +277,8 @@ public final class SectionScreen extends Screen {
             }
         }
         summary.setText(s);
+        sortBtn.setVisibility(units.size() > 1 ? View.VISIBLE : View.GONE);
+        sortBtn.setContentDescription("Sort. Now: " + SortOrder.label(order) + ". Double tap to change.");
         bottom.removeAllViews();
         if (!ReviewPlan.REST.equals(id) && planned > rev) {
             Button b = Ui.button(a, "Mark the rest of this section reviewed", false);
@@ -277,10 +335,7 @@ public final class SectionScreen extends Screen {
         if (cards == on) return;
         cards = on;
         a.getSharedPreferences("review", 0).edit().putBoolean("cards", cards).apply();
-        if (cards) {                                           // open on the first group not reviewed yet
-            deck.go(0);
-            for (int i = 0; i < units.size(); i++) if (!unitReviewed(units.get(i))) { deck.go(i); break; }
-        }
+        if (cards) openAtFirst();
         drawToolbar(); show(); updateSummary();
     }
 
@@ -448,8 +503,8 @@ public final class SectionScreen extends Screen {
         public int getCount() { return rows.size(); }
         public Object getItem(int i) { return rows.get(i); }
         public long getItemId(int i) { return i; }
-        @Override public int getViewTypeCount() { return 2; }
-        @Override public int getItemViewType(int i) { return "h".equals(rows.get(i)[0]) ? 0 : 1; }
+        @Override public int getViewTypeCount() { return 3; }
+        @Override public int getItemViewType(int i) { return "h".equals(rows.get(i)[0]) ? 0 : "c".equals(rows.get(i)[0]) ? 1 : 2; }
 
         @SuppressWarnings("unchecked")
         public View getView(int i, View v, ViewGroup parent) {
@@ -459,10 +514,23 @@ public final class SectionScreen extends Screen {
                 h.bind((Unit) r[1]);
                 return h.root;
             }
+            if ("s".equals(r[0])) return sureHeading((String) r[1], (String) r[2]);
             Line ln = v == null ? new Line() : (Line) v.getTag();
             ln.bind((List<FinalPlan.Entry>) r[1], (Unit) r[2]);
             return ln.root;
         }
+    }
+
+    /** The heading of one of the three groups, when sorted by how sure (at most four in a list: never recycled). */
+    private View sureHeading(String title, String sub) {
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(dp(2), dp(14), 0, dp(8));
+        l.addView(Ui.heading(a, title, 18));
+        l.addView(Ui.text(a, sub, 12, Ui.text2, false));
+        l.setLayoutParams(new AbsListView.LayoutParams(-1, -2));
+        l.setContentDescription(title + ", " + sub.replace(" · ", ", "));
+        return l;
     }
 
     /** A group's heading: name, copies, what it frees, Compare for pictures, and a tick once reviewed. */
@@ -615,6 +683,7 @@ public final class SectionScreen extends Screen {
             String why = e.suggested == null ? "" : e.suggested.technique;
             if (!why.isEmpty() && !FinalPlan.KEEP.equals(e.suggestedAction)) b.append(" · ").append(why);
         }
+        if (FinalPlan.DELETE.equals(e.suggestedAction)) b.append(" · ").append(Sureness.label(Sureness.of(e)));
         return b.toString();
     }
 

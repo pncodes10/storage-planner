@@ -16,8 +16,9 @@ import com.storageplanner.core.TrainSet;
 
 /**
  * Train the model: 1,000 of your pictures (the newest from each place) analysed in the background, and shown here one
- * by one for you to label keep, compress, extra compress or delete. The circle counts the pictures analysed; Download CSV saves the
- * pictures that are both labelled and analysed, with their tags and your label (see TrainSet.csv).
+ * by one for you to label keep, compress, extra compress or delete. The circle counts the pictures analysed. A label becomes
+ * a row the trained model learns from as soon as its picture is analysed (DatasetStore.labels). Debug builds: Download CSV
+ * saves the pictures that are both labelled and analysed, with their tags and your label (see TrainSet.csv).
  */
 public final class TrainScreen extends Screen implements TrainRun.Listener {
     private RingView ring;
@@ -61,9 +62,11 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(14);
         top.addView(mid, ml);
         L.addView(top);
+        if (Dev.TOOLS) {
         LinearLayout csv = Ui.pill(a, "Download CSV", com.storageplanner.R.drawable.ic_download, false);
         csv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.toast(TrainRun.exportCsv()); } });
         Ui.addView(L, csv, 12);
+        }
 
         // the picture to label
         card = Ui.card(a);
@@ -85,8 +88,8 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
         nav.addView(skip, new LinearLayout.LayoutParams(0, -2, 1));
         Ui.addView(card, nav, 4);
         Ui.addView(L, card, 14);
-        Ui.add(L, Ui.text(a, "Only the pictures' tags and your answers go in the CSV: no pictures, no file names. "
-                + "Pictures still being analysed are left out until they are done.", 12, Ui.text2, false), 12);
+        Ui.add(L, Ui.text(a, "The trained model learns from your answers, on this phone. Nothing is sent anywhere."
+                + (Dev.TOOLS ? " Only the pictures' tags and your answers go in the CSV: no pictures, no file names." : ""), 12, Ui.text2, false), 12);
         refresh();
         return sv;
     }
@@ -130,7 +133,7 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
             image.setVisibility(View.GONE);
             int left = s.nextUnlabelled(0);
             where.setText(left >= s.files.size() ? "All " + s.files.size() + " pictures labelled. Thank you!" : "End of the list.");
-            pos.setText(left >= s.files.size() ? "Download the CSV when the analysis is done." : "Some pictures were skipped: tap Previous, or go to the first one left.");
+            pos.setText(left >= s.files.size() ? "The trained model learns from them on this phone." : "Some pictures were skipped: tap Previous, or go to the first one left.");
             if (left < s.files.size()) {
                 LinearLayout go = Ui.pill(a, "Go to the first one left", 0, false);
                 final int target = left;

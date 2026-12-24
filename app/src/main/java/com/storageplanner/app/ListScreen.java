@@ -19,6 +19,7 @@ import com.storageplanner.core.Categories;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.Option;
 import com.storageplanner.core.Report;
+import com.storageplanner.core.SortOrder;
 import com.storageplanner.core.Unit;
 
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Installed apps, largest first: what each takes, what the plan suggests for it and why, and a Keep / Include button. An app
+ * Installed apps, the biggest saving first ("Sort" has other orders): what each takes, what the plan suggests for it and why, and a Keep / Include button. An app
  * something is suggested for counts as reviewed once it was on screen for a moment, or you decided on it (Reviews.app).
  */
 public final class ListScreen extends Screen {
@@ -41,7 +42,14 @@ public final class ListScreen extends Screen {
     private DwellWatch watch;
     private static final Map<String, Drawable> ICONS = new HashMap<String, Drawable>();
 
-    private ListScreen(MainActivity a) { super(a); loadRows(); }
+    private String order;
+    private ListView list;
+
+    private ListScreen(MainActivity a) {
+        super(a);
+        order = SortOrder.of(a.getSharedPreferences("review", 0).getString("appSort", SortOrder.SAVING), SortOrder.APPS);
+        loadRows();
+    }
 
     public static ListScreen apps(MainActivity a) { return new ListScreen(a); }
 
@@ -51,15 +59,18 @@ public final class ListScreen extends Screen {
 
     private void loadRows() {
         rows.clear();
-        List<AppItem> as = new ArrayList<AppItem>(Session.result.apps);
-        Collections.sort(as, new Comparator<AppItem>() {
-            public int compare(AppItem x, AppItem y) { return Long.compare(y.codeBytes + y.dataBytes + y.cacheBytes, x.codeBytes + x.dataBytes + x.cacheBytes); }
-        });
-        for (AppItem ap : as) if (ap.codeBytes + ap.dataBytes + ap.cacheBytes > 0 || !ap.isSystem) rows.add(Row.forApp(ap));
+        final Map<Row, SortOrder.AppKey> keys = new HashMap<Row, SortOrder.AppKey>();
+        for (AppItem ap : Session.result.apps) if (ap.codeBytes + ap.dataBytes + ap.cacheBytes > 0 || !ap.isSystem) {
+            Row r = Row.forApp(ap);
+            rows.add(r); keys.put(r, new SortOrder.AppKey(ap, r.units));
+        }
+        final Comparator<SortOrder.AppKey> by = SortOrder.appsBy(order);
+        Collections.sort(rows, new Comparator<Row>() { public int compare(Row x, Row y) { return by.compare(keys.get(x), keys.get(y)); } });
     }
 
     protected View build() {
         ListView lv = new ListView(a);
+        list = lv;
         lv.setDivider(null);
         lv.setDividerHeight(0);
         lv.setSelector(new android.graphics.drawable.ColorDrawable(0x00000000));
@@ -97,11 +108,33 @@ public final class ListScreen extends Screen {
         header.removeAllViews();
         LinearLayout hero = Ui.heroCard(a);
         hero.addView(Ui.heading(a, title(), 22));
-        Ui.add(hero, Ui.text(a, Session.appStats ? "App size, data and cache from Android, largest first, with when you last opened each app."
+        Ui.add(hero, Ui.text(a, Session.appStats ? "App size, data and cache from Android, with when you last opened each app."
                 : "Usage access is off, so sizes and last-opened dates are not available.", 15, Ui.text2, false), 6);
         progress = Ui.add(hero, Ui.text(a, "", 15, Ui.text, true), 10);
+        TextView sort = Ui.chip(a, "Sort: " + SortOrder.label(order).toLowerCase(Locale.ROOT), false);
+        sort.setMinHeight(dp(40));
+        sort.setContentDescription("Sort. Now: " + SortOrder.label(order) + ". Double tap to change.");
+        sort.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { chooseOrder(); } });
+        LinearLayout.LayoutParams so = new LinearLayout.LayoutParams(-2, -2); so.topMargin = dp(12);
+        hero.addView(sort, so);
         header.addView(hero, new LinearLayout.LayoutParams(-1, -2));
         fillProgress();
+    }
+
+    private void chooseOrder() {
+        String[] labels = new String[SortOrder.APPS.length];
+        int now = 0;
+        for (int i = 0; i < labels.length; i++) { labels[i] = SortOrder.label(SortOrder.APPS[i]); if (SortOrder.APPS[i].equals(order)) now = i; }
+        new android.app.AlertDialog.Builder(a).setTitle("Sort").setSingleChoiceItems(labels, now, new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int i) {
+                d.dismiss();
+                if (SortOrder.APPS[i].equals(order)) return;
+                order = SortOrder.APPS[i];
+                a.getSharedPreferences("review", 0).edit().putString("appSort", order).apply();
+                refresh();
+                list.setSelection(0);
+            }
+        }).setNegativeButton("Cancel", null).show();
     }
 
     /** "Reviewed 12 of 54 · 3.1 GB if you remove them": what you looked at, in the apps something is suggested for. */

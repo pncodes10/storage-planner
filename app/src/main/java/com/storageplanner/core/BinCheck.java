@@ -17,12 +17,18 @@ import java.util.Set;
  * - a file that goes because it is a copy leaves another copy behind: one that is on the phone, unchanged, and does not
  *   go in the same clean-up. That is worked out for the whole clean-up first, so it does not depend on the order; a file
  *   that goes for a reason of its own (an old meme that is also the best copy) needs none;
- * - the original of a smaller copy: the copy is there, whole.
+ * - the original of a smaller copy: the copy is there, whole;
+ * - an installer that goes because its app is installed: the app still is.
  * Anything else stays where it is, with the reason. Pure Java.
  */
 public final class BinCheck {
-    /** What is on the phone: {size, date} of a file, null when it is not there. */
-    public interface Phone { long[] stat(String abs); }
+    /** What is on the phone. */
+    public interface Phone {
+        /** {size, date} of a file, null when it is not there. */
+        long[] stat(String abs);
+        /** Whether this app is installed now. */
+        boolean installed(String pkg);
+    }
 
     /** One file that is to go. */
     public static final class Item {
@@ -32,21 +38,27 @@ public final class BinCheck {
         /** The copies one of which has to stay; null when the file needs none. */
         final List<FileItem> stayers;
         final int rank;
+        /** Set for an installer that goes because this app is installed. */
+        final String app;
 
         /** A file to remove; stayers: from {@link Copies#stayers}. */
-        public Item(FileItem f, List<FileItem> stayers) { this(f, stayers, null, 0, 0); }
+        public Item(FileItem f, List<FileItem> stayers) { this(f, stayers, null, 0, 0, null); }
         /** The original of a smaller copy. */
-        public Item(FileItem f, String copy, long copySize) { this(f, null, copy, copySize, 0); }
-        private Item(FileItem f, List<FileItem> stayers, String copy, long copySize, int rank) {
-            file = f; this.stayers = stayers; this.copy = copy; this.copySize = copySize; this.rank = rank;
+        public Item(FileItem f, String copy, long copySize) { this(f, null, copy, copySize, 0, null); }
+        private Item(FileItem f, List<FileItem> stayers, String copy, long copySize, int rank, String app) {
+            file = f; this.stayers = stayers; this.copy = copy; this.copySize = copySize; this.rank = rank; this.app = app;
         }
         /** The file's full path. */
         public String path() { return file.abs; }
-        public Item rank(int r) { return new Item(file, stayers, copy, copySize, r); }
+        /** The item for a file the plan deletes. */
+        public static Item of(FinalPlan.Entry e, Copies copies) {
+            boolean installed = e.option != null && Techniques.INSTALLED_APK.equals(e.option.technique);
+            return new Item(e.file, copies.stayers(e), null, 0, BinCheck.rank(e), installed ? e.file.apkPackage : null);
+        }
     }
 
     public static final String GONE = "no longer on the phone", CHANGED = "changed since the analysis",
-            NO_COPY = "no other copy would have stayed", NO_SMALLER = "the smaller copy is missing";
+            NO_COPY = "no other copy would have stayed", NO_SMALLER = "the smaller copy is missing", NO_APP = "the app is no longer installed";
 
     private final Phone phone;
     private final Map<String, Item> items = new HashMap<String, Item>();       // by full path: what goes
@@ -90,6 +102,7 @@ public final class BinCheck {
         String why = unchanged(i.file);
         if (why != null) return why;
         if (i.copy != null) return i.copySize > 0 && size(i.copy) == i.copySize ? null : NO_SMALLER;
+        if (i.app != null && !phone.installed(i.app)) return NO_APP;
         if (i.stayers != null && (held.contains(abs) || !someStays(i))) return NO_COPY;
         return null;
     }
@@ -106,13 +119,14 @@ public final class BinCheck {
         private final UnitBuilder.Detections det;
         private final Map<String, FileItem> files;
         private final Map<String, List<String>> links = new HashMap<String, List<String>>(),      // both ways, any kind
-                same = new HashMap<String, List<String>>(), shots = new HashMap<String, List<String>>();   // by the kept file
+                same = new HashMap<String, List<String>>(), shots = new HashMap<String, List<String>>(), installers = new HashMap<String, List<String>>();   // by the kept file
 
         public Copies(UnitBuilder.Detections det, Map<String, FileItem> files) {
             this.det = det; this.files = files;
             for (Map.Entry<String, String> l : det.duplicateOf.entrySet()) { put(same, l.getValue(), l.getKey()); link(l); }
             for (Map.Entry<String, String> l : det.burstExtraOf.entrySet()) { put(shots, l.getValue(), l.getKey()); link(l); }
             for (Map.Entry<String, String> l : det.sentCopyOf.entrySet()) link(l);
+            for (Map.Entry<String, String> l : det.installerExtraOf.entrySet()) put(installers, l.getValue(), l.getKey());     // not linked: they are not copies
         }
 
         private void link(Map.Entry<String, String> l) { put(links, l.getKey(), l.getValue()); put(links, l.getValue(), l.getKey()); }
@@ -126,17 +140,22 @@ public final class BinCheck {
         /**
          * The copies one of which has to stay when this file is deleted; null when it needs none. By the reason it goes
          * for: an exact copy needs an identical file, a sent copy its original (or a file identical to it), a worse shot
-         * the better one or another shot of that moment. A copy you set to delete yourself needs any other copy. A file
-         * that goes for a reason of its own needs none. An empty list: nothing can stand in, so the file stays.
+         * the better one or another shot of that moment, an extra installer another installer of its app (one you set to
+         * delete yourself needs none: they are not copies). A copy you set to delete yourself needs any other copy. A file
+         * that goes for a reason of its own needs none, and neither does the installer of an app that is installed. An empty list: nothing can stand in, so the file stays.
          */
         public List<FileItem> stayers(FinalPlan.Entry e) {
             String rel = e.file.rel, reason = e.option == null ? "" : e.option.technique, k = null;
             Set<String> out = new LinkedHashSet<String>();
+            if (Techniques.INSTALLED_APK.equals(reason)) return null;
             boolean dup = Techniques.DUPLICATES.equals(reason), sent = Techniques.SENT.equals(reason), shot = Techniques.BURSTS.equals(reason);
             if (e.chosen) {
                 if (!links.containsKey(rel)) { if (!dup && !sent && !shot) return null; }
                 else group(rel, out);
-            } else if (dup) { if ((k = det.duplicateOf.get(rel)) != null) same(k, out); }
+            } else if (dup) { if ((k = det.duplicateOf.get(rel)) != null) { same(k, out); if (det.installerExtraOf.containsKey(k)) same(det.installerExtraOf.get(k), out); } }
+            else if (Techniques.INSTALLER_EXTRAS.equals(reason)) {
+                if ((k = det.installerExtraOf.get(rel)) != null) { same(k, out); for (String x : list(installers, k)) same(x, out); }
+            }
             else if (sent) { if ((k = det.sentCopyOf.get(rel)) != null) same(k, out); }
             else if (shot) { if ((k = det.burstExtraOf.get(rel)) != null) { same(k, out); out.addAll(list(shots, k)); } }
             else return null;

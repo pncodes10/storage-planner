@@ -192,8 +192,7 @@ public final class DetailScreen extends Screen {
             LinearLayout c = Ui.card(a);
             String what = "Your plan: " + FinalPlan.actionLabel(e.action) + (e.saved() > 0 ? ", frees " + Report.size(e.saved()) + (e.option.exact ? "" : " (est.)") : "");
             c.addView(Ui.text(a, what, 16, Ui.actionInk(e.action), true));
-            String by = e.settled ? "Done in an earlier clean-up: it stays, and is not suggested again." : e.chosen ? "You chose this." : e.learned != null ? "Learned from your choices: " + e.learned
-                    : e.byModel ? "Suggested by the trained model." : "Suggested by the rules below.";
+            String by = e.settled ? "Done in an earlier clean-up: it stays, and is not suggested again." : e.chosen ? "You chose this." : e.byModel ? "Suggested by the trained model." : "Suggested by the rules below.";
             Ui.add(c, Ui.text(a, by, 14, Ui.text2, false), 4);
             c.setContentDescription(what + ". " + by);
             addCard(c, 10);

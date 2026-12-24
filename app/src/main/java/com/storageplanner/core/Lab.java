@@ -502,9 +502,8 @@ public final class Lab {
         TextRules.Verdict v = null;
         if (read) v = readAndJudge(pf, f, s, prep.aspect, now, o);
         PhotoCategory.Result r = PhotoCategory.classify(f, s, f.code, v, f.faces);
-        f.category = r.category; f.faces = f.faces;
         o.line("  => " + PhotoCategory.label(r.category) + (r.why.isEmpty() ? "" : "  (" + r.why + ")") + (r.date > 0 ? "; date " + Report.day(r.date) : ""));
-        f.category = r.category; f.catDate = r.date; f.textPending = read && v == null;
+        f.category = f.v2Category = r.category; f.catDate = f.v2Date = r.date; f.textPending = read && v == null;
         if (f.faceSize > 0 || f.smiling >= 0)
             o.line(f("  people: biggest face %.1f%% of the short side apart at the eyes (selfie from %.0f%%); smiling %s, looking at the camera %s",
                     100 * Math.max(0, f.faceSize), 100 * Scene.SELFIE_FACE, f.smiling < 0 ? "not known" : f.smiling + " of " + f.eyeFaces,
@@ -853,8 +852,15 @@ public final class Lab {
         sh.v3Note = a != null ? null : json == null ? (pf.mirageNote() == null ? "Mirage is not available" : pf.mirageNote()) : "Mirage's answer could not be read";
         if (withMirage != null) {
             copyMirage(recorded, f);
-            List<Option> scan = planFor(f, today, rules, now, o, "in the scan now (v2's category with Mirage's tags)");
-            o.line("  => the scan now: " + verdict(scan, today));
+            f.v2Category = today.category; f.v2Date = today.date;
+            PhotoCategory.settle(f);                                          // as in a scan: the one category from both answers
+            if (!withMirage.category.equals(f.category)) {
+                PhotoCategory.Result one = new PhotoCategory.Result();
+                one.category = f.category; one.date = f.catDate;
+                one.why = PhotoCategory.PHOTO.equals(f.category) ? "Mirage says people, but no face was found and it names no man, woman or child" : "a face was found";
+                withMirage = one;
+                o.line("  settled as: " + catLine(withMirage));
+            }
             List<Option> after = planFor(f, withMirage, rules, now, o, "with Mirage");
             sh.v3 = withMirage; sh.v3Options.addAll(after);
             sh.options.addAll(after);
@@ -870,7 +876,7 @@ public final class Lab {
 
     /**
      * The trained model (TasteModel) on one picture: measures it as a scan does (sorting, then Mirage, whose tags the
-     * model leans on), then shows the model's probability for keep, compress and delete, the rules' suggestion, whether
+     * model leans on), then shows the model's probability for each of its answers, the rules' suggestion, whether
      * the model would change it in a plan (and if not, why not), and the tags that pushed it most each way. Tags that
      * need your whole phone (duplicates, bursts, blur against your other photos, sent copies) stay unknown here.
      */
@@ -878,8 +884,8 @@ public final class Lab {
         o.line("TRAINED MODEL — " + p.name + " (treated as " + p.area + ")");
         Shown sh = new Shown();
         if (m == null) { o.line("  ! no trained model on this phone yet: Settings > Trained model > Check for a new model"); return sh; }
-        o.line(f("  model version %d (trained %s, from %d labelled pictures, %d tags); in a plan it changes a suggestion only when at least %.0f%% sure",
-                m.version, m.trained, m.examples, m.size(), 100 * m.threshold));
+        o.line(f("  model version %d (trained %s, from %d labelled pictures, %d tags); in a plan it changes a suggestion only when more than %.0f%% sure whether to delete",
+                m.version, m.trained, m.examples, m.size(), 100 * TasteModel.SURE));
         final List<String> quiet = new ArrayList<String>();
         Shown c = category(pf, p, now, new Out() { public void line(String x) { quiet.add(x); } });
         FileItem f = c.file;
@@ -896,6 +902,7 @@ public final class Lab {
         if (a != null && f.signals != null) {
             double aspect = f.width > 0 && f.height > 0 ? f.width / (double) f.height : 1;
             AlgorithmV3.record(f, AlgorithmV3.sort(f, f.signals, aspect, PhotoCategory.worthReading(f, f.signals), a, now), a);
+            PhotoCategory.settle(f);
             o.line(f("  measured as a scan does: %s; Mirage %d ms (%s, people %d, things: %s)", PhotoCategory.label(f.category), ms, f.mirageStyle,
                     f.miragePeople, f.mirageObjects == null || f.mirageObjects.isEmpty() ? "none" : f.mirageObjects));
         } else o.line("  measured as a scan does: " + PhotoCategory.label(f.category) + "; ! Mirage gave nothing ("
@@ -904,14 +911,15 @@ public final class Lab {
         one.files.add(f);
         Tags.Context ctx = Tags.context(one, new UnitBuilder.Detections());
         Tags.T t = Tags.of(f, ctx, now);
-        String[] tags = Learner.features(t);
+        String[] tags = Features.of(t);
         int known = 0;
-        for (String x : m.withOwner(tags)) if (m.weights.containsKey(x)) known++;
-        o.line(f("  %d tags, %d of them known to the model", m.withOwner(tags).length, known));
+        for (String x : tags) if (m.weights.containsKey(x)) known++;
+        o.line(f("  %d tags, %d of them known to the model", tags.length, known));
 
         double[] pr = m.probs(tags);
-        o.line(f("  the model says: %s %.0f%%, %s %.0f%%, %s %.0f%%", TasteModel.word(m.labels[0]), 100 * pr[0],
-                TasteModel.word(m.labels[1]), 100 * pr[1], TasteModel.word(m.labels[2]), 100 * pr[2]));
+        StringBuilder ans = new StringBuilder();
+        for (int k = 0; k < pr.length; k++) ans.append(k == 0 ? "" : ", ").append(f("%s %.0f%%", TasteModel.word(m.labels[k]), 100 * pr[k]));
+        o.line("  the model says: " + ans);
         Unit u = Unit.forFile(f);
         rules.compile().apply(u, f, t, ctx, new Estimates(), now);
         sh.options.addAll(u.options);
@@ -919,32 +927,25 @@ public final class Lab {
         String rulesSay = FinalPlan.actionOf(sug);
         o.line("  the rules suggest: " + FinalPlan.actionLabel(rulesSay).toLowerCase(Locale.ROOT) + (sug == null ? " (no rule has anything for it)" : " (\"" + sug.technique + "\")"));
         TasteModel.Says says = m.says(f, tags);
-        int best = 0;
-        for (int k = 1; k < 3; k++) if (pr[k] > pr[best]) best = k;
-        String answer = m.action(best);
-        String verdict;
-        if (says == null) verdict = "it would not act: it was trained on " + String.join(", ", new java.util.TreeSet<String>(m.places)) + " pictures, not " + f.area;
-        else if (answer.equals(rulesSay)) verdict = "it agrees with the rules: nothing changes";
-        else if (FinalPlan.DELETE.equals(rulesSay) && !m.spares(says, tags)) verdict = 1 - says.pDelete < m.protectAt()
-                ? f("it would leave the rules' delete: %.0f%% sure it is not a delete is below its %.0f%% to spare one", 100 * (1 - says.pDelete), 100 * m.protectAt())
-                : "it would leave the rules' delete: it never spares copies (exact duplicates, extra burst shots, sent copies)";
-        else if (!FinalPlan.DELETE.equals(rulesSay) && pr[best] < m.threshold) verdict = f("it would leave the rules' suggestion: %.0f%% sure is below its %.0f%%", 100 * pr[best], 100 * m.threshold);
-        else if (!FinalPlan.DELETE.equals(rulesSay) && !m.decides(says, tags)) verdict = "it would leave the rules' suggestion: it never deletes pictures with people, favourites or ID documents";
-        else if (FinalPlan.COMPRESS.equals(answer) && !hasCompress(u)) verdict = "it would leave the rules' suggestion: no way to compress this file";
-        else verdict = "it WOULD CHANGE the suggestion from " + FinalPlan.actionLabel(rulesSay).toLowerCase(Locale.ROOT) + " to "
-                + FinalPlan.actionLabel(answer).toLowerCase(Locale.ROOT) + " (labelled \"suggested by the trained model\")";
+        FinalPlan.Entry e = new FinalPlan.Entry(f, u);
+        String now2 = ModelLimits.ALL.action(e, says), verdict;
+        if (says == null) verdict = "it would not act: it was trained on " + String.join(", ", m.places) + " pictures, not " + f.area;
+        else if (now2 != null) verdict = "it WOULD CHANGE the suggestion from " + FinalPlan.actionLabel(rulesSay).toLowerCase(Locale.ROOT) + " to "
+                + FinalPlan.actionLabel(now2).toLowerCase(Locale.ROOT) + " (labelled \"suggested by the trained model\")";
+        else if (says.delete() == FinalPlan.DELETE.equals(rulesSay)) verdict = "it agrees with the rules on deleting it or not: nothing changes";
+        else if (!says.sure()) verdict = f("it would leave the rules' suggestion: it is %.0f%% sure, and needs more than %.0f%%", 100 * Math.max(says.pDelete, 1 - says.pDelete), 100 * TasteModel.SURE);
+        else if (says.delete()) verdict = "it would leave the rules' suggestion: it never adds a delete";
+        else verdict = "it would leave the rules' delete: it never spares copies (exact duplicates, extra burst shots, sent copies)";
         o.line("  => in a plan: " + verdict);
-        o.line("  pushed toward " + TasteModel.word(m.labels[best]) + ": " + m.pushes(m.withOwner(tags), best, true, 6));
-        o.line("  pushed against it: " + m.pushes(m.withOwner(tags), best, false, 4));
+        o.line("  pushed toward delete: " + m.pushes(tags, true, 6));
+        o.line("  pushed away from it: " + m.pushes(tags, false, 6));
         sh.file = f;
         return sh;
     }
 
-    private static boolean hasCompress(Unit u) { for (Option op : u.options) if (FinalPlan.compress(op)) return true; return false; }
-
     static void copyMirage(FileItem from, FileItem to) {
         to.mirageVersion = from.mirageVersion; to.mirageStyle = from.mirageStyle; to.miragePeople = from.miragePeople; to.mirageObjects = from.mirageObjects; to.mirageScores = from.mirageScores;
-        to.mirageScene = from.mirageScene; to.mirageReference = from.mirageReference; to.mirageSees = from.mirageSees; to.v3Category = from.v3Category; to.v3Date = from.v3Date;
+        to.mirageScene = from.mirageScene; to.mirageReference = from.mirageReference; to.mirageProof = from.mirageProof; to.mirageSees = from.mirageSees; to.v3Category = from.v3Category; to.v3Date = from.v3Date;
     }
 
     static String catLine(PhotoCategory.Result r) {

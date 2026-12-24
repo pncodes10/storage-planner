@@ -10,7 +10,7 @@ An Android app that scans your phone and builds a plan of what to delete, make s
    - **Grant usage access** (optional). This adds app sizes, caches, and apps you haven't opened in months. If the toggle is greyed out, go to Settings → Apps → Storage Planner → ⋮ → **Allow restricted settings**, then try again.
 3. Tap **Start analysing**. With tens of thousands of photos this takes a few minutes. You can switch to other apps meanwhile (see below). On Android 13+ the app asks once whether it may show notifications; the scan runs either way.
 4. **Home** then shows what your plan frees, the biggest wins, what uses space and what is inside your apps. Tap **Review plan** (see **One way in to review your plan**).
-5. **Installed apps** (Home > Inside your apps > *Apps you don't use*) lists every app, largest first, with what the plan suggests for it and why. **Keep** leaves an app out, also in later analyses; a tap opens the app's details, where you can approve the suggestion or open its Android settings (to clear its cache, archive or uninstall it).
+5. **Installed apps** (Home > Inside your apps > *Apps you don't use*) lists every app, biggest saving first (or longest unused), with what the plan suggests for it and why. **Keep** leaves an app out, also in later analyses; a tap opens the app's details, where you can approve the suggestion or open its Android settings (to clear its cache, archive or uninstall it).
 6. **File details** show a large preview, everything known about the file, why it is flagged, what your plan does with it, and for duplicates, bursts and Sent copies **the copy that is kept**, with **Compare side by side**. *Keep this file* and *Undo my choice* change the plan.
 
 Accessibility:
@@ -69,8 +69,8 @@ card, once there is a plan) or from the **search icon on Review plan**.
   same download as the Algorithm Lab's).
 - **Results** are a grid with the count and size, best match first, with filters for date and size and the same pinch
   zoom as the review. **Select** a few pictures to **Keep**, **Compress** (greyed where the picture cannot be made smaller)
-  or **Delete** them. These go through the same call as the Review plan, so they are saved in the plan and **teach the
-  learner**. ID documents ask for a second tap before a delete, a delete never
+  or **Delete** them. These go through the same call as the Review plan, so they are saved in the plan and, after a
+  clean-up, **teach the trained model**. ID documents ask for a second tap before a delete, a delete never
   takes the last copy of a picture that has copies, nothing can be changed while a clean-up runs, and **Undo** puts the last choice back.
 - **Ranking:** field weight (Mirage object 1.0, category 0.9, words read in the picture 0.8, scene and faces 0.7, rule
   tags 0.6, file name 0.5) times the confidence (the share the scene network gave, Mirage's score for the thing), plus a
@@ -81,10 +81,10 @@ card, once there is a plan) or from the **search icon on Review plan**.
   search matched are highlighted, and tapping a tag adds it to the search. It sits next to Open with and Show in folder. In debug builds,
   **Open in Algorithm Lab** there opens that picture in the Lab to run the algorithms on it.
 - **Mirage's scene is stored as named fields.** Mirage describes a picture's scene as fields (setting, surface, lighting, weather,
-  time of day, sky, background, style). They are now saved as `key=value` pairs, so search, the tags panel and the learner can
+  time of day, sky, background, style). They are now saved as `key=value` pairs, so search, the tags panel and the trained model can
   tell a field name from what was seen: only the values are searchable ("night" finds night photos, "day" no longer finds them,
   and "time", "weather" or "surface" find nothing), empty values ("none", "not visible", "unknown") are skipped, and the tags
-  panel lists each word once with its field. The learner gets one feature per field (`mirage_scene=time_of_day:day`). Results
+  panel lists each word once with its field. The model gets one feature per field (`mirage_scene=time_of_day:day`). Results
   saved earlier are read as they are (the old "time of day day" form is recognised), nothing needs analysing again. Training files
   exported earlier hold the old whole-scene value; the trainers still leave `mirage_scene` out until a model is tested with it.
 - The search index is built on a background thread after each analysis loads (about 0.7 s for 100,000 pictures on a desktop;
@@ -122,7 +122,7 @@ Mirage's word and adds two layers (never merging words):
   nothing is sent anywhere.
 - **Groups:** person, body part, animal, food, drink, plant, vehicle, clothing, accessory, electronics, appliance, kitchenware,
   furniture, lighting, decor, document, sign, toy, sport, music, tool, container, building, landscape, sky, other.
-- **Training:** the learner gets `mirage_concept` and `mirage_group` features. On the existing datasets they did not beat the
+- **Training:** the trained model gets `mirage_concept` and `mirage_group` features. On the existing datasets they did not beat the
   published model (70.6% on the owner's 333 labels; with groups 69.7%, with groups and concepts 70.6%), so they stay left out
   of the published model and the phone's trainer: [tools/learner-lab/MIRAGE-GROUPS.md](tools/learner-lab/MIRAGE-GROUPS.md).
 - Background, what Mirage can and cannot name, and the options left for later: [docs/MIRAGE-TAGS-RESEARCH.md](docs/MIRAGE-TAGS-RESEARCH.md).
@@ -172,6 +172,10 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   with the card as it stands. **Undo** steps back, choices and marks included. The buttons under the card do the same as the
   swipes, a long press (or More) opens Keep / Compress / Delete, and *Why?* shows everything behind the suggestion
   (`core/Explain`). A card counts as reviewed for what it shows after a quarter of a second, like a tile.
+- **Order** (4.6): every section starts with the biggest saving, copies by what their whole group frees. *Sort* also offers
+  newest first, oldest first and, where files are deleted, most sure first, with a heading per group. The choice is kept for
+  every section. Installed apps sort by saving, longest unused or last used; the types and the biggest wins by what they free
+  (`core/SortOrder`). The order goes by the suggestion, not by your choice, so nothing moves away under your finger.
 - **Compare**: each group of pictures has a **Compare** button, on its heading in the grid and on its card (see **Choose which copies to
   delete**).
 - **Planned files** are those the plan deletes or compresses plus the ones it suggested acting on that you moved to keep;
@@ -189,7 +193,7 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   (`Ui.actionIcon`, `Ui.actionInk`, `Ui.actionChip`, `Ui.actionBadgeText`, `ActionBadge`).
 - The pure counting (planned files, progress, sections, groups, "delete the others") is `core/ReviewPlan.java`, tested by
   `jvmtest/.../ReviewPlanTest.java`. Plan logic (`FinalPlan`, rules, the trained model, the guard) is unchanged.
-- Settings (rules, analysis, learning, the trained model, app updates) and Train the model are reached from Home; *See all*
+- Settings (rules, analysis, the trained model, app updates) and Train the model are reached from Home; *See all*
   under What's using space opens Review plan. Debug builds add Google Photos and the Algorithm Lab.
 - This is the only plan. The older one, which aimed at a storage target and had its own screens (overview, swipe deck, picture
   browser and others), was removed in 4.6; a screen of it that Android restores after the update opens Review plan
@@ -210,40 +214,54 @@ How the plan is made (the screens are described above):
   move to the phone's Recycle bin (Android's trash, Android 11+), where they stay 30 days and can be put back; files to make smaller get a checked copy first and the original goes to the bin. Details:
   [docs/CLEANUP.md](docs/CLEANUP.md).
 
-**Trained model (new in 3.5).** A model trained off the phone on pictures labelled with *Train the model* (`tools/learner-lab/train_model.py`, from the CSV exports) is published as a GitHub pre-release `model-N` (`.github/workflows/model-release.yml`, from `models/taste-model.tsv`). The app looks for a newer one when it starts (with the update check) and from Settings > Trained model, downloads `taste-model.tsv`, checks it against its `.sha256` and against the file's own check answers, and keeps it in the app's storage. It reads a picture's tags and says keep, compress or delete with a confidence (calibrated on held-out pictures); every picture's card shows what it says. Where it is at least as sure as the model's threshold (shown in Settings; each model's report in `tools/learner-lab/` gives how often it was right in testing), it changes the suggestion, shown as *suggested by the trained model*. It never deletes pictures with people (faces or Mirage people), favourites or ID documents, only acts on the places it was trained on, never changes your own choices or what the on-phone learner changed, and can be switched off in Settings. Pre-releases are never offered as app updates. To test it on single pictures: Algorithm Lab > pick pictures > *Trained model: keep, compress or delete?* (or *Trained model on each picture*) measures the picture as a scan does (with Mirage) and shows the model's probability for each action, the rules' suggestion, whether the model would change it in a plan and why not, and the tags that pushed it most each way. To publish a new model: train it with a higher version, commit `models/taste-model.tsv`, run the Model release workflow.
+**The trained model (one model since 4.6).** One model says whether you would delete a picture, from the picture's tags
+(`core/TasteModel`, logistic regression in plain Java). It replaces the two things that learned from you before: the on-phone
+learner of 3.2 and the trained model of 3.5 to 3.13.
+
+- **What it does to your plan.** Your own choice comes first, then the model where it is more than 90% sure (`TasteModel.SURE`),
+  then the rules. In a release build it can only take a delete *out* of the plan (the file is made smaller where that is
+  possible, else kept), shown as *suggested by the trained model*. It never adds a delete, never spares an extra copy whose
+  original stays (exact duplicates, extra burst shots, sent copies), only answers for the places it was trained on, and never
+  touches what you chose (`core/ModelLimits`, fixed in the code). A debug build can switch these limits off one by one in
+  Settings > Developer. Its answers are delete, compress and extra compress ("small is enough"): your *keep* counts as
+  compress, so it does not tell "leave it" from "make it smaller", and leaves that to the rules.
+- **The base model** is trained on a computer (`tools/learner-lab/train_dataset_model.py`) and published as a GitHub
+  pre-release `model-N` (`.github/workflows/model-release.yml`, started by hand, from `models/taste-model.tsv`). The app looks for
+  a newer one when it starts and from Settings > Trained model, checks its `.sha256` and its own check answers, and keeps it in
+  `files/model-base.tsv`. Pre-releases are never offered as app updates. Model 5 is right about delete or not on 71.2% of the
+  owner's 333 test labels (model 4: 70.9%, the rules: 45%): [DATASET-MODEL-5.md](tools/learner-lab/DATASET-MODEL-5.md). Its file is
+  format 4, 10 KB of weights and nothing else; formats 1 to 3 are refused, and versions before 4.6 refuse format 4 and keep theirs.
+- **It learns from your choices, on the phone.** After a clean-up, every file it carried out counts as your decision, changed
+  or not; so do pictures under *Everything else* you looked at and left, but at most as many as the clean-up's own, picked at
+  random. A picture becomes a row when the model had no answer, was not more than 90% sure, or was wrong; so does every *Train the
+  model* label. All rows are in one file, `files/dataset.tsv` (`core/Dataset`), one per picture, with the picture's tags, what the
+  rules suggested and what you really chose. Nothing leaves the phone.
+- **When it trains** (`core/TasteTrainer`): at 200 new rows. A random fifth is held back; a new model starts from the base's
+  weights, learns from the other new rows and everything learned before, every row counting the same, and is compared with
+  the model in use on the held-back rows. More of them right: it is used (`files/model-phone.tsv`). If not, the rows wait, and at
+  400 the new model is used whatever it scores. A new base starts again from its own weights with your rows, and as good as the
+  model in use is good enough. A place the base does not know joins at 30 rows.
+  "Delete" means more likely a delete than everything else together (`Says.delete`), here, in the plan and in the
+  trainer on the computer. Its settings are constants, chosen on a computer (`jvmtest/.../PhoneTrainingLab`): `PULL` 0.2 (how strongly it is held near the
+  base's weights), `EPOCHS` 30, `RATE` 0.005, `MIN_COUNT` 5.
+- **Settings > Trained model:** use it or not, learn from your choices or not, what is in use, how many new choices there are, how
+  the last training went, *Check for a new model*, *Forget what it learned*. Debug builds, under Developer: the limits, how often "over 90% sure" was right on what you
+  cleaned up (`core/SureCount`, counted anew for each model), *Train now*
+  (from 10 new choices), *Export my choices (CSV)*, and *Load a model file*. The export has IDs, sizes, choices and tags with fixed
+  values only (numbers in ranges, yes/no, the app's own lists): no file names, nothing Mirage named, no app names, no rule names.
+- **Updating from 4.6.1:** what was kept of your choices (`decisions.tsv`, `learner.tsv`, the *Train the model* labels) is made
+  into the one file once (`core/OldChoices`); the old files stay as they are. Until a base in format 4 is there, the plan
+  follows the rules. With 200 rows or more, the first base is trained with them at once.
+- `TasteModelTest`, `TasteTrainerTest`, `DatasetTest`, `OneCategoryTest` and `FinalPlanTest` check all this. To test the model on
+  single pictures: Algorithm Lab > pick pictures > *Trained model: keep, compress or delete?*.
 
 **Faces the scan is not sure of, and faces cut off (new in 3.7).** The scan looks for faces on a small copy (512 px). There a shirt collar and a price label can score 0.72 as a "face", just over the bar (0.70), which made a price-tag photo a photo of people with "someone has eyes closed", and kept the trained model from deleting it. Now a face scoring below 0.80 counts only if the bigger copy (1024 px, the detector's own size with its closer look) finds it too; only pictures with such a face pay for the second look. And when Mirage looked and named nobody, a picture whose only faces are such unsure ones has no faces. Clear faces always count. New tag *A face is cut off by the edge* (`face_cut_off`): a face whose box reaches past the frame. The trained model learns from it once pictures are labelled again (*Train the model*, then a new model); among near-identical shots, a shot with someone cut off loses 1.5 points per face. Pictures are measured again once after the update (sorting version 7); what Mirage saw is kept.
 
-**Your plan decisions as training data (new in 3.8).** Every picture whose action you set in the plan is kept (`core/Decisions`, `files/decisions.tsv`), and when you finalize, so are the pictures you left as suggested in the types you looked through (they count less: weight 0.3 against 1). They stay after the file is deleted. Settings > Trained model > *Export my plan decisions (CSV)* saves them to `Download/StoragePlanner/plan-decisions-<time>.csv`, in *Train the model*'s format plus `source` (you / accepted) and `weight` columns, with no file names. `tools/learner-lab/train_model.py` reads it together with *Train the model* exports: rows are weighted, a picture you decided wins over one you only left, and accuracy and the threshold are measured on your own decisions only. The on-phone learner is separate and unchanged.
+**Extra compress in Train the model (new in 3.10).** The labelling screen has four answers in two rows: **Keep**, **Compress**, **Extra compress** and **Delete**. *Extra compress* means "keep it, but small is enough" (about 480p: a 5 MB picture becomes about 200 KB), the same label as the Drive datasets (`dataset/`). It is a training label only: the CSV writes it as `extra_compress`, and nothing in your plan changes. Labels given before the update are kept.
 
-**Model 4, and what counts as reviewed (new in 3.13).** A picture you *looked at* now counts as your decision: in the plan's gallery, a picture whose tile was at least half on screen for a moment (a quarter of a second since 4.6), or whose card was shown. After a clean-up, every picture you looked at and left is kept as training data (`core/Decisions`, source `seen`): weight 1 where the trained model was unsure or said something else (you settled it), 0.3 where it already said the same and was sure. Pictures the model or the on-phone learner changed are not kept unless you change them yourself (keeping them taught the model its own answers). Your own changes stay weight 1, source `you`; a seen picture never replaces one of yours. The on-phone learner also learns only from the files you looked at (before: every file of a type you opened).
-Phone training: one row per picture (your label replaces the starting data's); the seen pictures together weigh at most half of your own decisions; the gate compares only on pictures you decided yourself that the published model did not learn from, and with fewer than 5 deletes there every one must be right; a new place is added only after 30 of your own decisions there; your *Train the model* labels are read from their files (`files/train_rows.tsv`), so the Train screen need not be open. A training that finishes after a new model arrived (or after *Use the published model*) is thrown away and started again.
-Model 4 (`models/taste-model.tsv`, format 3; versions before 3.13 refuse it and keep their model): the hidden `favourite` tag is gone (only your pictures had it, so it worked as a hidden "this is yours" flag) and an open owner signal replaces it: your pictures get `owner=yes` and `owner_area=<place>`, and on the phone every picture does. Mirage object words are left out (no better with them). Tested on your 333 labels: 70.6% right (rules 45%); when it says delete it is right 92% of the time (model 2: 79%); deletes it would act on in a plan: 9 of 10 right (threshold 92%). A new *protect* threshold: the model spares a picture the rules would delete only when at least that sure it is not one to delete (model 4: 99%: apart from copies the data showed no safe point lower), and it never spares copies (exact duplicates, extra burst shots, sent copies), whose original stays. Settings now says what the accuracy numbers are. Details: `tools/learner-lab/DATASET-MODEL-4.md`.
+**Train the model (new in 3.4).** A *Train the model* row on the start screen opens a labelling screen: 1,000 of your pictures, the newest from each place (camera, screenshots, downloads, WhatsApp received and sent, Pictures; the same number from each, and what a place lacks goes to the others), shown one at a time with Keep, Compress and Delete. Each answer teaches the trained model on this phone. Meanwhile the normal analysis runs on those pictures in the background (it never touches your plan or saved results; pictures already analysed are reused), and the circle at the top counts the pictures analysed. *Download CSV* (debug builds) saves `Download/StoragePlanner/training-<time>.csv` with one line per picture that is both labelled and analysed: a short id made from the path (no file names), place, file type, size, your label, the rules' action and reason, and the tags with fixed values (`id=value`). Labelled pictures still waiting for the analysis are left out until they are done. The set, your labels and the analysis are kept in the app's storage, so it carries on after a restart. While it analyses, the main analysis waits (and the other way round).
 
-**The trained model learns on your phone (new in 3.12).** Every picture you review trains the model again, on the phone: the ones you change in your plan (weight 1), the ones you leave as suggested in the types you looked through when you finalize (weight 0.3; 3.13 changed this, see above), and your *Train the model* labels. Each finalize starts a training in the background (a few seconds; `core/TasteTrainer`, the same method as `tools/learner-lab/train_dataset_model.py`) on the published model's own training pictures (its `d` lines: tags and labels only) plus yours; your "keep" counts as compress. The new model is used only if, on your pictures (cross-validated, so never tested on a picture it learned from), it is right at least as often as the published model and the deletes it would make there are right 95% of the time; otherwise the published model stays and Settings says why. Settings > Trained model: *Train now on my reviewed pictures*, *Use the published model* (back), and what it was trained on. It needs at least 20 reviewed pictures. A newer published model replaces it and the phone trains again on top of it. The safety rules are the same, and nothing leaves the phone. Model 3 (`models/taste-model.tsv`) is model 2 with its training pictures added, so the phone can train on them.
-
-**Trained model 2: the dataset model (new in 3.11).** The app now reads a second model format: format 2 names its three answers on an `actions` line. Model 2 (`models/taste-model.tsv`, from `tools/learner-lab/train_dataset_model.py`) answers **delete, compress or extra compress**, trained on the Drive datasets v1 + v2 and 165 of your phone labels, and tested on your other 333 labels: 72.7% right (rules 45%), and of the deletes it would make in a plan 23 of 24 were right (threshold 93%). Extra compress counts as compress in your plan (there is no smaller-copy action yet); the card names it. The safety rules are unchanged: never deletes pictures with people, favourites or ID documents, only in the places it was trained on (camera, Pictures, screenshots, WhatsApp received and Sent; not Downloads). Versions before 3.11 refuse model 2 and keep model 1. Details: `tools/learner-lab/DATASET-MODEL-2.md`.
-
-**Extra compress in Train the model (new in 3.10).** The labelling screen has four answers in two rows: **Keep**, **Compress**, **Extra compress** and **Delete**. *Extra compress* means "keep it, but small is enough" (about 480p: a 5 MB picture becomes about 200 KB), the same label as the Drive datasets (`dataset/`). It is a training label only: the CSV writes it as `extra_compress`, and nothing in your plan changes. Labels given before the update are kept. `tools/learner-lab/train_model.py` (the live model, keep / compress / delete) skips `extra_compress` rows; `tools/learner-lab/train_dataset_model.py` (delete / compress / extra_compress) uses them.
-
-**Train the model (new in 3.4).** A *Train the model* row on the start screen opens a labelling screen: 1,000 of your pictures, the newest from each place (camera, screenshots, downloads, WhatsApp received and sent, Pictures; the same number from each, and what a place lacks goes to the others), shown one at a time with Keep, Compress and Delete. Meanwhile the normal analysis runs on those pictures in the background (it never touches your plan or saved results; pictures already analysed are reused), and the circle at the top counts the pictures analysed. *Download CSV* saves `Download/StoragePlanner/training-<time>.csv` with one line per picture that is both labelled and analysed: a short id made from the path (no file names), place, file type, size, your label, the rules' action and reason, and the tags (`id=value`, as the learner sees them). Labelled pictures still waiting for the analysis are left out until they are done. The set, your labels and the analysis are kept in the app's storage, so it carries on after a restart. While it analyses, the main analysis waits (and the other way round). It feeds the pre-training experiment in `tools/learner-lab/`.
-
-**Learning from your changes (new in 3.2).** When you change what the app suggested for a file (untick a photo it
-wanted to delete, compress instead of delete...), the file's tags and your choice are kept as an example; at **Clean
-up**, the files it carried out as suggested count as "the rules were right". A small model trained
-on the phone (logistic regression over the tags: source, folder, faces, scene, what Mirage saw, size, age...) then
-predicts what you would choose for the other files, and changes a suggestion when it is sure (80%), you made at
-least 3 changes of that kind yourself (same reason, same new action), **and** at least 3 files of that reason were left as
-suggested (without those it cannot tell which of them you would change). Only your own taps teach it: files the clean-up
-keeps because they could not be made smaller do not, and files moved to the Recycle bin keep teaching after they are gone.
-It trains in the background (never on the screen you are using) and saves its examples once, a moment after you stop. It only makes a suggestion milder (delete →
-compress or keep, compress → keep), never adds a delete; your own choices always win. Learned changes are shown under
-**Kept: learned from your choices** (or **Compress instead**) with the reason in words on the card's analysis, and are
-applied when you come back to Review plan. Settings → **Learning**: switch it
-off, see how much it learned, or **Forget what was learned**. The examples are in `files/learner.tsv`; `LearnerTest`
-checks it.
-
-**Settings** (⚙ on Home): your rules, the analysis (how many pictures, measuring compression), PDFs, learning, the trained
+**Settings** (⚙ on Home): your rules, the analysis (how many pictures, measuring compression), PDFs, the trained
 model, app updates and about. Pictures are always sorted into categories and their text read. A PDF of 10 MB or more counts as
 large.
 
@@ -264,7 +282,8 @@ In a debug build, Settings > **Developer** has:
   `test_*`). A clean-up refuses any file outside the folder, clearing all app caches is off, and a strip on every screen says
   that test mode is on. Turning it off brings back the real data, which was not touched. The app switches only when nothing is
   running and everything is saved. **Make test files** writes a small invented set (copies, a burst, blank, dark and blurry
-  pictures, screenshots, an old document, an installer...); **Change a test file** and **Remove a kept copy** do what another
+  pictures, a broken one, a payment stand, screenshots, an old document, empty files, installers...); **Make many test files** adds
+  500 photos (200 and their copies), for an analysis long enough to pause and review meanwhile; **Change a test file** and **Remove a kept copy** do what another
   app might between the review and the clean-up, to test the last check; **Show the biggest file now**, **Make two bad shots from today**, **Look at new photos now** and
   **Make delete-later files due** run the daily notifications without waiting; **Clear test data** forgets test mode's data, not the files. The
   normal analysis skips the folder in every build.
@@ -279,8 +298,8 @@ Android 11 and newer (they need the phone's Recycle bin).
 
 **The daily notification** is on until you switch it off; Home explains it on a card first, and none comes before that card
 was really on the screen. At 8 PM, or the time you set in Settings > Notifications:
-- **The biggest file your plan would delete**, from 10 MB: one the app suggests (a rule or the trained model), not only one
-  you picked, reviewed or not. The same file may come again the next day until you answer.
+- **The biggest file your plan would delete**, from 10 MB: one a rule suggests and the trained model does not spare, not one
+  only you picked, reviewed or not. The same file may come again the next day until you answer.
 - **New blurry or blank photos**, on days when there are some: camera photos since the last look, at most two days back and 80
   of them (not screenshots: no rule calls one blurry or blank). The ones the last analysis doesn't have are looked at then, on the phone, with the same checks.
   Not in battery saver, below 15%, or without the Mirage model.
@@ -711,7 +730,8 @@ Every picture now also gets these tags, which rules can use:
 | **Code type** (`code_type`) | What the QR code or barcode found while sorting is: UPI payment, link, Wi-Fi, contact, e-mail, phone number, barcode, text, or none | The picture was not sorted |
 
 **Favourites are never suggested.** A new built-in rule, **Favourite in your gallery**, keeps every favourite out of every
-suggestion, like a keep rule of your own. It can be switched off on the rules screen. The old-against-new test checks
+suggestion, like a keep rule of your own. Switched off on the rules screen, favourites can be made smaller, but are still
+never suggested for deletion (4.6). The old-against-new test checks
 that favourites get no option and every other file gets exactly the options it got before.
 
 Date taken and the Motion Photo check read each picture's first 72 KB (and the end of camera photos) once; results
@@ -773,7 +793,8 @@ the analysis carries on without Mirage and its "Done" message says so; the rules
 photos taken to remember something) then hold back rather than suggest more deletions, and the next analysis tries again.
 
 In the Lab you can try it on any picture (below). Since 1.11 the analysis also runs it and turns what it sees into tags
-for the rules ("Mirage in the decision engine", below); the picture category the plan uses stays the app's own (v2).
+for the rules ("Mirage in the decision engine", below); since 4.6 its answer is also the picture's
+one category ("The two sortings", below).
 - **Mirage: scene, objects, text (22 MB model)** on the selected picture: how long it took, the scene (background,
   lighting, style), each object it named with its detection score and description, and each line of text with its score
   and box. Then the app's own text reader (Tesseract) on the same copy, with its time and the words it read, to compare.
@@ -814,8 +835,18 @@ not accidental).
 
 ### The two sortings, v2 and v3
 
-**v2** is the app's sorting today (its own text reader, Tesseract, and the picture checks). **v3** is a separate
-algorithm (`AlgorithmV3`) that sorts with Mirage; it never changes v2 or the scan. Mirage has no fixed list of labels:
+**One category per picture (4.6).** Every picture has one category, and the plan, the rules, the search and the trained
+model all read that one. It is **v3's** once Mirage has looked at the picture; until then, and on phones Mirage cannot
+run on, **v2's** stands in. `PhotoCategory.settle` makes it from the two answers, after sorting and when saved results are
+loaded (the results file keeps both, in the format it had). Three corrections belong to it: a photo v3 calls People stays
+one only when the app found a face or Mirage names a man, woman, child or the like ("person" alone is not enough, it says
+that for hands and for people far in the background), a photo with a face is a photo of People, and a bill,
+receipt, payment, ticket or page that v2's reader found around a code stays that when v3 only says "a code". An ID document is one
+when either answer says so. A rule of yours that tested `mirage_category` (gone) now tests `category` AND `mirage_looked is
+yes`; because of the People check it can match a few files fewer or more than before.
+
+**v2** is the app's own sorting (its own text reader, Tesseract, and the picture checks). **v3** (`AlgorithmV3`) sorts
+with Mirage and never changes v2's answer. Mirage has no fixed list of labels:
 its decoder writes object names, scene words and a style freely (an 8,192-token vocabulary, up to 64 detections), so v3
 maps what it says onto the app's 15 categories: its text through the same text rules (one-time codes, payments, tickets,
 receipts, bills, chats, greetings, ID documents, documents), memes and forwards from its style (drawn, or a collage
@@ -832,8 +863,7 @@ next analysis.
 ## Mirage in the decision engine (new in 1.11)
 
 The analysis runs Mirage (v3, `AlgorithmV3`) on every sorted picture and keeps what it saw as **tags** the rules can test.
-The picture category the plan uses stays **v2's** (the app's own sorting); v3's category is a tag of its own, so nothing
-in your plan changes by category.
+Since 4.6 its category is also the picture's one category (`category`, see "The two sortings").
 
 **How it runs.** After the scene pass: screenshots, chat images, downloads and other pictures first, then camera
 photos, newest first in each, within 20 minutes a scan (`Scanner.Options.mirageBudgetMs`); the rest is done at the next
@@ -855,7 +885,6 @@ app's face detector (YuNet) still gives `faces`, eyes open, smiles and looking a
 | `mirage_objects` | text | the things it names (score 0.3+), e.g. "woman, man, red car"; test with `contains` |
 | `mirage_scene` | text | its scene words, e.g. "setting outdoor festival; lighting bright; time of day night" |
 | `reference_photo` | yes/no | a photo taken to remember something: a sign, price tag, label, screen, notice, menu... with nobody in it, not drawn, not a screenshot |
-| `mirage_category` | text | the category v3 gives (the same 15 categories as `category`) |
 
 Every tag but `mirage_looked` and `mirage_sees` is unknown until Mirage has looked, and an unknown tag never matches.
 
@@ -871,15 +900,18 @@ except an identical copy, a sent copy (the original is kept) or a worse shot of 
   accidental shot is suggested only once Mirage has looked and sees no people, things or text in it. Where Mirage has not
   looked yet (model not downloaded, the scan's Mirage time ran out, or a phone it can't run on) the rule holds back.
   Rules saved by an earlier version with this rule unchanged get the new conditions; a rule you edited keeps yours.
-- **Old photo taken to remember something** (new, delete, your call): `reference_photo is yes` AND `age_days > 60`.
+- **Old photo taken to remember something** (new, delete, your call): `reference_photo is yes` AND
+  `category in photo, qr` AND `age_days > 60` (the category since 4.6: a letter, receipt or ticket photographed the same
+  way is not one of these). A rule whose number you changed keeps your number.
 - **People seen by Mirage: never delete** (new, protect): `mirage_people >= 1` AND NOT `mirage_style in drawn, collage`
   (drawn people in comics and memes are not protected).
 
 Rule ideas: `mirage_objects contains car` AND `source = download` -> delete; `mirage_style = drawn` AND `chat_media is yes`
-AND `age_days > 30` -> delete; `mirage_category = greeting` -> delete (v3's greetings).
+AND `age_days > 30` -> delete.
 
-In the Lab, **Mirage verdict** now shows the Mirage tags of the picture and three plans: today (v2, no Mirage tags), the
-scan now (v2's category with Mirage's tags) and with Mirage (v3's category and tags). `MirageTagsTest` checks the tags,
+In the Lab, **Mirage verdict** now shows the Mirage tags of the picture and two plans: without
+Mirage (v2's category, no Mirage tags) and with it, as the scan has it (the one category and Mirage's tags). `OneCategoryTest` checks
+how the category is settled and what old rules become; `MirageTagsTest` checks the tags,
 `contains`, the protect action, the three rules, saving and loading, and the Mirage pass of a scan with a saved answer.
 
 ## Runs in the background
@@ -975,12 +1007,52 @@ real scan never does. A file outside the media folders (camera, screenshots, pic
 WhatsApp, installers) has no file type read during a scan, so a rule for a format does not match it.
 Rules saved before file types existed load as "any file".
 
+### How sure a delete is, and what may never go (4.6)
+
+Every delete rule belongs to one of three groups (`core/Sureness`), and what it suggests is in that group:
+
+| Group | Meaning | Built-in rules in it |
+|---|---|---|
+| **100% sure** | Nothing is lost | Copies (exact, sent), installers of an app you have, accidental shots, trash, leftovers and caches, expired statuses, old WhatsApp backups, **empty files**, **broken pictures** |
+| **Most certain** | Past its date | Codes, old payments, expired tickets, old receipts, **photos of a shop's payment code** |
+| **Your judgement** | Worth a look at each one | Everything else: blurry photos, bursts, greetings, memes, old downloads, extra installers of an app you don't have |
+
+*How sure is it?* in a rule's editor moves it to another group; your own rules start in the last one. Nothing moves by
+itself. The group sorts and labels what you see; it changes nothing about what is suggested.
+
+**One protection that no rule can change** (`core/Protection`). Asked last, for every rule and for the trained model:
+- a **favourite** is never suggested for deletion;
+- an **ID document**, by either sorting, only as an exact copy;
+- a picture sorted as **People**, or one Mirage saw people in, only as a copy (exact, sent, or a worse shot of the same moment).
+
+Switching off *Favourite in your gallery* therefore does not open them to deletion, and the two people rules have no switch. What you
+choose yourself for a file still counts.
+
+New rules and changes in 4.6:
+- **Empty file:** nothing in it, more than a day old, not hidden (`.nomedia` stays).
+- **Broken picture:** a JPEG, PNG or WebP that the phone shows nothing of, although it was read to its end (`core/BrokenCheck`).
+  A picture cut off halfway stays. So does one the app could not judge: HEIC and AVIF, rare kinds of JPEG, a read error, too
+  little memory. More than a day old, not hidden.
+- **Photo of a payment code:** a camera photo of a shop's UPI code goes after 7 days instead of being made smaller. Not with a
+  face in it, not when it looks like a page, and not before its text was read. A stand names the payment apps, so it may be
+  sorted as a payment: it goes too, but only when the words the app read are a stand's. **A payment that was made stays**
+  (paid, successful, a transaction or UTR number, an amount, a date), and so does anything either reader calls a bill, receipt
+  or ticket: the tag *Payment made, or a bill* (`payment_proof`, `TextRules.paymentProof`). One of the two readers seeing a
+  payment is enough. Of what Mirage reads only that yes or no is kept (results format 20). A picture with a payment code that
+  Mirage looked at before stays out of the rule until Mirage has looked again, at the next analysis.
+- **Installers:** `.xapk` and `.apks` count too (`core/ApkBundle` reads which app and version, and unpacks nothing). For an app
+  you have, every loose copy goes. For one you don't, **one stays**, the newest version, and only the others are suggested.
+- **App caches under 1 MB** are left out.
+
+Rules saved by 4.6.1 get the new conditions and keep the numbers you changed. `SurenessTest`, `NewRulesTest` and
+`ApkBundleTest` check all of this; results format 19 saves whether a picture opens.
+
 ### The Rules screen
 
-Open **Your rules** from the top of Settings. Your own rules come first, then the built-in ones. Each row says which files the rule is for ("For JPEG pictures only") and in words what it looks for ("Picture category is Greetings & forwards, age more than 7 days and is chat or Telegram media"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
+Open **Your rules** from the top of Settings. Your own rules come first, then the built-in ones by how sure they are, then those that make files smaller or keep them. Each row says which files the rule is for ("For JPEG pictures only") and in words what it looks for ("Picture category is Greetings & forwards, age more than 7 days and is chat or Telegram media"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
 
 - **Switch a rule off or on** with its switch. A rule that is off suggests nothing; a rule that cannot run (it names a tag this version does not know) stays off and says why.
-- **Change a built-in rule:** tap it. Its name, action and conditions are fixed, but its numbers can change (greetings after 3 days instead of 7). **Reset to default** appears on a changed rule, in the list and in the editor.
+- **Change a built-in rule:** tap it. Its name, action and conditions are fixed, but its numbers (greetings after 3 days instead of 7) and how sure it is can change. **Reset to default** appears on a changed rule, in the list and in the editor.
 - **Add a rule:** tap **Add a rule**. Give it a name, pick what it does (Delete, Compress photo, Compress screenshot (lossless), Compress video, Compress music, or Keep), pick its **File type** (any file, a kind or one format; the formats are listed under their kind), and add conditions. Each condition is a tag (shown by its plain label, such as "Age in days" or "Picture category"), a comparison that fits the tag (more than, at least, less than, is, is not, is one of; yes or no for yes/no tags), a value (a number with its unit, or a choice from the values the app knows plus the ones your scan has), and an optional NOT. All conditions must be true; for "or", write two rules.
 - **Live preview:** under the form, "Matches 143 files, 1.2 GB" and a grid of the largest matching files update about a third of a second after each change. Tap a file to see its details, including every tag. It also says how many of the matches another rule already suggests, how many are ID documents (left out of a delete), and, for a compress rule, how many a built-in compress rule claims first (only the first compressing rule that matches a file counts). Without a scan the editor still works; it just says "Analyse your storage to see what this rule matches".
 - **Delete a rule** from its row or from its editor; the button asks you to tap it a second time.
@@ -1030,6 +1102,9 @@ includes them.
   - **ReviewMarks / Dwell / Settled:** what counts as reviewed, when a tile was looked at, and the files a clean-up is done with.
   - **DailyTime / Notices / Later:** when the daily notification is due, what may come in one and what is remembered of it, and the files with a day to delete them on.
   - **Swipe:** what a drag on a review card means.
+  - **Sureness / Protection:** how sure a delete is (three groups), and what is never suggested for deletion.
+  - **SortOrder:** the orders of a section, the installed apps and the biggest wins.
+  - **BrokenCheck / ApkBundle:** whether a picture shows anything; which app is in an installer or bundle.
   - **BinCheck / Lasting:** the last check before the Recycle bin; the reasons a file is never made smaller.
   - **AppPlan / CopyChoice:** what is suggested for installed apps; what the ticks on Compare change.
   - **Screens:** what opens in place of a screen an older version saved.
@@ -1048,7 +1123,7 @@ includes them.
   - **CompressCompareScreen:** the Lab's original vs compressed view: side by side, flip, and amplified difference.
 - `app/src/main/java/com/storageplanner/tools/`: **tools** for the future action taker, never called by the planner. Today: image compression (ImageCompressor, HeifEncoder, Guard, Ssim, Exif, WebpMeta, CopyPaths). See its [README](app/src/main/java/com/storageplanner/tools/README.md).
   - **ResultFiles:** saves and loads results in app-private storage (AtomicFile).
-- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), swipes on cards (SwipeTest), the daily notification and delete later (DailyTimeTest, NoticesTest, LaterTest), the last check before the Recycle bin on real files (BinCheckTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
+- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), swipes on cards (SwipeTest), the daily notification and delete later (DailyTimeTest, NoticesTest, LaterTest), the last check before the Recycle bin on real files (BinCheckTest), the three groups and the fixed protection (SurenessTest), empty files, broken pictures and payment stands (NewRulesTest), installers and bundles (ApkBundleTest), the orders (SortOrderTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
 - `tools/eyemodel/`: how the eye model was trained and checked.
 - `tools/test_ocr_page.py`: runs the app's offline text-reader page in Chromium the way the app serves it.
 - `tools/ocr_assets.sha256`, `tools/face_assets.sha256`: pinned hashes of the text-reader and face-detector files (checked by the audit).

@@ -30,7 +30,7 @@ public final class ReviewMarksTest {
         UnitBuilder ub = new UnitBuilder(r, new Estimates(), 34, RuleSet.defaults());
         Map<String, Unit> units = new HashMap<String, Unit>();
         for (Unit u : ub.units) units.put(u.id, u);
-        return FinalPlan.build(r.files, units, choices, kept, approved, null, null, null, settled);
+        return FinalPlan.build(r.files, units, choices, kept, approved, null, null, settled);
     }
 
     static List<FinalPlan.Entry> plan(List<FileItem> files, Map<String, String> choices) { return plan(files, choices, null, new HashSet<String>(), new HashMap<String, String>()); }

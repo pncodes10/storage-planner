@@ -7,7 +7,6 @@ import com.storageplanner.core.BinCheck;
 import com.storageplanner.core.Estimates;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
-import com.storageplanner.core.Learner;
 import com.storageplanner.core.Notices;
 import com.storageplanner.core.ResultStore;
 import com.storageplanner.core.RuleSet;
@@ -99,17 +98,13 @@ final class NewShots {
         DailyCheck.onMain(new Runnable() { public void run() { model[0] = TrainedModel.use(c) ? TrainedModel.get(c) : null; } });
         final Map<String, TasteModel.Says> said = model[0] == null ? null : TasteModel.sayAll(model[0], plan, tags, all.now);
         DailyCheck.onMain(new Runnable() { public void run() {
-            Learner l = PlanStore.learning(c) ? PlanStore.learner(c) : null;
-            Learner.Features ft = l == null ? null : new Learner.Features() {
-                public String[] of(FinalPlan.Entry e) { return Learner.features(Tags.of(e.file, tags, all.now)); }
-            };
             BinCheck.Copies copies = new BinCheck.Copies(ub.det, byRel);
             long today = DailyCheck.today();
-            for (FinalPlan.Entry e : FinalPlan.build(plan, units, PlanStore.choices(c), Session.kept, Session.accepted, l, ft, said, PlanStore.settled(c))) {
+            for (FinalPlan.Entry e : FinalPlan.build(plan, units, PlanStore.choices(c), Session.kept, Session.accepted, said, Dev.limits(c), PlanStore.settled(c))) {
                 e.later = PlanStore.later(c).day(e.file);
                 if (!Notices.badShot(e) || NoticeStore.get(c).saidNo(e.file, today)) continue;
                 out.bad.add(e);
-                out.check.add(new BinCheck.Item(e.file, copies.stayers(e)).rank(BinCheck.rank(e)));
+                out.check.add(BinCheck.Item.of(e, copies));
             }
         } });
         return out;

@@ -134,6 +134,36 @@ public final class TextRules {
         return n;
     }
 
+    /** Words of a payment that was made, or of a bill for one: never on the stand a shop shows to be paid. */
+    static final Pattern PROOF = Pattern.compile("\\b(paid|success\\w*|completed?|transactions?|txn|utr|ref(erence)?|debited|credited|received|sent|transfer\\w*|total|amount|amt|balance|orders?|invoice|bill|receipt)\\b"
+            + "|\\b(from|to)\\s?:|\\b\\d{12,}\\b(?!\\s?@)");
+    /** Whether these words (lower case) are of a payment that was made, or name an amount. */
+    static boolean proves(String text) { return PROOF.matcher(text).find() || AMOUNT.matcher(text).find(); }
+
+    /** What a shop's stand says: the names of the payment apps, and how to pay. */
+    static final String[] STAND = {"google pay", "gpay", "g pay", "phonepe", "phone pe", "paytm", "bhim", "bharatpe", "amazon pay", "upi id", "accepted here", "scan & pay", "scan and pay",
+            "scan any", "any upi", "@ok", "@ybl", "@paytm", "@upi", "@axl", "@ibl"};
+
+    /**
+     * Whether a picture with a payment code in it shows a payment that was made, or a bill, and not only the code to pay with.
+     * Yes, as soon as one of the two readers says so: it calls it a bill, receipt or ticket, read a date in it, or read words of
+     * a payment (paid, successful, a transaction or UTR number, an amount). No: neither did. Null, which no rule takes for a no:
+     * another picture; text still to be read; Mirage looked before 4.6, when what it read of a payment was not kept (it looks
+     * again at the next analysis); or a payment by the app's reader alone, whose words are not a stand's.
+     */
+    public static Boolean paymentProof(FileItem f) {
+        if (!PhotoMeta.CODE_UPI.equals(PhotoMeta.codeType(f.code)) || f.category == null) return null;
+        boolean payment = false, looked = f.mirageVersion > 0;
+        for (String c : new String[] {f.category, f.v2Category, looked ? f.v3Category : null}) {
+            if (PhotoCategory.BILL.equals(c) || PhotoCategory.RECEIPT.equals(c) || PhotoCategory.TICKET.equals(c)) return true;
+            payment |= PhotoCategory.PAYMENT.equals(c);
+        }
+        if (f.catDate > 0 || f.v2Date > 0 || looked && f.v3Date > 0) return true;
+        if (f.text != null && proves(f.text) || looked && f.mirageProof == 1) return true;
+        if (f.textPending || looked && f.mirageProof < 0) return null;
+        return !payment || looked || f.text != null && hits(f.text, STAND, null) >= 2 ? Boolean.FALSE : null;
+    }
+
     static int count(Pattern p, String t) { int n = 0; Matcher m = p.matcher(t); while (m.find()) n++; return n; }
 
     /**

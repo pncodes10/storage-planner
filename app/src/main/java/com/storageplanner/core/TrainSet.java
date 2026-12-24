@@ -115,11 +115,14 @@ public final class TrainSet {
             Row r = rows.get(f.rel);
             if (label == null || r == null) continue;
             n++;
-            b.append(n).append(',').append(id(f.rel)).append(',').append(q(f.area)).append(',').append(q(r.type)).append(',')
-                    .append(f.size / 1000).append(',').append(label).append(',').append(q(r.rules)).append(',').append(q(r.reason)).append(',')
-                    .append(q(join(r.tags))).append('\n');
+            b.append(n).append(',').append(csvLine(f.rel, f.area, r.type, f.size / 1000, label, r.rules, r.reason, r.tags)).append('\n');
         }
         return b.toString();
+    }
+
+    /** One picture in an export, id to tags: no name, no word from the picture and none of yours (Dataset.closed, reasonOut). */
+    static String csvLine(String path, String place, String type, long sizeKb, String label, String rules, String reason, String[] tags) {
+        return id(path) + ',' + q(place) + ',' + q(type) + ',' + sizeKb + ',' + label + ',' + q(rules) + ',' + q(Dataset.reasonOut(reason)) + ',' + q(join(Dataset.closed(tags)));
     }
 
     public static String join(String[] t) {
@@ -189,21 +192,21 @@ public final class TrainSet {
         return out;
     }
 
-    /** Your Train the model labels (labelsText) with their pictures' tags, as training rows for the phone's trainer: yours, explicit. */
-    public static List<TasteTrainer.Row> trainingRows(String labelsText, Map<String, Row> rows) {
-        List<TasteTrainer.Row> out = new ArrayList<TasteTrainer.Row>();
-        if (labelsText == null) return out;
+    /** Your labels as labelsText wrote them: path -> label, in the order given; bad lines are skipped. */
+    public static Map<String, String> labelsFromText(String text) {
         Map<String, String> labels = new LinkedHashMap<String, String>();
-        for (String ln : labelsText.split("\n")) {
+        if (text != null) for (String ln : text.split("\n")) {
             String[] p = ln.split("\t");
             if (p.length == 2 && isLabel(p[1])) { labels.remove(p[0]); labels.put(p[0], p[1]); }
         }
-        for (Map.Entry<String, String> e : labels.entrySet()) {
-            Row r = rows.get(e.getKey());
-            if (r == null || r.tags == null) continue;
-            out.add(new TasteTrainer.Row(e.getValue(), 1.0, r.tags, true, true, id(e.getKey()), r.rules));
-        }
-        return out;
+        return labels;
+    }
+
+    /** A label with its picture's row, for the trained model's dataset. */
+    public static Dataset.Row datasetRow(String path, String label, Row r, long when) {
+        String place = "";
+        for (String t : r.tags) if (t.startsWith("area=")) place = t.substring(5);
+        return new Dataset.Row(path, place, r.type, 0, label, Dataset.LABEL, r.rules, r.reason, "", "", r.tags, when);
     }
 
     /** Reads what filesText and labelsText wrote; bad lines are skipped. Null when there are no pictures. */
@@ -232,7 +235,7 @@ public final class TrainSet {
     /** An answer "Train the model" takes (isAction, or extra_compress). */
     public static boolean isLabel(String a) { for (String x : LABELS) if (x.equals(a)) return true; return false; }
 
-    /** The rows for the analysed pictures of a scan: tags as the learner sees them, and the rules' suggestion. */
+    /** The rows for the analysed pictures of a scan: tags as the trained model reads them, and the rules' suggestion. */
     public static Map<String, Row> rows(Scanner.Result r, Map<String, Unit> units, Tags.Context ctx) {
         Map<String, Row> out = new HashMap<String, Row>();
         List<FinalPlan.Entry> plan = FinalPlan.build(r.files, units, new HashMap<String, String>(), new java.util.HashSet<String>(), new HashMap<String, String>());
@@ -245,7 +248,7 @@ public final class TrainSet {
             FinalPlan.Entry e = by.get(f);
             row.rules = e == null || e.suggestedAction == null ? FinalPlan.KEEP : e.suggestedAction;
             row.reason = e == null ? "" : e.reason();
-            row.tags = Learner.features(Tags.of(f, ctx, r.now));
+            row.tags = Features.of(Tags.of(f, ctx, r.now));
             out.put(f.rel, row);
         }
         return out;

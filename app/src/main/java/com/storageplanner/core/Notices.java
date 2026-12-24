@@ -38,10 +38,7 @@ public final class Notices {
             FAVOURITE_UNKNOWN = "the gallery did not say whether it is a favourite", PAPER = "it may be an important paper";
 
     /** Protected in the plan too, there with exceptions for copies; here without. */
-    static boolean guarded(FileItem f) {
-        // until batch 3a is merged; then this line is: return Protection.of(f) != Protection.NONE;
-        return Boolean.TRUE.equals(f.favourite) || PhotoCategory.ID.equals(f.category) || f.miragePeople > 0;
-    }
+    static boolean guarded(FileItem f) { return Protection.of(f) != Protection.NONE; }
 
     /**
      * Why this file may not come in a notification; null when it may. favourite: what the gallery says now (null: it did

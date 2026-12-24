@@ -91,7 +91,6 @@ public final class PlanScreen extends Screen {
 
     @Override public void refresh() {
         if (content == null) return;
-        PlanStore.relearn(a);
         content.removeAllViews();
         if (!Session.hasResults()) {
             LinearLayout c = Ui.card(a);
@@ -113,7 +112,7 @@ public final class PlanScreen extends Screen {
         hero(t, rt, pr, all, reviewed);
 
         Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_folder, "By file type", null, null), 24);
-        for (final String type : FinalPlan.TYPES) {
+        for (final String type : ReviewPlan.types(all)) {                  // the most to win first
             FinalPlan.Totals whole = FinalPlan.totals(all, type);
             if (whole.files == 0) continue;
             typeRow(type, whole, ReviewPlan.plannedTotals(all, type), ReviewPlan.progress(all, type, reviewed), ReviewPlan.reviewedTotals(all, type, reviewed).freed());

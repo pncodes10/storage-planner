@@ -80,7 +80,7 @@ public final class FaceGuardTest {
                 && Boolean.FALSE.equals(Tags.of(whole, ctx, res.now).flagTag(Tags.FACE_CUT_OFF))
                 && Tags.of(old, ctx, res.now).flagTag(Tags.FACE_CUT_OFF) == null
                 && Boolean.FALSE.equals(Tags.of(nobody, ctx, res.now).flagTag(Tags.FACE_CUT_OFF)));
-        check("the trained model's features have it", Arrays.asList(Learner.features(Tags.of(cut, ctx, res.now))).contains("face_cut_off=yes"));
+        check("the trained model's features have it", Arrays.asList(Features.of(Tags.of(cut, ctx, res.now))).contains("face_cut_off=yes"));
 
         // ---- near-identical shots: someone cut off loses
         PhotoQuality.Q in = shot(0), out = shot(1);

@@ -108,6 +108,45 @@ public final class PhotoCategory {
         return r;
     }
 
+    /** Names Mirage gives a real person. "person" alone is not enough: it says that for hands and for people far in the background too. */
+    private static final java.util.regex.Pattern NAMED_PERSON = java.util.regex.Pattern.compile(
+            "\\b(man|woman|people|boy|girl|child|baby|kid|lady|men|women|bride|groom)\\b");
+
+    /** Whether Mirage named a man, woman, child... among the things it saw (FileItem.mirageObjects). */
+    public static boolean namesPerson(String mirageObjects) {
+        return mirageObjects != null && NAMED_PERSON.matcher(mirageObjects.replace('_', ' ').toLowerCase(Locale.ROOT)).find();
+    }
+
+    /**
+     * Settles the picture's one category and its date (FileItem.category, catDate) from the two answers it may have:
+     * Mirage's (v3Category), and until Mirage has looked the app's own (v2Category). A photo Mirage calls People stays one
+     * only when a face was found or Mirage names a man, woman or child; a photo with a face is a photo of People. "A code"
+     * only says that Mirage read nothing more in it, so a bill, receipt, payment, ticket or page the app's own reader found
+     * around the code stays that. Files without an answer of the app's own sorting (PDFs, files never sorted) are left as they are. Nothing about protection
+     * is decided here: people Mirage counted (miragePeople) stay protected whatever the category says.
+     */
+    public static void settle(FileItem f) {
+        if (f.v2Category == null) return;
+        boolean looked = f.mirageVersion > 0 && f.v3Category != null;
+        String c = looked ? f.v3Category : f.v2Category;
+        if (looked && PEOPLE.equals(c) && f.faces <= 0 && !namesPerson(f.mirageObjects)) c = PHOTO;
+        else if (looked && PHOTO.equals(c) && f.faces > 0) c = PEOPLE;
+        else if (looked && QR.equals(c) && paper(f.v2Category)) c = f.v2Category;
+        f.category = c;
+        f.catDate = !looked ? f.v2Date : f.v3Date > 0 ? f.v3Date : c.equals(f.v2Category) ? f.v2Date : 0;
+        if (idDocument(f)) f.text = null;                                  // the words of an ID document are never kept
+    }
+
+    /** A kind of paper that often has a code on it. */
+    static boolean paper(String c) { return RECEIPT.equals(c) || BILL.equals(c) || PAYMENT.equals(c) || TICKET.equals(c) || DOCUMENT.equals(c); }
+
+    /** The app's own answer for a picture (what settle starts from), also for one that has not been settled. */
+    static String own(FileItem f) { return f.v2Category != null ? f.v2Category : f.category; }
+    static long ownDate(FileItem f) { return f.v2Category != null ? f.v2Date : f.catDate; }
+
+    /** An ID document: when either answer says so. Protection must not hang on which of the two is asked. */
+    public static boolean idDocument(FileItem f) { return ID.equals(f.category) || ID.equals(f.v2Category); }
+
     /** Shaken: focus below SHAKEN and the sharpest parts below SHAKEN_PEAK (PhotoQuality.focus). */
     public static final double SHAKEN = 0.12, SHAKEN_PEAK = 0.3;
 

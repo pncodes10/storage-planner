@@ -9,10 +9,12 @@ public final class Techniques {
 
     public static final String CACHE = "Clear app caches";
     public static final String JUNK = "Junk: thumbnails, temp, leftovers";
+    public static final String EMPTY = "Empty and broken files";
     public static final String TRASH = "Empty the trash";
     public static final String DUPLICATES = "Exact duplicates";
     public static final String SENT = "WhatsApp Sent copies";
     public static final String INSTALLED_APK = "Installers already installed";
+    public static final String INSTALLER_EXTRAS = "Extra installers";
     public static final String WA_BACKUP = "Old WhatsApp backups";
     public static final String TELEGRAM = "Telegram downloaded media";
     public static final String ARCHIVE = "Archive idle apps";
@@ -29,6 +31,7 @@ public final class Techniques {
     public static final String OLD_DOWNLOADS = "Old downloads and installers";
     public static final String OTP_SHOTS = "Screenshots of one-time codes";
     public static final String OLD_PAYMENTS = "Old payment screenshots";
+    public static final String QR_STANDS = "Photos of payment QR codes";
     public static final String EXPIRED_TICKETS = "Tickets for past trips and shows";
     public static final String GREETINGS = "Greeting images from chats";
     public static final String FORWARDS = "Memes and forwards";
@@ -60,14 +63,18 @@ public final class Techniques {
         put(JUNK, "Gallery thumbnail caches, unfinished downloads, expired WhatsApp statuses, files left behind by apps you uninstalled, log files, hidden caches, "
             + "files a computer left when you copied files over, downloaded system updates, recovered fragments (LOST.DIR) and copies made by phone-transfer tools.",
             "Delete them with your file manager. Look at recovered fragments and transfer copies first; the rest loses nothing you use.");
+        put(EMPTY, "Files with nothing in them, and pictures of which this phone can show nothing at all. Hidden files and files less than a day old are left alone.",
+            "Delete them with your file manager.");
         put(TRASH, "Files you already deleted, still in a recycle bin: Android's, your gallery's or file manager's, or one a computer made. Android empties its own bin after 30 days.",
             "Gallery > Trash (or Recycle bin) > Empty.");
         put(DUPLICATES, "Byte-for-byte identical copies of a file that is also somewhere else on the phone. One copy is always kept (shown in each item).",
             "Delete the listed copies in your file manager. Open an item to see which copy is kept.");
         put(SENT, "Compressed copies WhatsApp made of photos you sent, while the original is still in your camera roll.",
             "Delete them from WhatsApp > Media > Sent, or with your file manager.");
-        put(INSTALLED_APK, "Installer files (.apk) for apps that are already installed.",
+        put(INSTALLED_APK, "Installer files (.apk, .xapk, .apks) of apps that are on the phone, whatever their version.",
             "Delete them from Downloads.");
+        put(INSTALLER_EXTRAS, "Several installers of one app that is not on the phone. The newest version stays, the others can go.",
+            "Delete them from Downloads. Open an item to see which one stays.");
         put(WA_BACKUP, "Older local chat backups. WhatsApp keeps the newest one; your Google Drive backup is separate.",
             "Delete them from WhatsApp/Databases with your file manager.");
         put(TELEGRAM, "Media Telegram downloaded for you. It stays available in Telegram's cloud and downloads again when opened.",
@@ -93,6 +100,8 @@ public final class Techniques {
         put(OTP_SHOTS, "Screenshots of one-time passwords and login codes. A code stops working within minutes.",
             "Delete them in your gallery (Screenshots).");
         put(OLD_PAYMENTS, "Screenshots of UPI and bank payment confirmations older than 3 months. Your bank statement and the payment app keep the record.",
+            "Check each one, then delete it in your gallery.");
+        put(QR_STANDS, "Camera photos of a shop's payment QR code, more than a week old. The payment is made, and the shop still has its code.",
             "Check each one, then delete it in your gallery.");
         put(EXPIRED_TICKETS, "Train, flight, bus and movie tickets whose date has passed.",
             "Check each one (some are needed for refunds or expense claims), then delete it.");

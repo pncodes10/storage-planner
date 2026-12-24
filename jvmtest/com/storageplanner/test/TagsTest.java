@@ -234,10 +234,10 @@ public final class TagsTest {
                 && !Tags.of(keepFile, ctx, NOW).duplicate);
         check("older installer, app already installed (same rule as the planner)", Tags.of(apkOld, ctx, NOW).installerAlreadyInstalled && !Tags.of(apkOld, ctx, NOW).installerNotInstalled);
         check("same-version installer is already installed", Tags.of(apkSame, ctx, NOW).installerAlreadyInstalled);
-        check("newer installer: app not up to date", Tags.of(apkNew, ctx, NOW).installerNotInstalled && !Tags.of(apkNew, ctx, NOW).installerAlreadyInstalled);
+        check("a newer installer of an installed app: already installed too, whatever its version", Tags.of(apkNew, ctx, NOW).installerAlreadyInstalled && !Tags.of(apkNew, ctx, NOW).installerNotInstalled);
         check("installer for a missing app", Tags.of(apkOther, ctx, NOW).installerNotInstalled);
         check("installer tags match the planner's choices", has(ub, apkOld, Techniques.INSTALLED_APK) && has(ub, apkSame, Techniques.INSTALLED_APK)
-                && has(ub, apkNew, Techniques.OLD_DOWNLOADS) && has(ub, apkOther, Techniques.OLD_DOWNLOADS));
+                && has(ub, apkNew, Techniques.INSTALLED_APK) && !has(ub, apkOther, Techniques.OLD_DOWNLOADS) && Tags.of(apkOther, ctx, NOW).installerKept);
         check("a photo has no installer tags", !Tags.of(orig, ctx, NOW).installerAlreadyInstalled && !Tags.of(orig, ctx, NOW).installerNotInstalled);
 
         // ---- listing
@@ -245,7 +245,7 @@ public final class TagsTest {
         boolean ids = true;
         java.util.Set<String> seen = new java.util.HashSet<String>();
         for (Tags.Entry en : all1.all()) ids &= seen.add(en.id) && en.id.matches("[a-z_]+") && en.label.length() > 0;
-        check("79 unique lower_snake ids", ids && seen.size() == 79 && all1.get(Tags.BLUR) != null);
+        check("83 unique lower_snake ids", ids && seen.size() == 83 && all1.get(Tags.BLUR) != null);
         boolean typed = true;                                   // every listed id has a type, and the typed accessors agree with it
         for (Tags.Entry en : all1.all()) {
             Tags.Type ty = Tags.typeOf(en.id);

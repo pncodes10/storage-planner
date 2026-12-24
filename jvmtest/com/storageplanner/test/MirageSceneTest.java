@@ -89,11 +89,11 @@ public final class MirageSceneTest {
         Scanner.Result sr = new Scanner.Result(); sr.files.addAll(all);
         Tags.Context ctx = Tags.context(sr, new UnitBuilder.Detections());
         // learner: one feature per field, from both forms
-        List<String> fn = java.util.Arrays.asList(Learner.features(Tags.of(day, ctx, 1795000000000L)));
-        List<String> fo = java.util.Arrays.asList(Learner.features(Tags.of(oldDay, ctx, 1795000000000L)));
+        List<String> fn = java.util.Arrays.asList(Features.of(Tags.of(day, ctx, 1795000000000L)));
+        List<String> fo = java.util.Arrays.asList(Features.of(Tags.of(oldDay, ctx, 1795000000000L)));
         check("learner: a feature per field", fn.contains("mirage_scene=time_of_day:day") && fn.contains("mirage_scene=sky:blue") && fn.contains("mirage_scene=surface:grass") && fn.contains("mirage_scene=setting:outdoor"));
         check("learner: the old form gives the same features", fn.equals(fo));
-        List<String> fnight = java.util.Arrays.asList(Learner.features(Tags.of(nightPic, ctx, 1795000000000L)));
+        List<String> fnight = java.util.Arrays.asList(Features.of(Tags.of(nightPic, ctx, 1795000000000L)));
         check("learner: night and not visible", fnight.contains("mirage_scene=time_of_day:night") && fnight.contains("mirage_scene=sky:not_visible") && fnight.contains("mirage_scene=background:dark_sky") && !fnight.contains("mirage_scene=time_of_day:day"));
         boolean whole = false; for (String s : fn) if (s.startsWith("mirage_scene=setting_")) whole = true;
         check("learner: no whole-scene feature", !whole);

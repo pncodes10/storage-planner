@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Loads the word -> concept -> group table that ships in the APK (assets/mirage/mirage_groups.tsv, see core/MirageGroups and
- * tools/mirage-groups) and installs it for the search, the tags panel and the learner. Reading it takes a few milliseconds.
+ * tools/mirage-groups) and installs it for the search, the tags panel and the trained model's tags. Reading it takes a few milliseconds.
  * Names Mirage said that the table has no group for are written to the Algorithm Lab's log (on the phone only; nothing is sent).
  */
 final class MirageGroupsAssets {
