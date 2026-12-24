@@ -17,7 +17,7 @@ import com.storageplanner.core.Swipe;
 /**
  * One review card that follows the finger: sideways it tilts, and a word shows what letting go will do. Let go far enough
  * or with a flick and it leaves the screen, then says which way (core/Swipe); else it springs back. Inside it a tall card
- * can still scroll: up is a swipe only when there is nothing left to scroll that way.
+ * can still scroll: up is a swipe only when there is nothing left to scroll that way, or when it starts on one file's picture.
  */
 abstract class SwipeCard extends FrameLayout {
     private final View card;
@@ -25,7 +25,7 @@ abstract class SwipeCard extends FrameLayout {
     private final TextView word;
     private final int slop;
     private float downX, downY;
-    private boolean dragging, gone;
+    private boolean dragging, gone, onPicture;
     private VelocityTracker speed;
 
     /** content: the card; scroll: what in it scrolls up and down (may be null). */
@@ -56,18 +56,24 @@ abstract class SwipeCard extends FrameLayout {
     /** Whether the touched view (or one around it) scrolls sideways itself, as the strip of copies does. */
     private boolean overStrip(MotionEvent ev, int dir) {
         View s = card.findViewById(STRIP);
-        if (s == null || !s.canScrollHorizontally(dir)) return false;
+        return s != null && s.canScrollHorizontally(dir) && over(ev, s);
+    }
+
+    private static boolean over(MotionEvent ev, View s) {
         int[] at = new int[2];
         s.getLocationOnScreen(at);
         return ev.getRawX() >= at[0] && ev.getRawX() <= at[0] + s.getWidth() && ev.getRawY() >= at[1] && ev.getRawY() <= at[1] + s.getHeight();
     }
-    static final int STRIP = 0x5701;
+    /** STRIP: the copies next to the best one. PICTURE: one file's picture; a finger that starts on it always swipes, never scrolls. */
+    static final int STRIP = 0x5701, PICTURE = 0x5702;
 
     @Override public boolean onInterceptTouchEvent(MotionEvent ev) {
         if (gone) return true;
         int act = ev.getActionMasked();
         if (act == MotionEvent.ACTION_DOWN) {
             downX = ev.getRawX(); downY = ev.getRawY(); dragging = false;
+            View p = card.findViewById(PICTURE);
+            onPicture = p != null && over(ev, p);
             if (speed != null) speed.recycle();
             speed = VelocityTracker.obtain();
         }
@@ -75,7 +81,7 @@ abstract class SwipeCard extends FrameLayout {
         if (act == MotionEvent.ACTION_MOVE && !dragging) {
             float dx = ev.getRawX() - downX, dy = ev.getRawY() - downY;
             if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) && !overStrip(ev, dx < 0 ? 1 : -1)) return begin(ev);
-            if (dy < -slop && -dy > Math.abs(dx) && (scroll == null || !scroll.canScrollVertically(1))) return begin(ev);
+            if (dy < -slop && -dy > Math.abs(dx) && (scroll == null || !scroll.canScrollVertically(1) || onPicture)) return begin(ev);
         }
         return false;
     }

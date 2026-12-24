@@ -99,6 +99,12 @@ public final class RuleMatchTest {
                     && RuleText.condition(Condition.parse("NOT kind = image")).equals("kind is not image") && RuleText.condition(Condition.parse("NOT area in temp,trash")).contains("is none of"));
             check("is known", RuleText.condition(Condition.parse("faces is known")).equals("number of faces is known") && RuleText.condition(Condition.parse("NOT faces is known")).contains("never matches"));
             check("a rule is one sentence", RuleText.conditions(find("old_greeting")).equals("Picture category is " + PhotoCategory.label("greeting") + ", age more than 7 days and is chat or Telegram media"));
+            Rule.Condition unread = new Rule.Condition(Tags.TEXT_READ, Rule.Op.EQ, Tags.TEXT_NOT_YET, true);
+            check("the text status in words: " + RuleText.condition(unread), RuleText.condition(unread).equals("its text is read, or there is none")
+                    && RuleText.condition(new Rule.Condition(Tags.TEXT_READ, Rule.Op.NE, Tags.TEXT_HAS, true)).equals("text was read in it"));
+            boolean twice = false;
+            for (Rule b : BuiltInRules.all()) twice |= RuleText.conditions(b).contains("not not");
+            check("no rule says \"not not\"", !twice);
             check("an empty rule says so", RuleText.conditions(new Rule()).equals("No conditions yet"));
             boolean ok = true;
             for (Rule b : BuiltInRules.all()) { String s = RuleText.conditions(b); ok &= !s.contains("unknown") && !s.contains("null") && s.length() > 5 && RuleText.action(b).length() > 0 && RuleText.actionSentence(b).length() > 10; }

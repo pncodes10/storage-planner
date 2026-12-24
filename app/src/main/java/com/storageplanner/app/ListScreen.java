@@ -107,9 +107,9 @@ public final class ListScreen extends Screen {
     private void fillHeader() {
         header.removeAllViews();
         LinearLayout hero = Ui.heroCard(a);
-        hero.addView(Ui.heading(a, title(), 22));
-        Ui.add(hero, Ui.text(a, Session.appStats ? "App size, data and cache from Android, with when you last opened each app."
-                : "Usage access is off, so sizes and last-opened dates are not available.", 15, Ui.text2, false), 6);
+        hero.addView(Ui.titled(Ui.heading(a, title(), 22), Ui.info(a, "the sizes and dates", "App size, data and cache come from Android, and so does when you last opened each app.\n\n"
+                + "Android doesn't always know that. An app it has no record of says \u201cnever opened, as far as Android knows\u201d. For an app that is part of the phone's system, that can be wrong.")));
+        if (!Session.appStats) Ui.add(hero, Ui.text(a, "Usage access is off, so sizes and last-opened dates are not available.", 15, Ui.text2, false), 6);
         progress = Ui.add(hero, Ui.text(a, "", 15, Ui.text, true), 10);
         TextView sort = Ui.chip(a, "Sort: " + SortOrder.label(order).toLowerCase(Locale.ROOT), false);
         sort.setMinHeight(dp(40));
@@ -193,7 +193,7 @@ public final class ListScreen extends Screen {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(12), 0, dp(8), 0);
         h.title = Ui.text(a, "", 15, Ui.text, true); Ui.ellipsizeMiddle(h.title);
-        h.sub = Ui.text(a, "", 13, Ui.text2, false); Ui.ellipsizeMiddle(h.sub);
+        h.sub = Ui.text(a, "", 13, Ui.text2, false); h.sub.setMaxLines(2);
         h.flag = Ui.text(a, "", 13, Ui.text, false); h.flag.setMaxLines(2);
         h.status = Ui.text(a, "", 13, Ui.text2, true);
         col.addView(h.title); col.addView(h.sub); col.addView(h.flag); col.addView(h.status);
@@ -211,7 +211,7 @@ public final class ListScreen extends Screen {
 
     private void bind(Holder h, final Row r) {
         h.title.setText(r.title());
-        String sub = "App · " + Report.size(r.size()) + " · opened " + Ui.ago(r.app.lastUsed, Session.result.now);
+        String sub = Report.size(r.size()) + (!Session.appStats ? "" : r.app.lastUsed <= 0 ? " · never opened, as far as Android knows" : " · opened " + Ui.ago(r.app.lastUsed, Session.result.now));
         h.thumb.setImageDrawable(icon(r.app.pkg));
         h.sub.setText(sub);
 

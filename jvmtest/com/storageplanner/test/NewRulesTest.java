@@ -280,7 +280,8 @@ public final class NewRulesTest {
         check("some of them are sorted as payments (" + sorted + ")", sorted >= 2);
         String[] proofs = {"Paid to Sri Ganesh Stores PhonePe UPI ID 9876543210@ybl", "Payment successful Google Pay UPI transaction ID 412345678901", "PhonePe Paytm UTR 412345678901", "Transaction successful PhonePe Paytm BHIM",
                 "Google Pay Completed UPI ID shop@ybl", "Paytm Google Pay ₹500 UPI ID shop@paytm", "Paytm Google Pay Rs 1,250.00 UPI ID shop@paytm", "PhonePe BHIM Debited from account XX12", "PhonePe Google Pay UPI ID x@ybl 412345678901",
-                "To: Ganesh Stores From: Pranav Google Pay PhonePe UPI ID x@ybl", "Money sent GPay PhonePe UPI ref", "UPI ID shop@ybl Google Pay PhonePe 12 Nov 2025", "Successful", "₹ 240", "Paid"};
+                "To: Ganesh Stores From: Pranav Google Pay PhonePe UPI ID x@ybl", "Money sent GPay PhonePe UPI ref", "UPI ID shop@ybl Google Pay PhonePe 12 Nov 2025", "Successful", "₹ 240", "Paid",
+                "Payment done Paytm Google Pay UPI ID shop@paytm", "GSTIN 27ABCDE PhonePe Google Pay UPI ID shop@ybl"};
         for (String t : proofs) {
             for (int k = 0; k < 3; k++) {                           // read by the app, by Mirage, by both
                 String o = said(r, s, t, k != 1, k != 0);

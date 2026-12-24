@@ -172,6 +172,8 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   with the card as it stands. **Undo** steps back, choices and marks included. The buttons under the card do the same as the
   swipes, a long press (or More) opens Keep / Compress / Delete, and *Why?* shows everything behind the suggestion
   (`core/Explain`). A card counts as reviewed for what it shows after a quarter of a second, like a tile.
+  The picture takes the height that is left, and what the card does and its links stay in sight above the buttons. With very
+  large letters the rest of the card scrolls; a swipe that starts on one file's picture is always a swipe.
 - **Order** (4.6): every section starts with the biggest saving, copies by what their whole group frees. *Sort* also offers
   newest first, oldest first and, where files are deleted, most sure first, with a heading per group. The choice is kept for
   every section. Installed apps sort by saving, longest unused or last used; the types and the biggest wins by what they free
@@ -244,11 +246,13 @@ learner of 3.2 and the trained model of 3.5 to 3.13.
   "Delete" means more likely a delete than everything else together (`Says.delete`), here, in the plan and in the
   trainer on the computer. Its settings are constants, chosen on a computer (`jvmtest/.../PhoneTrainingLab`): `PULL` 0.2 (how strongly it is held near the
   base's weights), `EPOCHS` 30, `RATE` 0.005, `MIN_COUNT` 5.
-- **Settings > Trained model:** use it or not, learn from your choices or not, what is in use, how many new choices there are, how
-  the last training went, *Check for a new model*, *Forget what it learned*. Debug builds, under Developer: the limits, how often "over 90% sure" was right on what you
-  cleaned up (`core/SureCount`, counted anew for each model), *Train now*
-  (from 10 new choices), *Export my choices (CSV)*, and *Load a model file*. The export has IDs, sizes, choices and tags with fixed
-  values only (numbers in ranges, yes/no, the app's own lists): no file names, nothing Mirage named, no app names, no rule names.
+- **Settings > Trained model:** *Use it in my plan*, *Learn from my choices*, what is in use, how many new choices there are until it
+  trains again, how the last training went, *Check for a new model*, *Forget what it learned*. The screen says it in plain words;
+  version, test numbers and how it learns are behind the info icons (`TrainedModel.inUse`, `details`, `words`, `numbers`). Debug
+  builds, under Developer: the limits, how often "over 90% sure" was right on what you cleaned up (`core/SureCount`, counted anew for
+  each model), *Train now* (from 10 new choices), *Export my choices (CSV)*, and *Load a model file*. The export has IDs, sizes, choices
+  and tags with fixed values only (numbers in ranges, yes/no, the app's own lists): no file names, nothing Mirage named, no app
+  names, no rule names. What *Train now* and *Export* came to stays under their buttons until the app is closed.
 - **Updating from 4.6.1:** what was kept of your choices (`decisions.tsv`, `learner.tsv`, the *Train the model* labels) is made
   into the one file once (`core/OldChoices`); the old files stay as they are. Until a base in format 4 is there, the plan
   follows the rules. With 200 rows or more, the first base is trained with them at once.
@@ -262,8 +266,13 @@ learner of 3.2 and the trained model of 3.5 to 3.13.
 **Train the model (new in 3.4).** A *Train the model* row on the start screen opens a labelling screen: 1,000 of your pictures, the newest from each place (camera, screenshots, downloads, WhatsApp received and sent, Pictures; the same number from each, and what a place lacks goes to the others), shown one at a time with Keep, Compress and Delete. Each answer teaches the trained model on this phone. Meanwhile the normal analysis runs on those pictures in the background (it never touches your plan or saved results; pictures already analysed are reused), and the circle at the top counts the pictures analysed. *Download CSV* (debug builds) saves `Download/StoragePlanner/training-<time>.csv` with one line per picture that is both labelled and analysed: a short id made from the path (no file names), place, file type, size, your label, the rules' action and reason, and the tags with fixed values (`id=value`). Labelled pictures still waiting for the analysis are left out until they are done. The set, your labels and the analysis are kept in the app's storage, so it carries on after a restart. While it analyses, the main analysis waits (and the other way round).
 
 **Settings** (⚙ on Home): your rules, the analysis (how many pictures, measuring compression), PDFs, the trained
-model, app updates and about. Pictures are always sorted into categories and their text read. A PDF of 10 MB or more counts as
+model, notifications, app updates and about. Pictures are always sorted into categories and their text read. A PDF of 10 MB or more counts as
 large.
+
+**Info icons (new in 4.6).** How something works, exceptions and technical details are behind a small (i) next to a title, a switch or
+a rule (`Ui.info`): a tap opens a popup. What stays on the screen: anything about deleting or what can't be undone, questions and
+their answers, states and problems, and in one line what a control does. A built-in rule shows its numbers, and all of its
+conditions behind its icon; a screen reader still reads them with the rule.
 
 ### Debug and release builds
 
@@ -283,7 +292,8 @@ In a debug build, Settings > **Developer** has:
   that test mode is on. Turning it off brings back the real data, which was not touched. The app switches only when nothing is
   running and everything is saved. **Make test files** writes a small invented set (copies, a burst, blank, dark and blurry
   pictures, a broken one, a payment stand, screenshots, an old document, empty files, installers...); **Make many test files** adds
-  500 photos (200 and their copies), for an analysis long enough to pause and review meanwhile; **Change a test file** and **Remove a kept copy** do what another
+  500 photos (200 and their copies), for an analysis long enough to pause and review meanwhile; **Make files for rule advice** adds old
+  downloads and received pictures to change a rule's suggestions with; **Change a test file** and **Remove a kept copy** do what another
   app might between the review and the clean-up, to test the last check; **Show the biggest file now**, **Make two bad shots from today**, **Look at new photos now** and
   **Make delete-later files due** run the daily notifications without waiting; **Clear test data** forgets test mode's data, not the files. The
   normal analysis skips the folder in every build.
@@ -1058,13 +1068,27 @@ Rules saved by 4.6.1 get the new conditions and keep the numbers you changed. `S
 
 ### The Rules screen
 
-Open **Your rules** from the top of Settings. Your own rules come first, then the built-in ones by how sure they are, then those that make files smaller or keep them. Each row says which files the rule is for ("For JPEG pictures only") and in words what it looks for ("Picture category is Greetings & forwards, age more than 7 days and is chat or Telegram media"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
+Open **Your rules** from the top of Settings. Your own rules come first, then the built-in ones by how sure they are, then those that make files smaller or keep them. Each row says which files the rule is for ("For JPEG pictures only"), its numbers ("older than 7 days"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Everything that must be true is behind its info icon ("Picture category is Greetings & forwards", "Age more than 7 days", "Is chat or Telegram media"); your own rules show that on the row. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
 
 - **Switch a rule off or on** with its switch. A rule that is off suggests nothing; a rule that cannot run (it names a tag this version does not know) stays off and says why.
 - **Change a built-in rule:** tap it. Its name, action and conditions are fixed, but its numbers (greetings after 3 days instead of 7) and how sure it is can change. **Reset to default** appears on a changed rule, in the list and in the editor.
 - **Add a rule:** tap **Add a rule**. Give it a name, pick what it does (Delete, Compress photo, Compress screenshot (lossless), Compress video, Compress music, or Keep), pick its **File type** (any file, a kind or one format; the formats are listed under their kind), and add conditions. Each condition is a tag (shown by its plain label, such as "Age in days" or "Picture category"), a comparison that fits the tag (more than, at least, less than, is, is not, is one of; yes or no for yes/no tags), a value (a number with its unit, or a choice from the values the app knows plus the ones your scan has), and an optional NOT. All conditions must be true; for "or", write two rules.
 - **Live preview:** under the form, "Matches 143 files, 1.2 GB" and a grid of the largest matching files update about a third of a second after each change. Tap a file to see its details, including every tag. It also says how many of the matches another rule already suggests, how many are ID documents (left out of a delete), and, for a compress rule, how many a built-in compress rule claims first (only the first compressing rule that matches a file counts). Without a scan the editor still works; it just says "Analyse your storage to see what this rule matches".
 - **Delete a rule** from its row or from its editor; the button asks you to tap it a second time.
+- **Advice from what you changed (new in 4.6)** (`core/RuleAdvice`, `app/Advice`). The page counts, for every rule, how often you
+  chose something else than it suggested: from your clean-ups and your answers in a notification, as the trained model's dataset
+  keeps them ("You changed 9 of its suggestions: 7 kept, 2 made smaller"). The rule with most, from 5 up, comes in a card on top:
+  "You kept 7 files it wanted to delete. With 230 days instead of 180, this rule would have left out all 7. It would match 41 files
+  instead of 53." **Try 230 days** opens the rule with that number filled in and its live preview; only **Save** changes it.
+  **Leave it as it is** is quiet about that rule until there are 5 more.
+  - The number is the nearest round one that leaves those files out. When at most one in five needs more than twice the step of the
+    others, it is not included, and the card says so. With several numbers in a rule, the one that leaves the rule the most files
+    of your scan. Without a number that helps, the card says that too.
+  - Swapping which copy stays (another shot than the best one) is not a "no" to the rule and doesn't count (`CopyChoice.swapped`);
+    keeping all of them does.
+  - Only changes the rule would still suggest count. A new rule, or one that became another rule (another condition, action or file
+    type), starts at none. Choices from before 4.6 don't say which rule they were about, so they don't count. What you agreed with
+    is not all kept, so the app never says how large a part you changed.
 
 When you save, the rules are stored on the phone (`rules.txt` in the app's private storage, written so that a crash cannot leave half a file; no file means the built-in rules) and the plan is rebuilt from the scan in memory. Your kept and approved decisions stay. An approval that named a suggestion that no longer exists (you switched that rule off) is ignored and not counted, and it comes back if the suggestion does. Each later analysis uses the saved rules.
 

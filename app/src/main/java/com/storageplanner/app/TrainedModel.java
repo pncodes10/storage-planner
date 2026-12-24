@@ -144,7 +144,7 @@ final class TrainedModel {
                 String msg;
                 if (fromFile(c)) msg = "";                             // a model file was loaded meanwhile: it stays
                 else if (error != null) msg = manual ? error : "";
-                else if (text == null) msg = published(c) == null ? "No trained model for this version of the app is published yet." : "You have the latest model (version " + published(c).version + ").";
+                else if (text == null) msg = published(c) == null ? "There is no trained model for this version of the app yet." : "You have the newest model.";
                 else {
                     try {
                         TasteModel m = TasteModel.parse(text);
@@ -152,11 +152,11 @@ final class TrainedModel {
                         save(file(c, BASE_FILE), text);
                         if (read(file(c, BASE_FILE)) == null) throw new Exception("it could not be saved");
                         for (String old : OLD_FILES) file(c, old).delete();
-                        msg = "New model installed: version " + m.version + ", from " + m.examples + " labelled pictures.";
+                        msg = "New model installed.";
                         LabLog.line(c, "--- " + LabLog.now() + "  Trained model version " + m.version + " installed (" + m.examples + " pictures, " + m.size() + " tags; " + accuracyText(m) + ")");
                         changed(c);
                     } catch (Throwable t) {
-                        msg = "The downloaded model was not used (" + t.getMessage() + ").";
+                        msg = "The new model could not be used (" + t.getMessage() + ")." + (published(c) == null ? "" : " The one you have stays.");
                         Log.w(TAG, "Trained model: refused", t);
                     }
                 }
@@ -166,18 +166,40 @@ final class TrainedModel {
         });
     }
 
-    /** "on 333 of the owner's labelled pictures it said delete or not right 73% of the time, the rules 45%". */
+    /** "On 333 pictures it had never seen, it was right about delete or not 71 times out of 100, the rules alone 45 times." */
     static String accuracyText(TasteModel m) {
-        return String.format(Locale.US, "on %d labelled pictures it had not seen it said delete or not right %d%% of the time, the rules %d%%",
+        return String.format(Locale.US, "On %d pictures it had never seen, it was right about delete or not %d times out of 100, the rules alone %d times.",
                 m.accuracyOf, Math.round(m.accuracy * 100), Math.round(m.rulesAccuracy * 100));
+    }
+
+    /** What is in use, in a sentence for Settings. */
+    static String inUse(Context c) {
+        TasteModel m = get(c);
+        if (m == null) return "Not downloaded yet. Your plan follows the rules.";
+        if (!onPhone(c)) return use(c) ? "In use. It hasn't learned from your choices yet." : "Not in use. Your plan follows the rules.";
+        return (use(c) ? "In use, trained" : "Not in use. Trained") + " on this phone on " + day(m.phoneTrained) + " with " + String.format(Locale.US, "%,d", m.phoneRows) + " of your choices.";
+    }
+
+    /** The same with version, date and test, for the info icon; null when there is no model. */
+    static String details(Context c) {
+        TasteModel m = get(c), b = published(c);
+        if (m == null || b == null) return null;
+        return "Version " + b.version + ", made on " + day(b.trained) + " from " + String.format(Locale.US, "%,d", b.examples) + " labelled pictures." + (b.accuracyOf > 0 ? "\n\n" + accuracyText(b) : "")
+                + (m == b ? "" : "\n\nYour phone went on from there with your own choices, so it can be better on your pictures than this says.");
+    }
+
+    /** "24 Dec 2026" for "2026-12-24". */
+    private static String day(String iso) {
+        try { return Ui.date(new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso).getTime()); } catch (Exception e) { return iso; }
     }
 
     // ------------------------------------------------------------------ training on this phone
 
     static boolean training() { return training; }
 
-    /** What the last training came to, in words ("" = none yet). */
+    /** What the last training came to, in a sentence ("" = none yet), and its numbers for the info icon ("" for one before 4.6 was finished). */
     static String lastTraining(Context c) { return prefs(c).getString("last_training", ""); }
+    static String lastNumbers(Context c) { return prefs(c).getString("last_training_numbers", ""); }
 
     /**
      * Trains in the background when there is something to do: a base your choices were not matched with yet, or enough new
@@ -242,9 +264,9 @@ final class TrainedModel {
             } else if (!match) d.notBetter();
             if (match) d.matched(b.version);
             DatasetStore.save(c);
-            msg = r == null ? "" : words(r, match, used);
+            msg = r == null ? "" : words(r.last, match, used) + " " + numbers(r);
             if (r != null) {
-                prefs(c).edit().putString("last_training", msg).apply();
+                prefs(c).edit().putString("last_training", words(r.last, match, used)).putString("last_training_numbers", numbers(r)).apply();
                 LabLog.line(c, "--- " + LabLog.now() + "  Trained model on this phone (" + ms + " ms, " + (match ? "new base version " + b.version : r.last ? "second round" : "round") + "): "
                         + r.numbers() + " -> " + (used ? "in use" : "not used") + "; " + d.counts());
             }
@@ -255,9 +277,15 @@ final class TrainedModel {
         if (err == null && (d.due() || d.base() != b.version)) train(c, false, null);        // more came in meanwhile, or 400 were there at once
     }
 
-    static String words(TasteTrainer.Result r, boolean match, boolean used) {
-        return "Learned from " + PlanScreen.count(r.learned.size(), "choice") + " of yours. On " + r.of + " it had not seen, it was right on " + r.right + ", the model before it on " + r.before + ". "
-                + (used ? "It is in use now." : match ? "The model before it stays in use." : "It was not better, so the model before it stays, and it tries again at " + Dataset.LAST + " new choices.");
+    /** match: a new downloaded model met your choices; last: the round at Dataset.LAST, used whatever it scores. */
+    static String words(boolean last, boolean match, boolean used) {
+        if (match) return used ? "The new model learned from your choices and is in use." : "The one from before did better, so it stays.";
+        if (!used) return "It wasn't better, so the earlier one stays. Next try at " + Dataset.LAST + " new choices.";
+        return last ? "It learned from all your choices and is in use." : "It did better, so the new one is in use.";
+    }
+
+    static String numbers(TasteTrainer.Result r) {
+        return "It learned from " + PlanScreen.count(r.learned.size(), "choice") + " of yours. Of " + r.of + " it hadn't seen, it was right about " + r.right + ", the one before about " + r.before + ".";
     }
 
     /** Forgets everything learned on this phone: your choices, what was trained from them, the Train the model labels. */
@@ -266,7 +294,7 @@ final class TrainedModel {
         file(c, PHONE_FILE).delete();
         file(c, LOADED_PHONE_FILE).delete();
         file(c, "taste-model-phone.tsv").delete();                         // 4.6.1's, when no new base came yet
-        prefs(c).edit().remove("last_training").apply();
+        prefs(c).edit().remove("last_training").remove("last_training_numbers").apply();
         countAgain(c);
         DatasetStore.forget(c);
         loaded = false; model = base = null;

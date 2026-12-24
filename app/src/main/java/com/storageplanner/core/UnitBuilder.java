@@ -58,14 +58,15 @@ public final class UnitBuilder {
             }
             if (a.isSystem || !a.hasLauncher || a.isEssential) continue;
             double idle = a.idleDays(now);
+            String idleWords = a.label + (a.neverOpened() ? " was never opened, as far as Android knows; " : " unused " + Math.round(idle) + " days; ");
             Unit u = Unit.forApp(a);
             if (sdk >= 35 && idle >= ARCHIVE_IDLE_DAYS)
                 u.add(new Option("archive_app", Techniques.ARCHIVE, a.codeBytes, Option.R1, true,
-                        a.label + " unused " + Math.round(idle) + " days; archiving keeps its data, reinstalls on tap"));
+                        idleWords + "archiving keeps its data, reinstalls on tap"));
             if (idle >= UNINSTALL_IDLE_DAYS && (a.isGame || sdk < 35))
                 u.add(new Option("uninstall_app", a.isGame ? Techniques.UNINSTALL_GAMES : Techniques.UNINSTALL_APPS,
                         a.codeBytes + a.dataBytes, Option.R4, true,
-                        a.label + " unused " + Math.round(idle) + " days; removes the app and its data"));
+                        idleWords + "removes the app and its data"));
             if (!u.options.isEmpty()) units.add(u);
         }
 

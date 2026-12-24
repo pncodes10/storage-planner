@@ -89,6 +89,7 @@ public final class AnalysisService extends Service {
             }
             boolean already = AnalysisState.running;
             String why = already ? null : AnalysisRunner.resume(getApplicationContext());
+            if (why == null) clearResultNotification(getApplicationContext());    // "Analysis paused: frees ... so far" is over
             if (!already && why == null) return analyse(PlanStore.measure(getApplicationContext()), false, startId);
             if (already) NoticeStore.analysisChanged(getApplicationContext()); else NoticeStore.resumeFailed(getApplicationContext(), why);
             if (!workerActive) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); }

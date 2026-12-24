@@ -65,7 +65,7 @@ public final class OldChoices {
             n[3]++;
             if (t == null || t.tags == null) { n[4]++; continue; }
             TrainSet.Row one = new TrainSet.Row();
-            one.type = t.type; one.rules = t.rules; one.reason = t.reason; one.tags = OneCategory.of(t.tags);
+            one.type = t.type; one.sizeKb = t.sizeKb; one.rules = t.rules; one.reason = t.reason; one.tags = OneCategory.of(t.tags);
             add(by, TrainSet.datasetRow(e.getKey(), e.getValue(), one, 0));
         }
         int own = 0, label = 0;

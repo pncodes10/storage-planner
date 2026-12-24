@@ -39,7 +39,7 @@ public final class RuleText {
                     case LE: words = "at most"; break;
                     default: return i.phrase + " " + op.text + " " + c.value;
                 }
-                return i.phrase + " " + words + " " + number(c.value) + (i.unit.length() > 0 ? " " + i.unit : "");
+                return i.phrase + " " + words + " " + number(c.value) + unit(i, c.value);
             }
             case FLAG: {
                 if (op == Op.KNOWN) return i.phrase + (not ? " is not known (never matches)" : " is known");
@@ -55,6 +55,10 @@ public final class RuleText {
             }
             default: {
                 if (op == Op.KNOWN) return i.phrase + (not ? " is not known (never matches)" : " is known");
+                if (Tags.TEXT_READ.equals(c.tag) && (op == Op.EQ || op == Op.NE)) {
+                    String s = textStatus(c.value, (op == Op.EQ) != not);
+                    if (s != null) return s;
+                }
                 if (not) op = op == Op.EQ ? Op.NE : op == Op.NE ? Op.EQ : op;
                 String words = op == Op.EQ ? "is" : op == Op.NE ? "is not" : op == Op.IN ? (not ? "is none of" : "is one of")
                         : op == Op.CONTAINS ? (not ? "does not contain" : "contains") : op.text;
@@ -68,6 +72,59 @@ public final class RuleText {
                 return i.phrase + " " + words + " " + v;
             }
         }
+    }
+
+    /** " days", " day" for 1, "" for a number without a unit. */
+    static String unit(Tags.Info i, String value) {
+        return i.unit.length() == 0 ? "" : " " + (i.unit.equals("days") && number(value).equals("1") ? "day" : i.unit);
+    }
+
+    /** Every condition on a line of its own. */
+    public static String list(Rule r) {
+        StringBuilder b = new StringBuilder();
+        for (Condition c : r.when) {
+            String s = condition(c);
+            b.append(b.length() == 0 ? "" : "\n").append("\u2022 ").append(s.substring(0, 1).toUpperCase(java.util.Locale.ROOT)).append(s.substring(1));
+        }
+        return b.toString();
+    }
+
+    /** Only the numbers of a rule, the part of a built-in rule you can change, in one short line: "older than 180 days, 1.0 MB or more"; "" without any. */
+    public static String numbers(Rule r) {
+        StringBuilder b = new StringBuilder();
+        for (Condition c : r.when) {
+            if (Tags.typeOf(c.tag) != Tags.Type.NUMBER || c.op == null || c.op == Op.KNOWN) continue;
+            b.append(b.length() == 0 ? "" : ", ").append(shortNumber(c));
+        }
+        return b.toString();
+    }
+
+    private static String shortNumber(Condition c) {
+        Op op = c.not ? flip(c.op) : c.op;
+        boolean bytes = Tags.SIZE_BYTES.equals(c.tag), age = Tags.AGE_DAYS.equals(c.tag), date = Tags.DAYS_SINCE_DATE.equals(c.tag);
+        String n = number(c.value);
+        if (n.equals("0") && op == Op.LE && Tags.FACES.equals(c.tag)) return "no faces";
+        if (n.equals("0") && op == Op.EQ && bytes) return "empty";
+        if (bytes) {
+            try { n = Report.size((long) Double.parseDouble(c.value)); } catch (NumberFormatException e) { return condition(c); }
+            switch (op) {
+                case GT: return "over " + n;
+                case GE: return n + " or more";
+                case LT: return "under " + n;
+                case LE: return "up to " + n;
+                default: return op == Op.EQ ? n : "not " + n;
+            }
+        }
+        if ((age || date) && op == Op.GT) return age ? "older than " + n + (n.equals("1") ? " day" : " days") : "more than " + n + (n.equals("1") ? " day" : " days") + " past its date";
+        return condition(c);
+    }
+
+    /** The text status in words, where "text status is not not read yet" can't be read; null for a value it doesn't have. */
+    private static String textStatus(String value, boolean is) {
+        if (Tags.TEXT_NOT_YET.equalsIgnoreCase(value)) return is ? "its text is still to be read" : "its text is read, or there is none";
+        if (Tags.TEXT_HAS.equalsIgnoreCase(value)) return is ? "text was read in it" : "no text was read in it";
+        if (Tags.TEXT_NONE.equalsIgnoreCase(value)) return is ? "there is no text in it" : "there is text in it, or it is still to be read";
+        return null;
     }
 
     private static Op flip(Op o) {

@@ -28,7 +28,7 @@ import java.util.Random;
  * gives every kind of suggestion something to find: exact copies, a sent copy, a burst, a blank, a dark and a blurry
  * picture, a broken one and one cut in half, a photo of a payment stand, screenshots, an old document, empty files,
  * installers, a download that never finished. "Many" adds 500 plain photos, so that an analysis takes long enough to be
- * paused and reviewed meanwhile. Written only into the test folder; making them again writes the same files again.
+ * paused and reviewed meanwhile; "rule advice" adds files to change a rule's suggestions with. Written only into the test folder; making them again writes the same files again.
  */
 final class TestFiles {
     private TestFiles() {}
@@ -37,7 +37,10 @@ final class TestFiles {
 
     interface Done { void done(String message); }
 
-    static void make(Context ctx, final boolean many, final Done d) {
+    /** The sets: one of each kind; 500 plain photos; files to change a rule's suggestions with (core/RuleAdvice). */
+    static final int SMALL = 0, MANY = 1, ADVICE = 2;
+
+    static void make(Context ctx, final int set, final Done d) {
         if (!TestMode.on() || busy) return;
         final Context c = ctx.getApplicationContext();
         busy = true;
@@ -46,7 +49,7 @@ final class TestFiles {
                 String msg;
                 List<String> made = new ArrayList<String>();
                 try {
-                    if (many) many(TestMode.folder(), made); else write(c, TestMode.folder(), made);
+                    if (set == MANY) many(TestMode.folder(), made); else if (set == ADVICE) advice(TestMode.folder(), made); else write(c, TestMode.folder(), made);
                     msg = "Made " + String.format(Locale.US, "%,d", made.size()) + " test files in " + com.storageplanner.core.TestFolder.NAME + ". Now analyse.";
                 } catch (Throwable t) { msg = "Could not make the test files: " + t.getMessage(); }
                 if (!made.isEmpty()) MediaScannerConnection.scanFile(c, made.toArray(new String[0]), null, null);
@@ -138,6 +141,22 @@ final class TestFiles {
             File f = jpeg(root, "DCIM/Camera/IMG_" + n + ".jpg", scene(1000 + i, 0, 960 + 4 * (i % 40)), when, made);
             copy(f, root, "Download/IMG_" + n + ".jpg", when, made);
             if (i % 2 == 0) copy(f, root, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent/IMG-" + n.substring(0, 8) + "-WA0001.jpg", when, made);
+        }
+    }
+
+    /**
+     * For advice on a rule: old downloads (rule "Old large download": more than 180 days, 1 MB or more), eight to keep, of which one
+     * is much older, and three to agree with; and six received chat pictures of this week, to keep instead of making them smaller.
+     */
+    private static void advice(File root, List<String> made) throws Exception {
+        SimpleDateFormat t = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US), day = new SimpleDateFormat("yyyyMMdd", Locale.US);
+        long now = System.currentTimeMillis();
+        int[] keep = {190, 195, 200, 205, 210, 215, 220, 900}, go = {300, 400, 500};
+        for (int i = 0; i < keep.length; i++) bytes(root, "Download/keep-" + (i + 1) + ".zip", 4 << 20, new byte[]{'P', 'K', 3, 4}, t.format(new java.util.Date(now - keep[i] * 86400000L)), made);
+        for (int i = 0; i < go.length; i++) bytes(root, "Download/agree-" + (i + 1) + ".zip", 2 << 20, new byte[]{'P', 'K', 3, 4}, t.format(new java.util.Date(now - go[i] * 86400000L)), made);
+        for (int i = 0; i < 6; i++) {
+            java.util.Date d = new java.util.Date(now - (i / 2 + 2) * 86400000L);
+            jpeg(root, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/IMG-" + day.format(d) + "-WA01" + (10 + i) + ".jpg", scene(700 + i, 0, 1600), t.format(d), made);
         }
     }
 

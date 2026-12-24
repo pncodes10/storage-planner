@@ -103,6 +103,7 @@ final class DatasetStore {
     /** Forgets every choice kept for the model, here and in what earlier versions kept, and the Train the model labels. */
     static void forget(final Context c) {
         generation++;
+        Advice.forget(c);
         get(c).clear();
         save(c);
         flush();

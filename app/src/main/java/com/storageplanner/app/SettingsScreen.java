@@ -48,9 +48,10 @@ public final class SettingsScreen extends Screen {
     private interface Num { void set(int v); }
 
     /** A labelled whole-number field that saves as you type (empty = 0). */
-    private void number(LinearLayout parent, String label, String help, String none, int value, final Num save) {
-        TextView l = Ui.add(parent, Ui.text(a, label, 15, Ui.text, false), 16);
-        Ui.add(parent, Ui.text(a, help, 13, Ui.text2, false), 2);
+    private void number(LinearLayout parent, String label, String help, String more, String none, int value, final Num save) {
+        TextView l = Ui.text(a, label, 15, Ui.text, false);
+        Ui.addView(parent, Ui.titled(l, Ui.info(a, label, more)), 8);
+        Ui.add(parent, Ui.text(a, help, 13, Ui.text2, false), 0);
         final EditText e = new EditText(a);
         e.setInputType(InputType.TYPE_CLASS_NUMBER);
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
@@ -77,8 +78,10 @@ public final class SettingsScreen extends Screen {
         content.removeAllViews();
 
         // ---- rules
-        LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple);
-        Ui.add(ru, Ui.text(a, "Why files are suggested. Switch a rule off, change its numbers, or write your own.", 13, Ui.text2, false), 6);
+        LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple, "You can switch a rule off, change its numbers, or write your own.\n\n"
+                + "The page also counts which suggestions you changed, and says when another number would fit you better.");
+        Ui.add(ru, Ui.text(a, "Why files are suggested.", 13, Ui.text2, false), 0);
+        if (Advice.of(a, Advice.changes(a)) != null) Ui.add(ru, Ui.text(a, "One rule has suggestions you changed.", 14, Ui.lightBlue, true), 8);
         LinearLayout rules = Ui.pill(a, "Your rules", com.storageplanner.R.drawable.ic_rules, false);
         rules.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new RulesScreen(a)); } });
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(12);
@@ -86,12 +89,12 @@ public final class SettingsScreen extends Screen {
 
         // ---- analysis
         LinearLayout an = section("Analysis", com.storageplanner.R.drawable.ic_chart, Ui.blue);
-        number(an, "Pictures to analyse", "Only the newest this many pictures are analysed, so a run is quick when you want to try the "
-                + "screens. Leave empty or 0 for all of them. Other files and apps are still checked.", "All", PlanStore.maxPictures(a), new Num() {
+        number(an, "Pictures to analyse", "Empty means all.", "Only the newest this many pictures are analysed, so a run is quick when you want to try the "
+                + "screens. Leave it empty or 0 for all of them. Other files and apps are still checked.", "All", PlanStore.maxPictures(a), new Num() {
             public void set(int v) { PlanStore.setMaxPictures(a, v); }
         });
-        number(an, "Skip pictures smaller than (KB)", "Pictures under this size are left out of the analysis: they free little space and "
-                + "take time to check. For example 100 skips everything under 100 KB. Leave empty or 0 to check all.", "None skipped", PlanStore.minPictureKb(a), new Num() {
+        number(an, "Skip pictures smaller than (KB)", "Empty means none are skipped.", "Pictures under this size are left out of the analysis: they free little space and "
+                + "take time to check. For example, 100 skips everything under 100 KB. Leave it empty or 0 to check all.", "None skipped", PlanStore.minPictureKb(a), new Num() {
             public void set(int v) { PlanStore.setMinPictureKb(a, v); }
         });
         Ui.add(an, Ui.text(a, "These apply the next time you analyse.", 13, Ui.text2, false), 6);
@@ -100,43 +103,50 @@ public final class SettingsScreen extends Screen {
 
         // ---- PDFs
         LinearLayout pd = section("PDFs", com.storageplanner.R.drawable.ic_pdf, Ui.pink);
-        number(pd, "Skip PDFs smaller than (KB)", "PDFs under this size are not opened and read: their name alone decides what they are. "
-                + "They free little space. Leave empty or 0 to read every PDF. Applies the next time you analyse.", "Read all", PlanStore.minPdfKb(a), new Num() {
+        number(pd, "Skip PDFs smaller than (KB)", "Empty means every PDF is read. This applies the next time you analyse.", "PDFs under this size are not opened and read: their name alone decides what they are. "
+                + "They free little space.\n\nLeave it empty or 0 to read every PDF.", "Read all", PlanStore.minPdfKb(a), new Num() {
             public void set(int v) { PlanStore.setMinPdfKb(a, v); }
         });
 
         // ---- the daily notifications
-        NoticeViews.settings(a, section("Notifications", com.storageplanner.R.drawable.ic_bulb, Ui.amber), new Runnable() { public void run() { refresh(); } });
+        NoticeViews.settings(a, section("Notifications", com.storageplanner.R.drawable.ic_bulb, Ui.amber, NoticeViews.how()), new Runnable() { public void run() { refresh(); } });
 
         // ---- the trained model (TrainedModel) and what it learns from (DatasetStore)
         LinearLayout tm = section("Trained model", com.storageplanner.R.drawable.ic_sparkle, Ui.purple);
-        onOff(tm, "Use the trained model", "Where it is more than " + Math.round(100 * com.storageplanner.core.TasteModel.SURE) + "% sure that you would not delete a picture, it takes the delete out of your plan "
-                + "(shown as \"suggested by the trained model\"). It never adds a delete, never spares extra copies, and never changes what you chose yourself.",
-                TrainedModel.use(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); } });
-        onOff(tm, "Learn from my choices", "After a clean-up, and when you label pictures in Train the model, it learns what you delete and what you leave. "
-                + "This happens on your phone, and nothing is sent anywhere.",
-                PlanStore.learning(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); } });
+        onOff(tm, "Use it in my plan", "Takes a picture off the delete list when it is quite sure you wouldn't delete it.",
+                "It does this where it is more than " + Math.round(100 * com.storageplanner.core.TasteModel.SURE) + "% sure. The picture is then made smaller or kept, and says \u201c" + com.storageplanner.core.FinalPlan.MODEL + "\u201d.\n\n"
+                + "It never adds a delete, never spares an extra copy, and never changes what you chose yourself.",
+                TrainedModel.use(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); refresh(); } });
+        onOff(tm, "Learn from my choices", "Learns what you delete and what you leave. It stays on your phone.",
+                "It learns after a clean-up, and when you label pictures in Train the model.\n\n"
+                + "After " + com.storageplanner.core.Dataset.ROUND + " new choices it trains itself again. The new one is used if it did better on some of your choices that it hadn't seen. If not, it waits for "
+                + com.storageplanner.core.Dataset.LAST + " new choices, and is then used.\n\n"
+                + "The advice on your rules (Settings, Your rules) counts the same choices. With this off, neither gets new ones. What it has learned stays.",
+                PlanStore.learning(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); refresh(); } });
         com.storageplanner.core.TasteModel model = TrainedModel.get(a);
         final com.storageplanner.core.Dataset data = DatasetStore.get(a);
-        Ui.add(tm, Ui.text(a, model == null ? "No model downloaded yet. Your plan follows the rules."
-                : TrainedModel.onPhone(a) ? "In use: version " + model.version + ", trained on this phone on " + model.phoneTrained + " with " + PlanScreen.count(model.phoneRows, "choice") + " of yours."
-                : "In use: version " + model.version + " (" + model.trained + "), as downloaded. In testing, " + TrainedModel.accuracyText(model) + ".", 13, Ui.text2, false), 14);
+        line(tm, TrainedModel.inUse(a), "the model in use", TrainedModel.details(a), 14);
         int fresh = data.count(com.storageplanner.core.Dataset.State.NEW);
-        Ui.add(tm, Ui.text(a, TrainedModel.training() ? "Training now…" : PlanScreen.count(fresh, "new choice") + " of " + data.needed() + " for the next training. "
-                + String.format(java.util.Locale.US, "%,d", data.size()) + " kept in all.", 13, Ui.text2, false), 6);
-        if (!TrainedModel.lastTraining(a).isEmpty()) Ui.add(tm, Ui.text(a, "Last training: " + TrainedModel.lastTraining(a), 13, Ui.text2, false), 6);
+        line(tm, TrainedModel.training() ? "Training now…" : model == null ? PlanScreen.count(fresh, "new choice") + ", kept until there is a model to train."
+                : String.format(java.util.Locale.US, "%,d of %d new choices", fresh, data.needed()) + (TrainedModel.use(a) && PlanStore.learning(a) ? " until it trains again." : ". It doesn't train while a switch above is off."), "your choices",
+                "The app keeps " + PlanScreen.count(data.size(), "choice") + " of yours in all. New are the ones it hasn't learned from yet. "
+                + "A choice counts as new when it can teach the model something: the model wasn't sure about that picture, or was wrong.", 6);
+        String last = TrainedModel.lastTraining(a), numbers = TrainedModel.lastNumbers(a);
+        if (!last.isEmpty()) line(tm, "Last training: " + last, "the last training", numbers.isEmpty() ? null : numbers, 6);
         final TextView tstatus = Ui.add(tm, Ui.text(a, TrainedModel.status, 13, Ui.text2, false), 6);
+        tstatus.setVisibility(TrainedModel.status.isEmpty() ? View.GONE : View.VISIBLE);
         action(tm, "Check for a new model", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
             public void onClick(View v) {
                 tstatus.setText("Checking for a new model…");
+                tstatus.setVisibility(View.VISIBLE);
                 TrainedModel.check(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); a.toast(m); } });
             }
         });
         if (data.size() > 0) action(tm, "Forget what it learned", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
             public void onClick(View v) {
                 new android.app.AlertDialog.Builder(a).setTitle("Forget what it learned?")
-                        .setMessage("This forgets the " + PlanScreen.count(data.size(), "choice") + " it keeps to learn from, your Train the model labels among them, and what was trained from them on this phone. "
-                                + "It can't be undone. Your plan, your rules and what you marked as reviewed stay.")
+                        .setMessage("This forgets the " + PlanScreen.count(data.size(), "choice") + " the app keeps to learn from, your answers in Train the model among them, and what the model learned from them on this phone. "
+                                + "The advice on your rules starts again from nothing. It can't be undone. Your plan, your rules and what you marked as reviewed stay.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Forget", new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface d, int w) { TrainedModel.forget(a); refresh(); a.toast("Forgotten."); }
@@ -145,9 +155,9 @@ public final class SettingsScreen extends Screen {
         });
 
         // ---- app updates
-        LinearLayout up = section("App updates", com.storageplanner.R.drawable.ic_download, Ui.accent);
-        Ui.add(up, Ui.text(a, "Version " + Updater.installedVersion(a) + ". The app asks GitHub for the latest release; nothing about your phone or files is sent. "
-                + "An update is checked against its checksum, and Android asks you before installing.", 13, Ui.text2, false), 6);
+        LinearLayout up = section("App updates", com.storageplanner.R.drawable.ic_download, Ui.accent, "The app asks GitHub, where it is published, for the latest version. Nothing about your phone or files is sent.\n\n"
+                + "An update is checked against its checksum, so a damaged or changed download is refused. Android asks you before it installs.");
+        Ui.add(up, Ui.text(a, "You have version " + Updater.installedVersion(a) + ".", 13, Ui.text2, false), 0);
         updateLine = Ui.add(up, Ui.text(a, "", 15, Ui.text, false), 8);
         updateLine.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         showUpdateStatus();
@@ -169,13 +179,12 @@ public final class SettingsScreen extends Screen {
         }
 
         // ---- about
-        LinearLayout ab = section("About", com.storageplanner.R.drawable.ic_info, Ui.green);
+        LinearLayout ab = section("About", com.storageplanner.R.drawable.ic_info, Ui.green, "The app goes online only to check for updates and for a newer trained model, and to download the Mirage model if you use it"
+                + (Dev.TOOLS ? ", and, if you sign in with Google on the Google Photos screen, to talk to Google" : "") + ".\n\nIt never deletes a file by itself. In the Recycle bin, your files can be put back for 30 days.");
         String version = "";
         try { version = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Throwable ignored) {}
         Ui.add(ab, Ui.text(a, "Storage Planner " + version, 16, Ui.text, true), 4);
-        Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only to check for updates and for a newer trained model, and to download the Mirage model if you use it"
-                + (Dev.TOOLS ? ", and, if you sign in with Google on the Google Photos screen, to talk to Google" : "") + ". It never deletes a file by itself: files you choose to "
-                + "delete go to your phone's Recycle bin, after you confirm, and stay there for 30 days.", 13, Ui.text2, false), 4);
+        Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only for updates and its models. Files you delete go to the Recycle bin for 30 days, after you confirm.", 13, Ui.text2, false), 4);
         Ui.add(ab, Ui.text(a, "Free and open source, under the MIT licence.", 13, Ui.text2, false), 8);
         Ui.add(ab, Ui.link(a, "Open-source licences", new View.OnClickListener() { public void onClick(View v) { a.push(new LicencesScreen(a)); } }), 0);
     }
@@ -226,11 +235,23 @@ public final class SettingsScreen extends Screen {
         Ui.add(dev, Ui.text(a, sure.size() == 0 ? "How often it is right when over 90% sure: counted at each clean-up, nothing yet for the model in use." : sure.words() + ".", 13, Ui.text2, false), 12);
         action(dev, TrainedModel.training() ? "Training…" : "Train now (from " + TrainedModel.TRY_NOW + " new choices)", com.storageplanner.R.drawable.ic_sparkle, new View.OnClickListener() {
             public void onClick(View v) {
-                TrainedModel.train(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); if (!m.isEmpty()) a.toast(m); } });
+                TrainedModel.train(a, true, new TrainedModel.Done() { public void done(String m) { trained = m; if (MainActivity.current != null) refresh(); } });
                 refresh();
             }
         });
-        action(dev, "Export my choices (CSV)", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() { public void onClick(View v) { a.toast(DatasetStore.export(a)); } });
+        result(dev, trained);
+        action(dev, "Export my choices (CSV)", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() { public void onClick(View v) { exported = DatasetStore.export(a); refresh(); } });
+        result(dev, exported);
+    }
+
+    /** What the last Train now and Export came to, until the app is closed: a message on the screen cuts them. */
+    private static String trained = "", exported = "";
+
+    private void result(LinearLayout dev, String said) {
+        if (said.isEmpty()) return;
+        TextView t = Ui.add(dev, Ui.text(a, said, 13, Ui.text, false), 8);
+        t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        t.setTextIsSelectable(true);
     }
 
     /** Debug builds: test mode (see TestMode) and its test files. */
@@ -244,14 +265,17 @@ public final class SettingsScreen extends Screen {
             public void onClick(View v) { String why = TestFiles.busy ? "The test files are still being made." : TestMode.set(a, !TestMode.on()); if (why != null) a.toast(why); }
         });
         if (!TestMode.on()) return;
-        for (final boolean many : new boolean[] {false, true})
-            action(dev, TestFiles.busy ? "Making test files…" : many ? "Make many test files (500 photos)" : "Make test files", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
+        final String[] sets = {"Make test files", "Make many test files (500 photos)", "Make files for rule advice"};
+        for (int i = 0; i < sets.length; i++) {
+            final int set = i;
+            action(dev, TestFiles.busy ? "Making test files…" : sets[i], com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
                 public void onClick(View v) {
                     if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Allow access to files first."); return; }
-                    TestFiles.make(a, many, new TestFiles.Done() { public void done(String m) { a.toast(m); if (MainActivity.current == a) refresh(); } });
+                    TestFiles.make(a, set, new TestFiles.Done() { public void done(String m) { a.toast(m); if (MainActivity.current == a) refresh(); } });
                     refresh();
                 }
             });
+        }
         action(dev, "Change a test file", com.storageplanner.R.drawable.ic_rules, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.changeFile()); } });
         action(dev, "Remove a kept copy", com.storageplanner.R.drawable.ic_trash, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.removeKeptCopy()); } });
         if (NoticeStore.supported()) TestNotices.buttons(a, dev);
@@ -299,13 +323,22 @@ public final class SettingsScreen extends Screen {
         refresh();
     }
 
-    /** A switch with its name and what it does. */
-    private void onOff(LinearLayout parent, String name, String what, boolean on, CompoundButton.OnCheckedChangeListener l) {
+    /** A line of text, with an info icon when there is more to say. */
+    private void line(LinearLayout parent, String text, String title, String more, int top) {
+        TextView t = Ui.text(a, text, 14, Ui.text, false);
+        Ui.addView(parent, more == null ? t : Ui.titled(t, Ui.info(a, title, more)), more == null ? top : Math.max(0, top - 6));
+    }
+
+    /** A switch with its name and what it does; more: behind its info icon, or null. */
+    private void onOff(LinearLayout parent, String name, String what, boolean on, CompoundButton.OnCheckedChangeListener l) { onOff(parent, name, what, null, on, l); }
+
+    private void onOff(LinearLayout parent, String name, String what, String more, boolean on, CompoundButton.OnCheckedChangeListener l) {
         LinearLayout row = Ui.row(a), col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(Ui.text(a, name, 16, Ui.text, true));
         col.addView(Ui.text(a, what, 13, Ui.text2, false));
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        if (more != null) row.addView(Ui.info(a, name, more));
         Switch sw = new Switch(a);
         sw.setChecked(on);
         sw.setContentDescription(name);
@@ -332,8 +365,13 @@ public final class SettingsScreen extends Screen {
         updateLine.setVisibility(MainActivity.updateStatus.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
-    private LinearLayout section(String title, int icon, int tint) {
-        Ui.addView(content, Ui.sectionHeader(a, icon, tint, title, 20, Ui.text, null, null), content.getChildCount() == 0 ? 0 : 24);
+    private LinearLayout section(String title, int icon, int tint) { return section(title, icon, tint, null); }
+
+    /** more: behind an info icon next to the title, or null. */
+    private LinearLayout section(String title, int icon, int tint, String more) {
+        LinearLayout h = Ui.sectionHeader(a, icon, tint, title, 20, Ui.text, null, null);
+        if (more != null) h.addView(Ui.info(a, title, more));
+        Ui.addView(content, h, content.getChildCount() == 0 ? 0 : 24);
         LinearLayout c = Ui.card(a);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(10);
         content.addView(c, lp);

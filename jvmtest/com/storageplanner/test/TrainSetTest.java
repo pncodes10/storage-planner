@@ -81,6 +81,7 @@ public final class TrainSetTest {
         java.util.Map<String, TrainSet.Row> rf = new java.util.LinkedHashMap<String, TrainSet.Row>();
         TrainSet.Row ra = new TrainSet.Row(); ra.type = "jpeg"; ra.rules = "delete"; ra.reason = "Old\tchat"; ra.tags = new String[] {"area=wa_image", "faces=0"};
         TrainSet.Row rb = new TrainSet.Row(); rb.type = "png"; rb.rules = "keep"; rb.reason = ""; rb.tags = new String[] {"area=screenshot"};
+        ra.sizeKb = 2345;
         rf.put("WhatsApp/a.jpg", ra); rf.put("Pictures/Screenshots/b.png", rb); rf.put("bad\tpath.jpg", rb);
         java.util.Map<String, TrainSet.Row> rback = TrainSet.rowsFromText(TrainSet.rowsText(rf) + "junk\n");
         check("rows file reads back (tabs in reasons cleaned, bad paths left out)", rback.size() == 2 && rback.get("WhatsApp/a.jpg").rules.equals("delete")
@@ -89,6 +90,9 @@ public final class TrainSetTest {
         check("the last label of a picture counts, and comes last", lb.size() == 2 && lb.get("WhatsApp/a.jpg").equals(TrainSet.EXTRA_COMPRESS) && lb.keySet().iterator().next().endsWith("b.png"));
         Dataset.Row dr = TrainSet.datasetRow("WhatsApp/a.jpg", "delete", rback.get("WhatsApp/a.jpg"), 5);
         check("a label as a row for the dataset", dr.place.equals("wa_image") && dr.label.equals("delete") && dr.source.equals(Dataset.LABEL) && dr.rules.equals("delete") && dr.when == 5);
+        check("with the picture's size", dr.sizeKb == 2345);
+        java.util.Map<String, TrainSet.Row> five = TrainSet.rowsFromText("a.jpg\tjpeg\tkeep\t\tarea=camera\n" + "b.jpg\tjpeg\tkeep\t\tarea=camera\t12\n" + "c.jpg\tjpeg\tkeep\t\tarea=camera\tx\n");
+        check("rows saved before 4.6, without a size, still load", five.size() == 2 && five.get("a.jpg").sizeKb == 0 && five.get("b.jpg").sizeKb == 12);
 
         System.out.println("TrainSetTest: " + (checks - fails) + "/" + checks + " checks passed");
         if (fails > 0) System.exit(1);

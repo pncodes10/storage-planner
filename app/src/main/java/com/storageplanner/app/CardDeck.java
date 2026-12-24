@@ -179,14 +179,19 @@ final class CardDeck {
                 : String.format(Locale.US, "%,d of %,d", at + 1, units.size());
         page.addView(Ui.text(a, where, 13, Ui.text2, false), new LinearLayout.LayoutParams(-1, -2));
 
-        LinearLayout col = Ui.card(a);
-        col.setPadding(dp(12), dp(12), dp(12), dp(12));
+        // the picture takes the height the lines leave it; what the card does and its links stay below, also when the rest has to scroll
+        LinearLayout whole = Ui.card(a), col = new LinearLayout(a), foot = new LinearLayout(a);
+        whole.setPadding(dp(12), dp(12), dp(12), dp(12));
+        col.setOrientation(LinearLayout.VERTICAL);
+        foot.setOrientation(LinearLayout.VERTICAL);
         ScrollView sv = new ScrollView(a);
         sv.setVerticalScrollBarEnabled(false);
         sv.setFillViewport(true);
         sv.addView(col, new FrameLayout.LayoutParams(-1, -2));
-        if (u.g != null) copies(col, u); else single(col, u.members.get(0));
-        card = new SwipeCard(a, sv, sv) {
+        whole.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
+        whole.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+        if (u.g != null) copies(col, foot, u); else single(col, foot, u.members.get(0));
+        card = new SwipeCard(a, whole, sv) {
             String word(Swipe.Way way) {
                 String act = action(u, way);
                 return act == null ? null : u.g != null ? (way == Swipe.Way.LEFT ? "Go with this" : "Keep all") : FinalPlan.COMPRESS.equals(act) ? "Make smaller" : FinalPlan.actionLabel(act);
@@ -263,6 +268,7 @@ final class CardDeck {
 
     private LinearLayout wayButton(SectionScreen.Unit u, final Swipe.Way way, String label, String act) {
         LinearLayout b = Ui.actionChip(a, act, label, true);
+        b.setContentDescription(label.replace("←", "").replace("↑", "").replace("→", "").trim());       // filled for its colour, not because it is selected
         b.setMinimumHeight(dp(52));
         boolean ok = action(u, way) != null;
         b.setEnabled(ok); b.setAlpha(ok ? 1f : 0.4f);
@@ -277,11 +283,12 @@ final class CardDeck {
     }
 
     // ------------------------------------------------------------------ one file
-    private void single(LinearLayout col, final FinalPlan.Entry e) {
+    private void single(LinearLayout col, LinearLayout foot, final FinalPlan.Entry e) {
         FrameLayout pv = picture(e, false, dp(260));
+        pv.setId(SwipeCard.PICTURE);
         pv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new ViewerScreen(a, e.file)); } });
         pv.setContentDescription(e.file.name() + ", " + FinalPlan.actionLabel(e.action) + ". Double tap to look closer, long press for more.");
-        col.addView(pv, new LinearLayout.LayoutParams(-1, bigHeight(false)));
+        col.addView(pv, new LinearLayout.LayoutParams(-1, 0, 1));
         TextView name = Ui.text(a, e.file.name(), 16, Ui.text, true);
         Ui.ellipsizeMiddle(name);
         Ui.add(col, name, 10);
@@ -289,21 +296,22 @@ final class CardDeck {
         String why = Piles.why(e);
         if (FinalPlan.DELETE.equals(e.suggestedAction)) why = (why == null ? "" : why + " ") + Sureness.label(Sureness.of(e)) + ".";
         Ui.add(col, Ui.text(a, host.rest() || why == null || why.isEmpty() ? "Nothing is planned for this file." : why, 15, Ui.text, false), 8);
-        links(col, e, null);
+        links(foot, e, null);
     }
 
     // ------------------------------------------------------------------ copies
-    private void copies(LinearLayout col, final SectionScreen.Unit u) {
+    private void copies(LinearLayout col, LinearLayout foot, final SectionScreen.Unit u) {
         FinalPlan.Entry best = u.members.get(0);
         for (FinalPlan.Entry m : u.members) if (m.file == u.best) best = m;
         View big = copy(u, best, true, 0);
-        col.addView(big, new LinearLayout.LayoutParams(-1, bigHeight(true)));
+        col.addView(big, new LinearLayout.LayoutParams(-1, 0, 1));
         Ui.add(col, Ui.text(a, status(best), 13, Ui.text2, false), 8);
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setId(SwipeCard.STRIP);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout strip = Ui.row(a);
-        int tile = (a.getResources().getDisplayMetrics().widthPixels - dp(64)) / 3;
+        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();       // smaller where a low screen or large letters leave less height
+        int tile = Math.min((dm.widthPixels - dp(64)) / 3, Math.max(dp(72), (int) (0.12f * dm.heightPixels / a.getResources().getConfiguration().fontScale)));
         for (FinalPlan.Entry m : u.members) {
             if (m == best) continue;
             LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(tile, tile); tl.rightMargin = dp(6);
@@ -315,9 +323,9 @@ final class CardDeck {
         long frees = 0;
         for (FinalPlan.Entry m : u.members) if (FinalPlan.DELETE.equals(m.action)) frees += m.saved();
         int del = deletes(u);
-        Ui.add(col, Ui.text(a, del == 0 ? "All copies stay" : "Deletes " + Piles.count(del, "copy").replace("copys", "copies") + ", frees " + Report.size(frees), 16, Ui.text, true), 10);
-        Ui.add(col, Ui.text(a, "Tap a copy to switch it between keep and delete.", 13, Ui.text2, false), 2);
-        links(col, best, u.g);
+        Ui.add(foot, Ui.text(a, del == 0 ? "All copies stay" : "Deletes " + Piles.count(del, "copy").replace("copys", "copies") + ", frees " + Report.size(frees), 16, Ui.text, true), 10);
+        Ui.add(foot, Ui.text(a, "Tap a copy to switch it between keep and delete.", 13, Ui.text2, false), 2);
+        links(foot, best, u.g);
     }
 
     /** One copy: its picture, what happens to it, and where it is; a tap switches it. */
@@ -344,14 +352,18 @@ final class CardDeck {
     }
 
     // ------------------------------------------------------------------ parts
-    private int bigHeight(boolean copies) {
-        int h = a.getResources().getDisplayMetrics().heightPixels, w = a.getResources().getDisplayMetrics().widthPixels - dp(48);
-        return Math.min((int) (w * 0.9f), (int) (h * (copies ? 0.27f : 0.36f)));
+    /** A picture's frame. Where its height is open (the card's big picture) it asks for no more than this, and grows into what is left. */
+    private static final class Frame extends FrameLayout {
+        private final int least;
+        Frame(android.content.Context c) { super(c); least = Ui.dp(c, 72); }
+        @Override protected void onMeasure(int w, int h) {
+            super.onMeasure(w, MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED ? MeasureSpec.makeMeasureSpec(least, MeasureSpec.EXACTLY) : h);
+        }
     }
 
     /** px: the size to load the picture at; 0 = the screen's width. */
     private FrameLayout picture(final FinalPlan.Entry e, boolean best, int px) {
-        FrameLayout pv = new FrameLayout(a);
+        FrameLayout pv = new Frame(a);
         pv.setBackground(Ui.round(Ui.track, dp(12)));
         pv.setClipToOutline(true);
         if (best) pv.setForeground(Ui.outlineDrawable(a, GOLD, 3));

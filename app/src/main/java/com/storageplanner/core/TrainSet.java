@@ -34,6 +34,8 @@ public final class TrainSet {
     /** One analysed picture: its tags and what the rules suggest for it. */
     public static final class Row {
         public String type, rules, reason;
+        /** The file's size in kB; 0 on rows saved before 4.6. */
+        public long sizeKb;
         public String[] tags;
     }
 
@@ -164,14 +166,14 @@ public final class TrainSet {
         return b.toString();
     }
 
-    /** The analysed pictures, so the phone's trainer can read them without the Train screen: rel, type, rules, reason, tags per line. */
+    /** The analysed pictures, so the phone's trainer can read them without the Train screen: rel, type, rules, reason, tags, size in kB per line. */
     public static String rowsText(Map<String, Row> rows) {
         StringBuilder b = new StringBuilder();
         for (Map.Entry<String, Row> e : rows.entrySet()) {
             Row r = e.getValue();
             if (r == null || r.tags == null || e.getKey().indexOf('\t') >= 0 || e.getKey().indexOf('\n') >= 0) continue;
             b.append(e.getKey()).append('\t').append(clean(r.type)).append('\t').append(clean(r.rules)).append('\t').append(clean(r.reason))
-                    .append('\t').append(join(r.tags)).append('\n');
+                    .append('\t').append(join(r.tags)).append('\t').append(r.sizeKb).append('\n');
         }
         return b.toString();
     }
@@ -184,9 +186,10 @@ public final class TrainSet {
         if (text == null) return out;
         for (String ln : text.split("\n")) {
             String[] p = ln.split("\t", -1);
-            if (p.length != 5 || p[0].isEmpty()) continue;
+            if (p.length != 5 && p.length != 6 || p[0].isEmpty()) continue;              // 5: before 4.6, without the size
             Row r = new Row();
             r.type = p[1]; r.rules = p[2]; r.reason = p[3]; r.tags = p[4].isEmpty() ? new String[0] : p[4].split(" ");
+            if (p.length == 6) try { r.sizeKb = Long.parseLong(p[5]); } catch (NumberFormatException bad) { continue; }
             out.put(p[0], r);
         }
         return out;
@@ -206,7 +209,7 @@ public final class TrainSet {
     public static Dataset.Row datasetRow(String path, String label, Row r, long when) {
         String place = "";
         for (String t : r.tags) if (t.startsWith("area=")) place = t.substring(5);
-        return new Dataset.Row(path, place, r.type, 0, label, Dataset.LABEL, r.rules, r.reason, "", "", r.tags, when);
+        return new Dataset.Row(path, place, r.type, r.sizeKb, label, Dataset.LABEL, r.rules, r.reason, "", "", r.tags, when);
     }
 
     /** Reads what filesText and labelsText wrote; bad lines are skipped. Null when there are no pictures. */
@@ -244,7 +247,7 @@ public final class TrainSet {
         for (FileItem f : r.files) {
             if (f.pending) continue;
             Row row = new Row();
-            row.type = f.type;
+            row.type = f.type; row.sizeKb = f.size / 1000;
             FinalPlan.Entry e = by.get(f);
             row.rules = e == null || e.suggestedAction == null ? FinalPlan.KEEP : e.suggestedAction;
             row.reason = e == null ? "" : e.reason();
