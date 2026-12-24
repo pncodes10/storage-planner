@@ -281,7 +281,7 @@ public final class RuleAdvice {
         if (Tags.SIZE_BYTES.equals(tag)) return Report.size((long) num(value));
         Tags.Info i = Tags.info(tag);
         String n = RuleText.number(value);
-        return i == null ? n : n + " " + (i.unit.length() > 0 ? i.unit : i.phrase);
+        return i == null ? n : i.unit.length() > 0 ? n + RuleText.unit(i, value) : n + " " + i.phrase;
     }
 
     /** "You changed 7 of this rule's suggestions". */

@@ -184,7 +184,7 @@ final class TrainedModel {
     static String details(Context c) {
         TasteModel m = get(c), b = published(c);
         if (m == null || b == null) return null;
-        return "Version " + b.version + ", made on " + day(b.trained) + " from " + String.format(Locale.US, "%,d", b.examples) + " pictures labelled by hand." + (b.accuracyOf > 0 ? "\n\n" + accuracyText(b) : "")
+        return "Version " + b.version + ", made on " + day(b.trained) + " from " + String.format(Locale.US, "%,d", b.examples) + " labelled pictures." + (b.accuracyOf > 0 ? "\n\n" + accuracyText(b) : "")
                 + (m == b ? "" : "\n\nYour phone went on from there with your own choices, so it can be better on your pictures than this says.");
     }
 

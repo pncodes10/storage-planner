@@ -186,6 +186,9 @@ public final class RuleAdviceTest {
 
         // ---- the numbers of a rule in one short line
         check("old_download: " + RuleText.numbers(rs.find("old_download")), RuleText.numbers(rs.find("old_download")).equals("older than 180 days, 1.0 MB or more"));
+        check("1 day, not 1 days", RuleText.conditions(rs.find("expired_status")).endsWith("age more than 1 day") && RuleText.numbers(rs.find("expired_status")).equals("older than 1 day"));
+        check("every condition on its own line: " + RuleText.list(rs.find("old_download")).replace("\n", " / "), RuleText.list(rs.find("old_download")).split("\n").length == rs.find("old_download").when.size()
+                && RuleText.list(rs.find("old_download")).contains("\u2022 Age more than 180 days"));
         check("exact_duplicate has none", RuleText.numbers(rs.find("exact_duplicate")).isEmpty());
 
         // ---- saved and loaded, nothing changed, quick

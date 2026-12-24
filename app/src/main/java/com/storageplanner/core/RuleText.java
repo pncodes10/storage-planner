@@ -39,7 +39,7 @@ public final class RuleText {
                     case LE: words = "at most"; break;
                     default: return i.phrase + " " + op.text + " " + c.value;
                 }
-                return i.phrase + " " + words + " " + number(c.value) + (i.unit.length() > 0 ? " " + i.unit : "");
+                return i.phrase + " " + words + " " + number(c.value) + unit(i, c.value);
             }
             case FLAG: {
                 if (op == Op.KNOWN) return i.phrase + (not ? " is not known (never matches)" : " is known");
@@ -72,6 +72,21 @@ public final class RuleText {
                 return i.phrase + " " + words + " " + v;
             }
         }
+    }
+
+    /** " days", " day" for 1, "" for a number without a unit. */
+    static String unit(Tags.Info i, String value) {
+        return i.unit.length() == 0 ? "" : " " + (i.unit.equals("days") && number(value).equals("1") ? "day" : i.unit);
+    }
+
+    /** Every condition on a line of its own. */
+    public static String list(Rule r) {
+        StringBuilder b = new StringBuilder();
+        for (Condition c : r.when) {
+            String s = condition(c);
+            b.append(b.length() == 0 ? "" : "\n").append("\u2022 ").append(s.substring(0, 1).toUpperCase(java.util.Locale.ROOT)).append(s.substring(1));
+        }
+        return b.toString();
     }
 
     /** Only the numbers of a rule, the part of a built-in rule you can change, in one short line: "older than 180 days, 1.0 MB or more"; "" without any. */

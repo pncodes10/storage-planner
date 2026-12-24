@@ -49,7 +49,9 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
         LinearLayout mid = new LinearLayout(a);
         mid.setOrientation(LinearLayout.VERTICAL);
         counts = Ui.text(a, "", 15, Ui.text, true);
-        mid.addView(counts);
+        mid.addView(Ui.titled(counts, Ui.info(a, "Train the model", "Say for each picture whether you would keep it, make it smaller or delete it. No picture is changed or deleted here.\n\n"
+                + "The trained model learns from your answers, on this phone. Nothing is sent anywhere."
+                + (Dev.TOOLS ? "\n\nOnly the pictures' tags and your answers go in the CSV: no pictures, no file names." : ""))));
         status = Ui.text(a, "", 13, Ui.text2, false);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         mid.addView(status);
@@ -88,8 +90,6 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
         nav.addView(skip, new LinearLayout.LayoutParams(0, -2, 1));
         Ui.addView(card, nav, 4);
         Ui.addView(L, card, 14);
-        Ui.add(L, Ui.text(a, "The trained model learns from your answers, on this phone. Nothing is sent anywhere."
-                + (Dev.TOOLS ? " Only the pictures' tags and your answers go in the CSV: no pictures, no file names." : ""), 12, Ui.text2, false), 12);
         refresh();
         return sv;
     }

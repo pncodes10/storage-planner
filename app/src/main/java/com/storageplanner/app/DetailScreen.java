@@ -174,8 +174,10 @@ public final class DetailScreen extends Screen {
     private void tags(FileItem f) {
         com.storageplanner.core.Tags.Context ctx = Session.tags();
         if (ctx == null) return;
-        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_rules, "Tags", null, null), 24);
-        Ui.add(content, Ui.text(a, "Facts about this file. Blur is compared with your own camera photos. Anything not measured is left out.", 13, Ui.text2, false), 6);
+        LinearLayout th = Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_rules, "Tags", null, null);
+        th.addView(Ui.info(a, "the tags", "Tags are facts about this file. The rules, the search and the trained model use them.\n\n"
+                + "Blur is compared with your own camera photos. Anything that was not measured is left out."));
+        Ui.addView(content, th, 24);
         LinearLayout card = Ui.card(a);
         for (com.storageplanner.core.Tags.Entry e : com.storageplanner.core.Tags.of(f, ctx, Session.result.now).shown()) fact(card, e.label, e.value);
         addCard(card, 8);

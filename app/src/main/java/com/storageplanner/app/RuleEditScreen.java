@@ -224,12 +224,13 @@ public final class RuleEditScreen extends Screen {
             hr.addView(Ui.iconTile(a, com.storageplanner.R.drawable.ic_shield, Ui.lightBlue, 44));
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -2, 1); hl.leftMargin = dp(12);
             hr.addView(Ui.heading(a, base.name, 20), hl);
+            hr.addView(Ui.info(a, "built-in rules", "This rule comes with the app. Its name, what it does and its conditions are fixed. “Reset to default” puts back what you changed."));
             hero.addView(hr);
-            Ui.add(hero, Ui.text(a, "A built-in rule. Its name, what it does and its conditions are fixed. You can change its numbers" + (base.action == Action.DELETE ? ", how sure it is" : "") + " and switch it on or off; "
-                    + "“Reset to default” puts it back.", 14, Ui.text2, false), 10);
+            Ui.add(hero, Ui.text(a, "You can change its numbers" + (base.action == Action.DELETE ? ", how sure it is," : "") + " and switch it on or off.", 14, Ui.text2, false), 8);
             Ui.addView(content, hero, filled == null ? 0 : 12);
         } else {
-            LinearLayout sec = section("Name", com.storageplanner.R.drawable.ic_rules, Ui.lightBlue, 0);
+            LinearLayout sec = section("Name", com.storageplanner.R.drawable.ic_rules, Ui.lightBlue, filled == null ? 0 : 12,
+                    "Suggestions from this rule appear as “" + Rule.USER_PREFIX + "” followed by this name. Two of your rules cannot share a name.");
             final EditText nameBox = new EditText(a);
             styleField(nameBox);
             nameBox.setHint("For example: Old chat graphics");
@@ -238,10 +239,10 @@ public final class RuleEditScreen extends Screen {
             nameBox.setContentDescription("Rule name");
             nameBox.addTextChangedListener(new Watcher() { public void changed(String s) { name = s; edited(); } });
             Ui.addView(sec, nameBox, 12);
-            Ui.add(sec, Ui.text(a, "Suggestions from this rule appear as “" + Rule.USER_PREFIX + "” followed by this name. Two of your rules cannot share a name.", 13, Ui.text2, false), 4);
         }
 
-        LinearLayout act = section("What it does", com.storageplanner.R.drawable.ic_broom, Ui.purple, 14);
+        LinearLayout act = section("What it does", com.storageplanner.R.drawable.ic_broom, Ui.purple, 14, action != Action.KEEP ? null
+                : "Files this rule matches get no suggestion at all, from any rule. People, favourites and ID documents are never suggested for deletion anyway.");
         if (builtIn) {
             Ui.add(act, Ui.text(a, RuleText.action(base), 16, Ui.text, true), 10);
         } else {
@@ -268,15 +269,13 @@ public final class RuleEditScreen extends Screen {
             TextView sentence = Ui.text(a, (risk >= 0 ? "  " : "") + RuleText.actionSentence(shown), 14, Ui.text, false);
             rr.addView(sentence, new LinearLayout.LayoutParams(0, -2, 1));
             Ui.addView(act, rr, 12);
-            if (shown.action == Action.KEEP)
-                Ui.add(act, Ui.text(a, "Files this rule matches get no suggestion at all, from any rule. People, favourites and ID documents are never suggested for deletion anyway.", 13, Ui.text2, false), 4);
-            if (shown.action == Action.PROTECT)
-                Ui.add(act, Ui.text(a, "Files this rule matches are never suggested for deletion by any rule, except an identical copy, a sent copy or a worse "
-                        + "shot of a burst; they can still be compressed.", 13, Ui.text2, false), 4);
+            if (shown.action == Action.PROTECT)                                // where it doesn't protect stays in sight
+                Ui.add(act, Ui.text(a, "Except an identical copy, a sent copy or a worse shot of a burst.", 13, Ui.text2, false), 4);
         }
 
         if (shown.action == Action.DELETE) {
-            LinearLayout sure = section("How sure is it?", com.storageplanner.R.drawable.ic_shield, Ui.amber, 14);
+            LinearLayout sure = section("How sure is it?", com.storageplanner.R.drawable.ic_shield, Ui.amber, 14,
+                    "The files this rule suggests are listed in this group when you sort by “Most sure first”. It changes nothing about what is suggested.");
             FlowLayout chips = new FlowLayout(a, dp(8));
             for (final String g : com.storageplanner.core.Sureness.ALL) {
                 final boolean on = g.equals(group);
@@ -288,10 +287,10 @@ public final class RuleEditScreen extends Screen {
                 chips.addView(chip);
             }
             Ui.addView(sure, chips, 12);
-            Ui.add(sure, Ui.text(a, "The files this rule suggests are listed in this group when you sort by “Most sure first”. It changes nothing about what is suggested.", 13, Ui.text2, false), 6);
         }
 
-        LinearLayout ft = section("File type", com.storageplanner.R.drawable.ic_file, Ui.green, 14);
+        LinearLayout ft = section("File type", com.storageplanner.R.drawable.ic_file, Ui.green, 14, builtIn ? null : "The rule never matches a file of another type.\n\n"
+                + "Compressing only ever touches its own kind of file (photos, videos or music), whatever is chosen here.");
         if (builtIn) {
             Ui.add(ft, Ui.text(a, RuleText.appliesTo(base) + ".", 16, Ui.text, true), 10);
         } else {
@@ -312,13 +311,13 @@ public final class RuleEditScreen extends Screen {
                 }
             });
             Ui.addView(ft, pickType, 12);
-            Ui.add(ft, Ui.text(a, RuleText.appliesTo(shown) + ". The rule never matches a file of another type. "
-                    + "Compressing only ever touches its own kind of file (photos, videos or music), whatever is chosen here.", 13, Ui.text2, false), 4);
+            Ui.add(ft, Ui.text(a, RuleText.appliesTo(shown) + ".", 13, Ui.text2, false), 4);
         }
 
-        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_search, Ui.amber, "When", 18, Ui.text, null, null), 22);
-        Ui.add(content, Ui.text(a, "All of these must be true for a file. A file where the app could not measure something never matches that condition, "
-                + "even with NOT.", 14, Ui.text2, false), 4);
+        LinearLayout when = Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_search, Ui.amber, "When", 18, Ui.text, null, null);
+        when.addView(Ui.info(a, "conditions", "A file matches only when every condition is true.\n\nWhere the app could not measure something about a file, a condition on it is never true" + (builtIn ? "." : ", even with NOT.")));
+        Ui.addView(content, when, 22);
+        Ui.add(content, Ui.text(a, "All of these must be true.", 14, Ui.text2, false), 0);
         for (int i = 0; i < conds.size(); i++) condCard(i);
         if (!builtIn) {
             LinearLayout add = Ui.pill(a, "Add a condition", com.storageplanner.R.drawable.ic_arrow_right, false);
@@ -406,9 +405,13 @@ public final class RuleEditScreen extends Screen {
     }
 
     /** A dark card with a section header (icon + title), added to the form; returns it to add the section's content to. */
-    private LinearLayout section(String title, int icon, int tint, int topDp) {
-        LinearLayout c = Ui.card(a);
-        c.addView(Ui.sectionHeader(a, icon, tint, title, 18, Ui.text, null, null));
+    private LinearLayout section(String title, int icon, int tint, int topDp) { return section(title, icon, tint, topDp, null); }
+
+    /** more: behind an info icon next to the title, or null. */
+    private LinearLayout section(String title, int icon, int tint, int topDp, String more) {
+        LinearLayout c = Ui.card(a), h = Ui.sectionHeader(a, icon, tint, title, 18, Ui.text, null, null);
+        if (more != null) h.addView(Ui.info(a, title, more));
+        c.addView(h);
         Ui.addView(content, c, topDp);
         return c;
     }

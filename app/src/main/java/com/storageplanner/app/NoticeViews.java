@@ -48,10 +48,13 @@ final class NoticeViews {
         final boolean left = AnalysisRunner.paused(a) != null;
         if (left && !found(a)) return null;
         LinearLayout c = Ui.card(a);
-        c.addView(Ui.sectionHeader(a, R.drawable.ic_bulb, Ui.amber, blocked ? "Get one suggestion a day" : "One suggestion a day is on", 18, Ui.text, null, null));
-        Ui.add(c, Ui.text(a, "At " + time(a, NoticeStore.minute(a)) + " a notification shows the biggest file your plan would delete" + (left ? ", of those analysed so far" : "") + ", from 10 MB. On days with new blurry or blank photos, a second one shows those."
-                + (NoticeStore.on(a, Notices.RESUME) ? " While the analysis is paused, one reminds you to resume it." : ""), 14, Ui.text, false), 8);
-        Ui.add(c, Ui.text(a, "People, favourites and ID documents never come in one. Nothing is deleted before you tap Delete and say yes in the app.", 13, Ui.text2, false), 6);
+        LinearLayout head = Ui.sectionHeader(a, R.drawable.ic_bulb, Ui.amber, blocked ? "Get one suggestion a day" : "One suggestion a day is on", 18, Ui.text, null, null);
+        head.addView(Ui.info(a, "the daily suggestion", HOW));
+        c.addView(head);
+        boolean resume = NoticeStore.on(a, Notices.RESUME);
+        Ui.add(c, Ui.text(a, "At " + time(a, NoticeStore.minute(a)) + " a notification shows the biggest file your plan would delete" + (left ? ", found so far" : "") + ". New blurry or blank photos"
+                + (resume ? " and a paused analysis" : "") + " can bring one too.", 14, Ui.text, false), 4);
+        Ui.add(c, Ui.text(a, "Nothing is deleted before you tap Delete and say yes in the app.", 14, Ui.text, false), 6);
         if (blocked) Ui.add(c, Ui.text(a, "Android doesn't let this app send notifications yet.", 13, Ui.amber, false), 6);
         LinearLayout r = Ui.row(a);
         LinearLayout yes = Ui.pill(a, blocked ? "Allow" : "OK", 0, true), other = Ui.pill(a, blocked ? "No thanks" : "Change", 0, false);
@@ -70,6 +73,12 @@ final class NoticeViews {
         if (!NoticeStore.told(a) || asks(a)) new Shown(a, c);
         return c;
     }
+
+    private static final String HOW = "The biggest file is one of 10 MB or more that your plan would delete. Until everything is analysed, it is the biggest found so far.\n\n"
+            + "New blurry or blank photos come only on days when there are some. New camera photos are looked at on the phone.\n\n"
+            + "The reminder to resume comes once a day while the analysis is paused.\n\n"
+            + "People, favourites and ID documents never come in a notification.\n\n"
+            + "Files you set to delete later are reminded of at the same time, also with these switched off.";
 
     private static Object foundIn;                 // the results in which a file was found that could come
 
@@ -160,12 +169,15 @@ final class NoticeViews {
         DailyJob.sync(a);
     }
 
+    /** For the section's info icon in Settings. */
+    static String how() { return NoticeStore.supported() ? HOW : "The reminder to resume comes once a day while the analysis is paused, with the number of files left and a button to carry on."; }
+
     // ------------------------------------------------------------------ Settings
     static void settings(final MainActivity a, LinearLayout c, final Runnable redraw) {
         boolean files = NoticeStore.supported();
-        if (files) toggle(a, c, Notices.BIG, "Biggest file, once a day", "The biggest file your plan would delete, from 10 MB. Until everything is analysed: the biggest found so far.", redraw);
-        if (files) toggle(a, c, Notices.SHOTS, "New blurry or blank photos", "Only on days when there are some. New camera photos are looked at on the phone.", redraw);
-        toggle(a, c, Notices.RESUME, "Reminder to resume", "Once a day while the analysis is paused: how many files are left, and a button to carry on.", redraw);
+        if (files) toggle(a, c, Notices.BIG, "Biggest file, once a day", "One your plan would delete.", redraw);
+        if (files) toggle(a, c, Notices.SHOTS, "New blurry or blank photos", "On days when there are some.", redraw);
+        toggle(a, c, Notices.RESUME, "Reminder to resume", "Once a day while the analysis is paused.", redraw);
         final int m = NoticeStore.minute(a);
         LinearLayout when = Ui.pill(a, "At " + time(a, m) + " · change", 0, false);
         when.setContentDescription("Time of the notifications: " + time(a, m) + ". Double tap to change.");
@@ -178,8 +190,7 @@ final class NoticeViews {
         c.addView(when, wl);
         long next = DailyJob.planned(a);
         if (next > 0) Ui.add(c, Ui.text(a, "Next look: " + Ui.date(next) + ", " + DateFormat.getTimeFormat(a).format(new Date(next)) + ". Android may be some minutes late.", 13, Ui.text2, false), 8);
-        if (files) Ui.add(c, Ui.text(a, "Files you set to delete later are reminded of at the same time, also with these switches off. "
-                + "People, favourites and ID documents never come in a notification, and nothing is deleted before you say yes in the app.", 13, Ui.text2, false), 8);
+        if (files) Ui.add(c, Ui.text(a, "Nothing is deleted before you say yes in the app.", 13, Ui.text2, false), 8);
         if (NoticeStore.allowed(a, Notices.BIG) && NoticeStore.allowed(a, Notices.LATER) && NoticeStore.allowed(a, Notices.RESUME)) return;
         Ui.add(c, Ui.text(a, "Android blocks notifications of this app, or some of these, so they can't come.", 14, Ui.amber, true), 10);
         LinearLayout ok = Ui.pill(a, "Allow notifications", 0, true);

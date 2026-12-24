@@ -107,9 +107,9 @@ public final class ListScreen extends Screen {
     private void fillHeader() {
         header.removeAllViews();
         LinearLayout hero = Ui.heroCard(a);
-        hero.addView(Ui.heading(a, title(), 22));
-        Ui.add(hero, Ui.text(a, Session.appStats ? "App size, data and cache from Android, with when you last opened each app."
-                : "Usage access is off, so sizes and last-opened dates are not available.", 15, Ui.text2, false), 6);
+        hero.addView(Ui.titled(Ui.heading(a, title(), 22), Ui.info(a, "the sizes and dates", "App size, data and cache come from Android, and so does when you last opened each app.\n\n"
+                + "Android doesn't always know that. An app it has no record of says \u201cnever opened, as far as Android knows\u201d. For an app that is part of the phone's system, that can be wrong.")));
+        if (!Session.appStats) Ui.add(hero, Ui.text(a, "Usage access is off, so sizes and last-opened dates are not available.", 15, Ui.text2, false), 6);
         progress = Ui.add(hero, Ui.text(a, "", 15, Ui.text, true), 10);
         TextView sort = Ui.chip(a, "Sort: " + SortOrder.label(order).toLowerCase(Locale.ROOT), false);
         sort.setMinHeight(dp(40));

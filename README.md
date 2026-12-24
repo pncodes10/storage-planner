@@ -264,8 +264,13 @@ learner of 3.2 and the trained model of 3.5 to 3.13.
 **Train the model (new in 3.4).** A *Train the model* row on the start screen opens a labelling screen: 1,000 of your pictures, the newest from each place (camera, screenshots, downloads, WhatsApp received and sent, Pictures; the same number from each, and what a place lacks goes to the others), shown one at a time with Keep, Compress and Delete. Each answer teaches the trained model on this phone. Meanwhile the normal analysis runs on those pictures in the background (it never touches your plan or saved results; pictures already analysed are reused), and the circle at the top counts the pictures analysed. *Download CSV* (debug builds) saves `Download/StoragePlanner/training-<time>.csv` with one line per picture that is both labelled and analysed: a short id made from the path (no file names), place, file type, size, your label, the rules' action and reason, and the tags with fixed values (`id=value`). Labelled pictures still waiting for the analysis are left out until they are done. The set, your labels and the analysis are kept in the app's storage, so it carries on after a restart. While it analyses, the main analysis waits (and the other way round).
 
 **Settings** (⚙ on Home): your rules, the analysis (how many pictures, measuring compression), PDFs, the trained
-model, app updates and about. Pictures are always sorted into categories and their text read. A PDF of 10 MB or more counts as
+model, notifications, app updates and about. Pictures are always sorted into categories and their text read. A PDF of 10 MB or more counts as
 large.
+
+**Info icons (new in 4.6).** How something works, exceptions and technical details are behind a small (i) next to a title, a switch or
+a rule (`Ui.info`): a tap opens a popup. What stays on the screen: anything about deleting or what can't be undone, questions and
+their answers, states and problems, and in one line what a control does. A built-in rule shows its numbers, and all of its
+conditions behind its icon; a screen reader still reads them with the rule.
 
 ### Debug and release builds
 
@@ -285,7 +290,8 @@ In a debug build, Settings > **Developer** has:
   that test mode is on. Turning it off brings back the real data, which was not touched. The app switches only when nothing is
   running and everything is saved. **Make test files** writes a small invented set (copies, a burst, blank, dark and blurry
   pictures, a broken one, a payment stand, screenshots, an old document, empty files, installers...); **Make many test files** adds
-  500 photos (200 and their copies), for an analysis long enough to pause and review meanwhile; **Change a test file** and **Remove a kept copy** do what another
+  500 photos (200 and their copies), for an analysis long enough to pause and review meanwhile; **Make files for rule advice** adds old
+  downloads and received pictures to change a rule's suggestions with; **Change a test file** and **Remove a kept copy** do what another
   app might between the review and the clean-up, to test the last check; **Show the biggest file now**, **Make two bad shots from today**, **Look at new photos now** and
   **Make delete-later files due** run the daily notifications without waiting; **Clear test data** forgets test mode's data, not the files. The
   normal analysis skips the folder in every build.
@@ -1060,7 +1066,7 @@ Rules saved by 4.6.1 get the new conditions and keep the numbers you changed. `S
 
 ### The Rules screen
 
-Open **Your rules** from the top of Settings. Your own rules come first, then the built-in ones by how sure they are, then those that make files smaller or keep them. Each row says which files the rule is for ("For JPEG pictures only") and in words what it looks for ("Picture category is Greetings & forwards, age more than 7 days and is chat or Telegram media"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
+Open **Your rules** from the top of Settings. Your own rules come first, then the built-in ones by how sure they are, then those that make files smaller or keep them. Each row says which files the rule is for ("For JPEG pictures only"), its numbers ("older than 7 days"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Everything that must be true is behind its info icon ("Picture category is Greetings & forwards", "Age more than 7 days", "Is chat or Telegram media"); your own rules show that on the row. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
 
 - **Switch a rule off or on** with its switch. A rule that is off suggests nothing; a rule that cannot run (it names a tag this version does not know) stays off and says why.
 - **Change a built-in rule:** tap it. Its name, action and conditions are fixed, but its numbers (greetings after 3 days instead of 7) and how sure it is can change. **Reset to default** appears on a changed rule, in the list and in the editor.

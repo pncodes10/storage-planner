@@ -25,8 +25,9 @@ public final class StreamingScreen extends Screen {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(8), dp(16), dp(28));
         sv.addView(content);
-        Ui.add(content, Ui.text(a, "These apps hold more than " + Report.size(Streaming.MIN_DATA_BYTES) + " of data, which for video and music "
-                + "apps is almost all offline downloads. Android lets only each app delete its own downloads: tap one to open it.", 15, Ui.text2, false), 8);
+        Ui.addView(content, Ui.titled(Ui.text(a, "Tap an app to open it and delete its downloads there.", 15, Ui.text2, false),
+                Ui.info(a, "downloads in apps", "These apps hold more than " + Report.size(Streaming.MIN_DATA_BYTES) + " of data. For video and music apps that is almost always offline downloads.\n\n"
+                        + "Android lets only the app itself delete its downloads, so this app can't do it for you.")), 0);
         List<AppItem> apps = Streaming.withDownloads(Session.result != null ? Session.result.apps : null);
         if (apps.isEmpty())
             Ui.add(content, Ui.text(a, "No video or music app holds more than " + Report.size(Streaming.MIN_DATA_BYTES) + " of downloads.", 16, Ui.text, false), 16);

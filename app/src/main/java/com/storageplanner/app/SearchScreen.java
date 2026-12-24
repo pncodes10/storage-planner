@@ -349,8 +349,9 @@ public final class SearchScreen extends Screen implements PictureGrid.Host {
             addCoverageButtons(c, cv);
             return;
         }
-        Ui.addView(emptyBox, Ui.heading(a, "Tags in your pictures", 18), 12);
-        Ui.add(emptyBox, Ui.text(a, "Tap a tag, or type what you are looking for. Only tags that exist are listed.", 13, Ui.text2, false), 2);
+        Ui.addView(emptyBox, Ui.titled(Ui.heading(a, "Tags in your pictures", 18), Ui.info(a, "searching", "Search finds pictures by what the analysis learned about them: kind of picture, text, scene, faces and what Mirage sees. "
+                + "Mirage is the part that names what is in a photo.\n\nOnly tags that your pictures really have are listed.\n\nOnly analysed pictures can be found. Analysing more gives better search.")), 12);
+        Ui.add(emptyBox, Ui.text(a, "Tap a tag, or type what you are looking for.", 13, Ui.text2, false), 0);
         List<PictureIndex.Suggestion> top = ix().topTags(30);
         FlowLayout flow = new FlowLayout(a, dp(8));
         for (PictureIndex.Suggestion s : top) flow.addView(tagChip(s));
@@ -368,12 +369,11 @@ public final class SearchScreen extends Screen implements PictureGrid.Host {
         PictureIndex.Coverage cv = ix().coverage();
         box.addView(Ui.text(a, num(cv.analysed) + " of " + num(cv.total) + (cv.total == 1 ? " picture" : " pictures") + " analysed", big ? 16 : 13, big ? Ui.text : Ui.text2, big));
         if (cv.pending() > 0)
-            Ui.add(box, Ui.text(a, "Only analysed pictures can be found. Analysing more gives better search.", big ? 14 : 12, Ui.text2, false), 2);
+            Ui.add(box, Ui.text(a, "Only analysed pictures can be found.", big ? 14 : 12, Ui.text2, false), 2);
         if (cv.analysed > 0) {
             boolean installed = MirageModel.installed(a);
             if (installed || cv.mirage > 0)
-                Ui.add(box, Ui.text(a, "Mirage has tagged " + num(cv.mirage) + " of them (it names what is in a photo)."
-                        + (cv.mirage < cv.analysed ? " Analysing more lets it tag the rest." : ""), big ? 14 : 12, Ui.text2, false), 2);
+                Ui.add(box, Ui.text(a, "Mirage has tagged " + num(cv.mirage) + " of them.", big ? 14 : 12, Ui.text2, false), 2);
         }
         if (big || cv.pending() > 0 || needsMirageRun(cv)) addCoverageButtons(box, cv);
         else addMirageButton(box);

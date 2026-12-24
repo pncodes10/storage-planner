@@ -301,6 +301,8 @@ public final class SetupScreen extends Screen {
         head.addView(runTitle, new LinearLayout.LayoutParams(0, -2, 1));
         runPct = Ui.text(a, "", 20, Ui.lightBlue, true);
         head.addView(runPct);
+        head.addView(Ui.info(a, "the analysis", "It runs in the background: you can use other apps, and a notification tells you when your plan is ready.\n\n"
+                + "Pause keeps what is done, and you can carry on any time. Meanwhile you can review what is found so far."));
         c.addView(head);
         runLine = Ui.text(a, "", 14, Ui.text2, false);
         runLine.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -320,7 +322,6 @@ public final class SetupScreen extends Screen {
         btns.addView(runPause, b1);
         btns.addView(stop, new LinearLayout.LayoutParams(0, -2, 1));
         Ui.addView(c, btns, 14);
-        Ui.add(c, Ui.text(a, "Runs in the background: you can use other apps and you'll get a notification when your plan is ready.", 13, Ui.text2, false), 10);
         put(stateBox, c, 0);
 
         LinearLayout found = Ui.card(a);
@@ -342,8 +343,10 @@ public final class SetupScreen extends Screen {
         LinearLayout kc = new LinearLayout(a);
         kc.setOrientation(LinearLayout.VERTICAL);
         kc.addView(Ui.text(a, "Keep the screen on", 16, Ui.text, true));
-        kc.addView(Ui.text(a, "About 3 times faster than with the phone locked or another app open. The screen dims after 30 seconds; touch it to brighten it.", 13, Ui.text2, false));
+        kc.addView(Ui.text(a, "About 3 times faster.", 13, Ui.text2, false));
         kr.addView(kc, new LinearLayout.LayoutParams(0, -2, 1));
+        kr.addView(Ui.info(a, "keeping the screen on", "Android gives the app more speed while it is open on the screen: about 3 times more than with the phone locked or another app open.\n\n"
+                + "The screen dims after 30 seconds. Touch it to brighten it."));
         android.widget.Switch sw = new android.widget.Switch(a);
         sw.setChecked(Perf.keepScreenOn(a));
         sw.setContentDescription("Keep the screen on while analysing");

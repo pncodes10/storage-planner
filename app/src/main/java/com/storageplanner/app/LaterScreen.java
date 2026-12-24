@@ -53,7 +53,8 @@ public final class LaterScreen extends Screen {
             Ui.add(content, Ui.text(a, "No file has a date. Long-press a file in your plan and choose Delete later.", 15, Ui.text2, false), 8);
             return;
         }
-        Ui.add(content, Ui.text(a, "On its day the app reminds you once and asks. Nothing is deleted by itself, and a clean-up leaves these files alone until then.", 14, Ui.text2, false), 0);
+        Ui.addView(content, Ui.titled(Ui.text(a, "On its day the app asks you. Nothing is deleted by itself.", 14, Ui.text2, false),
+                Ui.info(a, "deleting later", "The app reminds you once, on the day you chose, and asks before anything goes. Until then a clean-up leaves these files alone.")), 0);
         long today = DailyCheck.today();
         final List<FinalPlan.Entry> due = new ArrayList<FinalPlan.Entry>();
         for (Later.Item i : PlanStore.later(a).due(today, false)) { FinalPlan.Entry e = entry(i); if (e != null) due.add(e); }

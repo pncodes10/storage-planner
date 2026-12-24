@@ -68,10 +68,10 @@ public final class RulesScreen extends Screen {
         TextView it = Ui.heading(a, "How rules work", 20);
         LinearLayout.LayoutParams itl = new LinearLayout.LayoutParams(0, -2, 1); itl.leftMargin = dp(12);
         ih.addView(it, itl);
+        ih.addView(Ui.info(a, "how rules work", "Rules decide what the app suggests for each file.\n\nA rule matches a file when all its conditions are true. A file the app could not measure never matches.\n\n"
+                + "People, favourites and ID documents are never suggested for deletion, whatever the rules say."));
         intro.addView(ih);
-        Ui.add(intro, Ui.text(a, "Rules decide what this app suggests for each file. Nothing is ever deleted by the app: it only suggests, "
-                + "and every file your own delete rules suggest needs your confirmation. People, favourites and ID documents are never suggested for deletion, whatever the rules say. "
-                + "A file is matched when all the conditions of a rule are true; a file the app could not measure never matches.", 15, Ui.text2, false), 10);
+        Ui.add(intro, Ui.text(a, "Rules only suggest. Nothing is deleted without your yes.", 15, Ui.text2, false), 8);
         content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
 
         status = Ui.text(a, "", 15, Ui.lightBlue, true);
@@ -97,14 +97,20 @@ public final class RulesScreen extends Screen {
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2); al.topMargin = dp(14);
         content.addView(add, al);
 
-        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_star, Ui.pink, "Your rules", 22, Ui.text, null, null), 24);
+        LinearLayout yours = Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_star, Ui.pink, "Your rules", 22, Ui.text, null, null);
+        yours.addView(Ui.info(a, "your own rules", "A rule of yours can suggest deleting files, suggest making them smaller, or protect them from every suggestion.\n\n"
+                + "You choose the kind of file and what must be true, for example \u201colder than 30 days\u201d. Before you save, you see which files it matches."));
+        Ui.addView(content, yours, 24);
         int mine = 0;
         for (Rule r : rs.rules) if (!r.builtIn) { row(rs, r); mine++; }
         if (mine == 0)
-            Ui.add(content, Ui.text(a, "You have no rules of your own yet. A rule can suggest deleting, suggest compressing, or protect files from every suggestion.", 14, Ui.text2, false), 10);
+            Ui.add(content, Ui.text(a, "You have no rules of your own yet.", 14, Ui.text2, false), 10);
 
-        Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_shield, Ui.green, "Built-in rules", 22, Ui.text, null, null), 28);
-        Ui.add(content, Ui.text(a, "These make today's suggestions. Switch one off, or tap it to change its numbers or how sure it is. Reset puts it back.", 14, Ui.text2, false), 6);
+        LinearLayout ours = Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_shield, Ui.green, "Built-in rules", 22, Ui.text, null, null);
+        ours.addView(Ui.info(a, "built-in rules", "These come with the app. You can switch one off, change its numbers, and choose how sure it is. The rest of it is fixed.\n\n"
+                + "\u201cReset to default\u201d puts a changed one back.\n\nThe icon next to a rule shows everything that must be true for it."));
+        Ui.addView(content, ours, 28);
+        Ui.add(content, Ui.text(a, "Tap a rule to change it.", 14, Ui.text2, false), 2);
         for (String g : Sureness.ALL) {
             List<Rule> l = new ArrayList<Rule>();
             for (Rule r : rs.rules) if (r.builtIn && r.action == Rule.Action.DELETE && g.equals(r.group)) l.add(r);
@@ -241,7 +247,8 @@ public final class RulesScreen extends Screen {
         final boolean on = r.enabled && problem == null;
         TextView name = Ui.text(a, r.name + (on ? "" : "  ·  Off"), 16, on ? Ui.text : Ui.text2, true);
         text.addView(name);
-        Ui.add(text, Ui.text(a, RuleText.appliesTo(r) + ". " + RuleText.conditions(r), 14, Ui.text2, false), 2);
+        String numbers = RuleText.numbers(r);                          // a built-in rule: only what you can change; the rest is behind the icon
+        Ui.add(text, Ui.text(a, RuleText.appliesTo(r) + (r.builtIn ? (numbers.isEmpty() ? "" : ", " + numbers) + "." : ". " + RuleText.conditions(r)), 14, Ui.text2, false), 2);
         LinearLayout act = Ui.row(a);
         int risk = r.effectiveRisk();
         if (risk >= 0) { act.addView(Ui.badge(a, risk)); }
@@ -287,8 +294,13 @@ public final class RulesScreen extends Screen {
                 commit(n);
             }
         });
+        LinearLayout side = new LinearLayout(a);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        if (!r.fixed) side.addView(sw, new LinearLayout.LayoutParams(-2, -2));
+        if (r.builtIn) side.addView(Ui.info(a, r.name, RuleText.appliesTo(r) + (r.when.size() == 1 ? ". This must be true:\n\n" : ". All of this must be true:\n\n") + RuleText.list(r)));
         LinearLayout.LayoutParams swl = new LinearLayout.LayoutParams(-2, -2); swl.leftMargin = dp(8);
-        if (!r.fixed) head.addView(sw, swl);
+        head.addView(side, swl);
         card.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         if (r.builtIn && RuleSet.changed(r)) {
