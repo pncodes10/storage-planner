@@ -94,6 +94,7 @@ public final class RulesEquivalenceTest {
             if (rnd.nextInt(3) > 0) {                                  // picture size and bits per pixel around 0.5 and 1.0
                 f.width = 400 + rnd.nextInt(5) * 1000; f.height = 300 + rnd.nextInt(4) * 700;
             }
+            if (i % 23 == 7) f.opens = i % 2;                          // asked only of pictures; a broken one is 0
             if (rnd.nextInt(8) == 0) f.pkg = "com.res." + rnd.nextInt(5);
             if (rnd.nextInt(3) == 0) f.sha256 = shas.get(rnd.nextInt(shas.size()));
             f.faces = rnd.nextInt(4) == 0 ? rnd.nextInt(4) : -1;

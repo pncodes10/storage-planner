@@ -452,6 +452,12 @@ public final class Scanner {
             String note = Sorter.sort(pf, pr, pics, r.now, opt, measured);
             if (note != null) { r.mirageNote = note; opt.mirageBudgetMs = 0; }     // Mirage cannot run: not tried again in this scan
         }
+        // a picture nothing could be read from: broken, or just not readable now? Asked again in every analysis, never copied
+        for (FileItem f : pics) {
+            if (f.signals != null || f.hasPhash || !BrokenCheck.asks(f.type)) continue;
+            if (pr.cancelled()) return false;
+            try { f.opens = pf.opens(f); } catch (Throwable t) { f.opens = BrokenCheck.UNKNOWN; }
+        }
         if (pr.cancelled()) return false;
         // inside videos: the index, and frames only where it finds something
         for (FileItem f : b) {

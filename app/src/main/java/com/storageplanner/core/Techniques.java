@@ -9,6 +9,7 @@ public final class Techniques {
 
     public static final String CACHE = "Clear app caches";
     public static final String JUNK = "Junk: thumbnails, temp, leftovers";
+    public static final String EMPTY = "Empty and broken files";
     public static final String TRASH = "Empty the trash";
     public static final String DUPLICATES = "Exact duplicates";
     public static final String SENT = "WhatsApp Sent copies";
@@ -60,6 +61,8 @@ public final class Techniques {
         put(JUNK, "Gallery thumbnail caches, unfinished downloads, expired WhatsApp statuses, files left behind by apps you uninstalled, log files, hidden caches, "
             + "files a computer left when you copied files over, downloaded system updates, recovered fragments (LOST.DIR) and copies made by phone-transfer tools.",
             "Delete them with your file manager. Look at recovered fragments and transfer copies first; the rest loses nothing you use.");
+        put(EMPTY, "Files with nothing in them, and pictures of which this phone can show nothing at all. Hidden files and files less than a day old are left alone.",
+            "Delete them with your file manager.");
         put(TRASH, "Files you already deleted, still in a recycle bin: Android's, your gallery's or file manager's, or one a computer made. Android empties its own bin after 30 days.",
             "Gallery > Trash (or Recycle bin) > Empty.");
         put(DUPLICATES, "Byte-for-byte identical copies of a file that is also somewhere else on the phone. One copy is always kept (shown in each item).",

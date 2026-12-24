@@ -44,6 +44,7 @@ public final class Tags {
             VIDEO_WORDS = "video_text_words", ACCIDENTAL_CLIP = "accidental_clip", FORWARD_VIDEO = "forward_like_video",
             VIDEO_SILENT = "silent_video", VIDEO_JUNK = "video_junk_score",
             // PDFs: large (at least PdfCheck.largeBytes, 10 MB), a scan (PdfScan), and their pages
+            HIDDEN_FILE = "hidden_file", BROKEN_PICTURE = "broken_picture",
             PDF_LARGE = "large_pdf", PDF_SCANNED = "scanned_pdf", PDF_PICTURES = "pictures_pdf", PDF_PAGES = "pdf_pages";
 
     public static final int UNKNOWN = -1;
@@ -137,6 +138,8 @@ public final class Tags {
         public int inkShare = UNKNOWN;                  // 0..100: share clearly darker than the paper around it (pen, print); UNKNOWN when the picture has no plain paper area to look at
         public Boolean looksLikePage;                   // a photo of a handwritten or printed page; null = not measured
         public String textAmount;                       // AMOUNT_*; null = not measured
+        public boolean hidden;                          // its name or a folder on its way starts with a dot (always known)
+        public Boolean brokenPicture;                   // a picture of which nothing shows (BrokenCheck); null = no picture, or not known
         public boolean duplicate, burstExtra, burstKeeper, sentCopy, blurry, installerAlreadyInstalled, installerNotInstalled,
                 idDocument, screenshot, chatMedia, cameraPhoto;
         public String duplicateOf, burstKeptShot, sentCopyOf;      // the other file, by path
@@ -252,6 +255,8 @@ public final class Tags {
             l.add(flag(PDF_SCANNED, "Scanned PDF (pages are pictures)", pdfScanned, null));
             l.add(flag(PDF_PICTURES, "PDF mostly pictures (95% or more)", pdfPictures, null));
             l.add(num(PDF_PAGES, "PDF pages", pdfPages, String.format(Locale.US, "%.0f", pdfPages)));
+            l.add(flag(HIDDEN_FILE, "Hidden file", hidden, null));
+            l.add(flag(BROKEN_PICTURE, "Broken picture", brokenPicture, null));
             l.add(text(CODE_TYPE, "Code type", codeType));
             l.add(text(SCENE, "Scene (what the photo shows)", scene));
             l.add(num(AESTHETIC, "Aesthetic score", aesthetic, String.format(Locale.US, "%.1f of 10", aesthetic)));
@@ -361,6 +366,8 @@ public final class Tags {
                 case ACCIDENTAL_CLIP: return accidentalClip;
                 case FORWARD_VIDEO: return forwardVideo;
                 case VIDEO_SILENT: return videoSilent;
+                case HIDDEN_FILE: return hidden;
+                case BROKEN_PICTURE: return brokenPicture;
                 case PDF_LARGE: return pdfLarge;
                 case PDF_SCANNED: return pdfScanned;
                 case PDF_PICTURES: return pdfPictures;
@@ -409,7 +416,7 @@ public final class Tags {
         for (String id : new String[] {HAS_CODE, DUPLICATE, BURST_EXTRA, BURST_KEEPER, SENT_COPY, BLURRY, INSTALLER_INSTALLED, INSTALLER_NOT_INSTALLED,
                 ID_DOCUMENT, EYES_CLOSED, FACE_CUT_OFF, SCREENSHOT, CHAT_MEDIA, CAMERA_PHOTO, DATE_IN_PICTURE, LOOKS_LIKE_PAGE, FAVOURITE, MOTION_PHOTO,
                 MIRAGE_LOOKED, MIRAGE_SEES, REFERENCE_PHOTO, VIDEO_VERTICAL, VIDEO_LOOKED, VIDEO_DARK, VIDEO_BLURRY, VIDEO_STILL,
-                ACCIDENTAL_CLIP, FORWARD_VIDEO, VIDEO_SILENT, PDF_LARGE, PDF_SCANNED, PDF_PICTURES}) TYPES.put(id, Type.FLAG);
+                ACCIDENTAL_CLIP, FORWARD_VIDEO, VIDEO_SILENT, PDF_LARGE, PDF_SCANNED, PDF_PICTURES, HIDDEN_FILE, BROKEN_PICTURE}) TYPES.put(id, Type.FLAG);
     }
 
     /** The type of the tag with this id; null if there is no such tag. */
@@ -451,6 +458,7 @@ public final class Tags {
         {VIDEO_STILL, "", "has nothing moving in it"}, {VIDEO_PEOPLE, "", "number of faces in the video"}, {VIDEO_WORDS, "", "number of words in the video"},
         {ACCIDENTAL_CLIP, "", "is a clip taken by mistake"}, {FORWARD_VIDEO, "", "is a forwarded-looking video"},
         {VIDEO_SILENT, "", "is silent or has no sound"}, {VIDEO_JUNK, "of 100", "video junk score"},
+        {HIDDEN_FILE, "", "is a hidden file"}, {BROKEN_PICTURE, "", "is a broken picture"},
         {PDF_LARGE, "", "is a large PDF"}, {PDF_SCANNED, "", "is a scanned PDF"}, {PDF_PICTURES, "", "is a PDF made mostly of pictures"}, {PDF_PAGES, "", "number of pages"}};
 
     private static List<Info> LIST;
@@ -623,6 +631,8 @@ public final class Tags {
         else if (f.faceEdge >= 0 && f.faces > 0) t.faceCutOff = f.faceEdge > 0;
         t.sizeMb = f.size / 1e6;
         t.fileType = f.type;
+        t.hidden = f.rel != null && (f.rel.startsWith(".") || f.rel.contains("/."));
+        if (IMAGE.equals(t.kind)) t.brokenPicture = f.opens == BrokenCheck.BROKEN ? Boolean.TRUE : f.opens == BrokenCheck.OPENS || f.signals != null || f.hasPhash ? Boolean.FALSE : null;
         if (f.width > 0 && f.height > 0) t.bitsPerPixel = Estimates.bpp(f);
         t.videoCodec = f.vcodec;
         if (f.bitrate > 0) t.bitrateKbps = f.bitrate / 1000.0;

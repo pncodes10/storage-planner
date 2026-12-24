@@ -71,6 +71,12 @@ public final class BuiltInRules {
                 .when(Tags.AREA, Op.EQ, "telegram_media"));
         l.add(del("old_whatsapp_backup", "Older chat backup", Techniques.WA_BACKUP, Option.R1, "Older local chat backup; WhatsApp keeps the newest")
                 .when(Tags.AREA, Op.EQ, "wa_old_backup"));
+        // ---- nothing in it: never a hidden file (.nomedia tells apps something by being there), never one from today
+        l.add(del("empty_file", "Empty file", Techniques.EMPTY, Option.R1, "There is nothing in this file (0 bytes)")
+                .when(Tags.SIZE_BYTES, Op.EQ, "0").when(Tags.AGE_DAYS, Op.GT, "1").when(Tags.HIDDEN_FILE, Op.IS_NO, "")
+                .whenNot(Tags.AREA, Op.IN, "app_media,app_obb,ext_data,ext_cache,wa_other"));
+        l.add(del("broken_picture", "Broken picture", Techniques.EMPTY, Option.R1, "Broken: the phone reads the whole file and can show nothing of it")
+                .when(Tags.BROKEN_PICTURE, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "1").when(Tags.HIDDEN_FILE, Op.IS_NO, ""));
         // ---- what the planner found in the whole scan
         l.add(del("exact_duplicate", "Exact duplicate", Techniques.DUPLICATES, Option.R1, "Identical to {dup_of}")
                 .when(Tags.DUPLICATE, Op.IS_YES, ""));
@@ -186,7 +192,7 @@ public final class BuiltInRules {
     private static final java.util.Map<String, String> GROUP = new java.util.HashMap<String, String>();
     static {
         for (String id : new String[] {"junk_thumbnails", "stale_temp", "app_residue", "pc_leftover", "log_file", "hidden_cache", "system_update", "ext_cache",
-                "expired_status", "trash", "old_whatsapp_backup", "exact_duplicate", "installer_installed", "sent_copy", "video_sent_copy", "accidental_shot"})
+                "expired_status", "trash", "old_whatsapp_backup", "exact_duplicate", "installer_installed", "sent_copy", "video_sent_copy", "accidental_shot", "empty_file", "broken_picture"})
             GROUP.put(id, Sureness.SURE);
         for (String id : new String[] {"otp_screenshot", "old_payment", "expired_ticket", "pdf_expired_ticket", "pdf_old_receipt", "pdf_old_code"})
             GROUP.put(id, Sureness.CERTAIN);
@@ -195,6 +201,7 @@ public final class BuiltInRules {
     /** Which files each built-in rule is for; the rest are for any file (areas, duplicates, old downloads). */
     private static final java.util.Map<String, String> FILE_TYPE = new java.util.HashMap<String, String>();
     static {
+        FILE_TYPE.put("broken_picture", Tags.IMAGE);
         FILE_TYPE.put("sent_copy", Tags.IMAGE);
         FILE_TYPE.put("burst_extra", Tags.IMAGE);
         FILE_TYPE.put("blurry_photo", Tags.IMAGE);

@@ -18,10 +18,10 @@ public final class Piles {
     private Piles() {}
 
     public static final String COPIES = "copies", FORWARDS = "forwards", BLURRY = "blurry", SCREENSHOTS = "screenshots",
-            DOWNLOADS = "downloads", PAPERS = "papers", BIG_PDFS = "big_pdfs", JUNK = "junk", PICKED = "picked", OTHER = "other", SMALLER = "smaller";
+            DOWNLOADS = "downloads", PAPERS = "papers", BIG_PDFS = "big_pdfs", JUNK = "junk", PICKED = "picked", OTHER = "other", SMALLER = "smaller", EMPTY = "empty";
 
     /** The piles of files to remove, in the order they are shown. */
-    public static final String[] REMOVE = {COPIES, FORWARDS, BLURRY, SCREENSHOTS, PAPERS, BIG_PDFS, DOWNLOADS, JUNK, PICKED, OTHER};
+    public static final String[] REMOVE = {COPIES, FORWARDS, BLURRY, SCREENSHOTS, PAPERS, BIG_PDFS, DOWNLOADS, EMPTY, JUNK, PICKED, OTHER};
 
     /** The pile a file belongs to, or null when nothing would change it. */
     public static String of(FinalPlan.Entry e) {
@@ -44,6 +44,7 @@ public final class Piles {
             case Techniques.PDF_LARGE_READING: case Techniques.PDF_LARGE_OLD: return BIG_PDFS;
             case Techniques.OLD_DOWNLOADS: case Techniques.INSTALLED_APK: return DOWNLOADS;
             case Techniques.JUNK: case Techniques.TRASH: case Techniques.WA_BACKUP: case Techniques.CACHE: return JUNK;
+            case Techniques.EMPTY: return EMPTY;
             case Techniques.PICKED: return PICKED;
             default: return OTHER;
         }
@@ -58,6 +59,7 @@ public final class Piles {
             case PAPERS: return "Old tickets, receipts and bills";
             case BIG_PDFS: return "Large PDFs";
             case DOWNLOADS: return "Old downloads and installers";
+            case EMPTY: return "Empty and broken files";
             case JUNK: return "Leftovers and old backups";
             case PICKED: return "Files you picked";
             case SMALLER: return "Made smaller, look the same";
@@ -75,6 +77,7 @@ public final class Piles {
             case PAPERS: return "PDFs past their date; important papers are never here";
             case BIG_PDFS: return "books, manuals, brochures and old big downloads";
             case DOWNLOADS: return "installers and files you got long ago";
+            case EMPTY: return "nothing in them to lose";
             case JUNK: return "temp files and backups you don't need";
             case PICKED: return "you chose these";
             case SMALLER: return "saved in a smaller format";
@@ -139,6 +142,7 @@ public final class Piles {
             case Techniques.INSTALLED_APK: return "The app is already installed, so its installer isn't needed.";
             case Techniques.WA_BACKUP: return "An old WhatsApp backup. A newer one exists.";
             case Techniques.JUNK: return "Leftover junk: thumbnails or temp files.";
+            case Techniques.EMPTY: return e.file.size == 0 ? "An empty file: there is nothing in it." : "A broken picture: the phone can show nothing of it.";
             case Techniques.TRASH: return "It is already in a trash folder.";
             case Techniques.PICKED: return "You chose to remove this.";
             default: return t + ".";

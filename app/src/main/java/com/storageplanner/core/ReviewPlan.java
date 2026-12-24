@@ -143,6 +143,7 @@ public final class ReviewPlan {
             case Techniques.PDF_LARGE_READING: case Techniques.PDF_LARGE_OLD: return "bigpdf";
             case Techniques.OLD_DOWNLOADS: case Techniques.INSTALLED_APK: return "downloads";
             case Techniques.JUNK: case Techniques.TRASH: case Techniques.WA_BACKUP: case Techniques.CACHE: return "junk";
+            case Techniques.EMPTY: return "empty";
             case Techniques.PICKED: return "picked";
             default: return "other";
         }
@@ -159,6 +160,7 @@ public final class ReviewPlan {
             case "papers": return "Old tickets, receipts and bills";
             case "bigpdf": return "Large PDFs";
             case "downloads": return "Old downloads and installers";
+            case "empty": return "Empty and broken files";
             case "junk": return "Leftovers and old backups";
             case "smaller": return "Make smaller";
             case "picked": return "Files you picked";
@@ -179,6 +181,7 @@ public final class ReviewPlan {
             case "papers": return "PDFs past their date";
             case "bigpdf": return "books, manuals, brochures";
             case "downloads": return "installers and old files";
+            case "empty": return "nothing in them to lose";
             case "junk": return "temp files and old backups";
             case "smaller": return "saved smaller, look the same";
             case "picked": return "you chose these";

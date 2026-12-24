@@ -113,7 +113,7 @@ public final class RuleSet {
             int risk = r.effectiveRisk();
             String tech = r.builtIn ? r.technique : Rule.USER_PREFIX + r.name;
             long saved = sv.of(f, est);
-            if (saved <= 0) return;
+            if (saved <= 0 && !empties(r)) return;
             String why;
             if ("burst".equals(r.whyHook)) why = UnitBuilder.burstWhy(f, ctx.byRel.get(t.burstKeptShot));
             else if (r.why == null || r.why.length() == 0) why = r.builtIn ? "" : "Matches your rule \"" + r.name + "\"";
@@ -121,6 +121,9 @@ public final class RuleSet {
             u.add(new Option(r.action.option, tech, saved, risk, sv.exact(), why, r.action == Action.DELETE ? r.group : null));
         }
     }
+
+    /** The built-in rules for empty and broken files: the only ones that may suggest a file that frees nothing. */
+    static boolean empties(Rule r) { return r.builtIn && Techniques.EMPTY.equals(r.technique); }
 
     /** How the saving of a rule is counted. Limits for the user's own rules: a delete saves the whole file; a re-encode never counts whole files. */
     static Saving effectiveSaving(Rule r) {
@@ -285,7 +288,7 @@ public final class RuleSet {
         if (!r.matches(t)) return false;
         if (r.action == Action.DELETE && !Protection.allows(f, r.builtIn ? r.technique : Rule.USER_PREFIX + r.name)) { m.guarded++; return false; }
         long saved = r.action == Action.KEEP || r.action == Action.PROTECT ? f.size : effectiveSaving(r).of(f, est);
-        if (saved <= 0) return false;                                                           // no option would be made
+        if (saved <= 0 && !empties(r)) return false;                                            // no option would be made
         m.count++; m.bytes += f.size; m.saved += saved;
         return true;
     }

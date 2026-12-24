@@ -140,6 +140,11 @@ public final class LegacyUnitBuilder {
             else if (a.equals("telegram_media")) u.add(new Option("delete", Techniques.TELEGRAM, s, Option.R1, true, "Re-downloadable from Telegram's cloud (Telegram > Settings > Data and storage > Storage usage)"));
             else if (a.equals("wa_old_backup")) u.add(new Option("delete", Techniques.WA_BACKUP, s, Option.R1, true, "Older local chat backup; WhatsApp keeps the newest"));
 
+            boolean dot = f.rel.startsWith(".") || f.rel.contains("/.");                                             // 4.6: empty and broken files
+            if (s == 0 && age > 1 && !dot && !a.equals("app_media") && !a.equals("app_obb") && !a.equals("ext_data") && !a.equals("ext_cache") && !a.equals("wa_other"))
+                u.add(new Option("delete", Techniques.EMPTY, s, Option.R1, true, "There is nothing in this file (0 bytes)"));
+            if (f.opens == 0 && age > 1 && !dot && Tags.IMAGE.equals(Tags.kind(f)))
+                u.add(new Option("delete", Techniques.EMPTY, s, Option.R1, true, "Broken: the phone reads the whole file and can show nothing of it"));
             String dupOf = det.duplicateOf.get(f.rel);
             if (dupOf != null) u.add(new Option("delete", Techniques.DUPLICATES, s, Option.R1, true, "Identical to " + dupOf));
             if (f.apkPackage != null) {
