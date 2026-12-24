@@ -108,6 +108,16 @@ public final class ReviewPlan {
         public int count(String action) { int n = 0; for (FinalPlan.Entry e : files) if (action.equals(e.action)) n++; return n; }
         public long saved() { long b = 0; for (FinalPlan.Entry e : files) b += e.saved(); return b; }
 
+        /** What its suggestions free, whatever you chose: the sections are in this order. */
+        public long worth() { long b = 0; for (FinalPlan.Entry e : files) b += SortOrder.worth(e); return b; }
+
+        /** The group all its files are in (Sureness), or null when they are in several or in none. */
+        public String group() {
+            String g = files.isEmpty() ? null : Sureness.of(files.get(0));
+            for (FinalPlan.Entry e : files) if (g == null || !g.equals(Sureness.of(e))) return null;
+            return g;
+        }
+
         /** The action the rules suggest for most of the section's files. */
         public String action() {
             int d = 0, c = 0;
@@ -196,7 +206,7 @@ public final class ReviewPlan {
     public static List<Section> sections(List<FinalPlan.Entry> all, String type) { return sections(all, type, null); }
 
     /**
-     * The sections of a type (planned files only), biggest first; empty ones left out. keyer: which files are copies of
+     * The sections of a type (planned files only), biggest saving first; empty ones left out. keyer: which files are copies of
      * each other; the best copy of a group, once you set it to delete, is shown with its group and nowhere else.
      */
     public static List<Section> sections(List<FinalPlan.Entry> all, String type, Keyer keyer) {
@@ -220,12 +230,26 @@ public final class ReviewPlan {
             s.bytes += e.file.size;
         }
         List<Section> out = new ArrayList<Section>(m.values());
+        final Map<Section, Long> worth = new java.util.HashMap<Section, Long>();
+        for (Section s : out) worth.put(s, s.worth());
         Collections.sort(out, new Comparator<Section>() {
             public int compare(Section x, Section y) {
+                long a = worth.get(x), b = worth.get(y);
+                if (a != b) return a > b ? -1 : 1;
                 if (x.bytes != y.bytes) return x.bytes > y.bytes ? -1 : 1;
                 return x.id.compareTo(y.id);
             }
         });
+        return out;
+    }
+
+    /** The file types, the one whose suggestions free most first (the usual order on a tie). */
+    public static List<String> types(List<FinalPlan.Entry> all) {
+        final Map<String, Long> worth = new java.util.HashMap<String, Long>();
+        List<String> out = new ArrayList<String>();
+        for (String t : FinalPlan.TYPES) { out.add(t); worth.put(t, 0L); }
+        for (FinalPlan.Entry e : all) if (planned(e) && worth.containsKey(e.type)) worth.put(e.type, worth.get(e.type) + SortOrder.worth(e));
+        Collections.sort(out, new Comparator<String>() { public int compare(String x, String y) { return Long.compare(worth.get(y), worth.get(x)); } });
         return out;
     }
 
@@ -252,7 +276,7 @@ public final class ReviewPlan {
     public static String[] firstOpen(List<FinalPlan.Entry> all, Set<String> reviewed) { return firstOpen(all, reviewed, null); }
 
     public static String[] firstOpen(List<FinalPlan.Entry> all, Set<String> reviewed, Keyer keyer) {
-        for (String type : FinalPlan.TYPES) {
+        for (String type : types(all)) {
             for (Section s : sections(all, type, keyer)) if (!s.progress(reviewed).done()) return new String[]{type, s.id};
         }
         return null;
