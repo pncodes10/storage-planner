@@ -41,14 +41,17 @@ public final class TasteModel {
 
     /** An answer for one file. */
     public static final class Says {
-        /** action: what it means for the plan (delete / compress / keep); label: the model's own word for it. */
+        /** label: delete, or the likeliest of its other columns when it is not one; action: what that means for the plan. */
         public String action, label, why;
         /** p: how sure of that column; pDelete: how sure that it is a delete. */
         public double p, pDelete;
         /** From the file's tags, for ModelLimits: a copy whose original stays; a picture that is never deleted. */
         public boolean copy, guarded;
+        /** The model that said it (SureCount). */
+        public TasteModel from;
 
-        public boolean delete() { return FinalPlan.DELETE.equals(action); }
+        /** Its answer to "delete or not": more likely a delete than everything else together. */
+        public boolean delete() { return pDelete > 0.5; }
         /** Sure enough whether to delete it, either way. */
         public boolean sure() { return Math.max(pDelete, 1 - pDelete) > SURE; }
     }
@@ -79,9 +82,10 @@ public final class TasteModel {
     public Says says(FileItem f, String[] tags) {
         if (!places.contains(f.area) || !Tags.IMAGE.equals(Tags.kind(f))) return null;
         double[] p = probs(tags);
-        int b = best(p);
+        int d = column(FinalPlan.DELETE), b = d;
+        if (p[d] <= 0.5) { b = d == 0 ? 1 : 0; for (int k = 0; k < p.length; k++) if (k != d && p[k] > p[b]) b = k; }
         Says s = new Says();
-        s.action = action(b); s.label = labels[b]; s.p = p[b]; s.pDelete = p[column(FinalPlan.DELETE)];
+        s.from = this; s.action = action(b); s.label = labels[b]; s.p = p[b]; s.pDelete = p[d];
         for (String t : tags) {
             if (t.equals("duplicate=yes") || t.equals("burst_extra=yes") || t.equals("sent_copy=yes")) s.copy = true;
             if (t.equals("favourite=yes") || t.equals("id_document=yes") || t.equals("category=people") || t.startsWith("faces=") && !t.equals("faces=0")
@@ -89,11 +93,9 @@ public final class TasteModel {
         }
         s.why = String.format(Locale.US, "The trained model (version %d%s) is %d%% sure %s", version,
                 phoneRows > 0 ? ", trained on this phone with " + phoneRows + " of your choices" : "", Math.min(99, Math.round(100 * Math.max(s.pDelete, 1 - s.pDelete))),
-                s.pDelete > 0.5 ? "you would delete it" : "you would not delete it") + because(tags, s.pDelete > 0.5) + ".";
+                s.delete() ? "you would delete it" : "you would not delete it") + because(tags, s.delete()) + ".";
         return s;
     }
-
-    static int best(double[] p) { int b = 0; for (int k = 1; k < p.length; k++) if (p[k] > p[b]) b = k; return b; }
 
     /** The column of a label: its own, else (keep, extra_compress without one) compress; -1 for none. */
     int column(String label) {
@@ -101,8 +103,8 @@ public final class TasteModel {
         return FinalPlan.COMPRESS.equals(label) || !TrainSet.isLabel(label) ? -1 : FinalPlan.DELETE.equals(label) ? -1 : column(FinalPlan.COMPRESS);
     }
 
-    /** Whether its likeliest answer for these tags is a delete. */
-    public boolean deletes(String[] tags) { return best(probs(tags)) == column(FinalPlan.DELETE); }
+    /** Its answer to "delete or not" for these tags, as Says.delete. */
+    public boolean deletes(String[] tags) { return probs(tags)[column(FinalPlan.DELETE)] > 0.5; }
 
     /** What column k means for a plan: extra_compress is compress (the plan has no smaller-copy action). */
     public String action(int k) { return EXTRA_COMPRESS.equals(labels[k]) ? FinalPlan.COMPRESS : labels[k]; }

@@ -55,6 +55,34 @@ public final class DatasetTest {
         w.put(row("p400", "keep", Dataset.YOU), NEW);
         check("beyond 400 the oldest counts as learned", w.count(NEW) == 400 && w.get("p0").state() == LEARNED && w.get("p1").state() == NEW && w.get("p400").state() == NEW);
 
+        Dataset early = filled(50);
+        early.notBetter();
+        check("a try with fewer than 200 (debug builds) is no round", !early.tried() && early.needed() == 200);
+
+        // ---- a big clean-up into a full dataset: one pass, not one per row
+        Dataset full20 = new Dataset();
+        Map<Dataset.Row, Dataset.State> many0 = new LinkedHashMap<Dataset.Row, Dataset.State>();
+        for (int i = 0; i < 20000; i++) many0.put(row("old" + i, "keep", i % 2 == 0 ? Dataset.YOU : Dataset.SEEN), LEARNED);
+        full20.putAll(many0);
+        Map<Dataset.Row, Dataset.State> ownBig = new LinkedHashMap<Dataset.Row, Dataset.State>();
+        for (int i = 0; i < 10000; i++) ownBig.put(row((i % 10 == 0 ? "old" : "new") + i, "delete", Dataset.YOU), i % 100 == 99 ? ASIDE : NEW);
+        long t0 = System.nanoTime();
+        int came = full20.addCleanup(ownBig, new HashMap<Dataset.Row, Dataset.State>(), 10000, new Random(1));
+        long ms = (System.nanoTime() - t0) / 1000000;
+        System.out.println("  10,000 choices into 20,000 rows: " + ms + " ms");
+        int real = 0; for (Dataset.Row r : full20.rows()) if (r.state() == NEW) real++;
+        check("10,000 choices into 20,000 rows: quick, 400 new, the rest learned, 20,000 kept", ms < 500 && came == 9900 && full20.count(NEW) == 400 && real == 400 && full20.size() == 20000 && full20.count(ASIDE) == 100);
+        int ownKept = 0; for (Dataset.Row r : full20.rows()) if (r.own()) ownKept++;
+        check("what you only looked at goes first, then the oldest of yours", ownKept == 19000 && full20.get("old1") == null && full20.get("old2") != null);
+        check("the running count survives a copy, saving and clearing", full20.copy().count(NEW) == 400 && Dataset.fromText(full20.toText()).count(NEW) == 400);
+
+        // ---- "over 90% sure", counted where every decided picture passes
+        SureCount sc = new SureCount();
+        sc.add(null, "delete"); sc.add(says(0.90), "delete"); sc.add(says(0.95), "delete"); sc.add(says(0.95), "keep"); sc.add(says(0.05), "keep"); sc.add(says(0.05), "compress"); sc.add(says(0.05), "delete");
+        check("only sure answers, right ones among them", sc.deletes == 2 && sc.deletesRight == 1 && sc.others == 3 && sc.othersRight == 2);
+        check("in words: " + sc.words(), sc.words().equals("Over 90% sure on 5 pictures you cleaned up, right on 3 (60%): \"delete\" 1 of 2, \"not a delete\" 2 of 3"));
+        check("saved and read; junk is an empty count", SureCount.fromText(sc.toText()).words().equals(sc.words()) && SureCount.fromText("1,2,3,4").size() == 0 && SureCount.fromText("").size() == 0 && SureCount.fromText(null).size() == 0 && new SureCount().words().isEmpty());
+
         // ---- a training's outcome
         List<Dataset.Row> fresh = w.rows(NEW), held = new ArrayList<Dataset.Row>(fresh.subList(0, 80)), rest = new ArrayList<Dataset.Row>(fresh.subList(80, 400));
         Dataset.Row changed = rest.get(5);
@@ -79,6 +107,7 @@ public final class DatasetTest {
 
         // ---- saving
         Dataset.Row full = new Dataset.Row("DCIM/ä b, \"c\".jpg", "camera", "jpeg", 77, "extra_compress", Dataset.LABEL, "delete", "Old\tthing\n", "old_reference_photo", "age_days 95.2 > 90", TAGS, 1795000000000L);
+        for (int i = 0; i < 200; i++) w.put(row("again" + i, "keep", Dataset.YOU), NEW);
         w.put(full, NEW); w.notBetter(); w.matched(5);
         Dataset back = Dataset.fromText(w.toText());
         check("saved and read back exactly", back.toText().equals(w.toText()) && back.tried() && back.base() == 5 && back.count(HELD) == w.count(HELD) && back.count(LEARNED) == w.count(LEARNED));

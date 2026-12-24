@@ -46,16 +46,13 @@ public final class TasteTrainer {
         public String text;
         /** Right on delete or not on the held-back rows (of of them): the new model and the one before it. */
         public int right, before, of;
-        /** How many held-back answers of the new model were over TasteModel.SURE sure, and right among those. */
-        public int sure, sureRight;
         /** The rows it learned from, and those held back for it (what Dataset.learned takes over when it is used). */
         public List<Dataset.Row> learned = new ArrayList<Dataset.Row>(), held = new ArrayList<Dataset.Row>();
         /** Whether the second round took it whatever it scored. */
         public boolean last;
 
         public String numbers() {
-            return "right on " + right + " of " + of + " held-back choices, the model before it on " + before + "; over " + Math.round(100 * TasteModel.SURE)
-                    + "% sure on " + sure + ", right on " + sureRight + " of those; learned from " + learned.size();
+            return "right on " + right + " of " + of + " held-back choices, the model before it on " + before + "; learned from " + learned.size();
         }
     }
 
@@ -96,11 +93,8 @@ public final class TasteTrainer {
     private static void compare(Result r, TasteModel m, TasteModel before, List<Dataset.Row> held) {
         r.of = held.size();
         for (Dataset.Row x : held) {
-            boolean ok = m.deletes(x.tags) == x.delete();
-            if (ok) r.right++;
+            if (m.deletes(x.tags) == x.delete()) r.right++;
             if (before.deletes(x.tags) == x.delete()) r.before++;
-            double p = m.probs(x.tags)[m.column(FinalPlan.DELETE)];
-            if (Math.max(p, 1 - p) > TasteModel.SURE) { r.sure++; if (ok) r.sureRight++; }
         }
         m.right = r.right; m.rightBefore = r.before; m.comparedOf = r.of;
     }

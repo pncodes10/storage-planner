@@ -246,10 +246,16 @@ final class PlanStore {
     }
 
     /** What a file's decision looks like for the dataset: its tags now, what the rules suggested, what you did with it. */
-    private static Dataset.Row row(FinalPlan.Entry e, String source) {
-        FileItem f = e.file;
-        return new Dataset.Row(f.rel, f.area, f.type, f.size / 1000, e.action, source, e.suggestedAction, e.reason(), "", "",
-                com.storageplanner.core.Features.of(Tags.of(f, Session.tags(), Session.result.now)), System.currentTimeMillis());
+    /** A choice on its way into the dataset: its tags are worked out off the main thread. */
+    private static final class Choice {
+        final FinalPlan.Entry e; final String action, source; final Dataset.State state;
+        Choice(FinalPlan.Entry e, String source, Dataset.State state) { this.e = e; this.action = e.action; this.source = source; this.state = state; }
+
+        Dataset.Row row(Tags.Context ctx, long now, long when) {
+            FileItem f = e.file;
+            return new Dataset.Row(f.rel, f.area, f.type, f.size / 1000, action, source, e.suggestedAction, e.reason(), "", "",
+                    com.storageplanner.core.Features.of(Tags.of(f, ctx, now)), when);
+        }
     }
 
     private static Dataset.State stateFor(FinalPlan.Entry e) {
@@ -271,24 +277,46 @@ final class PlanStore {
                 if (stateFor(e) == Dataset.State.NEW) left.add(e);
             }
         if (learning(c) && Session.tags() != null && Session.result != null) {
-            java.util.Random rnd = new java.util.Random();
-            Map<Dataset.Row, Dataset.State> own = new LinkedHashMap<Dataset.Row, Dataset.State>(), seen = new LinkedHashMap<Dataset.Row, Dataset.State>();
+            List<Choice> own = new ArrayList<Choice>(), seen = new ArrayList<Choice>();
             int pictures = 0;
             for (FinalPlan.Entry e : done) {
                 if (DatasetStore.picture(e)) pictures++;
                 Dataset.State s = stateFor(e);
-                if (s != null) own.put(row(e, Dataset.YOU), s);
+                if (s != null) own.add(new Choice(e, Dataset.YOU, s));
             }
-            java.util.Collections.shuffle(left, rnd);                        // their tags are worked out only for as many as can count
-            for (FinalPlan.Entry e : left.subList(0, Math.min(pictures, left.size()))) seen.put(row(e, Dataset.SEEN), Dataset.State.NEW);
-            Dataset d = DatasetStore.get(c);
-            int n = d.addCleanup(own, seen, pictures, rnd);
-            DatasetStore.save(c);
-            android.util.Log.i("StoragePlanner", "Clean-up: " + n + " new choices to learn from (" + own.size() + " of its files kept as rows, " + seen.size() + " of " + rest.size()
-                    + " you looked at and left); " + d.counts());
+            java.util.Collections.shuffle(left);                             // their tags are worked out only for as many as can count
+            for (FinalPlan.Entry e : left.subList(0, Math.min(pictures, left.size()))) seen.add(new Choice(e, Dataset.SEEN, Dataset.State.NEW));
+            TrainedModel.count(c, done);
+            keep(c.getApplicationContext(), own, seen, pictures, rest.size());
         }
         Reviews.forget(c, rest);                                     // they have said what they had to say
-        TrainedModel.train(c, false, null);
+    }
+
+    /** Works out the tags of a clean-up's choices in the background (thousands of files), adds them to the dataset, and trains if it is time. */
+    private static void keep(final Context c, final List<Choice> own, final List<Choice> seen, final int pictures, final int looked) {
+        final Tags.Context ctx = Session.tags();
+        final long now = Session.result.now, when = System.currentTimeMillis();
+        final int gen = DatasetStore.generation;
+        new Thread(new Runnable() {
+            public void run() {
+                final Map<Dataset.Row, Dataset.State> o = new LinkedHashMap<Dataset.Row, Dataset.State>(), s = new LinkedHashMap<Dataset.Row, Dataset.State>();
+                try {
+                    for (Choice x : own) o.put(x.row(ctx, now, when), x.state);
+                    for (Choice x : seen) s.put(x.row(ctx, now, when), x.state);
+                } catch (Throwable t) { android.util.Log.e("StoragePlanner", "Clean-up: some choices could not be kept to learn from", t); }
+                final long ms = System.currentTimeMillis() - when;
+                MAIN.post(new Runnable() { public void run() {
+                    if (gen != DatasetStore.generation || !learning(c)) return;       // forgotten or switched off meanwhile
+                    long t0 = System.currentTimeMillis();
+                    Dataset d = DatasetStore.get(c);
+                    int n = d.addCleanup(o, s, pictures, new java.util.Random());
+                    DatasetStore.save(c);
+                    android.util.Log.i("StoragePlanner", "Clean-up: " + n + " new choices to learn from (" + o.size() + " of its files kept as rows, " + s.size() + " of " + looked
+                            + " you looked at and left); " + d.counts() + "; tags " + ms + " ms, added in " + (System.currentTimeMillis() - t0) + " ms");
+                    TrainedModel.train(c, false, null);
+                } });
+            }
+        }, "clean-up choices").start();
     }
 
     // ---- the trained model (TrainedModel): what it says for each picture, worked out off the main thread

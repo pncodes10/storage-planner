@@ -26,6 +26,8 @@ final class DatasetStore {
     private static Dataset data;
     private static FutureTask<Dataset> loading;
     private static Runnable pendingSave;
+    /** Goes up with every "Forget what it learned": choices still on their way then are not kept. */
+    static int generation;
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 
     /** Starts reading it, so that the first use does not wait; then trains if a round is due. */
@@ -100,6 +102,7 @@ final class DatasetStore {
 
     /** Forgets every choice kept for the model, here and in what earlier versions kept, and the Train the model labels. */
     static void forget(final Context c) {
+        generation++;
         get(c).clear();
         save(c);
         flush();

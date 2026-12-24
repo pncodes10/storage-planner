@@ -192,7 +192,7 @@ def choose(X, Y, W, G, say=print):
     error = math.sqrt(sum((x - mean[low]) ** 2 for x in v) / (len(v) - 1) / len(v))
     l2 = max(x for x in L2S if mean[x] <= mean[low] + error)
     for x in L2S:
-        acc = sum((max(range(3), key=lambda k: z[k]) == 0) == (y == 0) for z, y, _ in preds[x]) / len(preds[x])
+        acc = sum((softmax(z)[0] > 0.5) == (y == 0) for z, y, _ in preds[x]) / len(preds[x])
         say(f"  L2 {x}: cross-validated log-loss {mean[x]:.4f}, delete or not {acc:.1%}" + (" (lowest)" if x == low else "") + (" <- chosen" if x == l2 else ""))
     temp = min(TEMPS, key=lambda t: nll(preds[l2], t))
     say(f"  one standard error of the lowest: {error:.4f} ({REPEATS} x {FOLDS} folds); L2 {l2}, temperature {temp:.1f}")
@@ -220,9 +220,10 @@ def file_text(w, b, version, n, places, accuracy, checks):
 
 
 def report(name, says, test, places=None):
-    """says: P(delete, compress, extra_compress) per test row. Delete or not, as the app counts it."""
+    """says: P(delete, compress, extra_compress) per test row. Delete or not, as the app counts it (Says.delete): a delete when
+    that is likelier than the other two together."""
     m = len(test)
-    said = [max(range(3), key=lambda k: p[k]) == 0 for p in says]
+    said = [p[0] > 0.5 for p in says]
     true = [r['label'] == 'delete' for r in test]
     right = sum(a == b for a, b in zip(said, true))
     wrong_del = sum(a and not b for a, b in zip(said, true))

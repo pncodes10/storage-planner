@@ -78,9 +78,28 @@ final class TrainedModel {
 
     interface Done { void done(String message); }
 
+    // ------------------------------------------------------------------ how often "over 90% sure" is right (debug builds show it)
+
+    static com.storageplanner.core.SureCount sureCount(Context c) { return com.storageplanner.core.SureCount.fromText(prefs(c).getString("sure_count", "")); }
+
+    /** A clean-up's pictures, with what the model in use said for them (core/SureCount). */
+    static void count(Context c, java.util.Collection<com.storageplanner.core.FinalPlan.Entry> done) {
+        TasteModel m = use(c) ? get(c) : null;
+        if (m == null) return;
+        com.storageplanner.core.SureCount n = sureCount(c);
+        for (com.storageplanner.core.FinalPlan.Entry e : done) if (e.model != null && e.model.from == m) n.add(e.model, e.action);
+        if (n.size() == 0) return;
+        prefs(c).edit().putString("sure_count", n.toText()).apply();
+        LabLog.line(c, "--- " + LabLog.now() + "  Trained model version " + m.version + (m == base ? "" : ", trained on this phone") + ": " + n.words());
+    }
+
+    /** Another model from now on: its own count. */
+    private static void countAgain(Context c) { prefs(c).edit().remove("sure_count").apply(); }
+
     /** Another base from now on: everything is read again and matched with your choices (train). */
     private static void changed(Context c) {
         generation++; loaded = false; model = base = null; status = "";
+        countAgain(c);
         DatasetStore.get(c).matched(0);
         DatasetStore.save(c);
         PlanStore.modelChanged(c);
@@ -218,6 +237,7 @@ final class TrainedModel {
                 try { save(phoneFile(c), r.text); }
                 catch (Exception e) { if (done != null) done.done("The trained model could not be saved."); Log.w(TAG, "Trained model: could not save", e); return; }   // the rows wait: tried again later
                 model = r.model;
+                countAgain(c);
                 d.learned(r.learned, r.held);                              // after the model is saved: rows never count as learned without one
             } else if (!match) d.notBetter();
             if (match) d.matched(b.version);
@@ -247,6 +267,7 @@ final class TrainedModel {
         file(c, LOADED_PHONE_FILE).delete();
         file(c, "taste-model-phone.tsv").delete();                         // 4.6.1's, when no new base came yet
         prefs(c).edit().remove("last_training").apply();
+        countAgain(c);
         DatasetStore.forget(c);
         loaded = false; model = base = null;
         PlanStore.modelChanged(c);

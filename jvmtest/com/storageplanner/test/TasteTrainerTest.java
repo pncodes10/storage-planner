@@ -48,7 +48,7 @@ public final class TasteTrainerTest {
         check("a clear taste is learned: better, so used", r.model != null && r.right > r.before && !r.last);
         check("the numbers are the comparison's", r.right == right(r.model, r.held) && r.before == right(base, r.held));
         check("and it holds for pictures it never saw", right(r.model, later) > right(base, later) + 40);
-        check("how often sure is right is counted", r.sure <= 40 && r.sureRight <= r.sure && r.numbers().contains("held-back"));
+        check("in words, without a count of sure answers (SureCount does that)", r.numbers().contains("held-back") && !r.numbers().contains("sure"));
         check("the file is the model that was compared", TasteModel.parse(r.text).toText(new ArrayList<String[]>()).equals(r.model.toText(new ArrayList<String[]>())) && r.text.startsWith("format\t4\n"));
         check("it says where it comes from", r.model.phoneRows == 160 && r.model.version == base.version && r.model.phoneTrained.equals("2026-12-24") && r.model.right == r.right && r.model.rightBefore == r.before && r.model.comparedOf == 40);
         check("the base is not touched", base.toText(new ArrayList<String[]>()).equals(TasteModel.parse(baseText).toText(new ArrayList<String[]>())));

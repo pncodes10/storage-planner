@@ -220,8 +220,8 @@ learner of 3.2 and the trained model of 3.5 to 3.13.
 - **The base model** is trained on a computer (`tools/learner-lab/train_dataset_model.py`) and published as a GitHub
   pre-release `model-N` (`.github/workflows/model-release.yml`, started by hand, from `models/taste-model.tsv`). The app looks for
   a newer one when it starts and from Settings > Trained model, checks its `.sha256` and its own check answers, and keeps it in
-  `files/model-base.tsv`. Pre-releases are never offered as app updates. Model 5 is right about delete or not on 73.0% of the
-  owner's 333 test labels (model 4: 70.6%, the rules: 45%): [DATASET-MODEL-5.md](tools/learner-lab/DATASET-MODEL-5.md). Its file is
+  `files/model-base.tsv`. Pre-releases are never offered as app updates. Model 5 is right about delete or not on 71.2% of the
+  owner's 333 test labels (model 4: 70.9%, the rules: 45%): [DATASET-MODEL-5.md](tools/learner-lab/DATASET-MODEL-5.md). Its file is
   format 4, 10 KB of weights and nothing else; formats 1 to 3 are refused, and versions before 4.6 refuse format 4 and keep theirs.
 - **It learns from your choices, on the phone.** After a clean-up, every file it carried out counts as your decision, changed
   or not; so do pictures under *Everything else* you looked at and left, but at most as many as the clean-up's own, picked at
@@ -233,10 +233,12 @@ learner of 3.2 and the trained model of 3.5 to 3.13.
   the model in use on the held-back rows. More of them right: it is used (`files/model-phone.tsv`). If not, the rows wait, and at
   400 the new model is used whatever it scores. A new base starts again from its own weights with your rows, and as good as the
   model in use is good enough. A place the base does not know joins at 30 rows.
-  Its settings are constants, chosen on a computer (`jvmtest/.../PhoneTrainingLab`): `PULL` 0.2 (how strongly it is held near the
+  "Delete" means more likely a delete than everything else together (`Says.delete`), here, in the plan and in the
+  trainer on the computer. Its settings are constants, chosen on a computer (`jvmtest/.../PhoneTrainingLab`): `PULL` 0.2 (how strongly it is held near the
   base's weights), `EPOCHS` 30, `RATE` 0.005, `MIN_COUNT` 5.
 - **Settings > Trained model:** use it or not, learn from your choices or not, what is in use, how many new choices there are, how
-  the last training went, *Check for a new model*, *Forget what it learned*. Debug builds, under Developer: the limits, *Train now*
+  the last training went, *Check for a new model*, *Forget what it learned*. Debug builds, under Developer: the limits, how often "over 90% sure" was right on what you
+  cleaned up (`core/SureCount`, counted anew for each model), *Train now*
   (from 10 new choices), *Export my choices (CSV)*, and *Load a model file*. The export has IDs, sizes, choices and tags with fixed
   values only (numbers in ranges, yes/no, the app's own lists): no file names, nothing Mirage named, no app names, no rule names.
 - **Updating from 4.6.1:** what was kept of your choices (`decisions.tsv`, `learner.tsv`, the *Train the model* labels) is made

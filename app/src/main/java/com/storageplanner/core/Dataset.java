@@ -66,13 +66,15 @@ public final class Dataset {
     private final LinkedHashMap<String, Row> by = new LinkedHashMap<String, Row>();
     /** A round was run on the new rows and its model was not better: the next one waits for LAST of them. */
     private boolean tried;
+    /** How many rows are NEW (a list of 20,000 is too long to count for every row that comes in). */
+    private int fresh;
     /** The version of the published model these rows were last matched with (TasteTrainer.newBase); 0 = none yet. */
     private int base;
 
     public int size() { return by.size(); }
     public Row get(String path) { return by.get(path); }
     public Collection<Row> rows() { return Collections.unmodifiableCollection(by.values()); }
-    public int count(State s) { int n = 0; for (Row r : by.values()) if (r.state == s) n++; return n; }
+    public int count(State s) { if (s == State.NEW) return fresh; int n = 0; for (Row r : by.values()) if (r.state == s) n++; return n; }
     public List<Row> rows(State s) { List<Row> l = new ArrayList<Row>(); for (Row r : by.values()) if (r.state == s) l.add(r); return l; }
     public boolean tried() { return tried; }
     public int base() { return base; }
@@ -97,14 +99,31 @@ public final class Dataset {
 
     /** Keeps a row; an earlier one of the same file goes. False when it is not usable. */
     public boolean put(Row r, State s) {
+        if (!add(r, s)) return false;
+        settle();
+        return true;
+    }
+
+    /** Several rows at once: the limits are looked at once, at the end. */
+    public void putAll(Map<Row, State> rows) {
+        for (Map.Entry<Row, State> e : rows.entrySet()) add(e.getKey(), e.getValue());
+        settle();
+    }
+
+    private boolean add(Row r, State s) {
         if (r == null || s == null || !r.usable()) return false;
-        by.remove(r.path);
+        Row old = by.remove(r.path);
+        if (old != null && old.state == State.NEW) fresh--;
         r.state = s;
         by.put(r.path, r);
-        int over = s == State.NEW ? count(State.NEW) - LAST : 0;
-        if (over > 0) for (Row x : by.values()) if (x.state == State.NEW) { x.state = State.LEARNED; if (--over == 0) break; }
-        trim();
+        if (s == State.NEW) fresh++;
         return true;
+    }
+
+    /** At most LAST new rows (the oldest of more count as learned), at most MAX rows in all. One pass each. */
+    private void settle() {
+        if (fresh > LAST) for (Row x : by.values()) if (x.state == State.NEW) { x.state = State.LEARNED; if (--fresh == LAST) break; }
+        if (by.size() > MAX) trim();
     }
 
     /**
@@ -119,7 +138,8 @@ public final class Dataset {
         l.addAll(own.keySet());
         Collections.shuffle(l, rnd);
         int n = 0;
-        for (Row r : l) { State s = own.containsKey(r) ? own.get(r) : seen.get(r); if (put(r, s) && s == State.NEW) n++; }
+        for (Row r : l) { State s = own.containsKey(r) ? own.get(r) : seen.get(r); if (add(r, s) && s == State.NEW) n++; }
+        settle();
         return n;
     }
 
@@ -142,13 +162,16 @@ public final class Dataset {
         for (Row r : by.values()) if (r.state == State.HELD) r.state = State.LEARNED;
         for (Row r : learned) if (by.get(r.path) == r) r.state = State.LEARNED;
         for (Row r : held) if (by.get(r.path) == r) r.state = State.HELD;
+        recount();
         tried = false;
     }
 
-    /** The round's model was not better: the rows stay new and wait for more. */
-    public void notBetter() { tried = true; }
+    private void recount() { fresh = 0; for (Row r : by.values()) if (r.state == State.NEW) fresh++; }
 
-    public void clear() { by.clear(); tried = false; }
+    /** The round's model was not better: the rows stay new and wait for more. A try with fewer than ROUND of them (debug builds) was no round. */
+    public void notBetter() { if (fresh >= ROUND) tried = true; }
+
+    public void clear() { by.clear(); fresh = 0; tried = false; }
 
     /** A copy to save or train on in another thread. */
     public Dataset copy() {
@@ -158,7 +181,7 @@ public final class Dataset {
             c.state = r.state;
             d.by.put(c.path, c);
         }
-        d.tried = tried; d.base = base;
+        d.tried = tried; d.base = base; d.fresh = fresh;
         return d;
     }
 
@@ -196,6 +219,7 @@ public final class Dataset {
                 if (r.usable()) d.by.put(r.path, r);
             } catch (RuntimeException bad) { if (d.by.isEmpty() && first) return null; }
         }
+        d.recount();
         return d;
     }
 

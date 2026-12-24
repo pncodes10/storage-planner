@@ -72,6 +72,9 @@ public final class TasteModelTest {
         check("in words", sp.why.startsWith("The trained model (version 7) is 9") && sp.why.contains("you would not delete it; mainly because of paper_share=60-80"));
         if (a.length > 1) System.out.println(sp.why);
         TasteModel.Says sd = m.says(paper, new String[] {"area=screenshot"}), su = m.says(paper, new String[] {"area=camera"});
+        TasteModel three = TasteModel.parse("format\t4\nactions\tdelete,compress,extra_compress\nversion\t1\nplaces\tcamera\nbias\t" + Math.log(0.45) + "\t" + Math.log(0.40) + "\t" + Math.log(0.15) + "\nw\tx=y\t0\t0\t0\ncheck\t0.45\t0.4\t0.15\ta=b\n");
+        TasteModel.Says close = three.says(paper, new String[0]);
+        check("45% delete, 40% compress, 15% extra: not a delete, everywhere", !close.delete() && close.action.equals(FinalPlan.COMPRESS) && close.label.equals("compress") && !three.deletes(new String[0]) && close.why.contains("would not delete") && close.from == three);
         check("sure of a delete, and not sure", sd.delete() && sd.sure() && !su.sure());
         check("copies and pictures that are never deleted are known from their tags", m.says(paper, new String[] {"sent_copy=yes"}).copy && m.says(paper, new String[] {"category=people"}).guarded
                 && m.says(paper, new String[] {"mirage_people=1-2"}).guarded && m.says(paper, new String[] {"id_document=yes"}).guarded && m.says(paper, new String[] {"favourite=yes"}).guarded

@@ -4,7 +4,7 @@ version	5
 trained	2026-12-24
 examples	1454
 places	camera,pictures,screenshot,wa_image,wa_sent
-accuracy	0.730	0.450	333
+accuracy	0.712	0.450	333
 bias	0.751908	0.452066	-1.203974
 w	aesthetic=2-3	0.369128	-0.266221	-0.102908
 w	aesthetic=3-4	0.479672	-0.287633	-0.192039

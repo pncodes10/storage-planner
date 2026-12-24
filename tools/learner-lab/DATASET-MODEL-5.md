@@ -20,11 +20,15 @@ theirs). Not published yet. Made with:
 
 | | right | wrong deletes | over 90% sure | right among those |
 |---|---|---|---|---|
-| model 5 | **243 (73.0%)** | 7 of 83 | 160 | 122 (76.2%) |
-| model 4 | 235 (70.6%) | 6 of 73 | 188 | 140 (74.5%) |
+| model 5 | **237 (71.2%)** | 6 of 75 | 160 | 122 (76.2%) |
+| model 4 | 236 (70.9%) | 5 of 72 | 188 | 140 (74.5%) |
 | the rules | 150 (45.0%) | | | |
 
-One standard error on 333 pictures is about 2.5 points, so 5 is not worse than 4, and not surely better.
+"Delete" here is a chance of more than half, as the app counts it everywhere since the code review. Before, the report took
+the likeliest of the three columns, which can be a delete with less than half; that way model 5 had 243 (73.0%, 7 of 83 wrong)
+and model 4 235 (70.6%, as published). The weights are the same.
+
+One standard error on 333 pictures is about 2.5 points, so model 5 is as good as model 4, not better.
 
 ## "Over 90% sure" is right for the labellers, not yet for the owner
 
@@ -37,4 +41,4 @@ a delete away, and never from a copy: of the rules' 102 deletes on the 333, 97 a
 Two corrections were tried in the cross-validation, fitted on the owner's rows of four folds and judged on the fifth: a
 temperature of their own (85.7% right when sure) and a temperature with a shift toward delete (86.9%). Neither helps; 172 rows
 are too few. What does help is the training on the phone: from a base without the owner's rows, 138 of them take "right when
-sure" from 74.2% to 93.6%, and right on delete or not from 66.9% to 76.6% (`PhoneTrainingLab`, cross-validated).
+sure" from 74.2% to 93.6%, and right on delete or not from 64.0% to 76.9% (`PhoneTrainingLab`, cross-validated).
