@@ -264,9 +264,10 @@ final class TrainedModel {
             } else if (!match) d.notBetter();
             if (match) d.matched(b.version);
             DatasetStore.save(c);
-            msg = r == null ? "" : words(r.last, match, used) + " " + numbers(r);
+            String words = r == null ? "" : TasteTrainer.words(r.last, match, used, d.needed());      // the same number as the line on new choices
+            msg = r == null ? "" : words + " " + numbers(r);
             if (r != null) {
-                prefs(c).edit().putString("last_training", words(r.last, match, used)).putString("last_training_numbers", numbers(r)).apply();
+                prefs(c).edit().putString("last_training", words).putString("last_training_numbers", numbers(r)).apply();
                 LabLog.line(c, "--- " + LabLog.now() + "  Trained model on this phone (" + ms + " ms, " + (match ? "new base version " + b.version : r.last ? "second round" : "round") + "): "
                         + r.numbers() + " -> " + (used ? "in use" : "not used") + "; " + d.counts());
             }
@@ -275,13 +276,6 @@ final class TrainedModel {
         MainActivity.planChanged();
         if (done != null) done.done(msg);
         if (err == null && (d.due() || d.base() != b.version)) train(c, false, null);        // more came in meanwhile, or 400 were there at once
-    }
-
-    /** match: a new downloaded model met your choices; last: the round at Dataset.LAST, used whatever it scores. */
-    static String words(boolean last, boolean match, boolean used) {
-        if (match) return used ? "The new model learned from your choices and is in use." : "The one from before did better, so it stays.";
-        if (!used) return "It wasn't better, so the earlier one stays. Next try at " + Dataset.LAST + " new choices.";
-        return last ? "It learned from all your choices and is in use." : "It did better, so the new one is in use.";
     }
 
     static String numbers(TasteTrainer.Result r) {

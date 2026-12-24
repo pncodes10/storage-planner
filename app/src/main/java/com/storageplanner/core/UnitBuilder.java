@@ -58,7 +58,8 @@ public final class UnitBuilder {
             }
             if (a.isSystem || !a.hasLauncher || a.isEssential) continue;
             double idle = a.idleDays(now);
-            String idleWords = a.label + (a.neverOpened() ? " was never opened, as far as Android knows; " : " unused " + Math.round(idle) + " days; ");
+            String idleWords = a.label + (a.neverOpened() ? " was never opened, as far as Android knows; "
+                    : a.lastUsed <= 0 ? " was installed " + Math.round(idle) + (Math.round(idle) == 1 ? " day" : " days") + " ago, and Android has no record of it being opened; " : " unused " + Math.round(idle) + " days; ");
             Unit u = Unit.forApp(a);
             if (sdk >= 35 && idle >= ARCHIVE_IDLE_DAYS)
                 u.add(new Option("archive_app", Techniques.ARCHIVE, a.codeBytes, Option.R1, true,

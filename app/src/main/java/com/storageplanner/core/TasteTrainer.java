@@ -56,6 +56,16 @@ public final class TasteTrainer {
         }
     }
 
+    /**
+     * What a training came to, in a sentence. match: a new downloaded model met your choices; last: the round at Dataset.LAST, used
+     * whatever it scores; next: how many new choices the next round takes now (Dataset.needed).
+     */
+    public static String words(boolean last, boolean match, boolean used, int next) {
+        if (match) return used ? "The new model learned from your choices and is in use." : "The one from before did better, so it stays.";
+        if (!used) return "It wasn't better, so the earlier one stays. Next try at " + next + " new choices.";
+        return last ? "It learned from all your choices and is in use." : "It did better, so the new one is in use.";
+    }
+
     /** A round on the new rows (see the class). learned: learned and held-back rows of before; last: Dataset.tried and LAST rows. */
     public static Result round(TasteModel base, TasteModel inUse, List<Dataset.Row> learned, List<Dataset.Row> fresh, boolean last, String today, Random rnd) throws Exception {
         List<Dataset.Row> l = new ArrayList<Dataset.Row>(fresh);
