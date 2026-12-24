@@ -56,6 +56,28 @@ final class TestFiles {
         }, "test-files").start();
     }
 
+    /** A blank and a blurry photo taken just now, for the daily look at new shots. Under names of their own each time. */
+    static void badShots(Context ctx, final Done d) {
+        if (!TestMode.on() || busy) return;
+        final Context c = ctx.getApplicationContext();
+        busy = true;
+        new Thread(new Runnable() { public void run() {
+            String msg;
+            List<String> made = new ArrayList<String>();
+            try {
+                long now = System.currentTimeMillis();
+                SimpleDateFormat n = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US), w = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+                java.util.Date one = new java.util.Date(now - 120000), two = new java.util.Date(now - 60000);
+                jpeg(TestMode.folder(), "DCIM/Camera/IMG_" + n.format(one) + ".jpg", plain(Color.rgb(4, 4, 5), 1600), w.format(one), made);
+                jpeg(TestMode.folder(), "DCIM/Camera/IMG_" + n.format(two) + ".jpg", blurry(scene(4, 0, 1600)), w.format(two), made);
+                msg = "Made a blank and a blurry photo from a minute ago.";
+            } catch (Throwable t) { msg = "Could not make them: " + t.getMessage(); }
+            if (!made.isEmpty()) MediaScannerConnection.scanFile(c, made.toArray(new String[0]), null, null);
+            final String m = msg;
+            AnalysisState.UI.post(new Runnable() { public void run() { busy = false; d.done(m); } });
+        } }, "test-files").start();
+    }
+
     private static void write(Context c, File root, List<String> made) throws Exception {
         String cam = "DCIM/Camera/", shots = "DCIM/Screenshots/", wa = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/";
         // two good photos; the first one also as an exact copy in Download and as a WhatsApp sent copy

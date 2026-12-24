@@ -37,6 +37,8 @@ expected = sorted(["android.permission.MANAGE_EXTERNAL_STORAGE", "android.permis
                    # background speed: asks the user to lift Android's battery limits for the analysis (system dialog)
                    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
                    "android.permission.ACCESS_MEDIA_LOCATION",
+                   # 4.6: the daily notification's job is kept over a restart of the phone (JobInfo.setPersisted)
+                   "android.permission.RECEIVE_BOOT_COMPLETED",
                    # 1.9: the update check and handing the downloaded update to Android's installer (Updater only; see below)
                    "android.permission.INTERNET", "android.permission.REQUEST_INSTALL_PACKAGES"])
 check("package / SDK", a.get_package() == "com.storageplanner" and a.get_min_sdk_version() == "26" and a.get_target_sdk_version() == "34",
@@ -69,15 +71,20 @@ check("one launcher activity, and the sign-in return (only the app's own com.sto
       str(a.get_activities()))
 # only the analysis (the compression tools have no service: nothing in the app runs them in the background)
 # 4.1: and the Google Photos check (reads a Takeout export the user picked, or the photos picked in Google Photos)
-SERVICES = ["com.storageplanner.app.AnalysisService", "com.storageplanner.app.GPhotosService"]
-fgs = [attr(c, "foregroundServiceType") for c in svcs]
+# 4.6: and the daily notification's job: no foreground service, and only Android's job scheduler may start it. A receiver
+# would crash a build whose base Context is wrapped for test mode (see App.java), so there is none.
+JOB = "com.storageplanner.app.DailyJob"
+SERVICES = ["com.storageplanner.app.AnalysisService", JOB, "com.storageplanner.app.GPhotosService"]
+fgs = [attr(c, "foregroundServiceType") for c in svcs if attr(c, "name") != JOB]
+jobs = [c for c in svcs if attr(c, "name") == JOB]
 provs = [c for c in app_el if c.tag == "provider"]
-check("only the analysis and Google Photos dataSync services, not exported, no receivers",
+check("only the analysis and Google Photos dataSync services and the daily job, not exported, no receivers",
       sorted(attr(c, "name") for c in svcs) == SERVICES
       and sorted(a.get_services()) == SERVICES
       and all(attr(c, "exported") in ("false", "0") for c in svcs)
       and not any(c.findall("intent-filter") for c in svcs)           # nothing else can address them implicitly
       and all(f is not None and f.lower() in ("datasync", "1", "0x1", "0x00000001") for f in fgs)
+      and len(jobs) == 1 and attr(jobs[0], "permission") == "android.permission.BIND_JOB_SERVICE" and attr(jobs[0], "foregroundServiceType") is None
       and not a.get_receivers()
       and sorted(set(t for t, _ in comps)) == ["activity", "provider", "service"],
       f"services {[attr(c, 'name') for c in svcs]} exported={[attr(c, 'exported') for c in svcs]} "
@@ -301,6 +308,13 @@ check("no MediaStore delete / write requests, and trash requests only from Trash
 idx = sorted(r for r in ext if re.search(r"ContentResolver;->(update|bulkInsert|applyBatch)\(", r) and not callers.get(r, set()) <= TRASHERS)
 check("the media index is changed only by TrashAction (Recycle bin and put back)", not idx,
       "; ".join(r + " from " + ", ".join(sorted(callers.get(r, ()))) for r in idx))
+# 4.6: every way to the bin goes through the one question on the clean-up screen, also from a notification
+starts = set().union(*[callers[r] for r in refs if r.startswith("Lcom/storageplanner/app/TrashAction;->start(")] or [set()])
+yes = set().union(*[callers[r] for r in refs if r.startswith("Lcom/storageplanner/app/CleanupRun;->yes(")] or [set()])
+check("files go to the bin only from CleanupRun, after a yes on the clean-up screen",
+      starts == {"Lcom/storageplanner/app/CleanupRun;"} and yes == {"Lcom/storageplanner/app/CleaningScreen;"}, f"start from {sorted(starts)}, yes from {sorted(yes)}")
+sched = {r: callers[r] for r in ext if "JobScheduler;->schedule(" in r or "JobScheduler;->enqueue(" in r or "AlarmManager;->set" in r}
+check("only DailyJob sets a job, and nothing sets an alarm", all(v == {"Lcom/storageplanner/app/DailyJob;"} for v in sched.values()) and len(sched) == 1, str(sched))
 writes = [r for r in ext if re.search(r"FileOutputStream;-><init>|RandomAccessFile;-><init>", r)]
 report["file writes (expected: report export, compressed copies)"] = {"pass": True, "detail": "; ".join(writes)}
 report["external API calls"] = {"pass": True, "detail": f"{len(ext)} distinct"}

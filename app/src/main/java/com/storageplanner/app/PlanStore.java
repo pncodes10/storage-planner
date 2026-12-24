@@ -7,6 +7,7 @@ import com.storageplanner.core.AppPlan;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.Dataset;
+import com.storageplanner.core.Later;
 import com.storageplanner.core.Settled;
 import com.storageplanner.core.Tags;
 
@@ -21,7 +22,8 @@ import java.util.Map;
 
 /**
  * Your plan on this phone: the action you chose for each file (files/finalplan.tsv, one "action<TAB>path" a line) and the
- * files a clean-up is done with (files/settled.tsv, core/Settled). The entries are built from the last analysis in Session
+ * files a clean-up is done with (files/settled.tsv, core/Settled), and the days of the files you want to delete later
+ * (files/later.tsv, core/Later). The entries are built from the last analysis in Session
  * and rebuilt when it changes. Main thread only; files are written on a background thread.
  */
 final class PlanStore {
@@ -59,10 +61,19 @@ final class PlanStore {
                 int m = 0; for (FinalPlan.Entry e : entries) if (e.byModel) m++;
                 android.util.Log.i("StoragePlanner", "Trained model: answers for " + said.size() + " pictures; changed " + m + " suggestions");
             }
+            Later days = later(c);
+            if (days.size() > 0) for (FinalPlan.Entry e : entries) e.later = days.day(e.file);
             builtFor = Session.ub;
             byRel = null;
         }
         return entries;
+    }
+
+    /** Whether the plan holds everything it will: also the trained model's answers, which come a moment after a new analysis is loaded. */
+    static boolean ready(Context c) {
+        if (!Session.hasResults()) return false;
+        entries(c);
+        return !TrainedModel.use(c) || TrainedModel.get(c) == null || modelSays(c) != null;
     }
 
     /** What the suggested plan frees, as the home screen says it. */
@@ -101,6 +112,7 @@ final class PlanStore {
             m.put(e.file.rel, action);
             done.add(e);
         }
+        dropLater(c, done);
         save(c);
         Reviews.mark(c, done);
     }
@@ -162,18 +174,19 @@ final class PlanStore {
      */
     static void forget(Context c, Collection<String> rels) {
         Map<String, String> m = choices(c);
-        for (String r : rels) m.remove(r);
+        for (String r : rels) { m.remove(r); later(c).remove(r); }
         entries = null; byRel = null;
-        save(c);
+        save(c); saveLater(c);
     }
 
-    /** Starts over: every file back to what the rules suggest, nothing reviewed, and files of earlier clean-ups are suggested again. */
+    /** Starts over: every file back to what the rules suggest, nothing reviewed, no days to delete on, and files of earlier clean-ups are suggested again. */
     static void reset(Context c) {
         choices(c).clear();
         settled(c).clear();
+        later(c).clear();
         Reviews.clear(c);
         entries = null; byRel = null;
-        save(c); saveSettled(c);
+        save(c); saveSettled(c); saveLater(c);
     }
 
     // ---- files an earlier clean-up is done with (core/Settled): files/settled.tsv
@@ -207,13 +220,14 @@ final class PlanStore {
         for (FileItem f : files) {
             settled(c).add(f.rel, f.size, f.mtime);
             choices(c).remove(f.rel);
+            later(c).remove(f.rel);
             old |= Session.kept.remove(f.rel) | Session.accepted.remove(f.rel) != null;
             rels.add(f.rel);
         }
         Reviews.forget(c, rels);
         if (old) Session.saveDecisions(c);
         entries = null; byRel = null;
-        save(c); saveSettled(c);
+        save(c); saveSettled(c); saveLater(c);
     }
 
     /** The plan may suggest something for this file again. */
@@ -221,6 +235,46 @@ final class PlanStore {
         settled(c).remove(rel);
         entries = null; byRel = null;
         saveSettled(c);
+    }
+
+    // ---- files to delete later (core/Later): files/later.tsv
+    private static final String LATER_FILE = "later.tsv";
+    private static Later later;
+
+    static Later later(Context c) {
+        if (later == null) later = Later.fromText(readAtomic(new File(c.getFilesDir(), LATER_FILE)));
+        return later;
+    }
+
+    static void saveLater(Context c) {
+        final String text = later(c).toText();
+        final File f = new File(c.getFilesDir(), LATER_FILE);
+        Saver.run(new Runnable() { public void run() { writeAtomic(f, text); } });
+    }
+
+    /** Sets the day to delete this file on. That is no choice and no mark: "in a month" is not "delete" yet, and nothing is learned from it. */
+    static boolean setLater(Context c, FinalPlan.Entry e, long day) {
+        if (!later(c).set(e.file, day)) return false;
+        e.later = day;
+        saveLater(c);
+        DailyJob.sync(c);
+        return true;
+    }
+
+    /** Forgets the day; the file is back in the plan as it was. */
+    static void forgetLater(Context c, String rel) {
+        if (!later(c).remove(rel)) return;
+        FinalPlan.Entry e = entry(c, rel);
+        if (e != null) e.later = 0;
+        saveLater(c);
+        DailyJob.sync(c);
+    }
+
+    /** A decision now takes the place of the day. */
+    private static void dropLater(Context c, Collection<FinalPlan.Entry> l) {
+        boolean any = false;
+        for (FinalPlan.Entry e : l) { any |= later(c).remove(e.file.rel); e.later = 0; }
+        if (any) saveLater(c);
     }
 
     /** The way back to the plan's own suggestion for a file, in words; null when it has nothing to go back from. */
@@ -271,10 +325,13 @@ final class PlanStore {
      * from go into the dataset (Dataset.stateFor), and it trains when there are enough. The only place where choices in the
      * plan become rows, so one you undo before the clean-up leaves nothing behind.
      */
-    static void learnFrom(Context c, Collection<FinalPlan.Entry> done) {
+    static void learnFrom(Context c, Collection<FinalPlan.Entry> done) { learnFrom(c, done, false); }
+
+    /** notice: these come from a notification: you decided on each of them yourself, and what you looked at in the plan stays for the next clean-up. */
+    static void learnFrom(Context c, Collection<FinalPlan.Entry> done, boolean notice) {
         List<String> rest = new ArrayList<String>();
         List<FinalPlan.Entry> left = new ArrayList<FinalPlan.Entry>();
-        for (FinalPlan.Entry e : entries(c))
+        if (!notice) for (FinalPlan.Entry e : entries(c))
             if (!com.storageplanner.core.ReviewPlan.planned(e) && !e.settled && Reviews.is(c, e)) {
                 rest.add(e.file.rel);
                 if (stateFor(e) == Dataset.State.NEW) left.add(e);

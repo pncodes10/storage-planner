@@ -111,6 +111,8 @@ public final class CleaningScreen extends Screen {
                 Ui.add(hero, Ui.text(a, Piles.count(e.getValue(), "file") + (e.getValue() == 1 ? " stays: " : " stay: ") + e.getKey(), 14, Ui.amber, false), 8);
         }
         content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
+        final boolean notice = CleanupRun.notice != null;
+        if (notice) asked();
         if (q == null || !waiting) return;
         LinearLayout go = Ui.pill(a, n == 0 ? "Finish" : "Move to the Recycle bin", R.drawable.ic_trash, true);
         go.setMinimumHeight(dp(56));
@@ -125,12 +127,50 @@ public final class CleaningScreen extends Screen {
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2); gl.topMargin = dp(20);
         content.addView(go, gl);
         if (n > 0) {
-            LinearLayout keep = Ui.pill(a, "No, leave everything where it is", 0, false);
+            LinearLayout keep = Ui.pill(a, notice ? "No, not now" : "No, leave everything where it is", 0, false);
             keep.setMinimumHeight(dp(52));
             keep.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { CleanupRun.no(a); } });
             Ui.addView(content, keep, 10);
         }
+        if (notice) {
+            LinearLayout never = Ui.pill(a, "Keep, never suggest again", R.drawable.ic_shield, false);
+            never.setMinimumHeight(dp(52));
+            never.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { CleanupRun.keepInstead(a); } });
+            Ui.addView(content, never, 10);
+        }
         Ui.add(content, Ui.text(a, "Nothing moves until you answer. If you leave this screen, Home brings you back to it. On some phones Android asks once more for photos and videos.", 13, Ui.text2, false), 12);
+    }
+
+    /** The files of the notification this question came from, with picture and reason. */
+    private void asked() {
+        LinearLayout box = Ui.card(a);
+        int k = 0;
+        for (final CleanupRun.Item it : CleanupRun.items) {
+            if (k++ == 30) { Ui.add(box, Ui.text(a, "and " + Piles.count(CleanupRun.items.size() - 30, "more file"), 14, Ui.text2, false), 10); break; }
+            LinearLayout r = Ui.row(a);
+            int kind = FileKind.of(it.f), px = dp(CleanupRun.items.size() == 1 ? 96 : 60);
+            android.widget.FrameLayout pic = new android.widget.FrameLayout(a);
+            if (kind == FileKind.IMAGE || kind == FileKind.VIDEO) {
+                android.widget.ImageView iv = new android.widget.ImageView(a);
+                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                pic.setBackground(Ui.round(Ui.track, dp(10)));
+                pic.setClipToOutline(true);
+                pic.addView(iv, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                Thumbs.load(iv, it.f, px);
+            } else { px = dp(48); pic.addView(Ui.iconTile(a, R.drawable.ic_file, Ui.accent, 48)); }
+            r.addView(pic, new LinearLayout.LayoutParams(px, px));
+            LinearLayout mid = new LinearLayout(a);
+            mid.setOrientation(LinearLayout.VERTICAL);
+            mid.addView(Ui.text(a, it.f.name(), 15, Ui.text, true));
+            mid.addView(Ui.text(a, Report.size(it.f.size) + " · " + it.why, 13, Ui.text2, false));
+            LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1); ml.leftMargin = dp(12);
+            r.addView(mid, ml);
+            r.setContentDescription(it.f.name() + ", " + Report.size(it.f.size) + ". " + it.why + " Double tap to look closer.");
+            r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new ViewerScreen(a, it.f)); } });
+            Ui.pressable(r);
+            Ui.addView(box, r, k == 1 ? 0 : 12);
+        }
+        Ui.addView(content, box, 14);
     }
 
     // ------------------------------------------------------------------ the summary
@@ -169,7 +209,8 @@ public final class CleaningScreen extends Screen {
         if (CleanupRun.notListed > 0) lines += line(box, R.drawable.ic_info, Ui.text2, Piles.count(CleanupRun.notListed, "file") + " not moved",
                 "Android could not find them in its file list, even after looking again", lines);
         if (CleanupRun.binError != null) lines += line(box, R.drawable.ic_warning, Ui.amber, "Some files could not be moved", CleanupRun.binError, lines);
-        if (CleanupRun.declined) lines += line(box, R.drawable.ic_info, Ui.text2, "You said no to moving some files", "they stay where they are, and in your plan", lines);
+        if (CleanupRun.declined) lines += line(box, R.drawable.ic_info, Ui.text2, CleanupRun.notice != null ? "You said no" : "You said no to moving some files",
+                CleanupRun.notice == null ? "they stay where they are, and in your plan" : com.storageplanner.core.Notices.LATER.equals(CleanupRun.notice.kind) ? "still in your list of files to delete later" : "still in your plan, and in no notification for a week", lines);
         if (lines == 0) Ui.add(box, Ui.text(a, "Nothing was changed.", 15, Ui.text, false), 8);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(14);
         content.addView(box, bl);

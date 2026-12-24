@@ -42,7 +42,7 @@ public final class ConfirmScreen extends Screen {
         // only the files you have reviewed (scrolled past on their pile's page) are cleaned up
         List<FinalPlan.Entry> all = PlanStore.entries(a);
         final com.storageplanner.core.ReviewPlan.Finalization fz = com.storageplanner.core.ReviewPlan.finalization(all, Reviews.set(a, all));
-        FinalPlan.Totals t = FinalPlan.totals(fz.acting, null), whole = FinalPlan.totals(all, null);
+        FinalPlan.Totals t = FinalPlan.totals(fz.acting, null), whole = com.storageplanner.core.ReviewPlan.plannedTotals(all, null);
         int unreviewed = whole.count(FinalPlan.DELETE) + whole.count(FinalPlan.COMPRESS) - t.count(FinalPlan.DELETE) - t.count(FinalPlan.COMPRESS);
         long[] apps = Reviews.unusedApps(a);
         long total = t.freed();
@@ -80,6 +80,12 @@ public final class ConfirmScreen extends Screen {
         if (!fz.kept.isEmpty())
             line(box, Ui.actionIcon(FinalPlan.KEEP), Ui.actionInk(FinalPlan.KEEP), Piles.count(fz.kept.size(), "file") + " you keep",
                     "stay as they are, leave the plan and are not suggested again", "", lines++ > 0);
+        String waiting = LaterScreen.line(a);
+        if (waiting != null) {
+            View r = line(box, R.drawable.ic_history, Ui.lightBlue, "Delete later: " + waiting, "left alone until their day, not counted above", "", lines++ > 0);
+            r.setClickable(true);
+            r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new LaterScreen(a)); } });
+        }
         if (unreviewed > 0)
             line(box, R.drawable.ic_history, Ui.text2, Piles.count(unreviewed, "file") + " not reviewed yet",
                     "left as they are: scroll through their section first", Report.size(whole.freed() - t.freed()), lines++ > 0);

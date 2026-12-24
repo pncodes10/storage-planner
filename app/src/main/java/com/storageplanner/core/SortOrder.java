@@ -44,8 +44,8 @@ public final class SortOrder {
         return "smaller".equals(id) || "picked".equals(id) || ReviewPlan.REST.equals(id) ? new String[] {SAVING, NEWEST, OLDEST} : FILES;
     }
 
-    /** What the suggestion for a file frees, whatever you chose; for one with no suggestion, its size. */
-    public static long worth(FinalPlan.Entry e) { return e.suggested != null ? e.suggested.saved : e.file.size; }
+    /** What the suggestion for a file frees, whatever you chose; for one with no suggestion, its size; nothing now for one with a day to delete it on. */
+    public static long worth(FinalPlan.Entry e) { return e.later != 0 ? 0 : e.suggested != null ? e.suggested.saved : e.file.size; }
 
     /** What one place in the list goes by: a file, or a group of copies. */
     public static final class Key {

@@ -14,9 +14,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.storageplanner.core.ResultStore;
-import com.storageplanner.core.UnitBuilder;
-
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,13 +68,21 @@ public final class MainActivity extends Activity {
             pendingStack = saved; awaitingLoad = true;
         } else if (!AnalysisState.running && ResultFiles.exists(this)) {
             pendingStack = saved; awaitingLoad = true;
-            loadSavedResults();
+            ResultFiles.open(this);
         }
         setup.refresh();
         Updater.cleanUp(this);
         if (b == null && Updater.autoCheck(this)) checkForUpdates(false);       // on every start (not on a rotation or restore)
         DatasetStore.prepare(this);
         if (b == null && Updater.autoCheck(this)) TrainedModel.check(this, false, null);   // and a newer trained model
+        DailyJob.sync(this);
+        if (b == null) NoticeTap.take(this, getIntent());
+    }
+
+    /** A tap on a notification while the app is open. */
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        NoticeTap.take(this, i);
     }
 
     @Override protected void onResume() {
@@ -124,34 +129,8 @@ public final class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ saved results + back stack restore
-    private void loadSavedResults() {
-        ResultFiles.loading = true;
-        final android.content.Context app = getApplicationContext();
-        new Thread(new Runnable() {
-            public void run() {
-                ResultStore.Saved s = ResultFiles.load(app);
-                UnitBuilder ub = null;
-                final int rulesVersion = RulesStore.version();
-                if (s != null) {
-                    try { ub = new UnitBuilder(s.result, s.est, s.sdk, RulesStore.get(app)); } catch (Throwable t) { ub = null; }
-                }
-                final ResultStore.Saved fs = s; final UnitBuilder fub = ub;
-                AnalysisState.UI.post(new Runnable() {
-                    public void run() {
-                        ResultFiles.loading = false;
-                        if (fs != null && fub != null && !Session.hasResults()) {
-                            try {
-                                Session.set(fs.result, fub, fs.est, fs.appStats, fs.sdk);
-                                if (RulesStore.version() != rulesVersion) Session.rebuild(app, null);    // the rules were saved while the results loaded
-                            } catch (Throwable t) { Session.result = null; Session.ub = null; }
-                        }
-                        MainActivity m = current;
-                        if (m != null) m.onResultsLoaded();
-                    }
-                });
-            }
-        }, "load-results").start();
-    }
+    /** The saved results are in Session now, or could not be read (ResultFiles.open). */
+    static void resultsLoaded() { MainActivity m = current; if (m != null) m.onResultsLoaded(); }
 
     private void onResultsLoaded() {
         ArrayList<String> p = pendingStack;
@@ -160,6 +139,8 @@ public final class MainActivity extends Activity {
         setup.refresh();
         if (waited && Session.hasResults() && !AnalysisState.running && stack.size() == 1) restoreStack(p);
         else if (!stack.isEmpty()) top().refresh();
+        NoticeStore.learnOwed(this);
+        NoticeTap.go(this);
     }
 
     /** Rebuilds the stack above the setup screen; null = fresh start. Stale entries are skipped. */
@@ -178,6 +159,7 @@ public final class MainActivity extends Activity {
         if (Dev.screen(d) && !Dev.TOOLS) return null;     // saved by a build with the developer tools
         if (d.equals("plan")) return new PlanScreen(this);
         if (d.equals("confirm")) return new ConfirmScreen(this);
+        if (d.equals("later")) return new LaterScreen(this);
         if (d.equals("settings")) return new SettingsScreen(this);
         if (d.equals("licences")) return new LicencesScreen(this);
         if (d.startsWith("licence:")) return new LicenceTextScreen(this, d.substring(8));
@@ -319,6 +301,12 @@ public final class MainActivity extends Activity {
             if (m.top() instanceof CleaningScreen) m.top().refresh(); else m.setup.cleanupProgress();
         } }, 300);
     }
+
+    /** Whether the app is on the screen. */
+    static boolean open() { return current != null && current.resumed; }
+
+    /** Whether you are looking at Home: the app is open and nothing lies on top of it. */
+    boolean homeOpen() { return resumed && current == this && !stack.isEmpty() && top() == setup; }
 
     /** Whether the screen on top is of this kind (and the app is open). */
     boolean showing(Class<? extends Screen> k) { return !stack.isEmpty() && k.isInstance(top()); }
@@ -487,6 +475,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code == NoticeViews.REQ_ONCE || code == NoticeViews.REQ_TAPPED) NoticeViews.answered(this, code, res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED, res.length > 0);
         if (!stack.isEmpty()) top().refresh();
     }
 
@@ -578,6 +567,7 @@ public final class MainActivity extends Activity {
         if (TrainRun.running) { toast("Train the model is analysing its pictures. Pause it there first (Train the model > Pause analysis)."); return; }
         if (CleanupRun.busy()) { toast(CleanupRun.waiting() ? "Finish your clean-up on Home first, then analyse." : "A clean-up is running. Analyse again when it is done."); return; }
         if (!AnalysisState.begin()) { showProgress(); return; }
+        DailyCheck.stop();
         PlanStore.share(this);
         if (!sample && AnalysisRunner.paused(this) == null) Reviews.clear(this);     // a new analysis: nothing is reviewed yet
         if (!sample) { if (showing(PlanScreen.class)) { setup.refresh(); top().refresh(); } else showProgress(); }

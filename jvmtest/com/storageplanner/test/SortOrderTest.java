@@ -66,6 +66,16 @@ public final class SortOrderTest {
         check("60 random plans: your choices move no file in any order", still);
         check("sections and types: biggest saving first, and Continue reviewing starts there", total);
 
+        // ---------------------------------------------------------------- a day to delete a file on
+        List<String> order = names(sorted(l, SortOrder.SAVING));
+        long whole = 0, now = 0;
+        for (FinalPlan.Entry e : l) whole += SortOrder.worth(e);
+        FinalPlan.Entry top = sorted(l, SortOrder.SAVING).get(0);
+        top.later = 20005;
+        for (FinalPlan.Entry e : l) now += SortOrder.worth(e);
+        check("a file with a day frees nothing now, and stays where it is in its list", now == whole - top.suggested.saved && names(sorted(l, SortOrder.SAVING)).equals(order));
+        top.later = 0;
+
         // ---------------------------------------------------------------- groups of copies
         FileItem a = RulesTest.file("DCIM/Camera/a.jpg", "camera", "jpeg", 3000000, 30), b = RulesTest.file("Download/a.jpg", "download", "jpeg", 3000000, 2), c = RulesTest.file("Pictures/a.jpg", "pictures", "jpeg", 3000000, 9);
         a.sha256 = b.sha256 = c.sha256 = "a";

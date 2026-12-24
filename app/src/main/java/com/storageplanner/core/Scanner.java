@@ -273,6 +273,48 @@ public final class Scanner {
         return r;
     }
 
+    /**
+     * Looks inside these pictures only (new shots), without listing the phone: their type, whether they are favourites, and
+     * every check a scan makes. saved: the files of the last analysis; the photos taken within minutes of a new one come
+     * along (as copies, saved itself does not change), so shots of one moment are compared. The result holds both.
+     */
+    public static Result look(Platform pf, Progress pr, List<FileItem> shots, List<FileItem> saved, Options opt) {
+        Result r = new Result();
+        r.now = pf.now();
+        Set<String> paths = new HashSet<String>(), fav = null;
+        try { fav = pf.favourites(); } catch (Throwable ignored) {}
+        for (FileItem f : shots) {
+            f.type = Classifier.magic(f.abs, f.size);
+            f.favourite = fav == null ? null : (Boolean) fav.contains(f.abs);
+            f.pending = true;
+            paths.add(f.rel);
+            r.files.add(f);
+        }
+        for (FileItem o : saved) {
+            if (!"camera".equals(o.area) || paths.contains(o.rel)) continue;
+            boolean near = false;
+            for (FileItem f : shots) near |= "camera".equals(f.area) && Math.abs(f.mtime - o.mtime) <= UnitBuilder.BURST_WINDOW_MS;
+            if (near) r.files.add(o.copy());
+        }
+        List<FileItem> work = new ArrayList<FileItem>();
+        for (FileItem f : shots) if (looked(f)) work.add(f); else f.pending = false;
+        r.prepared = true;
+        analyse(pf, pr, r, opt, work);
+        return r;
+    }
+
+    /** The results with these files put in (in place of the ones with the same path); the old results stay as they are. */
+    public static Result with(Result old, List<FileItem> files) {
+        Map<String, FileItem> by = new java.util.LinkedHashMap<String, FileItem>();
+        for (FileItem f : files) by.put(f.rel, f);
+        Result c = new Result();
+        for (FileItem f : old.files) { FileItem n = by.remove(f.rel); c.files.add(n == null ? f : n); }
+        c.files.addAll(by.values());
+        c.apps = old.apps; c.total = old.total; c.free = old.free; c.now = old.now; c.unreadableDirs = old.unreadableDirs;
+        c.scannedBytes = old.scannedBytes; c.sample = old.sample; c.prepared = old.prepared;
+        return c;
+    }
+
     /** Whether a file is looked inside (its pixels, frames or sound), one at a time in analyse(); the rest are done at once. */
     static boolean looked(FileItem f) { return Tags.IMAGE.equals(Tags.kind(f)) || video(f) || music(f) || pdf(f); }
 

@@ -21,8 +21,10 @@
     <!-- Lets the user take the app off Android's battery limits, which slow the analysis down to a crawl in the background
          (the user answers a system dialog; nothing happens without it) -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Progress and "your plan is ready" notification (Android 13+ asks the user; the scan runs either way) -->
+    <!-- Progress, "your plan is ready" and the daily notifications (Android 13+ asks the user; the scan runs either way) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The daily notification's job (DailyJob) is still there after the phone restarts; Android asks for this permission for that -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Android 10+ hides the GPS location inside photos from apps without this. The Motion Photo tool must read a
          photo's exact bytes, or its copy would silently lose the location (asked for when the Motion Photo Lab opens) -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
@@ -62,6 +64,11 @@
             android:name="com.storageplanner.app.GPhotosService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- The daily notifications (one job a day, no foreground service); only Android's job scheduler can start it -->
+        <service
+            android:name="com.storageplanner.app.DailyJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Where the browser returns after "Sign in with Google" (Android OAuth client, custom URI scheme) -->
         <activity
             android:name="com.storageplanner.app.OAuthActivity"

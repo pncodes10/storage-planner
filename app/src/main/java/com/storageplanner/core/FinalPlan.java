@@ -52,6 +52,7 @@ public final class FinalPlan {
         public TasteModel.Says model;           // what the trained model says for it (TasteModel); null = nothing
         public boolean byModel;                 // the trained model changed the suggestion
         public boolean settled;                 // done in an earlier clean-up (Settled): kept, and not suggested again
+        public long later;                      // the day you want to delete it on (Later, an epoch day); 0 = none
 
         Entry(FileItem f, Unit u) {
             file = f; unit = u; type = Tags.kind(f);
@@ -145,6 +146,16 @@ public final class FinalPlan {
             e.action = KEEP;
             e.option = null;
         }
+    }
+
+    /** A copy of the entry with another action, as if you had chosen it; the plan's own entry stays as it is. */
+    public static Entry as(Entry e, String action) {
+        Entry c = new Entry(e.file, e.unit);
+        c.model = e.model;
+        c.later = e.later;
+        set(c, action);
+        c.chosen = true;
+        return c;
     }
 
     /** Whether this action can be chosen for the entry (compress needs a compress option). */
