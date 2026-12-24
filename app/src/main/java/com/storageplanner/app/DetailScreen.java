@@ -148,7 +148,7 @@ public final class DetailScreen extends Screen {
         fact(facts, "App", Report.size(row.app.codeBytes));
         fact(facts, "Data", Report.size(row.app.dataBytes));
         fact(facts, "Cache", Report.size(row.app.cacheBytes));
-        fact(facts, "Last opened", Ui.ago(row.app.lastUsed, Session.result.now) + (row.app.lastUsed > 0 ? " (" + Ui.date(row.app.lastUsed) + ")" : ""));
+        fact(facts, "Last opened", (row.app.lastUsed <= 0 && Session.appStats ? "never, as far as Android knows" : Ui.ago(row.app.lastUsed, Session.result.now)) + (row.app.lastUsed > 0 ? " (" + Ui.date(row.app.lastUsed) + ")" : ""));
         fact(facts, "Installed", Ui.date(row.app.firstInstall));
         if (row.app.isGame) fact(facts, "Type", "Game");
         if (row.app.isSystem) fact(facts, "Type", "Pre-installed system app");

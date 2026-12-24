@@ -2,6 +2,9 @@ package com.storageplanner.test;
 
 import com.storageplanner.core.AppItem;
 import com.storageplanner.core.AppPlan;
+import com.storageplanner.core.Estimates;
+import com.storageplanner.core.Scanner;
+import com.storageplanner.core.UnitBuilder;
 import com.storageplanner.core.Option;
 import com.storageplanner.core.ReviewMarks;
 import com.storageplanner.core.Techniques;
@@ -77,6 +80,23 @@ public final class AppPlanTest {
         ok.put(both.id, "An option of an older version");
         check("not one whose option is gone", !AppPlan.reviewed(both, kept, ok, m));
         check("an app with no suggestion has nothing to review", AppPlan.planned(both) && AppPlan.planned(cache) && !AppPlan.planned(nothing));
+
+        // ---- an app nobody ever opened: no made-up number of days
+        final long NOW = 1766500000000L, DAY = 86400000L;
+        Scanner.Result r = new Scanner.Result();
+        r.now = NOW;
+        String[] names = {"Preinstalled", "Preinstalled, opened", "Installed", "Date unknown"};
+        for (int i = 0; i < 4; i++) {
+            AppItem p = new AppItem("com.example.a" + i, names[i]);
+            p.hasLauncher = true; p.codeBytes = 90000000L;
+            p.firstInstall = i < 2 ? 1230768000000L : i == 2 ? NOW - 300 * DAY : 0;
+            if (i == 1) p.lastUsed = NOW - 200 * DAY;
+            r.apps.add(p);
+        }
+        String why = "";
+        for (Unit u : new UnitBuilder(r, new Estimates(), 35).units) why += u.options.get(0).why + "\n";
+        check("never opened, and no 6,205 days: " + why, why.contains("Preinstalled was never opened, as far as Android knows; archiving") && why.contains("Preinstalled, opened unused 200 days;")
+                && why.contains("Installed unused 300 days;") && !why.contains("Date unknown") && !why.contains("6205") && r.apps.get(0).idleDays(NOW) > 6000);
 
         System.out.println((checks - fails) + "/" + checks + " app plan checks pass");
         if (fails > 0) System.exit(1);

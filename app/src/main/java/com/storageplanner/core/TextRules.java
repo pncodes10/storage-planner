@@ -135,7 +135,7 @@ public final class TextRules {
     }
 
     /** Words of a payment that was made, or of a bill for one: never on the stand a shop shows to be paid. */
-    static final Pattern PROOF = Pattern.compile("\\b(paid|success\\w*|completed?|transactions?|txn|utr|ref(erence)?|debited|credited|received|sent|transfer\\w*|total|amount|amt|balance|orders?|invoice|bill|receipt)\\b"
+    static final Pattern PROOF = Pattern.compile("\\b(paid|success\\w*|completed?|transactions?|txn|utr|ref(erence)?|debited|credited|received|sent|transfer\\w*|total|amount|amt|balance|orders?|invoice|bill|receipt|payment done|gstin)\\b"
             + "|\\b(from|to)\\s?:|\\b\\d{12,}\\b(?!\\s?@)");
     /** Whether these words (lower case) are of a payment that was made, or name an amount. */
     static boolean proves(String text) { return PROOF.matcher(text).find() || AMOUNT.matcher(text).find(); }

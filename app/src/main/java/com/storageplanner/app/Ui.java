@@ -469,7 +469,7 @@ public final class Ui {
         if (ms <= 0) return "no record";
         long d = (now - ms) / 86400000L;
         if (d < 1) return "today";
-        if (d < 60) return d + " days ago";
+        if (d < 60) return d + (d == 1 ? " day ago" : " days ago");
         if (d < 730) return (d / 30) + " months ago";
         return (d / 365) + " years ago";
     }

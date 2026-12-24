@@ -193,7 +193,7 @@ public final class ListScreen extends Screen {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(12), 0, dp(8), 0);
         h.title = Ui.text(a, "", 15, Ui.text, true); Ui.ellipsizeMiddle(h.title);
-        h.sub = Ui.text(a, "", 13, Ui.text2, false); Ui.ellipsizeMiddle(h.sub);
+        h.sub = Ui.text(a, "", 13, Ui.text2, false); h.sub.setMaxLines(2);
         h.flag = Ui.text(a, "", 13, Ui.text, false); h.flag.setMaxLines(2);
         h.status = Ui.text(a, "", 13, Ui.text2, true);
         col.addView(h.title); col.addView(h.sub); col.addView(h.flag); col.addView(h.status);
@@ -211,7 +211,7 @@ public final class ListScreen extends Screen {
 
     private void bind(Holder h, final Row r) {
         h.title.setText(r.title());
-        String sub = "App · " + Report.size(r.size()) + " · opened " + Ui.ago(r.app.lastUsed, Session.result.now);
+        String sub = Report.size(r.size()) + (!Session.appStats ? "" : r.app.lastUsed <= 0 ? " · never opened, as far as Android knows" : " · opened " + Ui.ago(r.app.lastUsed, Session.result.now));
         h.thumb.setImageDrawable(icon(r.app.pkg));
         h.sub.setText(sub);
 

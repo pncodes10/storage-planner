@@ -226,11 +226,23 @@ public final class SettingsScreen extends Screen {
         Ui.add(dev, Ui.text(a, sure.size() == 0 ? "How often it is right when over 90% sure: counted at each clean-up, nothing yet for the model in use." : sure.words() + ".", 13, Ui.text2, false), 12);
         action(dev, TrainedModel.training() ? "Training…" : "Train now (from " + TrainedModel.TRY_NOW + " new choices)", com.storageplanner.R.drawable.ic_sparkle, new View.OnClickListener() {
             public void onClick(View v) {
-                TrainedModel.train(a, true, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); if (!m.isEmpty()) a.toast(m); } });
+                TrainedModel.train(a, true, new TrainedModel.Done() { public void done(String m) { trained = m; if (MainActivity.current != null) refresh(); } });
                 refresh();
             }
         });
-        action(dev, "Export my choices (CSV)", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() { public void onClick(View v) { a.toast(DatasetStore.export(a)); } });
+        result(dev, trained);
+        action(dev, "Export my choices (CSV)", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() { public void onClick(View v) { exported = DatasetStore.export(a); refresh(); } });
+        result(dev, exported);
+    }
+
+    /** What the last Train now and Export came to, until the app is closed: a message on the screen cuts them. */
+    private static String trained = "", exported = "";
+
+    private void result(LinearLayout dev, String said) {
+        if (said.isEmpty()) return;
+        TextView t = Ui.add(dev, Ui.text(a, said, 13, Ui.text, false), 8);
+        t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        t.setTextIsSelectable(true);
     }
 
     /** Debug builds: test mode (see TestMode) and its test files. */
