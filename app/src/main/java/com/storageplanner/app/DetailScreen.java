@@ -353,24 +353,13 @@ public final class DetailScreen extends Screen {
             });
             add(btns, k);
         }
-        if (e.settled && !FinalPlan.KEEP.equals(e.suggestedAction)) {
-            LinearLayout k = Ui.pill(a, "Suggest it again", com.storageplanner.R.drawable.ic_history, false);
+        String back = PlanStore.backLabel(e);
+        if (back != null) {
+            LinearLayout k = Ui.pill(a, back, com.storageplanner.R.drawable.ic_history, false);
             k.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
-                    PlanStore.unsettle(a, row.file.rel);
-                    refresh();
-                    content.announceForAccessibility("The suggestion applies again. Plan updated.");
-                }
-            });
-            add(btns, k);
-        }
-        if (e.chosen) {
-            LinearLayout k = Ui.pill(a, "Undo my choice, use the suggestion", com.storageplanner.R.drawable.ic_history, false);
-            k.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
-                    PlanStore.clearChoice(a, row.file.rel);
+                    PlanStore.back(a, e);
                     refresh();
                     content.announceForAccessibility("The suggestion applies again. Plan updated.");
                 }

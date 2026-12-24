@@ -102,6 +102,7 @@ public final class CleaningScreen extends Screen {
         Ui.add(hero, Ui.text(a, made + Piles.count(n, "file") + " go to the Recycle bin: the files to remove, and the originals of the smaller copies. "
                 + "Android asks you to confirm. You can restore them for 30 days.", 15, Ui.text, false), 14);
         content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
+        if (!CleanupRun.waiting()) return;                     // asked: the files are being checked and moved, there is nothing to press
         LinearLayout go = Ui.pill(a, "Move " + Piles.count(n, "file") + " to the Recycle bin", R.drawable.ic_trash, true);
         go.setMinimumHeight(dp(56));
         go.setBackground(Ui.round(Ui.REMOVE, dp(28)));
@@ -154,7 +155,7 @@ public final class CleaningScreen extends Screen {
         if (CleanupRun.notListed > 0) lines += line(box, R.drawable.ic_info, Ui.text2, Piles.count(CleanupRun.notListed, "file") + " not moved",
                 "Android could not find them in its file list, even after looking again", lines);
         if (CleanupRun.binError != null) lines += line(box, R.drawable.ic_warning, Ui.amber, "Some files could not be moved", CleanupRun.binError, lines);
-        if (CleanupRun.declined) lines += line(box, R.drawable.ic_info, Ui.text2, "You said no in Android's dialog", "those files stay where they are, and in your plan", lines);
+        if (CleanupRun.declined) lines += line(box, R.drawable.ic_info, Ui.text2, "You said no to moving some files", "they stay where they are, and in your plan", lines);
         if (lines == 0) Ui.add(box, Ui.text(a, "Nothing was changed.", 15, Ui.text, false), 8);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(14);
         content.addView(box, bl);

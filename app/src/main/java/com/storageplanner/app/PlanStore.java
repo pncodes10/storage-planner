@@ -133,7 +133,7 @@ final class PlanStore {
     /** The plan cannot be changed while a clean-up carries it out; shown when a change is asked for then. */
     static boolean locked() { return CleanupRun.busy(); }
     static String lockedText() {
-        return CleanupRun.waiting() ? "Your clean-up waits for you to confirm it: open it from Home. Then you can change the plan."
+        return CleanupRun.waiting() ? "Finish your clean-up on Home first, then change the plan."
                 : "A clean-up is running. You can change the plan when it is done.";
     }
 
@@ -234,6 +234,14 @@ final class PlanStore {
         entries = null; byRel = null;
         saveSettled(c);
     }
+
+    /** The way back to the plan's own suggestion for a file, in words; null when it has nothing to go back from. */
+    static String backLabel(FinalPlan.Entry e) {
+        return e.settled && !FinalPlan.KEEP.equals(e.suggestedAction) ? "Suggest it again" : e.chosen ? "Undo my choice, use the suggestion" : null;
+    }
+
+    /** Does what {@link #backLabel} says. */
+    static void back(Context c, FinalPlan.Entry e) { if (e.settled) unsettle(c, e.file.rel); else clearChoice(c, e.file.rel); }
 
     static void invalidate() { entries = null; byRel = null; }
 

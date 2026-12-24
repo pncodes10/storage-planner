@@ -575,7 +575,7 @@ public final class MainActivity extends Activity {
     /** sample: only the pictures picked on Try on my pictures; the start screen shows the progress, then the plan. */
     void startAnalysis(final boolean measure, final boolean sample) {
         if (TrainRun.running) { toast("Train the model is analysing its pictures. Pause it there first (Train the model > Pause analysis)."); return; }
-        if (CleanupRun.busy()) { toast(CleanupRun.waiting() ? "Your clean-up waits for you to confirm it. Analyse again after that." : "A clean-up is running. Analyse again when it is done."); return; }
+        if (CleanupRun.busy()) { toast(CleanupRun.waiting() ? "Finish your clean-up on Home first, then analyse." : "A clean-up is running. Analyse again when it is done."); return; }
         if (!AnalysisState.begin()) { showProgress(); return; }
         PlanStore.share(this);
         if (!sample && AnalysisRunner.paused(this) == null) Reviews.clear(this);     // a new analysis: nothing is reviewed yet

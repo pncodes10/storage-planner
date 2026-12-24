@@ -199,8 +199,8 @@ How the plan is made (the screens are described above):
   between sessions (`files/finalplan.tsv`). Earlier decisions from the old review screens (kept, approved) count as choices.
 - **Finalize and clean up** covers only the files you reviewed; the rest of the plan stays open. Those files then leave the
   plan and are in History: deleted, made smaller, or kept. A kept file, and one that can never be made smaller, is not
-  suggested again (`core/Settled`, `files/settled.tsv`) unless the file changes or you ask for it on its page (**Suggest it
-  again**). What you said no to in Android's dialog, and what the last check held back, stays in the plan. **Start over** puts
+  suggested again (`core/Settled`, `files/settled.tsv`) unless the file changes or you choose **Suggest it again**: long-press
+  it under *Everything else, kept*, or tap **In your plan** in the viewer or in History. What you said no to in Android's dialog, and what the last check held back, stays in the plan. **Start over** puts
   every file back to its suggestion, those of earlier clean-ups too.
 - **Clean up** (after you confirm): files to delete move to the phone's Recycle bin (Android's trash, Android 11+), where they
   stay 30 days and can be put back; files to make smaller get a checked copy first and the original goes to the bin. Details:

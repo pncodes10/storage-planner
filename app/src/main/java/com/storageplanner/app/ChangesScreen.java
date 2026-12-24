@@ -164,7 +164,15 @@ public final class ChangesScreen extends Screen {
         if (inBin) b.setNegativeButton("Put back", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) { putBack(r, orig.abs); }
         });
-        else b.setNegativeButton("Close", null);
+        else {
+            FileItem in = null;                               // still on the phone and in the plan: its page, with "Suggest it again"
+            for (FileItem f : Session.fileByRel.values()) if (f.abs.equals(r.path)) in = f;
+            final FileItem known = in;
+            if (kept && known != null) b.setNegativeButton("In your plan", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { a.push(new DetailScreen(a, Row.forFile(known))); }
+            });
+            else b.setNegativeButton("Close", null);
+        }
         b.show();
     }
 

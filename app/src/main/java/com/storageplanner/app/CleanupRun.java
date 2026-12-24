@@ -242,6 +242,7 @@ final class CleanupRun {
     static int binCount() {
         int n = 0;
         for (Item it : items) if (!it.smaller || it.copy != null) n++;
+        if (binAsked) { for (int l : left.values()) n -= l; n -= TrashAction.refused.size(); }        // held back by the last check
         return n;
     }
 

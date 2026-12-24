@@ -132,6 +132,7 @@ final class TrashAction {
             } else { direct.add(p); directUri.put(p, u[1]); }
         }
         if (!batch.isEmpty()) { queue.add(batch); queuePaths.add(bp); }
+        MainActivity.planChanged();                                       // the clean-up screen counts without the ones held back
         next(a);
     }
 

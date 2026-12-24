@@ -21,6 +21,7 @@ import android.widget.TextView;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Report;
+import com.storageplanner.core.Piles;
 import com.storageplanner.core.ReviewPlan;
 
 import java.util.ArrayList;
@@ -203,7 +204,7 @@ public final class SectionScreen extends Screen {
         long frees = 0;                                        // what you reviewed frees
         for (Unit u : units) for (FinalPlan.Entry e : u.planned) { planned++; if (reviewed.contains(e.file.rel)) { rev++; frees += e.saved(); } }
         String s;
-        if (ReviewPlan.REST.equals(id)) s = String.format(Locale.US, "%,d files kept as they are. Tap to look; long-press to delete or compress one.", units.size());
+        if (ReviewPlan.REST.equals(id)) s = Piles.count(units.size(), "file") + " kept as " + (units.size() == 1 ? "it is" : "they are") + ". Tap to look; long-press to change one.";
         else {
             s = String.format(Locale.US, "Reviewed %,d of %,d · frees %s", rev, planned, Report.size(frees));
             if (copySection) {
@@ -401,6 +402,17 @@ public final class SectionScreen extends Screen {
             });
             Ui.addView(v, chip, 10);
         }
+        String back = PlanStore.backLabel(e);
+        if (back != null) Ui.add(v, Ui.link(a, back, new View.OnClickListener() {
+            public void onClick(View x) {
+                dlg[0].dismiss();
+                if (locked()) { lockedToast(); return; }
+                PlanStore.back(a, e);
+                FinalPlan.Entry now = PlanStore.entry(a, e.file.rel);
+                load();                                                     // it may belong to another section now
+                a.toast(now == null || FinalPlan.KEEP.equals(now.action) ? "The plan keeps this file." : "Suggested again: " + FinalPlan.actionLabel(now.action).toLowerCase(Locale.ROOT) + ".");
+            }
+        }), 6);
         TextView look = Ui.link(a, "Look closer", new View.OnClickListener() {
             public void onClick(View x) { dlg[0].dismiss(); a.push(new ViewerScreen(a, e.file)); }
         });

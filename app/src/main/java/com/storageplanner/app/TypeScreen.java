@@ -87,7 +87,7 @@ public final class TypeScreen extends Screen {
         List<FinalPlan.Entry> rest = ReviewPlan.rest(all, type);
         if (!rest.isEmpty()) {
             long b = 0; for (FinalPlan.Entry e : rest) b += e.file.size;
-            String sub = String.format(Locale.US, "%,d files · %s · %s", rest.size(), Report.size(b), ReviewPlan.sectionHint(ReviewPlan.REST));
+            String sub = com.storageplanner.core.Piles.count(rest.size(), "file") + " · " + Report.size(b) + " · " + ReviewPlan.sectionHint(ReviewPlan.REST);
             LinearLayout c = Ui.listRow(a, Ui.actionIcon(FinalPlan.KEEP), Ui.actionInk(FinalPlan.KEEP), ReviewPlan.sectionTitle(ReviewPlan.REST), sub, null,
                     new View.OnClickListener() { public void onClick(View v) { a.push(new SectionScreen(a, type, ReviewPlan.REST)); } });
             Ui.addView(content, c, 12);
