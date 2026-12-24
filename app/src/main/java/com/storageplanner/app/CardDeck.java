@@ -268,6 +268,7 @@ final class CardDeck {
 
     private LinearLayout wayButton(SectionScreen.Unit u, final Swipe.Way way, String label, String act) {
         LinearLayout b = Ui.actionChip(a, act, label, true);
+        b.setContentDescription(label.replace("←", "").replace("↑", "").replace("→", "").trim());       // filled for its colour, not because it is selected
         b.setMinimumHeight(dp(52));
         boolean ok = action(u, way) != null;
         b.setEnabled(ok); b.setAlpha(ok ? 1f : 0.4f);
