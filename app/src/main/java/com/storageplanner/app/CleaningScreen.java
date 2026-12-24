@@ -90,7 +90,7 @@ public final class CleaningScreen extends Screen {
     // ------------------------------------------------------------------ the Recycle bin step
     private void bin() {
         CleanupRun.prepareAsk(a);
-        final CleanupRun.Ask q = CleanupRun.ask;
+        final CleanupRun.Ask q = CleanupRun.question();
         boolean waiting = CleanupRun.waiting();
         LinearLayout hero = Ui.heroCard(a);
         LinearLayout hr = Ui.row(a);
@@ -165,7 +165,7 @@ public final class CleaningScreen extends Screen {
         if (CleanupRun.kept > 0) lines += line(box, Ui.actionIcon(com.storageplanner.core.FinalPlan.KEEP), Ui.actionInk(com.storageplanner.core.FinalPlan.KEEP), Piles.count(CleanupRun.kept, "file") + " you keep",
                 "they left the plan and are not suggested again", lines);
         for (java.util.Map.Entry<String, Integer> e : CleanupRun.left.entrySet()) lines += line(box, R.drawable.ic_shield, Ui.amber, Piles.count(e.getValue(), "file") + " left where " + (e.getValue() == 1 ? "it is" : "they are"),
-                e.getKey() + (e.getKey().equals(com.storageplanner.core.BinCheck.CHANGED) || e.getKey().equals(com.storageplanner.core.BinCheck.GONE) ? ": analyse again" : ""), lines);
+                e.getKey() + (e.getKey().equals(com.storageplanner.core.BinCheck.CHANGED) || e.getKey().equals(com.storageplanner.core.BinCheck.GONE) || e.getKey().equals(com.storageplanner.core.BinCheck.NO_APP) ? ": analyse again" : ""), lines);
         if (CleanupRun.notListed > 0) lines += line(box, R.drawable.ic_info, Ui.text2, Piles.count(CleanupRun.notListed, "file") + " not moved",
                 "Android could not find them in its file list, even after looking again", lines);
         if (CleanupRun.binError != null) lines += line(box, R.drawable.ic_warning, Ui.amber, "Some files could not be moved", CleanupRun.binError, lines);

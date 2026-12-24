@@ -128,7 +128,9 @@ public final class MirageTagsTest {
         check("people seen by Mirage: an identical copy may still go", dupGoes);
         RuleSet off = RuleSet.defaults();
         off.find("protect_people_mirage").enabled = false;
-        check("protect rule switched off: the photo of people is a meme deletion again", has(options(new UnitBuilder(r, new Estimates(), 34, off), crowd), Techniques.FORWARDS));
+        check("people are protected in the app's code: switching the rule off changes nothing", !deletes(options(new UnitBuilder(r, new Estimates(), 34, off), crowd)));
+        check("and it comes back on, as shipped, whatever was saved", RuleSet.fromText(off.toText()).find("protect_people_mirage").enabled
+                && !RuleSet.changed(RuleSet.fromText(off.toText()).find("protect_people_mirage")) && RuleSet.fromText(off.toText()).find("protect_people_mirage").fixed);
         Rule pr = off.find("protect_people_mirage");
         check("the protect rule in words", RuleText.action(pr).startsWith("Never delete") && RuleText.actionSentence(pr).contains("compressing them is still suggested")
                 && pr.effectiveRisk() == -1 && !pr.action.compress());

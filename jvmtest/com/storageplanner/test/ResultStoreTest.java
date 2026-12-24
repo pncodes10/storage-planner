@@ -95,7 +95,9 @@ public final class ResultStoreTest {
 
         // ---- a file saved by 4.6.1 (format 18, with a storage target and a plan mode) loads; both are ignored by the app
         s.targetUsed = 70000000000L; s.mode = 1;
-        ResultStore.Saved was = ResultStore.read(new ByteArrayInputStream(save(s)));
+        ByteArrayOutputStream b18 = new ByteArrayOutputStream();
+        ResultStore.write(b18, s, 18);
+        ResultStore.Saved was = ResultStore.read(new ByteArrayInputStream(b18.toByteArray()));
         s.targetUsed = 0; s.mode = 0;
         check("4.6.1's file loads with its target and mode", was.targetUsed == 70000000000L && was.mode == 1 && was.result.files.size() == r.files.size()
                 && new UnitBuilder(was.result, was.est, was.sdk).units.size() == a.units.size());

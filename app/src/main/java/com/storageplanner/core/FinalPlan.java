@@ -142,6 +142,7 @@ public final class FinalPlan {
             e.model = model == null ? null : model.get(f.rel);
             // a rules' delete is spared only when the model is protect-sure it is not a delete, and never a copy (spares)
             boolean may = e.model != null && (DELETE.equals(e.action) ? e.model.spares : e.model.decides);
+            if (may && DELETE.equals(e.model.action) && Protection.of(f) != Protection.NONE) may = false;       // people, favourites, ID documents
             if (c == null && e.learned == null && may && !e.model.action.equals(e.action) && possible(e, e.model.action)) {
                 if (DELETE.equals(e.model.action) && (e.unit == null || Review.deleteOption(e.unit) == null)) {
                     e.action = DELETE;

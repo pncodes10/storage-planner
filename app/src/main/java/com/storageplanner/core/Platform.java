@@ -78,6 +78,9 @@ public interface Platform {
      */
     int[] pdfPage(String path, int page, int longEdge, int[] dims);
 
+    /** Whether this picture shows (BrokenCheck.OPENS), is broken (BROKEN) or could not be judged here (UNKNOWN). */
+    default int opens(FileItem f) { return BrokenCheck.UNKNOWN; }
+
     /** Image dimensions without decoding pixels: dims receives {w, h}. Returns false if unreadable. */
     boolean imageSize(String path, int[] dims);
 

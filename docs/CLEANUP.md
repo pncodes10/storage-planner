@@ -20,6 +20,8 @@ each request to Android and each file moved without one.
   part of the same clean-up: an identical file for an exact copy, the original for a sent copy, a better or other shot of the
   moment for a worse shot. This is worked out for the whole clean-up first, so the order does not matter. A copy you set to
   delete yourself needs any other copy of the group. A file that goes for a reason of its own (an old meme) needs none.
+- **Installers:** one that goes because the app is installed stays if the app was removed meanwhile. An extra installer of an
+  app you don't have needs the one that stays, on the phone and unchanged.
 - **Made smaller:** the new copy is there, whole.
 
 A file also needs to be reviewed still: when a rule edited meanwhile gives it another action or another reason, it stays.

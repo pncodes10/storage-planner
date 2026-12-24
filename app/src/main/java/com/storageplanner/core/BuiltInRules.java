@@ -19,24 +19,41 @@ import com.storageplanner.core.Rule.Saving;
 public final class BuiltInRules {
     private BuiltInRules() {}
 
-    /**
-     * The conditions built-in rules shipped with in earlier versions, by rule id (each as the conditions' text joined by
-     * "; "). A saved rule whose conditions are exactly one of these was never edited by the user, so RuleSet.fromText
-     * gives it today's conditions; a rule the user changed keeps theirs.
-     */
-    static List<String> previousWhen(String id) {
-        List<String> out = new ArrayList<String>();
+    /** The conditions built-in rules shipped with in earlier versions, by rule id. */
+    private static List<Rule> previous(String id) {
+        List<Rule> out = new ArrayList<Rule>();
         if ("accidental_shot".equals(id)) {
-            out.add(whenText(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL)));                                       // up to 1.10
-            out.add(whenText(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_SEES, Op.IS_NO, "")));  // 1.11-1.12
+            out.add(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL));                                       // up to 1.10
+            out.add(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_SEES, Op.IS_NO, ""));  // 1.11-1.12
         }
+        if ("installer_not_installed".equals(id)) out.add(new Rule().when(Tags.INSTALLER_NOT_INSTALLED, Op.IS_YES, ""));    // up to 4.6.1: every one, also the last
+        if ("old_download".equals(id)) out.add(new Rule().when(Tags.AREA, Op.EQ, "download").when(Tags.AGE_DAYS, Op.GT, num(UnitBuilder.OLD_DOWNLOAD_DAYS))
+                .when(Tags.SIZE_BYTES, Op.GE, num(UnitBuilder.OLD_DOWNLOAD_MIN)));                                          // up to 4.6.1
         return out;
     }
 
-    static String whenText(Rule r) {
-        StringBuilder b = new StringBuilder();
-        for (Condition c : r.when) b.append(b.length() == 0 ? "" : "; ").append(c.toText());
-        return b.toString();
+    /**
+     * A saved built-in rule whose conditions are the ones of an earlier version, with the numbers of then or with your own:
+     * today's conditions, with your numbers. Null when they are not (a rule of today, or one with other conditions).
+     */
+    static List<Condition> upgraded(String id, List<Condition> saved, List<Condition> today) {
+        for (Rule old : previous(id)) {
+            if (old.when.size() != saved.size()) continue;
+            List<Condition> out = new ArrayList<Condition>(today);
+            boolean same = true;
+            for (int i = 0; i < saved.size() && same; i++) {
+                Condition was = old.when.get(i), is = saved.get(i);
+                if (!was.tag.equals(is.tag) || was.op != is.op || was.not != is.not) { same = false; break; }
+                if (was.value.equals(is.value)) continue;
+                same = Tags.typeOf(is.tag) == Tags.Type.NUMBER;
+                for (int k = 0; k < out.size() && same; k++) {
+                    Condition c = out.get(k);
+                    if (c.tag.equals(is.tag) && c.op == is.op && c.not == is.not) out.set(k, c.withValue(is.value));
+                }
+            }
+            if (same) return out;
+        }
+        return null;
     }
 
     public static List<Rule> all() {
@@ -71,19 +88,31 @@ public final class BuiltInRules {
                 .when(Tags.AREA, Op.EQ, "telegram_media"));
         l.add(del("old_whatsapp_backup", "Older chat backup", Techniques.WA_BACKUP, Option.R1, "Older local chat backup; WhatsApp keeps the newest")
                 .when(Tags.AREA, Op.EQ, "wa_old_backup"));
+        // ---- nothing in it: never a hidden file (.nomedia tells apps something by being there), never one from today
+        l.add(del("empty_file", "Empty file", Techniques.EMPTY, Option.R1, "There is nothing in this file (0 bytes)")
+                .when(Tags.SIZE_BYTES, Op.EQ, "0").when(Tags.AGE_DAYS, Op.GT, "1").when(Tags.HIDDEN_FILE, Op.IS_NO, "")
+                .whenNot(Tags.AREA, Op.IN, "app_media,app_obb,ext_data,ext_cache,wa_other"));
+        l.add(del("broken_picture", "Broken picture", Techniques.EMPTY, Option.R1, "Broken: the phone reads the whole file and can show nothing of it")
+                .when(Tags.BROKEN_PICTURE, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "1").when(Tags.HIDDEN_FILE, Op.IS_NO, ""));
         // ---- what the planner found in the whole scan
-        l.add(del("exact_duplicate", "Exact duplicate", Techniques.DUPLICATES, Option.R1, "Identical to {dup_of}")
-                .when(Tags.DUPLICATE, Op.IS_YES, ""));
+        // before the copies: the app is on the phone, so no copy of its installer has to stay
         l.add(del("installer_installed", "Installer, app already installed", Techniques.INSTALLED_APK, Option.R1, "Installer for {app_label}, already installed")
                 .when(Tags.INSTALLER_INSTALLED, Op.IS_YES, ""));
-        l.add(del("installer_not_installed", "Installer, app not installed", Techniques.OLD_DOWNLOADS, Option.R4, "Installer for an app that is not installed")
-                .when(Tags.INSTALLER_NOT_INSTALLED, Op.IS_YES, ""));
+        l.add(del("exact_duplicate", "Exact duplicate", Techniques.DUPLICATES, Option.R1, "Identical to {dup_of}")
+                .when(Tags.DUPLICATE, Op.IS_YES, ""));
+        l.add(del("installer_not_installed", "Extra installer, app not installed", Techniques.INSTALLER_EXTRAS, Option.R4, "The app is not installed, and another installer of it stays: {installer_kept}")
+                .when(Tags.INSTALLER_EXTRA, Op.IS_YES, ""));
         l.add(del("sent_copy", "Sent copy of a camera photo", Techniques.SENT, Option.R1, "Compressed copy of {sent_of}, which is kept")
                 .when(Tags.SENT_COPY, Op.IS_YES, ""));
         Rule burst = del("burst_extra", "Extra shot of a burst", Techniques.BURSTS, Option.R4, "")
                 .when(Tags.BURST_EXTRA, Op.IS_YES, "");
         burst.whyHook = "burst";                                // the reason lists what is better in the kept shot: needs code
         l.add(burst);
+        // before the blurry rule: such a shot is blurry too, and this says more
+        // only once Mirage has looked and sees no people, things or text in it: the pixel checks alone also flag dark or
+        // plain photos that matter, so without Mirage (model not downloaded yet, or a phone it can't run on) it holds back
+        l.add(del("accidental_shot", "Accidental shot", Techniques.ACCIDENTAL, Option.R4, "Almost nothing visible in this shot")
+                .when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_LOOKED, Op.IS_YES, "").when(Tags.MIRAGE_SEES, Op.IS_NO, ""));
         l.add(del("blurry_photo", "Much blurrier than your other photos", Techniques.BLURRY, Option.R4, "Much softer than your other photos")
                 .when(Tags.BLURRY, Op.IS_YES, ""));
         // ---- videos (VideoCheck looked at a few frames; never when a face is in one of them)
@@ -106,10 +135,12 @@ public final class BuiltInRules {
         // received or saved, never your own camera photos, screenshots or what you sent
         l.add(del("old_forward", "Old meme or forward", Techniques.FORWARDS, Option.R4, "Meme or forwarded image, {age} days old")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.GRAPHIC).when(Tags.AGE_DAYS, Op.GT, "7").when(Tags.AREA, Op.IN, "wa_image,telegram_media,download,pictures"));
-        // only once Mirage has looked and sees no people, things or text in it: the pixel checks alone also flag dark or
-        // plain photos that matter, so without Mirage (model not downloaded yet, or a phone it can't run on) it holds back
-        l.add(del("accidental_shot", "Accidental shot", Techniques.ACCIDENTAL, Option.R4, "Almost nothing visible in this shot")
-                .when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_LOOKED, Op.IS_YES, "").when(Tags.MIRAGE_SEES, Op.IS_NO, ""));
+        // the stand with a payment code in a shop: a camera photo that is only that. A bill or receipt with a code on it is
+        // sorted as a bill, a printed page is a page, and one whose text is still to be read is not judged yet
+        l.add(del("payment_qr_photo", "Photo of a payment QR code", Techniques.QR_STANDS, Option.R4, "Photo of a payment QR code, {age} days old")
+                .when(Tags.CODE_TYPE, Op.EQ, PhotoMeta.CODE_UPI).when(Tags.CATEGORY, Op.EQ, PhotoCategory.QR).when(Tags.AREA, Op.EQ, "camera")
+                .when(Tags.AGE_DAYS, Op.GT, "7").whenNot(Tags.FACES, Op.GT, "0").when(Tags.LOOKS_LIKE_PAGE, Op.IS_NO, "")
+                .whenNot(Tags.TEXT_READ, Op.EQ, Tags.TEXT_NOT_YET));
         // a photo of a sign, price tag, screen, label... with no people, kept 2 months (Mirage)
         l.add(del("old_reference_photo", "Old photo taken to remember something", Techniques.REFERENCE, Option.R4,
                 "Photo of something to remember (a sign, label, screen...), {age} days old")
@@ -134,7 +165,7 @@ public final class BuiltInRules {
         // ---- last of the deletes: only when nothing else found a reason for this file
         Rule old = del("old_download", "Old large download", Techniques.OLD_DOWNLOADS, Option.R4, "Download not changed for {age} days")
                 .when(Tags.AREA, Op.EQ, "download").when(Tags.AGE_DAYS, Op.GT, num(UnitBuilder.OLD_DOWNLOAD_DAYS))
-                .when(Tags.SIZE_BYTES, Op.GE, num(UnitBuilder.OLD_DOWNLOAD_MIN));
+                .when(Tags.SIZE_BYTES, Op.GE, num(UnitBuilder.OLD_DOWNLOAD_MIN)).when(Tags.INSTALLER_KEPT, Op.IS_NO, "");
         old.onlyIfNoOtherOption = true;
         l.add(old);
         // ---- keep: a favourite in the gallery gets no suggestion at all (you marked it; unknown before Android 11)
@@ -146,6 +177,7 @@ public final class BuiltInRules {
         // ---- never delete: photos where Mirage sees people (not drawings); an identical, sent or worse burst copy may still go
         Rule people = rule("protect_people_mirage", "People seen by Mirage: never delete", Action.PROTECT, Techniques.PEOPLE_PROTECTED, Option.R0, Saving.FILE_SIZE, "");
         people.when(Tags.MIRAGE_PEOPLE, Op.GE, "1").when(new Rule.Condition(Tags.MIRAGE_STYLE, Op.IN, AlgorithmV3.DRAWN + "," + AlgorithmV3.COLLAGE, true));
+        people.fixed = true;                                  // done by Protection, always; listed so that you can read what it does
         l.add(people);
         // ---- never delete: important papers, and PDFs that could not be opened or read (an identical copy may still go)
         Rule papers = rule("protect_important_pdf", "Important papers: never delete", Action.PROTECT, Techniques.PDF_IMPORTANT, Option.R0, Saving.FILE_SIZE, "");
@@ -174,18 +206,32 @@ public final class BuiltInRules {
         l.add(re("reencode_music", "Music to 128 kbps", Action.REENCODE_AUDIO, Techniques.MUSIC, Option.R3, Saving.MUSIC,
                 "{kbps} kbps -> 128 kbps; small audible trade-off for some listeners")
                 .when(Tags.AREA, Op.EQ, "music").when(Tags.BITRATE_KBPS, Op.GT, "0").when(Tags.FILE_TYPE, Op.KNOWN, ""));
-        for (Rule r : l) { String t = FILE_TYPE.get(r.id); if (t != null) r.fileType = t; }
+        for (Rule r : l) { String t = FILE_TYPE.get(r.id); if (t != null) r.fileType = t; r.group = group(r.id); }
         return l;
+    }
+
+    /** The group a built-in delete rule ships in (Sureness); the rest, your judgement. */
+    static String group(String id) { String g = GROUP.get(id); return g == null ? Sureness.JUDGE : g; }
+
+    private static final java.util.Map<String, String> GROUP = new java.util.HashMap<String, String>();
+    static {
+        for (String id : new String[] {"junk_thumbnails", "stale_temp", "app_residue", "pc_leftover", "log_file", "hidden_cache", "system_update", "ext_cache",
+                "expired_status", "trash", "old_whatsapp_backup", "exact_duplicate", "installer_installed", "sent_copy", "video_sent_copy", "accidental_shot", "empty_file", "broken_picture"})
+            GROUP.put(id, Sureness.SURE);
+        for (String id : new String[] {"otp_screenshot", "old_payment", "expired_ticket", "pdf_expired_ticket", "pdf_old_receipt", "pdf_old_code", "payment_qr_photo"})
+            GROUP.put(id, Sureness.CERTAIN);
     }
 
     /** Which files each built-in rule is for; the rest are for any file (areas, duplicates, old downloads). */
     private static final java.util.Map<String, String> FILE_TYPE = new java.util.HashMap<String, String>();
     static {
+        FILE_TYPE.put("broken_picture", Tags.IMAGE);
         FILE_TYPE.put("sent_copy", Tags.IMAGE);
         FILE_TYPE.put("burst_extra", Tags.IMAGE);
         FILE_TYPE.put("blurry_photo", Tags.IMAGE);
         FILE_TYPE.put("otp_screenshot", Tags.IMAGE);
         FILE_TYPE.put("old_payment", Tags.IMAGE);
+        FILE_TYPE.put("payment_qr_photo", Tags.IMAGE);
         FILE_TYPE.put("expired_ticket", Tags.IMAGE);
         FILE_TYPE.put("old_ticket_no_date", Tags.IMAGE);
         FILE_TYPE.put("old_greeting", Tags.IMAGE);

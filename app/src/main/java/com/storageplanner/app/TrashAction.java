@@ -66,9 +66,15 @@ final class TrashAction {
     /** The last check before each move (core/BinCheck), and what it held back: path -> why. */
     private static BinCheck check;
     static final Map<String, String> refused = new java.util.concurrent.ConcurrentHashMap<String, String>();
-    static final BinCheck.Phone PHONE = new BinCheck.Phone() {
-        public long[] stat(String abs) { File f = new File(abs); return f.isFile() ? new long[]{f.length(), f.lastModified()} : null; }
-    };
+    static BinCheck.Phone phone(Context c) {
+        final Context app = c.getApplicationContext();
+        return new BinCheck.Phone() {
+            public long[] stat(String abs) { File f = new File(abs); return f.isFile() ? new long[]{f.length(), f.lastModified()} : null; }
+            public boolean installed(String pkg) {
+                try { return app.getPackageManager().getApplicationInfo(pkg, 0) != null; } catch (Throwable t) { return false; }
+            }
+        };
+    }
     /** What went wrong last time, in words (null when nothing did); shown in the clean-up summary. */
     static String lastError;
 
@@ -101,7 +107,7 @@ final class TrashAction {
         final Context app = a.getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
-                check = new BinCheck(checks, PHONE);                       // which copies stay, for the whole clean-up
+                check = new BinCheck(checks, phone(a));                       // which copies stay, for the whole clean-up
                 List<String> go = new ArrayList<String>();
                 for (String p : paths) if (allowed(p)) go.add(p);
                 paths.retainAll(new HashSet<String>(go));

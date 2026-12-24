@@ -93,7 +93,10 @@ public final class FileItem implements Cloneable {
     /** 1: a scan (its pages are pictures, PdfScan); 2: mostly pictures, with text (magazine, brochure); 0: neither; -1: not looked at. */
     public int pdfScan = -1;
 
-    public String apkPackage;     // for .apk files: the package inside
+    /** A picture nothing could be read from: BrokenCheck.BROKEN or OPENS; -1 = not asked (it was read, or is no picture) or not known. */
+    public int opens = -1;
+
+    public String apkPackage;     // for installers (.apk, .apks, .xapk): the package inside
     public long apkVersion;
 
     public FileItem(String rel, String abs, long size, long mtime) {

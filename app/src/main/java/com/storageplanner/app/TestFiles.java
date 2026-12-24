@@ -12,6 +12,7 @@ import android.graphics.pdf.PdfDocument;
 import android.media.ExifInterface;
 import android.media.MediaScannerConnection;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -25,8 +26,9 @@ import java.util.Random;
 /**
  * Test mode's test files (debug builds, Settings > Developer > Make test files): a small invented set, drawn here, that
  * gives every kind of suggestion something to find: exact copies, a sent copy, a burst, a blank, a dark and a blurry
- * picture, screenshots, an old document, an installer, a download that never finished. Written only into the test
- * folder; making them again writes the same files again.
+ * picture, a broken one and one cut in half, a photo of a payment stand, screenshots, an old document, empty files,
+ * installers, a download that never finished. "Many" adds 500 plain photos, so that an analysis takes long enough to be
+ * paused and reviewed meanwhile. Written only into the test folder; making them again writes the same files again.
  */
 final class TestFiles {
     private TestFiles() {}
@@ -35,7 +37,7 @@ final class TestFiles {
 
     interface Done { void done(String message); }
 
-    static void make(Context ctx, final Done d) {
+    static void make(Context ctx, final boolean many, final Done d) {
         if (!TestMode.on() || busy) return;
         final Context c = ctx.getApplicationContext();
         busy = true;
@@ -44,8 +46,8 @@ final class TestFiles {
                 String msg;
                 List<String> made = new ArrayList<String>();
                 try {
-                    write(c, TestMode.folder(), made);
-                    msg = "Made " + made.size() + " test files in " + com.storageplanner.core.TestFolder.NAME + ". Now analyse.";
+                    if (many) many(TestMode.folder(), made); else write(c, TestMode.folder(), made);
+                    msg = "Made " + String.format(Locale.US, "%,d", made.size()) + " test files in " + com.storageplanner.core.TestFolder.NAME + ". Now analyse.";
                 } catch (Throwable t) { msg = "Could not make the test files: " + t.getMessage(); }
                 if (!made.isEmpty()) MediaScannerConnection.scanFile(c, made.toArray(new String[0]), null, null);
                 final String m = msg;
@@ -78,6 +80,43 @@ final class TestFiles {
         bytes(root, "Download/movie.mp4.crdownload", 5 << 20, null, "2025-02-01 10:00:00", made);
         bytes(root, "Download/old-backup.zip", 12 << 20, new byte[]{'P', 'K', 3, 4}, "2024-06-01 10:00:00", made);
         bytes(root, "Documents/empty-note.txt", 0, null, "2025-01-01 10:00:00", made);
+        // 4.6: nothing in it, but from today (stays); a folder an app hides from the gallery, with a picture of its own (both stay)
+        bytes(root, "Documents/empty-today.txt", 0, null, new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new java.util.Date()), made);
+        bytes(root, "Pictures/Hidden from gallery/.nomedia", 0, null, "2025-01-01 10:00:00", made);
+        jpeg(root, "Pictures/Hidden from gallery/IMG_20250105_110000.jpg", scene(5, 0, 1600), "2025-01-05 11:00:00", made);
+        // a broken picture (goes), and one cut off halfway, which still shows its upper part (stays)
+        byte[] noise = new byte[24000];
+        new Random(404).nextBytes(noise);
+        for (int i = 0; i < noise.length; i++) if (noise[i] == (byte) 0xFF) noise[i] = 0;
+        System.arraycopy(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0}, 0, noise, 0, 4);
+        put(root, cam + "IMG_20250404_120000.jpg", noise, "2025-04-04 12:00:00", made);
+        ByteArrayOutputStream whole = new ByteArrayOutputStream();
+        Bitmap cut = scene(6, 0, 2000);
+        cut.compress(Bitmap.CompressFormat.JPEG, 92, whole);
+        cut.recycle();
+        put(root, cam + "IMG_20250405_120000.jpg", java.util.Arrays.copyOf(whole.toByteArray(), whole.size() / 2), "2025-04-05 12:00:00", made);
+        // a shop's payment stand
+        jpeg(root, cam + "IMG_20250510_190000.jpg", stand(), "2025-05-10 19:00:00", made);
+        // installers: this app's, again and a newer one (all go, it is installed); one of an app that is not, twice, and an older one (one stays)
+        copy(new File(c.getPackageCodePath()), root, "Download/storage-planner (1).apk", "2025-05-06 10:00:00", made);
+        bundle(root, "Download/storage-planner-new.xapk", c.getPackageName(), 999999, 1, "2025-05-07 10:00:00", made);
+        bundle(root, "Download/test-game_1.0.xapk", "com.example.testgame", 1, 2, "2025-04-01 10:00:00", made);
+        File game = bundle(root, "Download/test-game_2.0.xapk", "com.example.testgame", 2, 3, "2025-04-20 10:00:00", made);
+        copy(game, root, "Documents/test-game_2.0 (1).xapk", "2025-04-21 10:00:00", made);
+    }
+
+    /** 200 photos of a scene each, a day apart, all again in Download and half of them as WhatsApp sent copies. */
+    private static void many(File root, List<String> made) throws Exception {
+        if (root.getParentFile().getUsableSpace() < 1L << 30) throw new Exception("this needs 1 GB of free space");
+        SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US), name = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US);
+        long first = day.parse("2024-01-01 09:00:00").getTime();
+        for (int i = 0; i < 200; i++) {
+            java.util.Date d = new java.util.Date(first + i * 86400000L);
+            String when = day.format(d), n = name.format(d);
+            File f = jpeg(root, "DCIM/Camera/IMG_" + n + ".jpg", scene(1000 + i, 0, 960 + 4 * (i % 40)), when, made);
+            copy(f, root, "Download/IMG_" + n + ".jpg", when, made);
+            if (i % 2 == 0) copy(f, root, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent/IMG-" + n.substring(0, 8) + "-WA0001.jpg", when, made);
+        }
     }
 
     // ------------------------------------------------------------------ writing
@@ -142,6 +181,30 @@ final class TestFiles {
         finish(f, when, made);
     }
 
+    private static File put(File root, String rel, byte[] b, String when, List<String> made) throws Exception {
+        File f = target(root, rel);
+        FileOutputStream o = new FileOutputStream(f);
+        try { o.write(b); } finally { o.close(); }
+        finish(f, when, made);
+        return f;
+    }
+
+    /** An invented .xapk: it says which app and version, and holds 3 MB of nothing. */
+    private static File bundle(File root, String rel, String pkg, int version, int seed, String when, List<String> made) throws Exception {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(b);
+        z.putNextEntry(new java.util.zip.ZipEntry("manifest.json"));
+        z.write(("{\"xapk_version\":2,\"package_name\":\"" + pkg + "\",\"name\":\"Test\",\"version_code\":\"" + version + "\"}").getBytes("UTF-8"));
+        z.closeEntry();
+        byte[] body = new byte[3 << 20];
+        new Random(seed).nextBytes(body);
+        z.putNextEntry(new java.util.zip.ZipEntry("base.apk"));
+        z.write(body);
+        z.closeEntry();
+        z.close();
+        return put(root, rel, b.toByteArray(), when, made);
+    }
+
     private static void pdf(File root, String rel, String when, List<String> made) throws Exception {
         File f = target(root, rel);
         PdfDocument doc = new PdfDocument();
@@ -192,6 +255,35 @@ final class TestFiles {
         }
         return b;
     }
+
+    /** A counter with a payment stand on it: a coloured card, a shop's name and a payment code with an invented address (TestFolder.QR). */
+    private static Bitmap stand() {
+        int w = 1600, h = 1200, n = com.storageplanner.core.TestFolder.QR.length, cell = 14, x0 = (w - n * cell) / 2, y0 = 400;
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Random r = new Random(11);
+        c.drawColor(Color.rgb(100, 72, 48));
+        for (int i = 0; i < 2500; i++) {
+            p.setColor(Color.rgb(80 + r.nextInt(70), 55 + r.nextInt(50), 35 + r.nextInt(40)));
+            float x = r.nextInt(w), y = r.nextInt(h);
+            c.drawRect(x, y, x + 20 + r.nextInt(60), y + 3, p);
+        }
+        p.setColor(Color.rgb(95, 37, 159)); c.drawRect(480, 90, 1120, 1120, p);
+        p.setColor(Color.WHITE); p.setTextSize(64); c.drawText("Test Pay", 670, 200, p);
+        p.setTextSize(40); c.drawText("Test Shop", 710, 1050, p);
+        c.drawRect(x0 - 50, y0 - 50, x0 + n * cell + 50, y0 + n * cell + 50, p);
+        p.setColor(Color.BLACK); p.setAntiAlias(false);
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) if (com.storageplanner.core.TestFolder.QR[y].charAt(x) == '#')
+            c.drawRect(x0 + x * cell, y0 + y * cell, x0 + (x + 1) * cell, y0 + (y + 1) * cell, p);
+        int[] px = new int[w * h];                                            // grain, as in a photo
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        for (int i = 0; i < px.length; i++) { int d = r.nextInt(11) - 5; px[i] = Color.rgb(clip(Color.red(px[i]) + d), clip(Color.green(px[i]) + d), clip(Color.blue(px[i]) + d)); }
+        b.setPixels(px, 0, w, 0, 0, w, h);
+        return b;
+    }
+
+    private static int clip(int v) { return Math.max(0, Math.min(255, v)); }
 
     private static Bitmap plain(int color, int w) {
         Bitmap b = Bitmap.createBitmap(w, w * 3 / 4, Bitmap.Config.ARGB_8888);
