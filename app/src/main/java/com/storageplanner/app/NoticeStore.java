@@ -65,7 +65,9 @@ final class NoticeStore {
 
     static void setOn(Context c, String kind, boolean on) {
         if (on && !anyOn(c)) skipPast(c, minute(c));
-        prefs(c).edit().putBoolean(kind, on).apply();
+        SharedPreferences.Editor e = prefs(c).edit().putBoolean(kind, on);
+        if (on) e.putBoolean("told", true);                                    // Settings says next to the switch what it is
+        e.apply();
         if (!on) drop(c, kind);
         DailyJob.sync(c);
     }

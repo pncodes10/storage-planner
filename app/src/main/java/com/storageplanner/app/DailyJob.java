@@ -24,7 +24,7 @@ import java.util.Set;
  */
 public final class DailyJob extends JobService {
     private static final int ID_A = 41, ID_B = 42;
-    private static final long AGAIN_MS = 15 * 60000L, SOON_MS = 60000L, SLACK_MS = 15 * 60000L;
+    private static final long AGAIN_MS = 15 * 60000L, SOON_MS = 60000L;
 
     /** The id of the job that runs now (setting a job with its id would stop it), 0 when none does. Main thread. */
     private static int active;
@@ -73,7 +73,7 @@ public final class DailyJob extends JobService {
         x.putLong("at", at);
         long wait = Math.max(1000, at - System.currentTimeMillis());
         try {
-            j.schedule(new JobInfo.Builder(id, new ComponentName(c, DailyJob.class)).setMinimumLatency(wait).setOverrideDeadline(wait + SLACK_MS)
+            j.schedule(new JobInfo.Builder(id, new ComponentName(c, DailyJob.class)).setMinimumLatency(wait)
                     .setPersisted(true).setExtras(x).build());
         } catch (Throwable t) { android.util.Log.w("StoragePlanner", "The daily job could not be set", t); }
     }
