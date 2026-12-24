@@ -26,7 +26,7 @@ Requirements: Android 8.0 or later (API 26+). Archiving apps while keeping their
 
 ## Google Photos (debug builds only)
 
-This screen is only in debug builds (see **Debug and release builds**). Home > **Google Photos** finds what to delete in your Google Photos library. Google doesn't let any app delete from
+This screen is only in debug builds (see **Debug and release builds**); if you signed in with an earlier version, a release build lets you sign out in Settings. Home > **Google Photos** finds what to delete in your Google Photos library. Google doesn't let any app delete from
 Google Photos (and since March 2025 apps can't even read a whole library), so each finding opens in Google Photos with
 **Open in Google Photos** and you delete it there; a **Done** tick tracks what you have dealt with, and the list
 "Delete these N in Google Photos (X MB)", with a link to each item, can be shared or saved. This screen never touches

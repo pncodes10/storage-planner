@@ -162,13 +162,23 @@ final class Group {
     /** Whether at least one copy stays with these ticks. */
     boolean allowed(Set<String> delete) { return CopyChoice.allowed(paths(), delete); }
 
+    /** What the plan does with each copy today (path -> action). */
+    Map<String, String> now(Context c) {
+        Map<String, String> now = new HashMap<String, String>();
+        for (FileItem m : members) {
+            FinalPlan.Entry e = PlanStore.entry(c, m.rel);
+            if (e != null) now.put(m.rel, e.action);
+        }
+        return now;
+    }
+
     /** Puts your ticks into the plan (core/CopyChoice) and marks the copies reviewed: you looked at them side by side. */
     void apply(Context c, Set<String> delete) {
-        Map<String, String> now = new HashMap<String, String>();
+        Map<String, String> now = now(c);
         List<FinalPlan.Entry> all = new ArrayList<FinalPlan.Entry>();
         for (FileItem m : members) {
             FinalPlan.Entry e = PlanStore.entry(c, m.rel);
-            if (e != null) { all.add(e); now.put(m.rel, e.action); }
+            if (e != null) all.add(e);
         }
         Map<String, String> set = CopyChoice.actions(paths(), best.rel, delete, now);
         for (String action : new String[]{FinalPlan.DELETE, FinalPlan.KEEP}) {
@@ -180,11 +190,7 @@ final class Group {
     }
 
     /** Summary of a selection, for buttons and TalkBack. */
-    String summary(Set<String> delete) {
-        int n = 0; for (FileItem m : members) if (delete.contains(m.rel)) n++;
-        if (n == 0) return "Keep all " + members.size();
-        return "Delete " + n + ", keep " + (members.size() - n);
-    }
+    String summary(Set<String> delete, Map<String, String> now) { return CopyChoice.summary(paths(), delete, now); }
 
     static String facts(FileItem f) {
         StringBuilder b = new StringBuilder();
@@ -198,7 +204,7 @@ final class Group {
         return s < 0 ? "Internal storage" : f.rel.substring(0, s);
     }
 
-    /** Delete / Keep badge (the standard action icons). Fixed colours: it always sits on the dark photo background. */
+    /** Delete / Smaller / Keep badge (the standard action icons). Fixed colours: it always sits on the dark photo background. */
     static TextView badge(Context c, float sp) {
         TextView t = Ui.text(c, "", sp, 0xFFFFFFFF, true);
         t.setPadding(Ui.dp(c, 9), Ui.dp(c, 3), Ui.dp(c, 9), Ui.dp(c, 3));
@@ -207,13 +213,14 @@ final class Group {
         return t;
     }
 
-    static void setBadge(Context c, TextView t, boolean delete) {
-        Ui.actionBadgeText(c, t, delete ? com.storageplanner.core.FinalPlan.DELETE : com.storageplanner.core.FinalPlan.KEEP, delete ? "Delete" : "Keep");
+    /** action: what happens to the copy (core/CopyChoice.after). */
+    static void setBadge(Context c, TextView t, String action) {
+        Ui.actionBadgeText(c, t, action, FinalPlan.DELETE.equals(action) ? "Delete" : FinalPlan.COMPRESS.equals(action) ? "Smaller" : "Keep");
     }
 
     /** Spoken description of one member and its current state. */
-    String spoken(FileItem m, boolean delete) {
-        return (delete ? "Marked for deletion: " : "Kept: ") + m.name() + ". " + note(m).replace("★ ", "") + ". "
+    String spoken(FileItem m, String action) {
+        return (FinalPlan.DELETE.equals(action) ? "Marked for deletion: " : FinalPlan.COMPRESS.equals(action) ? "Will be made smaller: " : "Kept: ") + m.name() + ". " + note(m).replace("★ ", "") + ". "
                 + facts(m).replace(" · ", ", ") + ".";
     }
 }

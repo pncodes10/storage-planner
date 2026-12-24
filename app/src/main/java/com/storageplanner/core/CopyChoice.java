@@ -33,4 +33,27 @@ public final class CopyChoice {
         }
         return out;
     }
+
+    /** What happens to one copy with these ticks: deleted, made smaller (the plan does that and it has no tick) or kept. */
+    public static String after(String m, Set<String> delete, Map<String, String> now) {
+        if (delete.contains(m)) return FinalPlan.DELETE;
+        return FinalPlan.COMPRESS.equals(now.get(m)) ? FinalPlan.COMPRESS : FinalPlan.KEEP;
+    }
+
+    /** The ticks in a few words: "Delete 2, keep 1", "Delete 1, make smaller 1, keep 1", "Keep all 3". */
+    public static String summary(List<String> members, Set<String> delete, Map<String, String> now) {
+        int del = 0, small = 0;
+        for (String m : members) {
+            String a = after(m, delete, now);
+            if (FinalPlan.DELETE.equals(a)) del++;
+            else if (FinalPlan.COMPRESS.equals(a)) small++;
+        }
+        int keep = members.size() - del - small;
+        if (keep == members.size()) return "Keep all " + keep;
+        StringBuilder b = new StringBuilder();
+        if (del > 0) b.append("Delete ").append(del);
+        if (small > 0) b.append(b.length() == 0 ? "Make smaller " : ", make smaller ").append(small);
+        if (keep > 0) b.append(", keep ").append(keep);
+        return b.toString();
+    }
 }

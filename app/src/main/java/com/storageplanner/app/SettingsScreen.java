@@ -245,6 +245,16 @@ public final class SettingsScreen extends Screen {
         // ---- developer (debug builds only)
         if (Dev.TOOLS) developer();
 
+        // ---- Google Photos: its screens are in debug builds only, but whoever signed in before can still sign out here
+        if (!Dev.TOOLS && GoogleAccount.signedIn(a)) {
+            LinearLayout go = section("Google Photos", com.storageplanner.R.drawable.ic_photo, Ui.amber);
+            Ui.add(go, Ui.text(a, "This version doesn't use Google Photos. You are still signed in from an earlier one. Signing out removes this app's access to your Google account.", 13, Ui.text2, false), 6);
+            LinearLayout out = Ui.pill(a, "Sign out of Google", com.storageplanner.R.drawable.ic_photo, false);
+            out.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { GoogleAccount.signOut(a); a.toast("Signed out."); refresh(); } });
+            LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-2, -2); ol.topMargin = dp(12);
+            go.addView(out, ol);
+        }
+
         // ---- about
         LinearLayout ab = section("About", com.storageplanner.R.drawable.ic_info, Ui.green);
         String version = "";

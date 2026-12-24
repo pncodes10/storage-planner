@@ -45,7 +45,7 @@ public final class CopyChoiceTest {
 
         // whatever is ticked, after applying it at least one copy is not deleted
         String[] acts = {D, C, K};
-        boolean stays = true;
+        boolean stays = true, says = true;
         for (int t = 0; t < 8; t++) for (String x : acts) for (String y : acts) for (String z : acts) {
             Set<String> del = new HashSet<String>();
             for (int i = 0; i < 3; i++) if ((t & (1 << i)) != 0) del.add(all.get(i));
@@ -55,8 +55,15 @@ public final class CopyChoiceTest {
             int left = 0;
             for (String a : after.values()) if (!D.equals(a)) left++;
             stays &= left == 3 - del.size() && left > 0;
+            for (String p : all) says &= after.get(p).equals(CopyChoice.after(p, del, now(x, y, z)));
         }
         check("exactly the ticked copies are deleted, and one always stays", stays);
+        check("what the badges say is what the plan does", says);
+        check("the summary counts deleted and kept", "Delete 2, keep 1".equals(CopyChoice.summary(all, ticks("b", "c"), now(K, D, D))));
+        check("a copy made smaller is not called kept", "Delete 1, make smaller 1, keep 1".equals(CopyChoice.summary(all, ticks("b"), now(K, D, C))));
+        check("only made smaller", "Make smaller 1, keep 2".equals(CopyChoice.summary(all, ticks(), now(K, D, C))));
+        check("nothing kept as it is", "Delete 1, make smaller 2".equals(CopyChoice.summary(all, ticks("b"), now(C, D, C))));
+        check("nothing changes", "Keep all 3".equals(CopyChoice.summary(all, ticks(), now(K, D, K))));
 
         System.out.println((checks - fails) + "/" + checks + " copy choice checks pass");
         if (fails > 0) System.exit(1);
