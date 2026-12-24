@@ -84,16 +84,18 @@ jobs:
             $(find app/src/main/java/com/storageplanner/core app/src/main/java/com/google -name "*.java") \
             $T/MotionPhoto.java $T/CopyPaths.java $T/PdfWriter.java \
             jvmtest/com/storageplanner/test/JvmPlatform.java jvmtest/com/storageplanner/test/CategoryTest.java \
-            jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java jvmtest/com/storageplanner/test/VersusTest.java \
+            jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java \
             jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/LearnerTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java jvmtest/com/storageplanner/test/TasteTrainerTest.java jvmtest/com/storageplanner/test/FaceGuardTest.java jvmtest/com/storageplanner/test/DecisionsTest.java \
             jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/ReviewPlanTest.java jvmtest/com/storageplanner/test/LabelExportTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
             jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
             jvmtest/com/storageplanner/test/PdfShrinkTest.java jvmtest/com/storageplanner/test/ClassifierTest.java \
             jvmtest/com/storageplanner/test/StreamingTest.java jvmtest/com/storageplanner/test/RulesTest.java \
-            jvmtest/com/storageplanner/test/RulesEquivalenceTest.java jvmtest/com/storageplanner/test/LegacyUnitBuilder.java
+            jvmtest/com/storageplanner/test/RulesEquivalenceTest.java jvmtest/com/storageplanner/test/LegacyUnitBuilder.java \
+            jvmtest/com/storageplanner/test/ResultStoreTest.java jvmtest/com/storageplanner/test/RuleMatchTest.java \
+            jvmtest/com/storageplanner/test/AppPlanTest.java jvmtest/com/storageplanner/test/CopyChoiceTest.java \
+            jvmtest/com/storageplanner/test/ScreensTest.java jvmtest/com/storageplanner/test/TestFolderTest.java
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SceneTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTest
-          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.VersusTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTagsTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.FinalPlanTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.LearnerTest
@@ -113,6 +115,12 @@ jobs:
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.StreamingTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesEquivalenceTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ResultStoreTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RuleMatchTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.AppPlanTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.CopyChoiceTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ScreensTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TestFolderTest
 
       - name: Android SDK parts
         run: |

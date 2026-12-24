@@ -258,35 +258,40 @@ public final class RuleMatchTest {
                 for (Option o : u.options) if (o.technique.equals("My rule: Mine") && n++ < 25) accepted.put(u.id, o.technique);
                 if (!u.options.isEmpty() && n % 7 == 3) kept.add(u.id);
             }
-            long need = (r.total - r.free) / 4;
-            Planner.Plan p1 = Review.planWithDecisions(before.units, kept, accepted, need, 0);
-            check("decisions made under the user's rule were forced into the plan", n > 5 && !p1.chosen.isEmpty());
+            List<FinalPlan.Entry> p1 = plan(r, before, kept, accepted);
+            int forced = 0;
+            for (FinalPlan.Entry e : p1) if (accepted.containsKey(e.file.rel) && !kept.contains(e.file.rel) && e.chosen && FinalPlan.DELETE.equals(e.action)) forced++;
+            check("decisions made under the user's rule are in the plan", n > 5 && forced > 5);
             withMine.find(mine.id).enabled = false;
             UnitBuilder after = new UnitBuilder(r, est, 34, withMine);
-            boolean ok = true; String err = "";
-            Planner.Plan p2 = null, p3 = null;
-            try {
-                p2 = Review.planWithDecisions(after.units, kept, accepted, need, 0);
-                p3 = Review.planWithDecisions(after.units, kept, accepted, need, 1);
-            } catch (RuntimeException e) { ok = false; err = e.toString(); }
-            check("a decision for a technique that is gone does not crash the planner " + err, ok);
-            boolean none = ok;
-            if (ok) for (Map.Entry<Unit, Option> e : p2.chosen.entrySet()) none &= !e.getValue().technique.equals("My rule: Mine");
-            if (ok) for (String id : kept) for (Map.Entry<Unit, Option> e : p2.chosen.entrySet()) none &= !e.getKey().id.equals(id);
-            check("the dead decisions are ignored and the kept ones still kept", none);
+            List<FinalPlan.Entry> p2 = plan(r, after, kept, accepted);
+            boolean none = true, keptOk = true;
+            for (FinalPlan.Entry e : p2) {
+                if (kept.contains(e.file.rel)) keptOk &= e.chosen && FinalPlan.KEEP.equals(e.action);
+                else if (accepted.containsKey(e.file.rel)) none &= !e.chosen && e.action.equals(e.suggestedAction);
+            }
+            check("a decision for a technique that is gone is ignored: the rules' suggestion applies", none);
+            check("the kept ones are still kept", keptOk);
             boolean orphan = true;
             for (Map.Entry<String, String> e : accepted.entrySet())
                 for (Unit u : after.units) if (u.id.equals(e.getKey()) && Review.optionFor(u, e.getValue()) != null) orphan = false;
             check("optionFor says there is no option for a technique that is gone", orphan);
             withMine.find(mine.id).enabled = true;
-            UnitBuilder again = new UnitBuilder(r, est, 34, withMine);
-            Planner.Plan p4 = Review.planWithDecisions(again.units, kept, accepted, need, 0);
-            check("turning the rule back on brings the decisions back (they were never deleted)", p4.saved() == p1.saved() && p4.chosen.size() == p1.chosen.size());
+            List<FinalPlan.Entry> p4 = plan(r, new UnitBuilder(r, est, 34, withMine), kept, accepted);
+            boolean same = p4.size() == p1.size();
+            for (int i = 0; same && i < p1.size(); i++) same = p1.get(i).action.equals(p4.get(i).action) && p1.get(i).chosen == p4.get(i).chosen;
+            check("turning the rule back on brings the decisions back (they were never deleted)", same);
             check("the plan with no user rules is the plan of the defaults", sameSummary(new UnitBuilder(r, est, 34, RuleSet.fromText(RuleSet.defaults().toText())), new UnitBuilder(r, est, 34)));
         }
 
         System.out.println((checks - fails) + "/" + checks + " rule-match checks pass");
         if (fails > 0) System.exit(1);
+    }
+
+    static List<FinalPlan.Entry> plan(Scanner.Result r, UnitBuilder ub, Set<String> kept, Map<String, String> accepted) {
+        Map<String, Unit> units = new HashMap<String, Unit>();
+        for (Unit u : ub.units) units.put(u.id, u);
+        return FinalPlan.build(r.files, units, null, kept, accepted);
     }
 
     static boolean sameSummary(UnitBuilder a, UnitBuilder b) { return RulesEquivalenceTest.summary(a.units).equals(RulesEquivalenceTest.summary(b.units)); }
