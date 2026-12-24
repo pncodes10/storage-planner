@@ -205,7 +205,7 @@ How the plan is made (the screens are described above):
   plan and are in History: deleted, made smaller, or kept. A kept file, and one that can never be made smaller, is not
   suggested again (`core/Settled`, `files/settled.tsv`) unless the file changes or you choose **Suggest it again**: long-press
   it under *Everything else, kept*, or tap **In your plan** in the viewer or in History. What you said no to, and what the last
-  check held back, stays in the plan. **Start over** puts every file back to its suggestion, those of earlier clean-ups too.
+  check held back, stays in the plan. **Start over** puts every file back to its suggestion, those of earlier clean-ups too, and forgets the dates for *Delete later*.
 - **Clean up** asks once before anything moves, for all files together, after the smaller copies are made. Files to delete
   move to the phone's Recycle bin (Android's trash, Android 11+), where they stay 30 days and can be put back; files to make smaller get a checked copy first and the original goes to the bin. Details:
   [docs/CLEANUP.md](docs/CLEANUP.md).
@@ -265,13 +265,43 @@ In a debug build, Settings > **Developer** has:
   that test mode is on. Turning it off brings back the real data, which was not touched. The app switches only when nothing is
   running and everything is saved. **Make test files** writes a small invented set (copies, a burst, blank, dark and blurry
   pictures, screenshots, an old document, an installer...); **Change a test file** and **Remove a kept copy** do what another
-  app might between the review and the clean-up, to test the last check; **Clear test data** forgets test mode's data, not the files. The
+  app might between the review and the clean-up, to test the last check; **Show the biggest file now**, **Make two bad shots from today**, **Look for new shots now** and
+  **Make delete-later files due** run the daily notifications without waiting; **Clear test data** forgets test mode's data, not the files. The
   normal analysis skips the folder in every build.
 - **Load a model file**: tries a trained model before it is published. The published model stays next to it, and *Remove the
   loaded model* goes back to it.
 
 `FinalPlanTest` checks the suggestions, choices, earlier decisions, compress only where possible, tabs, groups, totals,
 saving the choices and the card's analysis (`core/Explain`).
+
+## One suggestion a day, and delete later (new in 4.6)
+Android 11 and newer (they need the phone's Recycle bin).
+
+**The daily notification** is on until you switch it off; Home explains it on a card first, and none comes before that card
+was shown. At 8 PM, or the time you set in Settings > Notifications:
+- **The biggest file your plan would delete**, from 10 MB: one the app suggests (a rule or the trained model), not only one
+  you picked, reviewed or not. The same file may come again the next day until you answer.
+- **New blurry or blank shots**, on days when there are some: camera photos and screenshots since the last look, at most two
+  days back and 80 of them. The ones the last analysis doesn't have are looked at then, on the phone, with the same checks.
+  Not in battery saver, below 15%, or without the Mirage model.
+
+*Delete* opens the app, which asks before anything moves ([docs/CLEANUP.md](docs/CLEANUP.md)). *Keep* means it is never
+suggested again. Both count as your decision, for History and for the trained model.
+
+**What never comes in one** (`core/Notices.refuse`): people, favourites, ID documents and important papers, not even a copy of
+one that stays; and any file whose checks for those haven't run. Not known means no. Favourites are read again from the
+gallery at that moment. The file must be on the phone as it was analysed, and a copy must leave a copy.
+
+**Delete later:** long-press a file (or the link on its card): 1 day, 1 week, 1 month, 6 months, 1 year, or a date. Until then
+a clean-up leaves the file alone and the plan doesn't count what it frees. On the day a notification asks, once; nothing is
+deleted by itself. Review plan > *Delete later* lists them, also the ones you didn't answer. A date is not a decision yet: nothing
+is learned from it. A choice made meanwhile, and *Start over*, take its place.
+
+How it works: one job a day (`app/DailyJob`), which sets the next one when it starts and is kept over a restart. No exact alarm, so
+it can be some minutes late; up to three hours late it still comes, after that the day is skipped. Changed clocks, time zones and
+daylight saving are handled in `core/DailyTime`. `app/DailyCheck` is what it does, `app/NoticeStore` the settings and the
+notifications, `app/NoticeTap` what a tap does, `app/NewShots` the look at new pictures. Tests: `DailyTimeTest`, `NoticesTest`,
+`LaterTest`. In test mode, Settings > Developer has a button for each.
 
 ## View files in the app
 
@@ -882,7 +912,8 @@ The app also contains one private, read-only file provider. It isn't exported, a
 - **`WRITE_EXTERNAL_STORAGE`** (Android 8-10 only): save the exports, the Lab log and the Lab's test copies to Download.
 - **Usage access** (`PACKAGE_USAGE_STATS`, optional) and **`QUERY_ALL_PACKAGES`**: app sizes, caches and last-used dates for every installed app.
 - **`FOREGROUND_SERVICE`** and **`FOREGROUND_SERVICE_DATA_SYNC`** (new in 1.2): run the analysis as a foreground service of type *dataSync* (local file processing) so it is not stopped when you switch apps.
-- **`POST_NOTIFICATIONS`** (new in 1.2, asked on Android 13+): show the progress and "plan is ready" notifications. Optional.
+- **`POST_NOTIFICATIONS`** (new in 1.2, asked on Android 13+): show the progress, "plan is ready" and daily notifications. Optional.
+- **`RECEIVE_BOOT_COMPLETED`** (new in 4.6): Android wants it for a job that is still there after the phone restarts (the daily notification). The app itself does not start with the phone.
 - **`WAKE_LOCK`** (new in 1.2): keep the processor awake during the scan when the screen turns off (released when done, at most 60 minutes).
 - **`ACCESS_MEDIA_LOCATION`** (new with the Motion Photo Lab, asked on Android 10+ when the Lab opens): without it Android hides the GPS location inside photos from the app, so a Motion Photo copy would silently lose it. It only lets the app read the location already stored in your photos; nothing is sent anywhere. Optional: without it the Lab warns that copies may lack the location.
 - **`INTERNET`** (new in 1.9): for the update check and download (see **App updates**), the Mirage model download, and, only after you sign in with Google, the Google Photos account features (see **Google Photos**). The audit fails if any other class uses the network.
@@ -997,6 +1028,7 @@ includes them.
   - **Rule / RuleSet / BuiltInRules:** the rule engine: conditions on tags, the built-in rules, the user's rules and their text format.
   - **FinalPlan / ReviewPlan / Piles:** what happens to every file, and the review's sections, groups and progress.
   - **ReviewMarks / Dwell / Settled:** what counts as reviewed, when a tile was looked at, and the files a clean-up is done with.
+  - **DailyTime / Notices / Later:** when the daily notification is due, what may come in one and what is remembered of it, and the files with a day to delete them on.
   - **Swipe:** what a drag on a review card means.
   - **BinCheck / Lasting:** the last check before the Recycle bin; the reasons a file is never made smaller.
   - **AppPlan / CopyChoice:** what is suggested for installed apps; what the ticks on Compare change.
@@ -1005,7 +1037,8 @@ includes them.
   - **Report:** sizes and dates in words.
   - **ResultStore:** versioned binary format for saved results (with checksum).
 - `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen (Home), PlanScreen, TypeScreen and SectionScreen (Review plan), ConfirmScreen, CleaningScreen and ChangesScreen (clean-up and history), ListScreen (installed apps), DetailScreen, CompareScreen, ViewerScreen, SearchScreen, SettingsScreen, RulesScreen and TrainScreen; Group holds the copies of one photo; Tick is the delete box; LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds the results; PlanStore the plan and your choices; Saver is the one thread that writes the app's files; Thumbs, MeterView, MediaOpen.
-  - **Dev / TestMode / TestFiles / App:** the developer tools' gate, test mode and its files (debug builds).
+  - **DailyJob / DailyCheck / NewShots / NoticeStore / NoticeTap / NoticeViews:** the daily notifications; **LaterPicker / LaterScreen:** delete later.
+  - **Dev / TestMode / TestFiles / TestNotices / App:** the developer tools' gate, test mode and its files (debug builds).
   - **AndroidPlatform:** reads files and system stats.
   - **Calibrator:** on-device measurement.
   - **Ssim:** matches scikit-image to 1e-14.
@@ -1015,7 +1048,7 @@ includes them.
   - **CompressCompareScreen:** the Lab's original vs compressed view: side by side, flip, and amplified difference.
 - `app/src/main/java/com/storageplanner/tools/`: **tools** for the future action taker, never called by the planner. Today: image compression (ImageCompressor, HeifEncoder, Guard, Ssim, Exif, WebpMeta, CopyPaths). See its [README](app/src/main/java/com/storageplanner/tools/README.md).
   - **ResultFiles:** saves and loads results in app-private storage (AtomicFile).
-- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), swipes on cards (SwipeTest), the last check before the Recycle bin on real files (BinCheckTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
+- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), swipes on cards (SwipeTest), the daily notification and delete later (DailyTimeTest, NoticesTest, LaterTest), the last check before the Recycle bin on real files (BinCheckTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
 - `tools/eyemodel/`: how the eye model was trained and checked.
 - `tools/test_ocr_page.py`: runs the app's offline text-reader page in Chromium the way the app serves it.
 - `tools/ocr_assets.sha256`, `tools/face_assets.sha256`: pinned hashes of the text-reader and face-detector files (checked by the audit).

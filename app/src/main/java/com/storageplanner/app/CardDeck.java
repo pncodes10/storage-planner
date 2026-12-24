@@ -53,12 +53,15 @@ final class CardDeck {
         void reload();
         /** The long-press menu of one file. */
         void menu(FinalPlan.Entry e);
+        /** Asks for a day to delete this file on. */
+        void later(FinalPlan.Entry e);
     }
 
     /** One step you took: where the deck was, and the choices and marks of its files before. */
     private static final class Step {
         String at;                                                    // the card's first file
         final Map<String, String> choices = new HashMap<String, String>();
+        final Map<String, Long> days = new HashMap<String, Long>();   // of the files with a day to delete them on
         ReviewMarks marks;                                            // null: only went on to the next card
     }
 
@@ -99,7 +102,10 @@ final class CardDeck {
         Step s = new Step();
         s.at = u.members.get(0).file.rel;
         if (changes) {
-            for (FinalPlan.Entry e : u.members) s.choices.put(e.file.rel, PlanStore.choices(a).get(e.file.rel));
+            for (FinalPlan.Entry e : u.members) {
+                s.choices.put(e.file.rel, PlanStore.choices(a).get(e.file.rel));
+                if (e.later != 0) s.days.put(e.file.rel, e.later);
+            }
             s.marks = Reviews.some(a, s.choices.keySet());
         }
         return s;
@@ -115,6 +121,7 @@ final class CardDeck {
         if (s.marks != null) {
             PlanStore.restoreChoices(a, s.choices);
             Reviews.restore(a, s.choices.keySet(), s.marks);
+            for (Map.Entry<String, Long> d : s.days.entrySet()) { FinalPlan.Entry e = PlanStore.entry(a, d.getKey()); if (e != null && e.later == 0) PlanStore.setLater(a, e, d.getValue()); }
             host.reload();
         }
         at = Math.max(0, index(s.at));
@@ -386,7 +393,7 @@ final class CardDeck {
         if (FinalPlan.COMPRESS.equals(e.action) && e.saved() > 0) s += " → about " + Report.size(Math.max(0, e.file.size - e.saved()));
         s += " · " + com.storageplanner.core.Tags.source(e.file);
         if (e.file.width > 0 && e.file.height > 0) s += " · " + e.file.width + "×" + e.file.height;
-        return s + " · " + Ui.date(e.file.mtime);
+        return s + " · " + Ui.date(e.file.mtime) + (e.later != 0 ? " · to delete on " + LaterPicker.date(e.later) : "");
     }
 
     private void links(LinearLayout col, final FinalPlan.Entry e, final Group g) {
@@ -399,6 +406,10 @@ final class CardDeck {
         if (pics >= 2) {
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2); l.leftMargin = dp(24);
             r.addView(Ui.link(a, "Compare", new View.OnClickListener() { public void onClick(View v) { a.push(new CompareScreen(a, g, null, null)); } }), l);
+        }
+        if (g == null && NoticeStore.supported() && LaterPicker.refuse(e) == null) {
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2); ll.leftMargin = dp(24);
+            r.addView(Ui.link(a, "Delete later", new View.OnClickListener() { public void onClick(View v) { host.later(e); } }), ll);
         }
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2); l.leftMargin = dp(24);
         r.addView(Ui.link(a, "More", new View.OnClickListener() { public void onClick(View v) { host.menu(e); } }), l);

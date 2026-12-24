@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.util.AtomicFile;
 
 import com.storageplanner.core.ResultStore;
+import com.storageplanner.core.UnitBuilder;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
@@ -41,9 +42,11 @@ final class ResultFiles {
         }
     }
 
-    private static boolean write(Context c, ResultStore.Saved s) {
+    private static boolean write(Context c, ResultStore.Saved s) { return write(file(c), s); }
+
+    /** Writes results in the same form to a file of their own (new shots, NewShots). */
+    static boolean write(AtomicFile af, ResultStore.Saved s) {
         synchronized (LOCK) {
-            AtomicFile af = file(c);
             FileOutputStream fos = null;
             try {
                 fos = af.startWrite();
@@ -62,18 +65,55 @@ final class ResultFiles {
     /** Blocking read (call off the main thread). Null if missing, unreadable or another format version. */
     static ResultStore.Saved load(Context c) {
         synchronized (LOCK) {
-            FileInputStream in = null;
-            try {
-                in = file(c).openRead();
-                ResultStore.Saved s = ResultStore.tryRead(in);
-                if (s != null) current = s.result;
-                return s;
-            } catch (Throwable t) {
-                return null;
-            } finally {
-                if (in != null) try { in.close(); } catch (Throwable ignored) {}
-            }
+            ResultStore.Saved s = read(file(c));
+            if (s != null) current = s.result;
+            return s;
         }
+    }
+
+    static ResultStore.Saved read(AtomicFile af) {
+        FileInputStream in = null;
+        try {
+            in = af.openRead();
+            return ResultStore.tryRead(in);
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /**
+     * Loads the saved results into Session, for the app or for the daily check, whichever comes first; the open app is told
+     * when they are there (or could not be read). Main thread; nothing happens when they are loading already.
+     */
+    static void open(Context c) {
+        if (loading) return;
+        loading = true;
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                ResultStore.Saved s = load(app);
+                UnitBuilder ub = null;
+                final int rulesVersion = RulesStore.version();
+                if (s != null) {
+                    try { ub = new UnitBuilder(s.result, s.est, s.sdk, RulesStore.get(app)); } catch (Throwable t) { ub = null; }
+                }
+                final ResultStore.Saved fs = s; final UnitBuilder fub = ub;
+                AnalysisState.UI.post(new Runnable() {
+                    public void run() {
+                        loading = false;
+                        if (fs != null && fub != null && !Session.hasResults()) {
+                            try {
+                                Session.set(fs.result, fub, fs.est, fs.appStats, fs.sdk);
+                                if (RulesStore.version() != rulesVersion) Session.rebuild(app, null);    // the rules were saved while the results loaded
+                            } catch (Throwable t) { Session.result = null; Session.ub = null; }
+                        }
+                        MainActivity.resultsLoaded();
+                    }
+                });
+            }
+        }, "load-results").start();
     }
 
     /** Removes the saved results (an analysis thrown away: the next one starts from the beginning). */

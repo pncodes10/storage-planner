@@ -453,6 +453,8 @@ public final class SetupScreen extends Screen {
         }
         c.setContentDescription("Your plan frees " + Report.size(t.freed()) + ". Reviewed " + pr.reviewed + " of " + pr.planned + " files." + (freesNow == null ? "" : " " + freesNow + "."));
         put(stateBox, c, 0);
+        LinearLayout daily = pz != null ? null : NoticeViews.home(a, new Runnable() { public void run() { refresh(); } });
+        if (daily != null) put(stateBox, daily, 16);
         String note = Reviews.note(a);
         if (note != null) put(stateBox, Ui.tip(a, note, new Runnable() { public void run() { Reviews.dismissNote(a); refresh(); } }), 16);
 

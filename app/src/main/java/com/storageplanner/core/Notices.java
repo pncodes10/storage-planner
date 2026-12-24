@@ -58,7 +58,7 @@ public final class Notices {
             if (!Sorter.current(f) || f.mirageVersion <= 0 || f.miragePeople < 0) return UNCHECKED;
             // faces are counted on camera photos, but not on ones with nothing visible in them; and not on screenshots or
             // drawings: for those Mirage's count, just asked, is the answer
-            if ("camera".equals(f.area) && f.faces < 0 && !PhotoCategory.ACCIDENTAL.equals(f.category)) return UNCHECKED;
+            if ("camera".equals(f.area) && f.faces < 0 && !blank(f)) return UNCHECKED;
         } else if (video) {
             if (f.vPeople > 0) return PEOPLE;
             if (f.videoVersion <= 0 || f.vPeople < 0) return UNCHECKED;
@@ -72,6 +72,12 @@ public final class Notices {
             if (PdfCheck.IMPORTANT.equals(PdfCheck.fromName(f.name().replaceAll("\\.[^.]*$", "")))) return PAPER;
         }
         return null;
+    }
+
+    /** A photo with nothing visible in it: dark, or one even colour (by the measures of PhotoCategory.accidental). */
+    static boolean blank(FileItem f) {
+        ImageSignals.S s = f.signals;
+        return PhotoCategory.ACCIDENTAL.equals(f.category) || s != null && s.textBlobs < 20 && (s.contrast < 16 && !s.page() || s.meanLuma < 25 && s.contrast < 30);
     }
 
     private static final java.util.Set<String> MEDIA = new java.util.HashSet<String>(java.util.Arrays.asList("jpeg", "png", "webp", "heic", "avif", "mp4", "mkv", "pdf"));

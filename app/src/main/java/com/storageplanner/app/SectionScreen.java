@@ -126,6 +126,7 @@ public final class SectionScreen extends Screen {
             public void counted() { reviewed = Reviews.set(a, PlanStore.entries(a)); updateSummary(); }
             public void reload() { load(); }
             public void menu(FinalPlan.Entry e) { showActions(e); }
+            public void later(FinalPlan.Entry e) { SectionScreen.this.later(e); }
         });
         load();
         return root;
@@ -208,7 +209,7 @@ public final class SectionScreen extends Screen {
     private void updateSummary() {
         int planned = 0, rev = 0;
         long frees = 0;                                        // what you reviewed frees
-        for (Unit u : units) for (FinalPlan.Entry e : u.planned) { planned++; if (reviewed.contains(e.file.rel)) { rev++; frees += e.saved(); } }
+        for (Unit u : units) for (FinalPlan.Entry e : u.planned) { planned++; if (reviewed.contains(e.file.rel)) { rev++; if (e.later == 0) frees += e.saved(); } }
         String s;
         if (ReviewPlan.REST.equals(id)) s = Piles.count(units.size(), "file") + " kept as " + (units.size() == 1 ? "it is" : "they are") + ". Tap to look; long-press to change one.";
         else {
@@ -421,12 +422,24 @@ public final class SectionScreen extends Screen {
                 a.toast(now == null || FinalPlan.KEEP.equals(now.action) ? "The plan keeps this file." : "Suggested again: " + FinalPlan.actionLabel(now.action).toLowerCase(Locale.ROOT) + ".");
             }
         }), 6);
+        if (NoticeStore.supported()) {
+            String no = LaterPicker.refuse(e);
+            if (no != null) Ui.add(v, Ui.text(a, "Delete later isn't offered: " + no + ".", 13, Ui.text2, false), 6);
+            else Ui.add(v, Ui.link(a, e.later != 0 ? "Delete later: " + LaterPicker.date(e.later) : "Delete later", new View.OnClickListener() {
+                public void onClick(View x) { dlg[0].dismiss(); later(e); }
+            }), 6);
+        }
         TextView look = Ui.link(a, "Look closer", new View.OnClickListener() {
             public void onClick(View x) { dlg[0].dismiss(); a.push(new ViewerScreen(a, e.file)); }
         });
         Ui.add(v, look, 6);
         dlg[0] = new AlertDialog.Builder(a).setView(v).create();
         dlg[0].show();
+    }
+
+    private void later(FinalPlan.Entry e) {
+        if (locked()) { lockedToast(); return; }
+        LaterPicker.open(a, e, new Runnable() { public void run() { load(); } });
     }
 
     // ------------------------------------------------------------------ grid
@@ -569,7 +582,7 @@ public final class SectionScreen extends Screen {
             star.setVisibility(best ? View.VISIBLE : View.GONE);
             root.setForeground(best ? Ui.outlineDrawable(a, GOLD, 3) : null);
             badge.set(en.action);
-            boolean seen = !ReviewPlan.REST.equals(id) && Reviews.is(a, en);
+            boolean seen = !ReviewPlan.REST.equals(id) && (en.later != 0 || Reviews.is(a, en));
             caption.setBackgroundColor(Ui.alpha(seen ? Ui.reviewed : Ui.bg, 0xB0));
             if (cols >= 5) {                                       // too small for words: a thin green strip once reviewed
                 caption.setVisibility(seen ? View.VISIBLE : View.GONE);
@@ -577,9 +590,9 @@ public final class SectionScreen extends Screen {
                 caption.setTextSize(3);
             } else {
                 caption.setVisibility(View.VISIBLE);
-                caption.setText(cols == 1 ? detail(en, u, best) : (best ? "best · " : "") + Report.size(f.size));
+                caption.setText(cols == 1 ? detail(en, u, best) : (best ? "best · " : "") + (en.later != 0 ? "on " + LaterPicker.date(en.later) : Report.size(f.size)));
             }
-            root.setContentDescription(f.name() + ", " + Report.size(f.size) + ", " + FinalPlan.actionLabel(en.action) + (best ? ", best copy" : "") + (seen ? ", reviewed" : "")
+            root.setContentDescription(f.name() + ", " + Report.size(f.size) + ", " + FinalPlan.actionLabel(en.action) + (best ? ", best copy" : "") + (en.later != 0 ? ", to delete on " + LaterPicker.date(en.later) : "") + (seen ? ", reviewed" : "")
                     + ". Double tap to " + (ReviewPlan.REST.equals(id) ? "look at it" : "switch between keep and the suggestion") + ", long press for keep, compress or delete.");
         }
     }
@@ -587,7 +600,8 @@ public final class SectionScreen extends Screen {
     /** The large tile's caption: what happens, size, where from, and for a copy how it relates to the best one. */
     private String detail(FinalPlan.Entry e, Unit u, boolean best) {
         StringBuilder b = new StringBuilder();
-        if (FinalPlan.KEEP.equals(e.action)) b.append(best ? "Kept: best copy" : "Keep");
+        if (e.later != 0) b.append("Delete on ").append(LaterPicker.date(e.later));
+        else if (FinalPlan.KEEP.equals(e.action)) b.append(best ? "Kept: best copy" : "Keep");
         else if (FinalPlan.COMPRESS.equals(e.action)) b.append("Compress");
         else b.append("Delete");
         b.append(" · ").append(Report.size(e.file.size));

@@ -123,6 +123,8 @@ final class TestMode {
         String why = busy();
         if (why != null) return why;
         if (!saveAll(a)) return "The app's data could not be saved yet. Nothing was switched; try again.";
+        DailyJob.cancel(a);                                     // the job and the notifications of this side; the other one sets its own
+        NoticeStore.hideAll(a);
         if (!realContext(a).getSharedPreferences(SWITCH, Context.MODE_PRIVATE).edit().putBoolean("on", want).commit())
             return "The switch could not be saved. Nothing was switched.";
         restart(a);
@@ -135,6 +137,8 @@ final class TestMode {
         String why = busy();
         if (why != null) return why;
         if (!saveAll(a)) return "The app's data could not be saved yet. Try again.";
+        DailyJob.cancel(a);
+        NoticeStore.hideAll(a);
         if (Dev.TOOLS) {
             File d = a.getFilesDir();
             if (!d.getName().equals(DIR)) return "Not in test mode.";

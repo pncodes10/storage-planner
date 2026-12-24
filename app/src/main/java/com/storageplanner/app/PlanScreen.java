@@ -125,6 +125,12 @@ public final class PlanScreen extends Screen {
             c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ListScreen.apps(a)); } });
         }
 
+        String waiting = LaterScreen.line(a);
+        if (waiting != null) {
+            LinearLayout c = row(com.storageplanner.R.drawable.ic_history, Ui.lightBlue, "Delete later", waiting, null);
+            c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new LaterScreen(a)); } });
+        }
+
         // the finish line
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -146,7 +152,7 @@ public final class PlanScreen extends Screen {
         LinearLayout reset = Ui.pill(a, "Start over (back to the suggestions)", com.storageplanner.R.drawable.ic_history, false);
         reset.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                new AlertDialog.Builder(a).setTitle("Start over?").setMessage("Every file goes back to what the analysis suggests, and nothing counts as reviewed. Files you kept in earlier clean-ups are suggested again. No file is changed.")
+                new AlertDialog.Builder(a).setTitle("Start over?").setMessage("Every file goes back to what the analysis suggests, and nothing counts as reviewed. Files you kept in earlier clean-ups are suggested again, and the dates for Delete later are forgotten. No file is changed.")
                         .setPositiveButton("Start over", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) { if (PlanStore.locked()) a.toast(PlanStore.lockedText()); else PlanStore.reset(a); refresh(); }
                         }).setNegativeButton("Cancel", null).show();

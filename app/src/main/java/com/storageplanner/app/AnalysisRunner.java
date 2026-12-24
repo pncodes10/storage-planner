@@ -41,6 +41,7 @@ final class AnalysisRunner {
         Outcome o = new Outcome();
         ResultFiles.setRunning(app, true);
         try {
+            DailyCheck.waitOver(15000);
             AndroidPlatform pf = new AndroidPlatform(app);
             Scanner.Options opt = new Scanner.Options();
             opt.sortPictures = true;              // always (a "no" saved by 4.6.1 or earlier is ignored)

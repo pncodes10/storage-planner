@@ -12,6 +12,18 @@ app that has all-files access, as this one has; older versions still show theirs
 beforehand, so it always asks itself. Up to 4.6.1 the app relied on Android's dialog, and on newer phones photos and videos
 went to the bin without one.
 
+### From a notification
+**Delete** in a daily notification (or a tap on it) opens the same screen with the same question, for that notification's files
+only: other reviewed files don't go along. The files are shown with picture and reason, and there is a third answer, *Keep,
+never suggest again*.
+- What the notification showed counts as the review of its files, in this clean-up only. Nothing is saved before the yes: after
+  a no, or when the app is closed while the question waits, nothing is marked or chosen. After a no those files come in no
+  notification for a week.
+- Before the question each file is looked at again (`NoticeTap`): still the same file, still suggested for the same reason,
+  nothing in it to protect. Then comes the last check below.
+- A file you set to delete later may be one the plan keeps. On the yes "delete" becomes your choice for it, so a copy
+  still needs another copy that stays.
+
 ## The last check (4.6)
 `core/BinCheck` looks at the phone, not at the plan: before the question below, again after your yes, and again right before
 each request to Android and each file moved without one.

@@ -58,11 +58,11 @@ final class Reviews {
     /** Whether this file is reviewed, with the action it has now. */
     static boolean is(Context c, FinalPlan.Entry e) { return marks(c).counts(e); }
 
-    /** The paths of the reviewed files among the planned ones (what ReviewPlan counts with). */
+    /** The paths of the reviewed files among the planned ones (what ReviewPlan counts with); a day to delete a file on counts as a review. */
     static Set<String> set(Context c, List<FinalPlan.Entry> all) {
         ReviewMarks m = marks(c);
         Set<String> s = new HashSet<String>();
-        for (FinalPlan.Entry e : all) if (ReviewPlan.planned(e) && m.counts(e)) s.add(e.file.rel);
+        for (FinalPlan.Entry e : all) if (ReviewPlan.planned(e) && (e.later != 0 || m.counts(e))) s.add(e.file.rel);
         return s;
     }
 

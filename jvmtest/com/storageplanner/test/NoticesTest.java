@@ -110,6 +110,12 @@ public final class NoticesTest {
         check("no faces are looked for in either, but in the good one they are", b.file.faces < 0 && d.file.faces < 0 && g.file.faces == 0);
         check("the blank screenshot may come: " + Notices.refuse(b.file, false), Notices.refuse(b.file, false) == null);
         check("the dark photo may come: " + Notices.refuse(d.file, false), Notices.refuse(d.file, false) == null);
+        // one even colour: the sorter calls it a photo, and looks for no faces in it
+        for (Color k : new Color[]{new Color(4, 4, 5), new Color(236, 236, 236)}) {
+            FileItem even = picture("DCIM/Camera/IMG_even" + k.getRed() + ".jpg", "camera", k, 1600, 1200, NOW - 3600000);
+            FinalPlan.Entry e = of(plan(looked(p, new ArrayList<FileItem>(), even, good), null), even);
+            check("an even photo is a bad shot and may come: " + e.file.category + ", " + Notices.refuse(e.file, false), Notices.badShot(e) && e.file.faces < 0 && Notices.refuse(e.file, false) == null);
+        }
         // a check that did not run
         for (FileItem f : new FileItem[]{blank, dark, good}) {
             Phone q = new Phone(); q.mirage = null;

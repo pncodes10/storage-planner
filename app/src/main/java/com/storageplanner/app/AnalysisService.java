@@ -21,6 +21,7 @@ import com.storageplanner.core.Scanner;
  * Foreground service (type dataSync: local file processing) that runs the analysis, so it keeps going
  * while the user is in other apps or the screen is off. Started by MainActivity while it is in the
  * foreground; shows an ongoing progress notification with Cancel, then a "plan is ready" notification.
+ * Keep in a daily notification comes here too (it needs no foreground service).
  * START_NOT_STICKY: if the process is killed anyway, MainActivity reports the interrupted scan.
  */
 public final class AnalysisService extends Service {
@@ -31,6 +32,8 @@ public final class AnalysisService extends Service {
     /** Clean up: make the smaller copies (CleanupRun.copies), then the app asks you before anything goes to the bin. */
     static final String ACTION_CLEANUP = "com.storageplanner.app.action.CLEANUP";
     static final String ACTION_STOP_CLEANUP = "com.storageplanner.app.action.STOP_CLEANUP";
+    /** Keep, in a daily notification (NoticeStore): nothing of the analysis runs for it. */
+    static final String ACTION_NOTICE_KEEP = "com.storageplanner.app.action.NOTICE_KEEP";
     static final String EXTRA_MEASURE = "measure", EXTRA_SAMPLE = "sample";
 
     private static final String CH_PROGRESS = "analysis", CH_RESULT = "results";
@@ -46,6 +49,16 @@ public final class AnalysisService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : null;
         lastStartId = startId;
+        if (ACTION_NOTICE_KEEP.equals(action)) {
+            NoticeStore.keep(getApplicationContext(), String.valueOf(intent.getStringExtra(NoticeStore.EXTRA_KIND)), intent.getLongExtra(NoticeStore.EXTRA_AT, 0));
+            PlanStore.flush();
+            final int id = startId;
+            new Thread(new Runnable() { public void run() {                       // the service stays until it is written: Android may end the app right after
+                Saver.drain(5000);
+                AnalysisState.UI.post(new Runnable() { public void run() { if (!workerActive) stopSelf(id); } });
+            } }, "keep").start();
+            return START_NOT_STICKY;
+        }
         if (ACTION_STOP_CLEANUP.equals(action)) {
             CleanupRun.stop = true;
             if (!workerActive) stopSelf(startId);

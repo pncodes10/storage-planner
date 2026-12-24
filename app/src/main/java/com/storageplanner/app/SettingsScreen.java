@@ -14,7 +14,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 
-/** Settings: your rules, the analysis, learning, the trained model, app updates, about; and in debug builds the developer tools. */
+/** Settings: your rules, the analysis, notifications, learning, the trained model, app updates, about; and in debug builds the developer tools. */
 public final class SettingsScreen extends Screen {
     private LinearLayout content;
     private TextView updateLine;
@@ -104,6 +104,9 @@ public final class SettingsScreen extends Screen {
                 + "They free little space. Leave empty or 0 to read every PDF. Applies the next time you analyse.", "Read all", PlanStore.minPdfKb(a), new Num() {
             public void set(int v) { PlanStore.setMinPdfKb(a, v); }
         });
+
+        // ---- the daily notifications
+        if (NoticeStore.supported()) NoticeViews.settings(a, section("Notifications", com.storageplanner.R.drawable.ic_bulb, Ui.amber), new Runnable() { public void run() { refresh(); } });
 
         // ---- learning from your changes
         LinearLayout le = section("Learning", com.storageplanner.R.drawable.ic_chart, Ui.green);
@@ -318,6 +321,7 @@ public final class SettingsScreen extends Screen {
         });
         action(dev, "Change a test file", com.storageplanner.R.drawable.ic_rules, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.changeFile()); } });
         action(dev, "Remove a kept copy", com.storageplanner.R.drawable.ic_trash, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.removeKeptCopy()); } });
+        if (NoticeStore.supported()) TestNotices.buttons(a, dev);
         action(dev, "Clear test data", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
             public void onClick(View v) {
                 new android.app.AlertDialog.Builder(a).setTitle("Clear test data?")

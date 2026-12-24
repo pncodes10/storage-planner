@@ -8,7 +8,9 @@ import com.storageplanner.core.BinCheck;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Lasting;
+import com.storageplanner.core.Notices;
 import com.storageplanner.core.Piles;
+import com.storageplanner.core.ReviewMarks;
 import com.storageplanner.core.ReviewPlan;
 import com.storageplanner.core.Tags;
 import com.storageplanner.core.Techniques;
@@ -36,6 +38,9 @@ import java.util.Set;
  * leaves another copy behind. What fails stays where it is, and the summary says why. Nothing is deleted outright, ever.
  * Then the files it is done with leave the plan (PlanStore.settle): moved, made smaller, kept by you, or never to be made
  * smaller. The rest of the plan, also what you said no to, stays as it was, with your marks.
+ *
+ * A notification's Delete starts a clean-up of its files alone ({@link #startNotice}), at the same question. What it showed
+ * counts as the review of those files, but only in this run: nothing is saved before your yes.
  */
 final class CleanupRun {
     private CleanupRun() {}
@@ -86,6 +91,24 @@ final class CleanupRun {
 
     private static boolean binAsked;                                 // the bin step runs once per clean-up
 
+    /** The notification this clean-up came from; null for the plan's own. */
+    static Notices.Notice notice;
+    /** What the notification showed: these files with the action and reason they had there. */
+    private static ReviewMarks shown;
+    /** Files to delete later that the plan itself keeps (paths): on a yes, "delete" becomes your choice for them. */
+    private static final Set<String> wish = new java.util.HashSet<String>();
+
+    /** The plan's entry of a file, as this clean-up would carry it out; null when the plan has none. */
+    private static FinalPlan.Entry entry(Context c, Item it) {
+        FinalPlan.Entry e = PlanStore.entry(c, it.f.rel);
+        return e != null && wish.contains(it.f.rel) && !FinalPlan.DELETE.equals(e.action) ? FinalPlan.as(e, FinalPlan.DELETE) : e;
+    }
+
+    private static boolean reviewed(Context c, FinalPlan.Entry e) { return notice != null ? shown.counts(e) : Reviews.is(c, e); }
+
+    /** Whether the open question is about this notification's files. */
+    static boolean waitsFor(String kind, long at) { return waiting() && notice != null && notice.kind.equals(kind) && notice.at == at; }
+
     /** The copies are made (or none were needed) and the question before the Recycle bin is not answered yet. */
     static boolean waiting() { return BIN.equals(phase) && !binAsked; }
 
@@ -101,11 +124,7 @@ final class CleanupRun {
     static void start(MainActivity a, ReviewPlan.Finalization fz) {
         if (busy()) { a.push(new CleaningScreen(a)); return; }
         if (AnalysisState.running) { a.toast("Pause the analysis first."); return; }
-        items.clear(); keeps.clear(); reasons.clear(); left.clear();
-        removed = madeSmaller = copiesKept = notSmaller = notListed = kept = 0; freed = 0; declined = false; binError = null;
-        copiesDone = 0; copySaved = 0; current = null; stop = false; binAsked = false; ask = null;
-        TrashAction.refused.clear(); TrashAction.lastError = null;
-        run = String.valueOf(System.currentTimeMillis());
+        clear();
         int n = 0;
         if (TrashAction.supported()) for (FinalPlan.Entry e : fz.acting) {
             if (FinalPlan.KEEP.equals(e.action) || !Reviews.is(a, e)) continue;       // only what you reviewed, as it is now
@@ -120,6 +139,34 @@ final class CleanupRun {
         if (n == 0 && items.isEmpty()) { binAsked = true; finished(a, new java.util.HashSet<String>(), 0, false); }     // only files you keep: nothing to ask
         a.push(new CleaningScreen(a));
         if (n > 0) a.startForegroundService(new Intent(a, AnalysisService.class).setAction(AnalysisService.ACTION_CLEANUP));
+    }
+
+    private static void clear() {
+        items.clear(); keeps.clear(); reasons.clear(); left.clear(); wish.clear();
+        notice = null; shown = null;
+        removed = madeSmaller = copiesKept = notSmaller = notListed = kept = 0; freed = 0; declined = false; binError = null;
+        copiesDone = copiesTotal = 0; copySaved = 0; current = null; stop = false; binAsked = false; ask = null;
+        TrashAction.refused.clear(); TrashAction.lastError = null;
+        run = String.valueOf(System.currentTimeMillis());
+    }
+
+    /**
+     * Asks about the files of a notification, and only those, though more of the plan is reviewed. l: their entries, each to
+     * be deleted; one the plan keeps comes as a copy with that action (FinalPlan.as). Nothing is saved before the yes.
+     */
+    static void startNotice(MainActivity a, Notices.Notice n, List<FinalPlan.Entry> l) {
+        if (busy() || AnalysisState.running || l.isEmpty()) return;
+        clear();
+        notice = n;
+        shown = new ReviewMarks();
+        for (FinalPlan.Entry e : l) {
+            items.add(new Item(e));
+            shown.mark(e);
+            FinalPlan.Entry p = PlanStore.entry(a, e.file.rel);
+            if (p != null && !FinalPlan.DELETE.equals(p.action)) wish.add(e.file.rel);
+        }
+        phase = BIN;
+        a.push(new CleaningScreen(a));
     }
 
     /**
@@ -261,9 +308,9 @@ final class CleanupRun {
         BinCheck.Copies copies = Session.ub == null ? null : new BinCheck.Copies(Session.ub.det, Session.fileByRel);
         for (Item it : items) {
             if (it.smaller && it.copy == null) continue;
-            FinalPlan.Entry e = PlanStore.entry(c, it.f.rel);
+            FinalPlan.Entry e = entry(c, it);
             // a rule may have been edited meanwhile: only what you reviewed goes, for the reason you saw
-            if (e == null || copies == null || !it.action.equals(e.action) || !Reviews.is(c, e)) { held.put(it.f.abs, "the plan has another action or reason for them now: review them again"); continue; }
+            if (e == null || copies == null || !it.action.equals(e.action) || !reviewed(c, e)) { held.put(it.f.abs, "the plan has another action or reason for them now: review them again"); continue; }
             files.add(it.f);
             check.add(it.smaller ? new BinCheck.Item(it.f, it.copy, it.copySize) : new BinCheck.Item(it.f, copies.stayers(e)).rank(BinCheck.rank(e)));
         }
@@ -303,6 +350,7 @@ final class CleanupRun {
         binAsked = true;
         List<FileItem> files = new ArrayList<FileItem>();
         Map<String, String> held = new HashMap<String, String>(ask.held);
+        if (notice != null) decided(a);
         List<BinCheck.Item> check = collect(a, files, held);
         for (java.util.Iterator<FileItem> i = files.iterator(); i.hasNext(); ) if (!ask.go.contains(i.next().abs)) i.remove();
         for (java.util.Iterator<BinCheck.Item> i = check.iterator(); i.hasNext(); ) if (!ask.go.contains(i.next().path())) i.remove();
@@ -311,6 +359,29 @@ final class CleanupRun {
         else TrashAction.start(a, files, check, new TrashAction.Done() {
             public void finished(Set<String> moved, int notIndexed, boolean no) { CleanupRun.finished(a, moved, notIndexed, no); }
         });
+        MainActivity.planChanged();
+    }
+
+    /** Your yes to a notification's files is your decision on them: from now on it is saved like any other. */
+    private static void decided(Context c) {
+        List<FinalPlan.Entry> set = new ArrayList<FinalPlan.Entry>(), l = new ArrayList<FinalPlan.Entry>();
+        for (Item it : items) {
+            FinalPlan.Entry e = entry(c, it);
+            if (e == null || !ask.go.contains(it.f.abs) || !it.action.equals(e.action) || !reviewed(c, e)) continue;
+            if (wish.contains(it.f.rel)) set.add(PlanStore.entry(c, it.f.rel)); else l.add(e);
+        }
+        if (!set.isEmpty()) PlanStore.set(c, set, FinalPlan.DELETE);
+        Reviews.mark(c, l);
+    }
+
+    /** The third answer to a notification's question: these files stay and are never suggested again. */
+    static void keepInstead(Context c) {
+        if (!waiting() || notice == null) return;
+        binAsked = true;
+        kept = items.size();
+        NoticeStore.keep(c, notice.items);
+        NoticeStore.drop(c, notice.kind);
+        phase = DONE;
         MainActivity.planChanged();
     }
 
@@ -363,13 +434,17 @@ final class CleanupRun {
         }
         HistoryStore.all(a).addAll(0, lines);
         HistoryStore.save(a);
-        if (!no || !moved.isEmpty()) PlanStore.learnFrom(a, carriedOut);
+        if (!no || !moved.isEmpty()) PlanStore.learnFrom(a, carriedOut, notice != null);
         PlanStore.settle(a, done);
+        if (notice != null) {
+            if (no) { NoticeStore.get(a).sayNo(notice.items, DailyCheck.today()); NoticeStore.save(a); }      // not again for a week
+            NoticeStore.drop(a, notice.kind);
+        }
         phase = DONE;
         MainActivity.planChanged();
     }
 
-    private static void add(Context c, Item it, List<FinalPlan.Entry> to) { FinalPlan.Entry e = PlanStore.entry(c, it.f.rel); if (e != null) to.add(e); }
+    private static void add(Context c, Item it, List<FinalPlan.Entry> to) { FinalPlan.Entry e = entry(c, it); if (e != null) to.add(e); }
 
     private static HistoryStore.Record kept(Item it, String why) {
         HistoryStore.Record r = record(it, HistoryStore.KEPT);
