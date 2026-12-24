@@ -164,11 +164,15 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   between the suggestion and keep; long-press opens Keep / Compress / Delete. A tile that was on screen for a quarter
   of a second (at least half visible, also while you scroll slowly, not while the list flies past) counts as reviewed and its
   size strip turns green (`core/Dwell`, `app/DwellWatch`). "Mark the rest of this section reviewed" does the rest.
-- **Copy cards**: one group per card. The best copy is large; the others sit in a row below, and tapping one swaps it into the
-  large window (the best copy then has a star, a gold outline and "best"). Each copy has Keep / Compress / Delete (Compress is
-  greyed out where it is not possible); the group has Keep all, Compress all and "Delete the N others", which never deletes the
-  star copy. In other sections a card is one picture.
-- **Compare**: each group of pictures in the grid has a **Compare** button on its heading (see **Choose which copies to
+- **Cards** (new in 4.6, `app/CardDeck`, `app/SwipeCard`): one file or one group of copies at a time, with the reason on the
+  card. The card follows your finger and shows a word for what letting go will do; it counts from a quarter of its width or on a
+  flick, else it springs back (`core/Swipe`). **One file:** left deletes, right keeps, up makes smaller (photos and videos with a
+  smaller option; any other card springs back and says why). **Copies:** the best copy is big with a star, the others are in a
+  strip below; a tap on a copy switches it between keep and delete at once (one always stays), right keeps them all, left goes
+  with the card as it stands. **Undo** steps back, choices and marks included. The buttons under the card do the same as the
+  swipes, a long press (or More) opens Keep / Compress / Delete, and *Why?* shows everything behind the suggestion
+  (`core/Explain`). A card counts as reviewed for what it shows after a quarter of a second, like a tile.
+- **Compare**: each group of pictures has a **Compare** button, on its heading in the grid and on its card (see **Choose which copies to
   delete**).
 - **Planned files** are those the plan deletes or compresses plus the ones it suggested acting on that you moved to keep;
   "Reviewed X of Y" counts over them. A file is reviewed when you looked at it or decided on it (`core/ReviewMarks`,
@@ -993,6 +997,7 @@ includes them.
   - **Rule / RuleSet / BuiltInRules:** the rule engine: conditions on tags, the built-in rules, the user's rules and their text format.
   - **FinalPlan / ReviewPlan / Piles:** what happens to every file, and the review's sections, groups and progress.
   - **ReviewMarks / Dwell / Settled:** what counts as reviewed, when a tile was looked at, and the files a clean-up is done with.
+  - **Swipe:** what a drag on a review card means.
   - **BinCheck / Lasting:** the last check before the Recycle bin; the reasons a file is never made smaller.
   - **AppPlan / CopyChoice:** what is suggested for installed apps; what the ticks on Compare change.
   - **Screens:** what opens in place of a screen an older version saved.
@@ -1010,7 +1015,7 @@ includes them.
   - **CompressCompareScreen:** the Lab's original vs compressed view: side by side, flip, and amplified difference.
 - `app/src/main/java/com/storageplanner/tools/`: **tools** for the future action taker, never called by the planner. Today: image compression (ImageCompressor, HeifEncoder, Guard, Ssim, Exif, WebpMeta, CopyPaths). See its [README](app/src/main/java/com/storageplanner/tools/README.md).
   - **ResultFiles:** saves and loads results in app-private storage (AtomicFile).
-- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), the last check before the Recycle bin on real files (BinCheckTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
+- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), swipes on cards (SwipeTest), the last check before the Recycle bin on real files (BinCheckTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
 - `tools/eyemodel/`: how the eye model was trained and checked.
 - `tools/test_ocr_page.py`: runs the app's offline text-reader page in Chromium the way the app serves it.
 - `tools/ocr_assets.sha256`, `tools/face_assets.sha256`: pinned hashes of the text-reader and face-detector files (checked by the audit).
