@@ -30,7 +30,7 @@ public final class PdfCheck {
     /** Category of reading material: an e-book, manual, brochure, catalogue, magazine or course material (can be had again). */
     public static final String READING = "reading";
     /** A PDF this big or bigger is "large" (Settings, PDFs): shrunk when it is a scan, removed by content when old. */
-    public static volatile long largeBytes = 10L << 20;
+    public static volatile long largeBytes = 10_000_000L;
     /** PDFs smaller than this are not drawn or read (Settings, PDFs): their name alone decides. */
     public static final long SMALL_DEFAULT = 100L << 10;
     /** Below this many clear words page 1 is read again in greyscale; below PAGE2_WORDS page 2 is read too (a cover, a title page). */

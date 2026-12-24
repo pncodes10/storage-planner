@@ -5,28 +5,25 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.TextView;
 
+import com.storageplanner.core.CopyChoice;
 import com.storageplanner.core.FileItem;
-import com.storageplanner.core.Option;
+import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.PhotoQuality;
 import com.storageplanner.core.Report;
-import com.storageplanner.core.Review;
-import com.storageplanner.core.Techniques;
-import com.storageplanner.core.Unit;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * Copies of one photo or one moment: the file the algorithm keeps (best) and every file flagged because of it
- * (exact duplicates, near-identical burst shots, WhatsApp Sent copies). The user ticks which ones to delete:
- * any of them, all of them, or none.
+ * (exact duplicates, near-identical burst shots, WhatsApp Sent copies). The user ticks which ones to delete; at least
+ * one always stays.
  */
 final class Group {
     static final int DUPLICATE = 1, BURST = 2, SENT = 3;
@@ -67,13 +64,6 @@ final class Group {
         if (best == null) return null;
         Group g = new Group(best, f);
         return g.members.size() >= 2 ? g : null;
-    }
-
-    /** The group only when this item's planned action is "delete, because another copy is kept". */
-    static Group forOption(FileItem f, Option o) {
-        if (f == null || o == null || !"delete".equals(o.action)) return null;
-        if (!Techniques.DUPLICATES.equals(o.technique) && !Techniques.BURSTS.equals(o.technique) && !Techniques.SENT.equals(o.technique)) return null;
-        return of(f);
     }
 
     private static String keeperRel(FileItem f) {
@@ -153,73 +143,54 @@ final class Group {
         return r;
     }
 
-    /** The algorithm's suggestion: delete everything except the best one. */
-    Set<String> recommended() {
+    private List<String> paths() {
+        List<String> l = new ArrayList<String>();
+        for (FileItem m : members) l.add(m.rel);
+        return l;
+    }
+
+    /** What is ticked now: the copies the plan deletes. */
+    Set<String> current(Context c) {
         Set<String> s = new HashSet<String>();
-        for (FileItem m : members) if (m != best) s.add(m.rel);
+        for (FileItem m : members) {
+            FinalPlan.Entry e = PlanStore.entry(c, m.rel);
+            if (e != null && FinalPlan.DELETE.equals(e.action)) s.add(m.rel);
+        }
         return s;
     }
 
-    /** What is ticked now: the user's earlier decisions where there are any, else the suggestion. */
-    Set<String> current() {
-        Set<String> s = new HashSet<String>();
-        boolean any = false;
+    /** Whether at least one copy stays with these ticks. */
+    boolean allowed(Set<String> delete) { return CopyChoice.allowed(paths(), delete); }
+
+    /** What the plan does with each copy today (path -> action). */
+    Map<String, String> now(Context c) {
+        Map<String, String> now = new HashMap<String, String>();
         for (FileItem m : members) {
-            Unit u = Session.unitById.get(m.rel);
-            if (u == null) continue;
-            if (Session.kept.contains(u.id)) any = true;
-            else if (Session.accepted.containsKey(u.id)) {
-                any = true;
-                Option o = Review.optionFor(u, Session.accepted.get(u.id));
-                if (o != null && o.action.equals("delete")) s.add(m.rel);
-            }
+            FinalPlan.Entry e = PlanStore.entry(c, m.rel);
+            if (e != null) now.put(m.rel, e.action);
         }
-        return any ? s : recommended();
+        return now;
     }
 
-    /**
-     * Records the user's choice: ticked files are approved for deletion, the others are kept.
-     * Returns the earlier state of every member, for Undo.
-     */
-    Map<Unit, String[]> apply(Context c, Set<String> delete) {
-        Map<Unit, String[]> before = new LinkedHashMap<Unit, String[]>();
-        List<Unit> units = new ArrayList<Unit>();
-        Set<String> ids = new HashSet<String>();
-        Unit bestUnit = null;
+    /** Puts your ticks into the plan (core/CopyChoice) and marks the copies reviewed: you looked at them side by side. */
+    void apply(Context c, Set<String> delete) {
+        Map<String, String> now = now(c);
+        List<FinalPlan.Entry> all = new ArrayList<FinalPlan.Entry>();
         for (FileItem m : members) {
-            Unit u = Session.unitById.get(m.rel);
-            if (u == null) continue;
-            units.add(u);
-            before.put(u, Session.state(u));
-            if (delete.contains(m.rel)) ids.add(u.id);
-            if (m == best) bestUnit = u;
+            FinalPlan.Entry e = PlanStore.entry(c, m.rel);
+            if (e != null) all.add(e);
         }
-        Review.GroupDecision d = Review.groupDecision(units, bestUnit, ids, technique(), Session.accepted);
-        Session.decide(c, d.keep, d.accept, d.clear);
-        return before;
-    }
-
-    long bytes(Set<String> delete) {
-        long b = 0;
-        for (FileItem m : members) if (delete.contains(m.rel)) b += m.size;
-        return b;
-    }
-
-    private String technique() {
-        switch (dominant()) {
-            case BURST: return Techniques.BURSTS;
-            case DUPLICATE: return Techniques.DUPLICATES;
-            default: return Techniques.SENT;
+        Map<String, String> set = CopyChoice.actions(paths(), best.rel, delete, now);
+        for (String action : new String[]{FinalPlan.DELETE, FinalPlan.KEEP}) {
+            List<FinalPlan.Entry> l = new ArrayList<FinalPlan.Entry>();
+            for (FinalPlan.Entry e : all) if (action.equals(set.get(e.file.rel))) l.add(e);
+            if (!l.isEmpty()) PlanStore.set(c, l, action);
         }
+        Reviews.mark(c, all);
     }
 
     /** Summary of a selection, for buttons and TalkBack. */
-    String summary(Set<String> delete) {
-        int n = 0; for (FileItem m : members) if (delete.contains(m.rel)) n++;
-        if (n == 0) return "Keep all " + members.size();
-        if (n == members.size()) return "Delete all " + n;
-        return "Delete " + n + ", keep " + (members.size() - n);
-    }
+    String summary(Set<String> delete, Map<String, String> now) { return CopyChoice.summary(paths(), delete, now); }
 
     static String facts(FileItem f) {
         StringBuilder b = new StringBuilder();
@@ -233,7 +204,7 @@ final class Group {
         return s < 0 ? "Internal storage" : f.rel.substring(0, s);
     }
 
-    /** Delete / Keep badge (the standard action icons). Fixed colours: it always sits on the dark photo background. */
+    /** Delete / Smaller / Keep badge (the standard action icons). Fixed colours: it always sits on the dark photo background. */
     static TextView badge(Context c, float sp) {
         TextView t = Ui.text(c, "", sp, 0xFFFFFFFF, true);
         t.setPadding(Ui.dp(c, 9), Ui.dp(c, 3), Ui.dp(c, 9), Ui.dp(c, 3));
@@ -242,13 +213,14 @@ final class Group {
         return t;
     }
 
-    static void setBadge(Context c, TextView t, boolean delete) {
-        Ui.actionBadgeText(c, t, delete ? com.storageplanner.core.FinalPlan.DELETE : com.storageplanner.core.FinalPlan.KEEP, delete ? "Delete" : "Keep");
+    /** action: what happens to the copy (core/CopyChoice.after). */
+    static void setBadge(Context c, TextView t, String action) {
+        Ui.actionBadgeText(c, t, action, FinalPlan.DELETE.equals(action) ? "Delete" : FinalPlan.COMPRESS.equals(action) ? "Smaller" : "Keep");
     }
 
     /** Spoken description of one member and its current state. */
-    String spoken(FileItem m, boolean delete) {
-        return (delete ? "Marked for deletion: " : "Kept: ") + m.name() + ". " + note(m).replace("★ ", "") + ". "
+    String spoken(FileItem m, String action) {
+        return (FinalPlan.DELETE.equals(action) ? "Marked for deletion: " : FinalPlan.COMPRESS.equals(action) ? "Will be made smaller: " : "Kept: ") + m.name() + ". " + note(m).replace("★ ", "") + ". "
                 + facts(m).replace(" · ", ", ") + ".";
     }
 }

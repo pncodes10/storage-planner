@@ -110,7 +110,7 @@ public final class GooglePhotosScreen extends Screen {
             public void onClick(View v) { a.pickTakeoutZips(); } }, 12);
         button(c, "Pick an extracted folder", com.storageplanner.R.drawable.ic_folder, false, new View.OnClickListener() {
             public void onClick(View v) { a.pickTakeoutFolder(); } }, 8);
-        if (PlanStore.developer(a)) button(c, "Make a sample export (developer)", com.storageplanner.R.drawable.ic_lab, false, new View.OnClickListener() {
+        if (Dev.on(a)) button(c, "Make a sample export (developer)", com.storageplanner.R.drawable.ic_lab, false, new View.OnClickListener() {
             public void onClick(View v) {
                 a.toast("Making Download/StoragePlanner/takeout-sample.zip…");
                 new Thread(new Runnable() {

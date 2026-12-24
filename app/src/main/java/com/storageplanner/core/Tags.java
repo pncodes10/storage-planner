@@ -43,7 +43,7 @@ public final class Tags {
             VIDEO_DARK = "dark_video", VIDEO_BLURRY = "blurry_video", VIDEO_STILL = "still_video", VIDEO_PEOPLE = "video_people",
             VIDEO_WORDS = "video_text_words", ACCIDENTAL_CLIP = "accidental_clip", FORWARD_VIDEO = "forward_like_video",
             VIDEO_SILENT = "silent_video", VIDEO_JUNK = "video_junk_score",
-            // PDFs: large (at least PdfCheck.largeBytes, set in Settings), a scan (PdfScan), and their pages
+            // PDFs: large (at least PdfCheck.largeBytes, 10 MB), a scan (PdfScan), and their pages
             PDF_LARGE = "large_pdf", PDF_SCANNED = "scanned_pdf", PDF_PICTURES = "pictures_pdf", PDF_PAGES = "pdf_pages";
 
     public static final int UNKNOWN = -1;

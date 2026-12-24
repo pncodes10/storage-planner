@@ -3,17 +3,15 @@ package com.storageplanner.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.storageplanner.core.AppPlan;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.Decisions;
 import com.storageplanner.core.Learner;
 import com.storageplanner.core.Tags;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -37,7 +35,7 @@ final class PlanStore {
     private static Object builtFor;                       // the UnitBuilder the entries were built from
 
     static Map<String, String> choices(Context c) {
-        if (choices == null) choices = FinalPlan.fromText(read(new File(c.getFilesDir(), FILE)));
+        if (choices == null) choices = FinalPlan.fromText(readAtomic(new File(c.getFilesDir(), FILE)));
         return choices;
     }
 
@@ -65,6 +63,9 @@ final class PlanStore {
         }
         return entries;
     }
+
+    /** What the suggested plan frees, as the home screen says it. */
+    static long frees(Context c) { return com.storageplanner.core.ReviewPlan.plannedTotals(entries(c), null).freed(); }
 
     /** The plan entry of a file (null if it has none). */
     static FinalPlan.Entry entry(Context c, String rel) {
@@ -121,6 +122,40 @@ final class PlanStore {
         }
         entries = null; byRel = null;
         save(c);
+    }
+
+    /** Shown when a change is asked for while the plan is finalized. */
+    static final String LOCKED = "The plan is final. Tap Edit plan on the Review plan screen to change it.";
+
+    /** A file goes back to the plan's own suggestion: forgets your choice, and a keep or approval from an earlier version. */
+    static void clearChoice(Context c, String rel) {
+        Session.kept.remove(rel); Session.accepted.remove(rel);
+        Session.saveDecisions(c);
+        Map<String, String> none = new java.util.HashMap<String, String>();
+        none.put(rel, null);
+        restoreChoices(c, none);
+    }
+
+    // ---- installed apps (core/AppPlan): your choices are kept by unit id in Session.kept and Session.accepted
+    /** What the plan does with an app or its cache; null when you keep it or nothing is suggested. */
+    static com.storageplanner.core.Option appOption(com.storageplanner.core.Unit u) { return AppPlan.option(u, Session.kept, Session.accepted); }
+
+    static boolean appApproved(com.storageplanner.core.Unit u) { return AppPlan.approved(u, Session.kept, Session.accepted); }
+
+    /** Keep = suggest nothing for these (also forgets an approval). */
+    static void setAppKept(Context c, Collection<com.storageplanner.core.Unit> units, boolean keep) {
+        for (com.storageplanner.core.Unit u : units) { if (keep) { Session.kept.add(u.id); Session.accepted.remove(u.id); } else Session.kept.remove(u.id); }
+        Session.saveDecisions(c);
+    }
+
+    /** Approve = you want what the plan suggests for these now, also when a later analysis would suggest something else. */
+    static void setAppApproved(Context c, Collection<com.storageplanner.core.Unit> units, boolean on) {
+        for (com.storageplanner.core.Unit u : units) {
+            if (!on) { Session.accepted.remove(u.id); continue; }
+            com.storageplanner.core.Option o = appOption(u);
+            if (o != null) { Session.accepted.put(u.id, o.technique); Session.kept.remove(u.id); }
+        }
+        Session.saveDecisions(c);
     }
 
     /**
@@ -199,7 +234,7 @@ final class PlanStore {
                 pendingSeenSave = null;
                 final java.util.List<String> copy = new ArrayList<String>(seenFiles(c));
                 final File f = new File(c.getFilesDir(), SEEN_FILE);
-                IO.execute(new Runnable() {
+                Saver.run(new Runnable() {
                     public void run() {
                         StringBuilder b = new StringBuilder();
                         for (String r : copy) if (r.indexOf('\n') < 0) b.append(r).append('\n');
@@ -211,10 +246,12 @@ final class PlanStore {
         MAIN.postDelayed(pendingSeenSave, 2000);
     }
 
-    /** The app goes to the background: writes now what was waiting for its delay (what you looked at, your decisions). */
+    /** Hands everything that waits for its delay to the writer now (the app goes to the background, or restarts). */
     static void flush() {
         if (pendingSeenSave != null) { MAIN.removeCallbacks(pendingSeenSave); pendingSeenSave.run(); }
         if (pendingDecisionsSave != null) { MAIN.removeCallbacks(pendingDecisionsSave); pendingDecisionsSave.run(); }
+        if (pendingLearnerSave != null) { MAIN.removeCallbacks(pendingLearnerSave); pendingLearnerSave.run(); }
+        ReviewStore.flush();
     }
 
     /** Whether you looked at this file since the last finalize or new analysis. */
@@ -228,7 +265,7 @@ final class PlanStore {
         seenFiles(c).clear();
         if (pendingSeenSave != null) { MAIN.removeCallbacks(pendingSeenSave); pendingSeenSave = null; }
         final File f = new File(c.getFilesDir(), SEEN_FILE);
-        IO.execute(new Runnable() { public void run() { writeAtomic(f, ""); } });
+        Saver.run(new Runnable() { public void run() { writeAtomic(f, ""); } });
     }
 
     private static void teach(Context c, FinalPlan.Entry e, String action, double weight) {
@@ -302,7 +339,7 @@ final class PlanStore {
                 pendingDecisionsSave = null;
                 final Decisions copy = decisions(c).copy();           // the text is made off the main thread (thousands of pictures)
                 final File f = new File(c.getFilesDir(), DECISIONS_FILE);
-                IO.execute(new Runnable() { public void run() { writeAtomic(f, copy.toText()); } });
+                Saver.run(new Runnable() { public void run() { writeAtomic(f, copy.toText()); } });
             }
         };
         MAIN.postDelayed(pendingDecisionsSave, 1500);
@@ -380,7 +417,7 @@ final class PlanStore {
         final Context c = ctx.getApplicationContext();
         training = true;
         final Learner.Snapshot snap = learner(c).snapshot();
-        IO.execute(new Runnable() {
+        Saver.run(new Runnable() {
             public void run() {
                 long t0 = System.currentTimeMillis();
                 snap.train();
@@ -392,15 +429,14 @@ final class PlanStore {
                         android.util.Log.i("StoragePlanner", "Learner: trained " + learner(c).size() + " examples in " + ms + " ms");
                         if (!current) { trainLater(c); return; }
                         MainActivity m = MainActivity.current;
-                        if (m != null && (m.showing(PlanScreen.class) || m.showing(CleanupScreen.class))) MainActivity.planChanged();
+                        if (m != null && (m.showing(PlanScreen.class))) MainActivity.planChanged();
                     }
                 });
             }
         });
     }
 
-    // ---- saving: one writer thread, one save a moment after the changes stop, written to a temp file and renamed
-    private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor();
+    // ---- saving: on the app's one writer thread (Saver), one save a moment after the changes stop, written to a temp file and renamed
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
     private static Runnable pendingLearnerSave;
 
@@ -411,7 +447,7 @@ final class PlanStore {
                 pendingLearnerSave = null;
                 final String text = learner(c).toText();
                 final File f = new File(c.getFilesDir(), LEARN_FILE);
-                IO.execute(new Runnable() { public void run() { writeAtomic(f, text); } });
+                Saver.run(new Runnable() { public void run() { writeAtomic(f, text); } });
             }
         };
         MAIN.postDelayed(pendingLearnerSave, 1500);
@@ -450,21 +486,7 @@ final class PlanStore {
         else prefs(c).edit().remove("finalized").apply();
     }
 
-    // ---- developer mode and analysis settings (shown on the Settings page)
-    static boolean developer(Context c) { return prefs(c).getBoolean("developer", false); }
-
-    static void setDeveloper(Context c, boolean on) { prefs(c).edit().putBoolean("developer", on).apply(); }
-
-    /** Used space to reach, in GB; default the 70-of-128 GB ratio of the phone. */
-    static double targetGb(Context c) {
-        float v = prefs(c).getFloat("target_gb", -1);
-        if (v > 0) return v;
-        long total = new AndroidPlatform(c).totalBytes();
-        return Math.max(1, Math.round(total / 1e9 * 70.0 / 128.0));
-    }
-
-    static void setTargetGb(Context c, double gb) { prefs(c).edit().putFloat("target_gb", (float) gb).apply(); }
-
+    // ---- analysis settings (shown on the Settings page)
     /** Analyse at most this many pictures, the newest (0 = all). */
     static int maxPictures(Context c) { return prefs(c).getInt("max_pictures", 0); }
 
@@ -480,20 +502,6 @@ final class PlanStore {
 
     static void setMinPdfKb(Context c, int kb) { prefs(c).edit().putInt("min_pdf_kb", Math.max(0, kb)).apply(); }
 
-    /** A PDF this many MB or bigger is large: shrunk when it is a scan, suggested by what is in it (0 = none is large). */
-    static int largePdfMb(Context c) { return prefs(c).getInt("large_pdf_mb", 10); }
-
-    static void setLargePdfMb(Context c, int mb) {
-        prefs(c).edit().putInt("large_pdf_mb", Math.max(0, mb)).apply();
-        applyPdfLimits(c);
-    }
-
-    /** Hands the large-PDF size to the rules (Tags reads PdfCheck.largeBytes). */
-    static void applyPdfLimits(Context c) {
-        int mb = largePdfMb(c);
-        com.storageplanner.core.PdfCheck.largeBytes = mb <= 0 ? Long.MAX_VALUE : mb * 1000L * 1000L;
-    }
-
     static boolean measure(Context c) { return prefs(c).getBoolean("measure", true); }
 
     static void setMeasure(Context c, boolean on) { prefs(c).edit().putBoolean("measure", on).apply(); }
@@ -502,29 +510,7 @@ final class PlanStore {
     private static void save(Context c) {
         final File f = new File(c.getFilesDir(), FILE);
         final String text = FinalPlan.toText(new LinkedHashMap<String, String>(choices(c)));
-        new Thread(new Runnable() {
-            public void run() {
-                synchronized (PlanStore.class) {
-                    try {
-                        FileOutputStream o = new FileOutputStream(f, false);
-                        try { o.write(text.getBytes(UTF8)); } finally { o.close(); }
-                    } catch (Throwable ignored) {}
-                }
-            }
-        }, "save-plan").start();
-    }
-
-    private static String read(File f) {
-        if (!f.exists()) return "";
-        try {
-            InputStream in = new FileInputStream(f);
-            try {
-                ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                byte[] b = new byte[1 << 16]; int n;
-                while ((n = in.read(b)) > 0) bo.write(b, 0, n);
-                return new String(bo.toByteArray(), UTF8);
-            } finally { in.close(); }
-        } catch (Throwable t) { return ""; }
+        Saver.run(new Runnable() { public void run() { writeAtomic(f, text); } });
     }
 
     /** Files with this final action, for the Recycle bin. */

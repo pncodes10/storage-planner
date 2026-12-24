@@ -4,11 +4,15 @@
 #
 # Needs: JDK (javac), a Java 17 runtime for D8, android.jar (API 34 to compile, API 29 for D8),
 #        r8.jar (contains D8), aapt2, Python 3 with 'cryptography'.
+#
+# DEV_TOOLS=true builds the debug APK, with the developer tools (Algorithm Lab, Google Photos, test mode). Anything else,
+# also nothing at all, builds the release APK without them.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 TC="${TOOLCHAIN:?set TOOLCHAIN to the folder with android-34.jar android-29.jar r8.jar aapt2 java17}"
 AJ="$TC/android-34.jar"; AJ29="$TC/android-29.jar"; R8="$TC/r8.jar"; AAPT2="$TC/aapt2"; J17="$TC/java17/bin/java"
 OUT="$HERE/build/offline"; KEYS="${KEYSTORE_DIR:-$HERE/../keystore}"
+if [ "${DEV_TOOLS:-false}" = true ]; then DEV=true; else DEV=false; fi
 VERSION_CODE="${VERSION_CODE:-56}"; VERSION_NAME="${VERSION_NAME:-4.6.1}"
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/res" "$OUT/gen"
 
@@ -25,6 +29,17 @@ open(dst, "w").write(m)
 PY
 "$AAPT2" compile --dir "$HERE/app/src/main/res" -o "$OUT/res/compiled.zip"
 "$AAPT2" link -o "$OUT/base.apk" -I "$AJ" --manifest "$OUT/AndroidManifest.xml" "$OUT/res/compiled.zip" --auto-add-overlay -A "$HERE/app/src/main/assets" --java "$OUT/gen"
+mkdir -p "$OUT/gen/com/storageplanner"
+cat > "$OUT/gen/com/storageplanner/BuildConfig.java" <<JAVA
+package com.storageplanner;
+
+/** Written by tools/build_offline.sh (Gradle writes the same field, see app/build.gradle). */
+public final class BuildConfig {
+    private BuildConfig() {}
+    public static final boolean DEV_TOOLS = $DEV;
+}
+JAVA
+echo "  developer tools: $DEV"
 
 echo "[2/6] javac"
 if ! javac -source 8 -target 8 -bootclasspath "$AJ" -encoding UTF-8 -Xlint:-options -nowarn \

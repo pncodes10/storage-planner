@@ -1,6 +1,5 @@
 package com.storageplanner.app;
 
-import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
@@ -129,10 +128,6 @@ public final class LabScreen extends Screen {
         View.OnClickListener openMotion = new View.OnClickListener() { public void onClick(View v) { a.push(new MotionLabScreen(a)); } };
         View.OnClickListener openPdf = new View.OnClickListener() { public void onClick(View v) { a.push(new PdfLabScreen(a)); } };
         View.OnClickListener openSample = new View.OnClickListener() { public void onClick(View v) { a.push(new SampleScreen(a)); } };
-        View.OnClickListener openVersus = new View.OnClickListener() { public void onClick(View v) { a.push(new VersusScreen(a)); } };
-        View.OnClickListener openClassic = new View.OnClickListener() {
-            public void onClick(View v) { if (Session.hasResults()) a.push(new OverviewScreen(a)); else a.toast("Analyse your storage first."); }
-        };
         View[] tiles = {
             tile(com.storageplanner.R.drawable.ic_video, Ui.pink, "Videos", "Video verdict, or test copies at 5 levels",
                 "Open the Video Lab: see what the analysis finds in a video and whether the plan would delete it, or compress test copies at each of the five levels", openVideo),
@@ -144,10 +139,6 @@ public final class LabScreen extends Screen {
                 "Open the PDF Lab: pick PDFs and see page 1, the text read from it, its kind, and what the plan would do with it", openPdf),
             tile(com.storageplanner.R.drawable.ic_search, Ui.green, "Try on my pictures", "N at random from each folder",
                 "Open Try on my pictures: run the sorting and your rules on a number of pictures picked at random from camera, screenshots, downloads and WhatsApp", openSample),
-            tile(com.storageplanner.R.drawable.ic_chart, Ui.blue, "v2 vs v3", "Current sorting against Mirage's",
-                "Open v2 versus v3: run both sorting algorithms on your pictures and mark which one is right", openVersus),
-            tile(com.storageplanner.R.drawable.ic_doc, Ui.lavender, "Classic plan view", "Recommendations, swipe review, report",
-                "Open the classic plan view: recommendations by technique, swipe review, report", openClassic),
         };
         for (int t = 0; t < tiles.length; t += 2) {
             LinearLayout tr = new LinearLayout(a);

@@ -3,7 +3,8 @@
 Checks: v2 signature, manifest (package, SDKs, exact permission set, no INTERNET), zip alignment,
 that the dex contains only our own classes, and every external API the code can call --
 flagging network, deletion, process execution, dynamic code loading and reflection.
-usage: audit_apk.py <apk> <compiled_classes_dir>
+usage: audit_apk.py <apk> <compiled_classes_dir> [release|debug]
+release (the default): the developer tools must be off in the APK; debug: they must be on.
 """
 import sys, os, struct, zipfile, subprocess, re, json, logging
 logging.disable(logging.CRITICAL)
@@ -12,6 +13,8 @@ from androguard.core.apk import APK
 from androguard.core.dex import DEX
 
 apk_path, classes_dir = sys.argv[1:3]
+kind = sys.argv[3] if len(sys.argv) > 3 else "release"
+if kind not in ("release", "debug"): sys.exit("the third argument is release or debug, not " + kind)
 report = {}; ok = True
 def check(name, cond, detail=""):
     global ok
@@ -205,6 +208,14 @@ extra = [c for c in dex_classes if c not in compiled]
 check("dex contains exactly the compiled classes", not extra and set(compiled) <= set(dex_classes),
       f"{len(dex_classes)} classes; extra: {extra}")
 
+# 4.6: the developer tools are switched by one constant, BuildConfig.DEV_TOOLS: false in every published APK. Read from the
+# dex itself, so a build made with the wrong setting cannot be published as a release.
+flag = [f for c in d.get_classes() if c.get_name() == "Lcom/storageplanner/BuildConfig;" for f in c.get_fields() if f.get_name() == "DEV_TOOLS"]
+init = flag[0].get_init_value() if len(flag) == 1 else None
+dev_on = bool(init.get_value()) if init is not None else False       # a static that starts as false may be left out of the dex
+check("developer tools " + ("on (debug build)" if kind == "debug" else "off (release build)"), len(flag) == 1 and dev_on == (kind == "debug"),
+      f"BuildConfig.DEV_TOOLS = {dev_on}")
+
 refs = set()
 callers = {}                    # external reference -> classes that call it
 for c in d.get_classes():
@@ -252,6 +263,8 @@ ALLOWED = {"deletes / renames files": {
 }}
 # 4.1: GoogleAccount, the optional Google sign-in (Google Photos screen): talks only to Google (the addresses are checked
 # below), only after the user signs in; a local 127.0.0.1 listener receives the sign-in answer for Desktop-type clients.
+# 4.6: test mode's "Clear test data" empties its own app-private folder; the code is compiled into the debug build only
+if kind == "debug": ALLOWED["deletes / renames files"]["Ljava/io/File;->delete()Z"] |= {"Lcom/storageplanner/app/TestMode;"}
 GOOGLE = {"Lcom/storageplanner/app/GoogleAccount;"}
 ALLOWED_ANY = {"network": UPDATER | GOOGLE}        # any matching reference, from these classes only
 EXCEPT = {"deletes / renames files": " (except image compression and the Updater's and Mirage model's own downloads)", "loads code / reflection": " (except the Mirage bridge library)", "network": " (except the Updater, the Mirage model download and the optional Google sign-in)"}

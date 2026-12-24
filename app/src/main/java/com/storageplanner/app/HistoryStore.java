@@ -88,7 +88,7 @@ final class HistoryStore {
     static void save(Context c) {
         final List<Record> copy = new ArrayList<Record>(all(c));
         final File f = new File(c.getFilesDir(), FILE);
-        new Thread(new Runnable() { public void run() { write(f, copy); } }, "save-history").start();
+        Saver.run(new Runnable() { public void run() { write(f, copy); } });
     }
 
     // ------------------------------------------------------------------ file

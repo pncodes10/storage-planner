@@ -1,0 +1,59 @@
+package com.storageplanner.core;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Copies of one photo, decided together on the Compare screen: what your ticks change in the plan. A ticked copy is
+ * deleted; one without a tick is kept (a copy that is made smaller stays so: it is not deleted either way). The best
+ * copy, without a tick, changes only when it was set to delete. At least one copy always stays. Pure Java.
+ */
+public final class CopyChoice {
+    private CopyChoice() {}
+
+    /** Whether these ticks leave at least one of the copies. */
+    public static boolean allowed(List<String> members, Set<String> delete) {
+        for (String m : members) if (!delete.contains(m)) return true;
+        return false;
+    }
+
+    /**
+     * path -> the action to set, only for the copies that need one; empty when the ticks are not allowed.
+     * members: all copies; best: the suggested one; delete: the ticked ones; now: what the plan does with each today.
+     */
+    public static Map<String, String> actions(List<String> members, String best, Set<String> delete, Map<String, String> now) {
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        if (!allowed(members, delete)) return out;
+        for (String m : members) {
+            String n = now.get(m);
+            if (delete.contains(m)) out.put(m, FinalPlan.DELETE);
+            else if (FinalPlan.DELETE.equals(n) || (!m.equals(best) && !FinalPlan.COMPRESS.equals(n))) out.put(m, FinalPlan.KEEP);
+        }
+        return out;
+    }
+
+    /** What happens to one copy with these ticks: deleted, made smaller (the plan does that and it has no tick) or kept. */
+    public static String after(String m, Set<String> delete, Map<String, String> now) {
+        if (delete.contains(m)) return FinalPlan.DELETE;
+        return FinalPlan.COMPRESS.equals(now.get(m)) ? FinalPlan.COMPRESS : FinalPlan.KEEP;
+    }
+
+    /** The ticks in a few words: "Delete 2, keep 1", "Delete 1, make smaller 1, keep 1", "Keep all 3". */
+    public static String summary(List<String> members, Set<String> delete, Map<String, String> now) {
+        int del = 0, small = 0;
+        for (String m : members) {
+            String a = after(m, delete, now);
+            if (FinalPlan.DELETE.equals(a)) del++;
+            else if (FinalPlan.COMPRESS.equals(a)) small++;
+        }
+        int keep = members.size() - del - small;
+        if (keep == members.size()) return "Keep all " + keep;
+        StringBuilder b = new StringBuilder();
+        if (del > 0) b.append("Delete ").append(del);
+        if (small > 0) b.append(b.length() == 0 ? "Make smaller " : ", make smaller ").append(small);
+        if (keep > 0) b.append(", keep ").append(keep);
+        return b.toString();
+    }
+}

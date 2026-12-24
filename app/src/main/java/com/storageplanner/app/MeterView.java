@@ -6,9 +6,9 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.View;
 
-/** Capacity bar: used after the plan | freed by the plan | free now, plus a target marker. */
+/** Capacity bar: used after the plan | freed by the plan | free now. */
 public final class MeterView extends View {
-    private long total = 1, used, saved, target;
+    private long total = 1, used, saved;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
 
@@ -18,11 +18,11 @@ public final class MeterView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
-    public void set(long total, long used, long saved, long target) {
-        this.total = Math.max(1, total); this.used = used; this.saved = Math.min(saved, used); this.target = target;
+    public void set(long total, long used, long saved) {
+        this.total = Math.max(1, total); this.used = used; this.saved = Math.min(saved, used);
         setContentDescription(String.format(java.util.Locale.US,
-                "Storage bar. %.1f GB used now, %.1f GB after the plan, target %.1f GB, capacity %.1f GB.",
-                used / 1e9, (used - this.saved) / 1e9, target / 1e9, total / 1e9));
+                "Storage bar. %.1f GB used now, %.1f GB after the plan, capacity %.1f GB.",
+                used / 1e9, (used - this.saved) / 1e9, total / 1e9));
         invalidate();
     }
 
@@ -41,8 +41,5 @@ public final class MeterView extends View {
         c.save(); c.clipRect(0, top, xAfter, top + bar);
         p.setColor(Ui.blue); c.drawRoundRect(r, rad, rad, p);                            // still used after plan
         c.restore();
-        float xt = w * target / total;                                                    // target marker
-        p.setColor(Ui.text);
-        c.drawRect(xt - Ui.dp(getContext(), 1.5f), 0, xt + Ui.dp(getContext(), 1.5f), h, p);
     }
 }

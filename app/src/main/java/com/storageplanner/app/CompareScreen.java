@@ -13,23 +13,25 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import com.storageplanner.core.CopyChoice;
 import com.storageplanner.core.FileItem;
-import com.storageplanner.core.PhotoQuality;
+import com.storageplanner.core.FinalPlan;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * Full-screen comparison of copies of one photo or moment. Two photos at a time, side by side or stacked, each
- * with its "delete" tick (top left), a KEEP / DELETE badge that follows the tick, what the photo check found
+ * with its "delete" tick (top left), a Keep / Smaller / Delete badge that follows the tick, what the photo check found
  * (eyes, sharpness, light) and face markers. With "Zoom together", zooming one moves the other to the same spot.
  * Groups of three or more get a strip of all copies below: tap one to compare it, tick it to delete it.
  */
 public final class CompareScreen extends Screen {
     private final Group g;
-    private final Set<String> sel;                // shared with the swipe card that opened this screen
-    private final Runnable onApply;               // null: apply records the decision here
+    private final Set<String> sel;                // ticked: to delete
+    private final Map<String, String> now;        // what the plan did with each copy when this opened
     private FileItem left, right;
     private boolean together = true, stacked;
     private LinearLayout panes;
@@ -43,9 +45,10 @@ public final class CompareScreen extends Screen {
     private final class Pane { FileItem f; FrameLayout box; ZoomImageView iv; Tick tick; TextView badge, note, facts; ProgressBar pb; }
     private static final class Thumb { FileItem f; Tick tick; TextView badge; View frame; }
 
-    public CompareScreen(MainActivity a, Group g, Set<String> sel, FileItem left, FileItem right, Runnable onApply) {
+    /** left / right: the copies to start with (null: the best one, and the next). */
+    public CompareScreen(MainActivity a, Group g, FileItem left, FileItem right) {
         super(a);
-        this.g = g; this.sel = sel; this.onApply = onApply;
+        this.g = g; this.sel = g.current(a); this.now = g.now(a);
         this.left = left != null ? left : g.best;
         this.right = right != null && right != this.left ? right : g.members.get(this.left == g.members.get(0) ? 1 : 0);
         stacked = this.left.width > this.left.height && this.right.width > this.right.height;   // landscape: one above the other
@@ -128,13 +131,14 @@ public final class CompareScreen extends Screen {
         debug.setContentDescription("Open all " + g.members.size() + " copies in the Algorithm Lab to see every number behind the suggestion");
         debug.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(LabScreen.with(a, g.members)); } });
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2); dl.topMargin = dp(6);
-        if (PlanStore.developer(a)) root.addView(debug, dl);             // a developer tool
+        if (Dev.on(a)) root.addView(debug, dl);             // a developer tool
         apply = Ui.button(a, "", true);
         apply.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                if (onApply != null) { onApply.run(); return; }
-                g.apply(a, new java.util.HashSet<String>(sel));
-                a.toast(g.summary(sel) + ". Nothing is deleted from here: approved files are listed under “You approved”.");
+                if (PlanStore.finalized(a) != 0) { a.toast(PlanStore.LOCKED); return; }
+                if (!g.allowed(sel)) { a.toast("At least one copy stays."); return; }
+                g.apply(a, sel);
+                a.toast(g.summary(sel, now) + ". Your plan is updated; nothing is deleted until you confirm the clean-up.");
                 a.onBackPressed();
             }
         });
@@ -229,7 +233,8 @@ public final class CompareScreen extends Screen {
     private void toggle(FileItem f) {
         if (!sel.remove(f.rel)) sel.add(f.rel);
         show();
-        a.toast(f.name() + (sel.contains(f.rel) ? " will be deleted" : " will be kept"));
+        String to = CopyChoice.after(f.rel, sel, now);
+        a.toast(f.name() + (FinalPlan.DELETE.equals(to) ? " will be deleted" : FinalPlan.COMPRESS.equals(to) ? " will be made smaller" : " will be kept"));
     }
 
     /** Refreshes everything that depends on which photos are shown and which are ticked. */
@@ -242,11 +247,11 @@ public final class CompareScreen extends Screen {
             boolean del = sel.contains(p.f.rel);
             p.tick.setChecked(del);
             p.tick.setContentDescription("Delete " + p.f.name());
-            Group.setBadge(a, p.badge, del);
+            Group.setBadge(a, p.badge, CopyChoice.after(p.f.rel, sel, now));
             p.note.setText(g.note(p.f) + "  ·  " + p.f.name());
             p.note.setTextColor(p.f == g.best ? Ui.green : Ui.text);
             p.facts.setText(Group.facts(p.f) + "  ·  " + Group.folder(p.f));
-            p.iv.setContentDescription((i == 0 ? "Left: " : "Right: ") + g.spoken(p.f, del) + " Pinch or double tap to zoom; zoom actions are available.");
+            p.iv.setContentDescription((i == 0 ? "Left: " : "Right: ") + g.spoken(p.f, CopyChoice.after(p.f.rel, sel, now)) + " Pinch or double tap to zoom; zoom actions are available.");
             p.iv.setFaces(p.f.quality != null && p.f.quality.faces > 0 ? p.f.quality.face : null, 5);
             if (newFile) { p.iv.setImageDrawable(null); p.pb.setVisibility(View.VISIBLE); }
         }
@@ -254,7 +259,7 @@ public final class CompareScreen extends Screen {
             boolean del = sel.contains(t.f.rel);
             t.tick.setChecked(del);
             t.tick.setContentDescription("Delete " + t.f.name());
-            Group.setBadge(a, t.badge, del);
+            Group.setBadge(a, t.badge, CopyChoice.after(t.f.rel, sel, now));
             boolean on = t.f == left || t.f == right;
             t.frame.setForeground(on ? Ui.outlineDrawable(a, Ui.lightBlue, 3) : null);
         }
@@ -267,10 +272,12 @@ public final class CompareScreen extends Screen {
         }
         why.setText(b.toString());
         int n = sel.size();
-        if (n == g.members.size()) { warn.setText("All " + n + " are ticked: nothing of this photo would stay."); warn.setVisibility(View.VISIBLE); }
+        boolean ok = g.allowed(sel);
+        if (!ok) { warn.setText("All " + n + " are ticked. At least one copy stays: untick one."); warn.setVisibility(View.VISIBLE); }
         else if (sel.contains(g.best.rel)) { warn.setText("You're keeping a different one than the suggested ★ best shot."); warn.setVisibility(View.VISIBLE); }
         else warn.setVisibility(View.GONE);
-        apply.setText(onApply != null ? "Apply and next: " + g.summary(sel).toLowerCase(java.util.Locale.ROOT) : "Apply: " + g.summary(sel).toLowerCase(java.util.Locale.ROOT));
+        apply.setText(ok ? "Apply: " + g.summary(sel, now).toLowerCase(java.util.Locale.ROOT) : "Untick one to keep");
+        apply.setEnabled(ok); apply.setAlpha(ok ? 1f : 0.5f);
     }
 
     // ------------------------------------------------------------------ images

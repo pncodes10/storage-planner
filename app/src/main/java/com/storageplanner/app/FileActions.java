@@ -51,8 +51,9 @@ public final class FileActions {
      * Files app (DocumentsUI), then file managers that accept "resource/folder"; finally copy the path.
      */
     public static void showInFolder(Activity a, FileItem f) {
-        int slash = f.rel.lastIndexOf('/');
-        String dir = slash < 0 ? "" : f.rel.substring(0, slash);
+        String rel = TestMode.fromTop(f);
+        int slash = rel.lastIndexOf('/');
+        String dir = slash < 0 ? "" : rel.substring(0, slash);
         Uri doc = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + dir);
         Intent i1 = new Intent(Intent.ACTION_VIEW);
         i1.setDataAndType(doc, DocumentsContract.Document.MIME_TYPE_DIR);

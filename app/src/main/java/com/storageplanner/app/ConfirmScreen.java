@@ -1,6 +1,5 @@
 package com.storageplanner.app;
 
-import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -47,7 +46,7 @@ public final class ConfirmScreen extends Screen {
         final List<FinalPlan.Entry> act = new java.util.ArrayList<FinalPlan.Entry>();
         for (FinalPlan.Entry e : ready) if (FinalPlan.DELETE.equals(e.action) || FinalPlan.COMPRESS.equals(e.action)) act.add(e);
         int unreviewed = whole.count(FinalPlan.DELETE) + whole.count(FinalPlan.COMPRESS) - t.count(FinalPlan.DELETE) - t.count(FinalPlan.COMPRESS);
-        long[] apps = CleanupScreen.unusedApps();
+        long[] apps = AppSpace.unusedApps();
         long total = t.freed() + apps[1];
         LinearLayout hero = Ui.heroCard(a);
         LinearLayout hr = Ui.row(a);

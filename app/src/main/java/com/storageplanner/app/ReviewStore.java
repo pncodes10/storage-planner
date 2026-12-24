@@ -29,7 +29,6 @@ final class ReviewStore {
 
     private static final String FILE = "reviewed.txt";
     private static Set<String> keys;
-    private static boolean dirty, writing;
 
     /** The reviewed keys (main thread; read once, then kept). */
     static Set<String> keys(Context c) {
@@ -78,25 +77,26 @@ final class ReviewStore {
     }
 
     // ------------------------------------------------------------------ file
+    private static Runnable pending;
+
     private static void scheduleSave(Context c) {
-        dirty = true;
-        if (writing) return;
-        writing = true;
-        final Context app = c.getApplicationContext();
-        AnalysisState.UI.postDelayed(new Runnable() {
+        if (pending != null) return;                    // a save is coming and takes these marks along
+        final File f = new File(c.getFilesDir(), FILE);
+        pending = new Runnable() {
             public void run() {
-                dirty = false;
+                pending = null;
                 final List<String> copy = new ArrayList<String>(keys);
-                new Thread(new Runnable() {
-                    public void run() {
-                        write(new File(app.getFilesDir(), FILE), copy);
-                        AnalysisState.UI.post(new Runnable() {
-                            public void run() { writing = false; if (dirty) scheduleSave(app); }
-                        });
-                    }
-                }, "save-reviewed").start();
+                Saver.run(new Runnable() { public void run() { write(f, copy); } });
             }
-        }, 800);
+        };
+        AnalysisState.UI.postDelayed(pending, 800);
+    }
+
+    /** Hands the marks that wait for their delay to the writer now (the app goes to the background, or restarts). */
+    static void flush() {
+        if (pending == null) return;
+        AnalysisState.UI.removeCallbacks(pending);
+        pending.run();
     }
 
     private static Set<String> read(File f) {

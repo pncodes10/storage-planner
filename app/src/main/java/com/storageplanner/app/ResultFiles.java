@@ -89,15 +89,15 @@ final class ResultFiles {
         if (!Session.hasResults()) return;
         final ResultStore.Saved s = snapshot();
         final Context app = c.getApplicationContext();
-        new Thread(new Runnable() {
+        Saver.run(new Runnable() {
             public void run() { synchronized (LOCK) { if (s.result == current) write(app, s); } }
-        }, "save-results").start();
+        });
     }
 
     static ResultStore.Saved snapshot() {
         ResultStore.Saved s = new ResultStore.Saved();
-        s.result = Session.result; s.est = Session.est; s.targetUsed = Session.targetUsed;
-        s.appStats = Session.appStats; s.sdk = Session.sdk; s.mode = Session.mode;
+        s.result = Session.result; s.est = Session.est;
+        s.appStats = Session.appStats; s.sdk = Session.sdk;
         return s;
     }
 

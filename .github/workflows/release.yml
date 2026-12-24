@@ -107,7 +107,7 @@ jobs:
           echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
 
       - name: Audit the APK
-        run: python3 tools/audit_apk.py "build/offline/$APK_NAME" build/offline/classes
+        run: python3 tools/audit_apk.py "build/offline/$APK_NAME" build/offline/classes release     # fails when the developer tools are in it
 
       - name: Remove the signing key
         if: always()

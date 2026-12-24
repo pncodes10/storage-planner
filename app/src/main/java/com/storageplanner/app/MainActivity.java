@@ -7,7 +7,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,17 +14,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.storageplanner.core.Report;
 import com.storageplanner.core.ResultStore;
-import com.storageplanner.core.Techniques;
 import com.storageplanner.core.UnitBuilder;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
@@ -35,6 +28,8 @@ import java.util.Locale;
  * onSaveInstanceState descriptors.
  */
 public final class MainActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(TestMode.wrap(base)); }
+
     private static final String KEY_STACK = "stack";
     static MainActivity current;
 
@@ -47,15 +42,11 @@ public final class MainActivity extends Activity {
     private final AnalysisState.Listener listener = new AnalysisState.Listener() {
         public void onProgress(String stage, int done, int total) {
             setup.progress(stage, done, total);
-            if (!stack.isEmpty() && top() instanceof AnalysisScreen) top().refresh();
         }
         public void onFinished(String msg, boolean ok) {
             setup.finished(msg);
             if (ok && Session.hasResults()) showFreshOverview();
-            else {
-                closeProgress();
-                if (!stack.isEmpty()) top().refresh();
-            }
+            else if (!stack.isEmpty()) top().refresh();
         }
     };
 
@@ -64,7 +55,6 @@ public final class MainActivity extends Activity {
         current = this;
         Ui.init(this);
         MirageGroupsAssets.ensure(this);         // the word -> concept -> group table for Mirage's names
-        PlanStore.applyPdfLimits(this);          // the large-PDF size from Settings, before any plan is built
         Session.loadKept(this);
         styleBars();
         setup = new SetupScreen(this);
@@ -97,10 +87,7 @@ public final class MainActivity extends Activity {
             AnalysisState.pendingOverview = false;       // finished while we were away
             setup.refresh();
             showFreshOverview();
-        } else {
-            if (!AnalysisState.running) closeProgress();     // it stopped while we were away, with nothing new to show
-            if (!stack.isEmpty()) top().refresh();
-        }
+        } else if (!stack.isEmpty()) top().refresh();
         if (!AnalysisState.running) AnalysisService.clearResultNotification(this);
         updateKeepScreenOn();
     }
@@ -152,10 +139,9 @@ public final class MainActivity extends Activity {
                         ResultFiles.loading = false;
                         if (fs != null && fub != null && !Session.hasResults()) {
                             try {
-                                Session.mode = fs.mode == Session.MODE_SAFE ? Session.MODE_SAFE : Session.MODE_TARGET;
-                                Session.set(fs.result, fub, fs.est, fs.targetUsed, fs.appStats, fs.sdk);
+                                Session.set(fs.result, fub, fs.est, fs.appStats, fs.sdk);
                                 if (RulesStore.version() != rulesVersion) Session.rebuild(app, null);    // the rules were saved while the results loaded
-                            } catch (Throwable t) { Session.result = null; Session.ub = null; Session.plan = null; }
+                            } catch (Throwable t) { Session.result = null; Session.ub = null; }
                         }
                         MainActivity m = current;
                         if (m != null) m.onResultsLoaded();
@@ -174,10 +160,10 @@ public final class MainActivity extends Activity {
         else if (!stack.isEmpty()) top().refresh();
     }
 
-    /** Rebuilds the stack above the setup screen; null = fresh start (open the Overview). Stale entries are skipped. */
+    /** Rebuilds the stack above the setup screen; null = fresh start. Stale entries are skipped. */
     private void restoreStack(List<String> descriptors) {
         if (descriptors == null) return;                  // fresh start: the home screen shows the plan
-        for (String d : descriptors) {
+        for (String d : com.storageplanner.core.Screens.restore(descriptors)) {     // screens that are gone: Review plan instead
             Screen s = null;
             try { s = fromDescriptor(d); } catch (Throwable ignored) {}
             if (s != null) stack.add(s);
@@ -187,24 +173,13 @@ public final class MainActivity extends Activity {
 
     private Screen fromDescriptor(String d) {
         if (d == null) return null;
-        if (d.equals("overview")) return new OverviewScreen(this);
+        if (Dev.screen(d) && !Dev.TOOLS) return null;     // saved by a build with the developer tools
         if (d.equals("plan")) return new PlanScreen(this);
-        if (d.equals("cleanup")) return new PlanScreen(this);
         if (d.equals("confirm")) return new ConfirmScreen(this);
-        if (d.startsWith("pile:")) return new PileScreen(this, d.substring(5));
-        if (d.startsWith("item:") || d.startsWith("why:")) {
-            boolean item = d.startsWith("item:");
-            com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(item ? 5 : 4));
-            return f == null ? null : item ? new ItemScreen(this, f) : new WhyScreen(this, f);
-        }
         if (d.equals("settings")) return new SettingsScreen(this);
         if (d.equals("licences")) return new LicencesScreen(this);
         if (d.startsWith("licence:")) return new LicenceTextScreen(this, d.substring(8));
         if (d.equals("train")) return new TrainScreen(this);
-        if (d.startsWith("similar:")) {
-            com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(8));
-            return f != null ? new SimilarScreen(this, f) : null;
-        }
         if (d.startsWith("plantype:")) {
             String[] p = d.split(":", -1);
             return p.length >= 2 ? new TypeScreen(this, p[1]) : null;
@@ -214,8 +189,6 @@ public final class MainActivity extends Activity {
             return p.length >= 3 ? new SectionScreen(this, p[1], p[2]) : null;
         }
         if (d.equals("list:APPS")) return ListScreen.apps(this);
-        if (d.equals("list:KEPT")) return ListScreen.kept(this);
-        if (d.equals("list:ACCEPTED")) return ListScreen.accepted(this);
         if (d.startsWith("viewer:")) {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(7));
             return f != null ? new ViewerScreen(this, f) : null;
@@ -234,29 +207,15 @@ public final class MainActivity extends Activity {
             return f != null ? LabScreen.with(this, java.util.Collections.singletonList(f)) : new LabScreen(this);
         }
         if (d.equals("sample")) return new SampleScreen(this);
-        if (d.equals("versus")) return new VersusScreen(this);
         if (d.equals("videolab")) return new VideoLabScreen(this);
         if (d.equals("ziplab")) return new ZipLabScreen(this);
         if (d.equals("motionlab")) return new MotionLabScreen(this);
         if (d.equals("streaming")) return Session.result != null ? new StreamingScreen(this) : null;
-        if (d.startsWith("pics:")) return Session.pictures.containsKey(d.substring(5)) ? PicturesScreen.category(this, d.substring(5)) : null;
         if (d.startsWith("search:")) return SearchScreen.restore(this, d.substring(7));
         if (d.startsWith("compare:")) {
             com.storageplanner.core.FileItem f = Session.fileByRel.get(d.substring(8));
             Group g = Group.of(f);
-            return g != null ? new CompareScreen(this, g, g.current(), g.best, f == g.best ? null : f, null) : null;
-        }
-        if (d.startsWith("deck:")) {
-            String t = d.substring(5);
-            return new DeckScreen(this, t.equals("*") ? null : t);
-        }
-        if (d.startsWith("list:TECH:")) {
-            String t = d.substring(10);
-            return Session.candidates.containsKey(t) || t.equals(Techniques.CACHE) ? ListScreen.technique(this, t) : null;
-        }
-        if (d.startsWith("list:CAT:")) {
-            String c = d.substring(9);
-            return Session.breakdown.containsKey(c) ? ListScreen.category(this, c) : null;
+            return g != null ? new CompareScreen(this, g, g.best, f == g.best ? null : f) : null;
         }
         if (d.startsWith("detail:")) {
             Row r = Row.fromRef(d.substring(7));
@@ -290,13 +249,6 @@ public final class MainActivity extends Activity {
     /** Refreshes the screen on top (background work that changed what it shows). */
     void refreshTop() { if (!stack.isEmpty() && resumed) top().refresh(); }
 
-    /** Takes the progress screen off the stack (the analysis stopped without a plan to show). */
-    private void closeProgress() {
-        boolean onTop = !stack.isEmpty() && top() instanceof AnalysisScreen;
-        for (int i = stack.size() - 1; i >= 1; i--) if (stack.get(i) instanceof AnalysisScreen) stack.remove(i);
-        if (onTop) show(top());
-    }
-
     /** The analysis screen: opens the running analysis's progress. */
     void showProgress() {
         if (stack.size() > 1) showStart(); else if (!stack.isEmpty()) top().refresh();
@@ -305,7 +257,7 @@ public final class MainActivity extends Activity {
     /** Play: carries on a paused analysis (unchanged files done before are taken over in seconds). */
     void carryOn() {
         if (!AndroidPlatform.hasFilesAccess(this)) { toast("Allow access to files first."); return; }
-        startAnalysis(PlanStore.targetGb(this), PlanStore.measure(this));
+        startAnalysis(PlanStore.measure(this));
     }
 
     /** The plan was rebuilt (rules changed): the screen on top shows it. */
@@ -341,6 +293,13 @@ public final class MainActivity extends Activity {
         frame.setOrientation(LinearLayout.VERTICAL);
         frame.setBackgroundColor(Ui.bg);
         frame.addView(topBar(s), new LinearLayout.LayoutParams(-1, -2));
+        if (TestMode.on()) {
+            TextView t = Ui.text(this, "TEST MODE: only the test folder, separate data", 13, 0xFF1B1300, true);
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setBackgroundColor(Ui.amber);
+            t.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+            frame.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        }
         frame.addView(v, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(frame);
         setTitle(s.title());                                   // announced by TalkBack on screen change
@@ -419,7 +378,7 @@ public final class MainActivity extends Activity {
     /** The app's own top bar: the big header on the home screens, else back button + title (+ the settings gear). */
     private View topBar(Screen s) {
         final MainActivity a = this;
-        boolean home = s instanceof SetupScreen || s instanceof CleanupScreen || (s instanceof PlanScreen && stack.size() <= 2);
+        boolean home = s instanceof SetupScreen || (s instanceof PlanScreen && stack.size() <= 2);
         boolean gear = home || s instanceof PlanScreen;
         View.OnClickListener openSettings = new View.OnClickListener() { public void onClick(View x) { push(new SettingsScreen(a)); } };
         LinearLayout bar = Ui.row(this);
@@ -498,13 +457,13 @@ public final class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ updates (see Updater)
-    /** Shown on the start screen's "App updates" card. */
+    /** Shown in Settings > App updates. */
     static String updateStatus = "";
 
     static void setUpdateStatus(String s) {
         updateStatus = s;
         MainActivity m = current;
-        if (m != null) m.setup.refresh();
+        if (m != null && !m.stack.isEmpty() && m.top() instanceof SettingsScreen) ((SettingsScreen) m.top()).showUpdateStatus();
     }
 
     /** manual = the user tapped the button: say the result even when there is nothing new or the check failed. */
@@ -559,7 +518,7 @@ public final class MainActivity extends Activity {
     void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     // ------------------------------------------------------------------ analysis (runs in AnalysisService)
-    void startAnalysis(final double targetGb, final boolean measure) { startAnalysis(targetGb, measure, false); }
+    void startAnalysis(final boolean measure) { startAnalysis(measure, false); }
 
     /** Once: Android's dialog to lift battery limits. In the background a limited app gets a fraction of the CPU. */
     private void askBatteryOnce() {
@@ -569,8 +528,8 @@ public final class MainActivity extends Activity {
         Perf.askBatteryExemption(this);
     }
 
-    /** sample: only the pictures picked on Try on my pictures; the start screen shows the progress, the overview the plan. */
-    void startAnalysis(final double targetGb, final boolean measure, final boolean sample) {
+    /** sample: only the pictures picked on Try on my pictures; the start screen shows the progress, then the plan. */
+    void startAnalysis(final boolean measure, final boolean sample) {
         if (TrainRun.running) { toast("Train the model is analysing its pictures. Pause it there first (Train the model > Pause analysis)."); return; }
         if (!AnalysisState.begin()) { showProgress(); return; }
         if (!sample && AnalysisRunner.paused(this) == null) Reviews.clear(this);     // a new analysis: nothing is reviewed yet
@@ -580,7 +539,6 @@ public final class MainActivity extends Activity {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 2);
         Intent i = new Intent(this, AnalysisService.class)
                 .setAction(AnalysisService.ACTION_START)
-                .putExtra(AnalysisService.EXTRA_TARGET_GB, targetGb)
                 .putExtra(AnalysisService.EXTRA_MEASURE, measure)
                 .putExtra(AnalysisService.EXTRA_SAMPLE, sample);
         askBatteryOnce();
@@ -590,7 +548,7 @@ public final class MainActivity extends Activity {
             // the system refused the service: run in this process as before (stops if Android kills the app)
             final android.content.Context app = getApplicationContext();
             new Thread(new Runnable() {
-                public void run() { AnalysisRunner.run(app, targetGb, measure, sample, AnalysisRunner.progress(null)); }
+                public void run() { AnalysisRunner.run(app, measure, sample, AnalysisRunner.progress(null)); }
             }, "analysis").start();
         }
     }
@@ -627,7 +585,7 @@ public final class MainActivity extends Activity {
     private static final int REQ_PICK_FILES = 4713;
     private Screen pickingFiles;
 
-    /** Lets the user pick several files of type {@code mime}; they go to {@code s.picked} (a Zip Lab or Motion Photo Lab). */
+    /** Lets the user pick several files of type {@code mime}; they go to {@code s.picked} (a lab, or Settings for a model file). */
     void pickFiles(Screen s, String mime) {
         pickingFiles = s;
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
@@ -685,7 +643,7 @@ public final class MainActivity extends Activity {
         if (req == AppSpace.REQ_CLEAR_CACHES) { AppSpace.onClearResult(this, res == RESULT_OK); return; }
         if (req == REQ_PICK_FILES) {
             Screen z = pickingFiles;
-            if (z == null && !stack.isEmpty() && (top() instanceof ZipLabScreen || top() instanceof MotionLabScreen || top() instanceof PdfLabScreen)) z = top();   // the app was restarted meanwhile
+            if (z == null && !stack.isEmpty() && (top() instanceof ZipLabScreen || top() instanceof MotionLabScreen || top() instanceof PdfLabScreen || top() instanceof SettingsScreen)) z = top();   // the app was restarted meanwhile
             pickingFiles = null;
             if (z == null || res != RESULT_OK || data == null) return;
             java.util.List<android.net.Uri> got = new ArrayList<android.net.Uri>();
@@ -696,6 +654,7 @@ public final class MainActivity extends Activity {
             if (z instanceof ZipLabScreen) ((ZipLabScreen) z).picked(got);
             else if (z instanceof MotionLabScreen) ((MotionLabScreen) z).picked(got);
             else if (z instanceof PdfLabScreen) ((PdfLabScreen) z).picked(got);
+            else if (z instanceof SettingsScreen) ((SettingsScreen) z).pickedModel(got.get(0));
             return;
         }
         if (req == REQ_PICK_VIDEO) {
@@ -716,34 +675,5 @@ public final class MainActivity extends Activity {
         if (s != null) s.picked(uris);
     }
 
-    // ------------------------------------------------------------------ report
-    void saveReport() {
-        if (!Session.hasResults()) return;
-        try {
-            Report.Context c = Session.reportContext();
-            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "StoragePlanner");
-            if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("cannot create " + dir);
-            String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
-            write(new File(dir, "plan-" + stamp + ".txt"), Report.text(c, Session.plan, Session.safe));
-            write(new File(dir, "plan-" + stamp + ".csv"), Report.csv(Session.plan));
-            write(new File(dir, "plan-" + stamp + ".json"), Report.json(c, Session.plan, Session.safe));
-            toast("Saved to Download/StoragePlanner/plan-" + stamp + " (.txt, .csv, .json)");
-        } catch (Throwable t) {
-            toast("Could not save: " + t.getMessage());
-        }
-    }
 
-    private static void write(File f, String s) throws Exception {
-        FileOutputStream out = new FileOutputStream(f);
-        try { out.write(s.getBytes(StandardCharsets.UTF_8)); } finally { out.close(); }
-    }
-
-    void shareSummary() {
-        if (!Session.hasResults()) return;
-        Intent i = new Intent(Intent.ACTION_SEND);
-        i.setType("text/plain");
-        i.putExtra(Intent.EXTRA_SUBJECT, "Storage plan");
-        i.putExtra(Intent.EXTRA_TEXT, Report.text(Session.reportContext(), Session.plan, Session.safe));
-        try { startActivity(Intent.createChooser(i, "Share plan")); } catch (Throwable ignored) {}
-    }
 }

@@ -12,9 +12,19 @@ android {
         targetSdk 34
         versionCode 56
         versionName '4.6.1'
+        // The developer tools (Algorithm Lab, Google Photos, test mode): off unless a build turns them on, so a setting
+        // that was forgotten hides them. tools/build_offline.sh writes the same BuildConfig from DEV_TOOLS.
+        buildConfigField 'boolean', 'DEV_TOOLS', 'false'
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     buildTypes {
+        debug {
+            buildConfigField 'boolean', 'DEV_TOOLS', 'true'
+        }
         release {
             minifyEnabled false
             // Debug-signed so "Build > Build APK(s)" gives an installable file without a keystore.

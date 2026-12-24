@@ -26,20 +26,7 @@ public final class TestMain {
         });
         Estimates est = new Estimates();
         UnitBuilder ub = new UnitBuilder(r, est, pf.sdkInt());
-        long used = r.total - r.free;
-        long targetUsed = (long) (r.total * 70.0 / 128.0);
-        Planner.Plan plan = Planner.tiered(ub.units, used - targetUsed);
-        Planner.Plan safe = Planner.bestWithin(ub.units, Option.R2);
-        Report.Context c = new Report.Context();
-        c.total = r.total; c.free = r.free; c.used = used; c.targetUsed = targetUsed; c.est = est; c.det = ub.det;
-        c.files = r.files.size(); c.unreadableDirs = r.unreadableDirs; c.sdk = pf.sdkInt(); c.now = r.now;
-        System.out.println(Report.text(c, plan, safe));
-        System.out.printf("scan+plan took %.1f s, %d files, %d units%n", (System.currentTimeMillis() - t0) / 1000.0, r.files.size(), ub.units.size());
-        for (int k = 0; k <= 4; k++) {
-            Planner.Plan p = Planner.bestWithin(ub.units, k);
-            System.out.printf("  best within R%d: %s -> scaled %.1f GB of 128%n", k, Report.size(p.saved()), 128.0 * (used - p.saved()) / r.total);
-        }
-        System.out.printf("  tiered plan: tier R%d, %d confirmations, scaled %.1f GB of 128%n", plan.tier, plan.confirmations(), 128.0 * (used - plan.saved()) / r.total);
+        System.out.printf("scan + units took %.1f s, %d files, %d units%n", (System.currentTimeMillis() - t0) / 1000.0, r.files.size(), ub.units.size());
 
         // ---- detector accuracy vs hidden labels (sdcard paths only)
         String gt = new String(Files.readAllBytes(new File(gtPath).toPath()), StandardCharsets.UTF_8);
@@ -67,10 +54,5 @@ public final class TestMain {
         System.out.printf("detections: burst extras %d (in true bursts %d) | blurry %d flagged, %d of %d true | sent copies %d of %d, %d false | duplicates %d flagged, %d confirmed same group, %d labelled copies on sdcard%n",
                 ub.det.burstExtraOf.size(), bt, ub.det.blurry.size(), bl, blurry.size(), st, sent.size(), ub.det.sentCopyOf.size() - st,
                 ub.det.duplicateOf.size(), dt, dups.size());
-        if (args.length > 2) {
-            Files.write(new File(args[2], "plan.txt").toPath(), Report.text(c, plan, safe).getBytes(StandardCharsets.UTF_8));
-            Files.write(new File(args[2], "plan.csv").toPath(), Report.csv(plan).getBytes(StandardCharsets.UTF_8));
-            Files.write(new File(args[2], "plan.json").toPath(), Report.json(c, plan, safe).getBytes(StandardCharsets.UTF_8));
-        }
     }
 }

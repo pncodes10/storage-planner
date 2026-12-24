@@ -13,11 +13,11 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
-import java.util.Locale;
 
-/** Settings: what the analysis aims for, your rules, developer mode (shows the Algorithm Lab), about. */
+/** Settings: your rules, the analysis, learning, the trained model, app updates, about; and in debug builds the developer tools. */
 public final class SettingsScreen extends Screen {
     private LinearLayout content;
+    private TextView updateLine;
 
     public SettingsScreen(MainActivity a) { super(a); }
 
@@ -76,26 +76,16 @@ public final class SettingsScreen extends Screen {
         if (content == null) return;
         content.removeAllViews();
 
+        // ---- rules
+        LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple);
+        Ui.add(ru, Ui.text(a, "Why files are suggested. Switch a rule off, change its numbers, or write your own.", 13, Ui.text2, false), 6);
+        LinearLayout rules = Ui.pill(a, "Your rules", com.storageplanner.R.drawable.ic_rules, false);
+        rules.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new RulesScreen(a)); } });
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(12);
+        ru.addView(rules, rl);
+
         // ---- analysis
         LinearLayout an = section("Analysis", com.storageplanner.R.drawable.ic_chart, Ui.blue);
-        TextView tl = Ui.add(an, Ui.text(a, "Target: used space to reach, in GB", 15, Ui.text, false), 10);
-        Ui.add(an, Ui.text(a, "The plan aims to bring your used storage down to this. The default fits the 70-of-128 GB ratio to your phone.", 13, Ui.text2, false), 2);
-        final EditText target = new EditText(a);
-        target.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        target.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        target.setTextColor(Ui.text);
-        target.setText(String.format(Locale.US, "%.0f", PlanStore.targetGb(a)));
-        target.setId(View.generateViewId());
-        tl.setLabelFor(target.getId());
-        target.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int st, int c, int af) {}
-            public void onTextChanged(CharSequence s, int st, int b, int c) {}
-            public void afterTextChanged(Editable s) {
-                try { double v = Double.parseDouble(s.toString().trim()); if (v > 0) PlanStore.setTargetGb(a, v); } catch (NumberFormatException ignored) {}
-            }
-        });
-        style(target);
-        Ui.addView(an, target, 8);
         number(an, "Pictures to analyse", "Only the newest this many pictures are analysed, so a run is quick when you want to try the "
                 + "screens. Leave empty or 0 for all of them. Other files and apps are still checked.", "All", PlanStore.maxPictures(a), new Num() {
             public void set(int v) { PlanStore.setMaxPictures(a, v); }
@@ -104,22 +94,15 @@ public final class SettingsScreen extends Screen {
                 + "take time to check. For example 100 skips everything under 100 KB. Leave empty or 0 to check all.", "None skipped", PlanStore.minPictureKb(a), new Num() {
             public void set(int v) { PlanStore.setMinPictureKb(a, v); }
         });
-        Ui.add(an, Ui.text(a, "These apply the next time you tap Analyse my storage.", 13, Ui.text2, false), 6);
+        Ui.add(an, Ui.text(a, "These apply the next time you analyse.", 13, Ui.text2, false), 6);
         an.addView(check("Measure compression on a few of your photos (about a minute more, more accurate)", PlanStore.measure(a),
                 new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setMeasure(a, on); } }));
-        an.addView(check("Sort pictures into categories and read the text in them (the first time takes longer)", AnalysisRunner.sortPictures(a),
-                new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { AnalysisRunner.setSortPictures(a, on); } }));
 
         // ---- PDFs
         LinearLayout pd = section("PDFs", com.storageplanner.R.drawable.ic_pdf, Ui.pink);
         number(pd, "Skip PDFs smaller than (KB)", "PDFs under this size are not opened and read: their name alone decides what they are. "
                 + "They free little space. Leave empty or 0 to read every PDF. Applies the next time you analyse.", "Read all", PlanStore.minPdfKb(a), new Num() {
             public void set(int v) { PlanStore.setMinPdfKb(a, v); }
-        });
-        number(pd, "A large PDF is at least (MB)", "Large PDFs made of scanned pages are made smaller, and large books, manuals, brochures and "
-                + "old downloads are suggested for removal. Important papers are never removed. Leave empty or 0 to turn this off. "
-                + "Your plan updates right away.", "Off", PlanStore.largePdfMb(a), new Num() {
-            public void set(int v) { PlanStore.setLargePdfMb(a, v); Session.rebuild(a, null); }
         });
 
         // ---- learning from your changes
@@ -248,39 +231,28 @@ public final class SettingsScreen extends Screen {
         LinearLayout.LayoutParams tel = new LinearLayout.LayoutParams(-2, -2); tel.topMargin = dp(8);
         tm.addView(texp, tel);
 
-        // ---- rules
-        LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple);
-        Ui.add(ru, Ui.text(a, "Why files are suggested. Switch a rule off, change its numbers, or write your own.", 13, Ui.text2, false), 6);
-        LinearLayout rules = Ui.pill(a, "Your rules", com.storageplanner.R.drawable.ic_rules, false);
-        rules.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new RulesScreen(a)); } });
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(12);
-        ru.addView(rules, rl);
+        // ---- app updates
+        LinearLayout up = section("App updates", com.storageplanner.R.drawable.ic_download, Ui.accent);
+        Ui.add(up, Ui.text(a, "Version " + Updater.installedVersion(a) + ". The app asks GitHub for the latest release; nothing about your phone or files is sent. "
+                + "An update is checked against its checksum, and Android asks you before installing.", 13, Ui.text2, false), 6);
+        updateLine = Ui.add(up, Ui.text(a, "", 15, Ui.text, false), 8);
+        updateLine.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        showUpdateStatus();
+        up.addView(check("Check for updates every time the app starts", Updater.autoCheck(a),
+                new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { Updater.setAutoCheck(a, on); } }));
+        action(up, "Check for updates", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() { public void onClick(View v) { a.checkForUpdates(true); } });
 
-        // ---- developer
-        LinearLayout dev = section("Developer", com.storageplanner.R.drawable.ic_lab, Ui.amber);
-        LinearLayout row = Ui.row(a);
-        LinearLayout col = new LinearLayout(a);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(Ui.text(a, "Developer mode", 16, Ui.text, true));
-        col.addView(Ui.text(a, "Shows the Algorithm Lab: debug tools, model tests, v2 vs v3, the classic plan view.", 13, Ui.text2, false));
-        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        Switch sw = new Switch(a);
-        sw.setChecked(PlanStore.developer(a));
-        sw.setContentDescription("Developer mode");
-        int[][] st = {{android.R.attr.state_checked}, {}};
-        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
-        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
-        sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setDeveloper(a, on); refresh(); }
-        });
-        row.addView(sw);
-        LinearLayout.LayoutParams rwl = new LinearLayout.LayoutParams(-1, -2); rwl.topMargin = dp(8);
-        dev.addView(row, rwl);
-        if (PlanStore.developer(a)) {
-            LinearLayout lab = Ui.pill(a, "Open Algorithm Lab", com.storageplanner.R.drawable.ic_lab, false);
-            lab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new LabScreen(a)); } });
-            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2); ll.topMargin = dp(12);
-            dev.addView(lab, ll);
+        // ---- developer (debug builds only)
+        if (Dev.TOOLS) developer();
+
+        // ---- Google Photos: its screens are in debug builds only, but whoever signed in before can still sign out here
+        if (!Dev.TOOLS && GoogleAccount.signedIn(a)) {
+            LinearLayout go = section("Google Photos", com.storageplanner.R.drawable.ic_photo, Ui.amber);
+            Ui.add(go, Ui.text(a, "This version doesn't use Google Photos. You are still signed in from an earlier one. Signing out removes this app's access to your Google account.", 13, Ui.text2, false), 6);
+            LinearLayout out = Ui.pill(a, "Sign out of Google", com.storageplanner.R.drawable.ic_photo, false);
+            out.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { GoogleAccount.signOut(a); a.toast("Signed out."); refresh(); } });
+            LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-2, -2); ol.topMargin = dp(12);
+            go.addView(out, ol);
         }
 
         // ---- about
@@ -288,11 +260,118 @@ public final class SettingsScreen extends Screen {
         String version = "";
         try { version = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Throwable ignored) {}
         Ui.add(ab, Ui.text(a, "Storage Planner " + version, 16, Ui.text, true), 4);
-        Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only to check for updates, to download the Mirage model if you use it, "
-                + "and, if you sign in with Google on the Google Photos screen, to talk to Google. It never deletes a file by itself: files you choose to "
+        Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only to check for updates and for a newer trained model, and to download the Mirage model if you use it"
+                + (Dev.TOOLS ? ", and, if you sign in with Google on the Google Photos screen, to talk to Google" : "") + ". It never deletes a file by itself: files you choose to "
                 + "delete go to your phone's Recycle bin, after you and Android confirm, and stay there for 30 days.", 13, Ui.text2, false), 4);
         Ui.add(ab, Ui.text(a, "Free and open source, under the MIT licence.", 13, Ui.text2, false), 8);
         Ui.add(ab, Ui.link(a, "Open-source licences", new View.OnClickListener() { public void onClick(View v) { a.push(new LicencesScreen(a)); } }), 0);
+    }
+
+    /** Debug builds: the Developer mode switch and the way into the Algorithm Lab. */
+    private void developer() {
+        LinearLayout dev = section("Developer", com.storageplanner.R.drawable.ic_lab, Ui.amber);
+        LinearLayout row = Ui.row(a);
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(Ui.text(a, "Developer mode", 16, Ui.text, true));
+        col.addView(Ui.text(a, "Shows the Algorithm Lab: debug tools and model tests.", 13, Ui.text2, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch sw = new Switch(a);
+        sw.setChecked(Dev.on(a));
+        sw.setContentDescription("Developer mode");
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
+        sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b, boolean on) { Dev.setOn(a, on); refresh(); }
+        });
+        row.addView(sw);
+        LinearLayout.LayoutParams rwl = new LinearLayout.LayoutParams(-1, -2); rwl.topMargin = dp(8);
+        dev.addView(row, rwl);
+        if (Dev.on(a)) {
+            LinearLayout lab = Ui.pill(a, "Open Algorithm Lab", com.storageplanner.R.drawable.ic_lab, false);
+            lab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new LabScreen(a)); } });
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2); ll.topMargin = dp(12);
+            dev.addView(lab, ll);
+        }
+        testMode(dev);
+        loadedModel(dev);
+    }
+
+    /** Debug builds: test mode (see TestMode) and its test files. */
+    private void testMode(LinearLayout dev) {
+        Ui.add(dev, Ui.text(a, "Test mode", 16, Ui.text, true), 20);
+        Ui.add(dev, Ui.text(a, TestMode.on()
+                ? "On. The app sees only the folder " + com.storageplanner.core.TestFolder.NAME + " and keeps its own data for it. Your real plan, choices and files are not touched."
+                : "Off. Turning it on restarts the app on the folder " + com.storageplanner.core.TestFolder.NAME + ", with its own separate data. Your real plan, choices and files stay as they are.",
+                13, Ui.text2, false), 2);
+        action(dev, TestMode.on() ? "Turn test mode off" : "Turn test mode on", com.storageplanner.R.drawable.ic_lab, new View.OnClickListener() {
+            public void onClick(View v) { String why = TestFiles.busy ? "The test files are still being made." : TestMode.set(a, !TestMode.on()); if (why != null) a.toast(why); }
+        });
+        if (!TestMode.on()) return;
+        action(dev, TestFiles.busy ? "Making test files…" : "Make test files", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
+            public void onClick(View v) {
+                if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Allow access to files first."); return; }
+                TestFiles.make(a, new TestFiles.Done() { public void done(String m) { a.toast(m); if (MainActivity.current == a) refresh(); } });
+                refresh();
+            }
+        });
+        action(dev, "Clear test data", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
+            public void onClick(View v) {
+                new android.app.AlertDialog.Builder(a).setTitle("Clear test data?")
+                        .setMessage("Forgets test mode's own plan, choices, history and settings, and restarts the app. The test files and your real data stay.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Clear", new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface d, int w) { String why = TestFiles.busy ? "The test files are still being made." : TestMode.clear(a); if (why != null) a.toast(why); }
+                        }).show();
+            }
+        });
+    }
+
+    /** Debug builds: try a trained model from a file before it is published. */
+    private void loadedModel(LinearLayout dev) {
+        final boolean from = TrainedModel.fromFile(a);
+        com.storageplanner.core.TasteModel m = from ? TrainedModel.published(a) : null;
+        Ui.add(dev, Ui.text(a, "Model file", 16, Ui.text, true), 20);
+        Ui.add(dev, Ui.text(a, !from ? "Try a trained model from a file on this phone. The published model is kept."
+                : "In use from a file: " + (m == null ? "it cannot be read" : "version " + m.version + ", from " + m.examples + " labelled pictures") + ". The published model is kept.",
+                13, Ui.text2, false), 2);
+        final Screen self = this;
+        action(dev, "Load a model file", com.storageplanner.R.drawable.ic_sparkle, new View.OnClickListener() { public void onClick(View v) { a.pickFiles(self, "*/*"); } });
+        if (from) action(dev, "Remove the loaded model", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
+            public void onClick(View v) { a.toast(TrainedModel.unload(a)); refresh(); }
+        });
+    }
+
+    /** Debug builds, from MainActivity: the model file picked in Android's file picker. */
+    void pickedModel(android.net.Uri u) {
+        if (!Dev.TOOLS) return;
+        String msg;
+        try {
+            java.io.InputStream in = a.getContentResolver().openInputStream(u);
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            try {
+                byte[] buf = new byte[1 << 16]; int n;
+                while ((n = in.read(buf)) > 0) { o.write(buf, 0, n); if (o.size() > 16 << 20) throw new Exception("too large for a model"); }
+            } finally { in.close(); }
+            msg = TrainedModel.load(a, new String(o.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception e) { msg = "Could not read the file (" + e.getMessage() + ")."; }
+        a.toast(msg);
+        refresh();
+    }
+
+    private void action(LinearLayout parent, String label, int icon, View.OnClickListener l) {
+        LinearLayout b = Ui.pill(a, label, icon, false);
+        b.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.topMargin = dp(10);
+        parent.addView(b, lp);
+    }
+
+    /** The update check's state: only this line changes, so a field being typed in keeps its text and focus. */
+    void showUpdateStatus() {
+        if (updateLine == null) return;
+        updateLine.setText(MainActivity.updateStatus);
+        updateLine.setVisibility(MainActivity.updateStatus.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private LinearLayout section(String title, int icon, int tint) {

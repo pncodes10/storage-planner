@@ -24,12 +24,14 @@ import com.storageplanner.core.Scanner;
  * START_NOT_STICKY: if the process is killed anyway, MainActivity reports the interrupted scan.
  */
 public final class AnalysisService extends Service {
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(TestMode.wrap(base)); }
+
     static final String ACTION_START = "com.storageplanner.app.action.START";
     static final String ACTION_CANCEL = "com.storageplanner.app.action.CANCEL";
     /** Clean up: make the smaller copies (CleanupRun.copies), then the app asks Android to move the originals to the bin. */
     static final String ACTION_CLEANUP = "com.storageplanner.app.action.CLEANUP";
     static final String ACTION_STOP_CLEANUP = "com.storageplanner.app.action.STOP_CLEANUP";
-    static final String EXTRA_TARGET_GB = "target_gb", EXTRA_MEASURE = "measure", EXTRA_SAMPLE = "sample";
+    static final String EXTRA_MEASURE = "measure", EXTRA_SAMPLE = "sample";
 
     private static final String CH_PROGRESS = "analysis", CH_RESULT = "results";
     static final int ID_PROGRESS = 1, ID_RESULT = 2;
@@ -70,14 +72,13 @@ public final class AnalysisService extends Service {
         }
         workerActive = true;
         if (!AnalysisState.running) AnalysisState.begin();
-        final double gb = intent.getDoubleExtra(EXTRA_TARGET_GB, 0);
         final boolean measure = intent.getBooleanExtra(EXTRA_MEASURE, true);
         final boolean sample = intent.getBooleanExtra(EXTRA_SAMPLE, false);
-        new Thread(new Runnable() { public void run() { work(gb, measure, sample); } }, "analysis").start();
+        new Thread(new Runnable() { public void run() { work(measure, sample); } }, "analysis").start();
         return START_NOT_STICKY;
     }
 
-    private void work(double gb, boolean measure, boolean sample) {
+    private void work(boolean measure, boolean sample) {
         PowerManager.WakeLock wl = null;
         AnalysisRunner.Outcome o = null;
         try {
@@ -88,7 +89,7 @@ public final class AnalysisService extends Service {
                 wl.setReferenceCounted(false);
                 wl.acquire(WAKE_TIMEOUT_MS);
             }
-            o = AnalysisRunner.run(getApplicationContext(), gb, measure, sample, AnalysisRunner.progress(new Scanner.Progress() {
+            o = AnalysisRunner.run(getApplicationContext(), measure, sample, AnalysisRunner.progress(new Scanner.Progress() {
                 public void update(String stage, int done, int total) { notifyProgress(stage, done, total, false); }
                 public boolean cancelled() { return AnalysisState.cancelled; }
             }));

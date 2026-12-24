@@ -36,7 +36,7 @@ final class MirageModel {
 
     static boolean busy() { return busy; }
 
-    static File dir(Context c) { return new File(c.getFilesDir(), "mirage"); }
+    static File dir(Context c) { return new File(TestMode.sharedFilesDir(c), "mirage"); }
 
     static File file(Context c) { return new File(dir(c), FILE); }
 

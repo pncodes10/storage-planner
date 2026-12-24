@@ -10,15 +10,15 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 
 /**
- * Round-trip of the saved results file on the virtual phone: every field of every FileItem / AppItem /
- * Estimates / Scanner.Result survives, the rebuilt plan is identical, and damaged or foreign files are
- * rejected cleanly. Fields are compared by reflection, so a field added later without being stored fails here.
- * usage: ResultStoreTest <vp2/device>
+ * Round-trip of the saved results file on an invented phone (RulesEquivalenceTest.scan, plus one file of each kind with
+ * every field set): every field of every FileItem / AppItem / Estimates / Scanner.Result survives, the units built from
+ * it are identical, files of every older format load, and damaged or foreign files are rejected cleanly. Fields are
+ * compared by reflection, and each must differ from its default somewhere, so a field added later without being stored
+ * (or tested) fails here.
  */
 public final class ResultStoreTest {
     static int checks, fails;
@@ -29,18 +29,18 @@ public final class ResultStoreTest {
     }
 
     public static void main(String[] args) throws Exception {
-        JvmPlatform pf = new JvmPlatform(args[0]);
-        Scanner.Result r = Scanner.scan(pf, new Scanner.Progress() {
-            public void update(String stage, int done, int total) {}
-            public boolean cancelled() { return false; }
-        });
+        Scanner.Result r = RulesEquivalenceTest.scan(new Random(7));
+        for (FileItem f : r.files) if (f.quality != null) faces(f.quality);
+        r.files.add(0, picture());
+        r.files.add(1, video());
+        r.files.add(2, document());
         Estimates est = new Estimates();
         est.cameraPhoto = 0.3712345678901; est.photoSource = "measured on 12 of your photos"; est.chatSource = null;
         est.screenshotLossless = 0.27; est.screenshotSource = "measured on 5 screenshots ✓ é";
         r.unreadableDirs = 3;
 
         ResultStore.Saved s = new ResultStore.Saved();
-        s.result = r; s.est = est; s.targetUsed = (long) (r.total * 70.0 / 128.0); s.appStats = true; s.sdk = 34; s.mode = 1;
+        s.result = r; s.est = est; s.appStats = true; s.sdk = 34;
 
         byte[] bytes = save(s);
         long t0 = System.nanoTime();
@@ -48,10 +48,9 @@ public final class ResultStoreTest {
         double ms = (System.nanoTime() - t0) / 1e6;
 
         // ---- settings + estimates + result scalars
-        check("targetUsed", l.targetUsed == s.targetUsed);
         check("appStats", l.appStats == s.appStats);
         check("sdk", l.sdk == s.sdk);
-        check("mode", l.mode == s.mode);
+        check("the old storage target and plan mode are written as 0", l.targetUsed == 0 && l.mode == 0);
         int estFields = compareFields("Estimates", s.est, l.est);
         int resFields = compareFields("Result", r, l.result);   // scalars; lists compared below
 
@@ -71,8 +70,9 @@ public final class ResultStoreTest {
             if (f.apkPackage != null) apk++; if (f.vcodec == null && f.bitrate > 0) aud++; if (f.width > 0) dims++; if (f.pkg != null) pk++;
         }
         check("fixture has hashes, phashes, videos, dims", sha > 0 && ph > 0 && vid > 0 && dims > 0);
+        for (String name : unset(FileItem.class, new FileItem("a", "b", 0, 0), r.files)) check("the fixture sets FileItem." + name, false);
 
-        // ---- rebuilt units + plans are identical
+        // ---- rebuilt units are identical
         UnitBuilder a = new UnitBuilder(r, s.est, s.sdk), b = new UnitBuilder(l.result, l.est, l.sdk);
         check("unit count", a.units.size() == b.units.size());
         for (int i = 0; i < Math.min(a.units.size(), b.units.size()); i++) {
@@ -86,21 +86,19 @@ public final class ResultStoreTest {
         }
         check("detections", a.det.duplicateOf.equals(b.det.duplicateOf) && a.det.burstExtraOf.equals(b.det.burstExtraOf)
                 && a.det.sentCopyOf.equals(b.det.sentCopyOf) && a.det.blurry.equals(b.det.blurry));
-        long used = r.total - r.free;
-        Planner.Plan pa = Planner.tiered(a.units, used - s.targetUsed), pb = Planner.tiered(b.units, used - l.targetUsed);
-        check("plan saved", pa.saved() == pb.saved());
-        check("plan tier", pa.tier == pb.tier);
-        check("plan confirmations", pa.confirmations() == pb.confirmations());
-        check("plan reaches", pa.reachesTarget == pb.reachesTarget);
-        check("plan choices", ids(pa).equals(ids(pb)));
-        Planner.Plan sa = Planner.bestWithin(a.units, Option.R2), sb = Planner.bestWithin(b.units, Option.R2);
-        check("safe plan", sa.saved() == sb.saved() && ids(sa).equals(ids(sb)));
 
         // ---- photo quality of near-identical shots is saved (format 2) and restored exactly
         int withQ = 0, withFaces = 0;
         for (FileItem f : r.files) if (f.quality != null) { withQ++; if (f.quality.faces > 0) withFaces++; }
         check("fixture has measured near-identical shots", withQ > 0);
         System.out.printf("  photo quality saved for %d near-identical shots (%d with faces)%n", withQ, withFaces);
+
+        // ---- a file saved by 4.6.1 (format 18, with a storage target and a plan mode) loads; both are ignored by the app
+        s.targetUsed = 70000000000L; s.mode = 1;
+        ResultStore.Saved was = ResultStore.read(new ByteArrayInputStream(save(s)));
+        s.targetUsed = 0; s.mode = 0;
+        check("4.6.1's file loads with its target and mode", was.targetUsed == 70000000000L && was.mode == 1 && was.result.files.size() == r.files.size()
+                && new UnitBuilder(was.result, was.est, was.sdk).units.size() == a.units.size());
 
         // ---- a file saved by app 1.2-1.4 (format 1) still loads; it simply has no photo quality
         ByteArrayOutputStream b1 = new ByteArrayOutputStream();
@@ -112,7 +110,7 @@ public final class ResultStoreTest {
             oldOk = y.quality == null && x.rel.equals(y.rel) && x.size == y.size && x.phash == y.phash && x.sharp == y.sharp;
         }
         check("format 1 file loads (no quality)", oldOk);
-        check("format 1 rebuilds units", new UnitBuilder(old.result, old.est, old.sdk).units.size() == a.units.size());
+        check("format 1 still gives a plan (from what it knew)", !new UnitBuilder(old.result, old.est, old.sdk).units.isEmpty());
 
         // ---- picture measurements (format 4): every field of every sorted picture survives
         int withSig = 0;
@@ -185,8 +183,6 @@ public final class ResultStoreTest {
                 r.files.size(), r.files.isEmpty() ? 0 : fileFields / r.files.size(), r.apps.size(), r.apps.isEmpty() ? 0 : appFields / r.apps.size(),
                 estFields, resFields, bytes.length, bytes.length / (double) Math.max(1, r.files.size()), ms);
         System.out.printf("  exercised: %d sha256, %d phash, %d video, %d audio, %d apk, %d with dims, %d with owner pkg%n", sha, ph, vid, aud, apk, dims, pk);
-        System.out.printf("  plan original vs loaded: saved %d / %d bytes, tier R%d / R%d, confirmations %d / %d, %d units%n",
-                pa.saved(), pb.saved(), pa.tier, pb.tier, pa.confirmations(), pb.confirmations(), a.units.size());
 
         // ---- damaged / foreign input is rejected cleanly
         int truncs = 0;
@@ -218,16 +214,71 @@ public final class ResultStoreTest {
         if (fails > 0) System.exit(1);
     }
 
+    // ------------------------------------------------------------------ the invented files with every field set
+    static FileItem picture() {
+        FileItem f = new FileItem("DCIM/Camera/all.jpg", "/sdcard/DCIM/Camera/all.jpg", 4000000, 1700000000000L);
+        f.area = "camera"; f.type = "jpeg"; f.pkg = "com.a.one"; f.sha256 = "sha-all"; f.hasPhash = true; f.phash = 0x123456789ABCDEFL; f.sharp = 41.5;
+        f.width = 4000; f.height = 3000;
+        f.category = PhotoCategory.ID; f.code = "UPI"; f.catDate = 1690000000000L; f.text = "some words ✓ é"; f.textPending = true;
+        f.faces = 3; f.eyeFaces = 2; f.eyesOpen = 1; f.faceEdge = 1; f.facesUnsure = 2; f.sortVersion = 4;
+        f.favourite = Boolean.TRUE; f.taken = 1690000000123L; f.motionBytes = 1234;
+        f.scene = new float[]{0.125f, 0.25f, 0.375f, 0.5f, 0.0625f}; f.aesthetic = 5.25f; f.sceneVersion = 3;
+        f.faceSize = 0.25f; f.smiling = 2; f.looking = 1;
+        f.mirageVersion = 2; f.mirageStyle = "photograph"; f.miragePeople = 2; f.mirageObjects = "person, dog"; f.mirageScores = new float[]{0.75f, 0.5f};
+        f.mirageScene = "setting=outdoor"; f.mirageReference = true; f.mirageSees = true; f.v3Category = PhotoCategory.ID; f.v3Date = 1690000000456L;
+        f.pending = true;
+        PhotoQuality.Q q = new PhotoQuality.Q();
+        q.faces = 2; q.openFaces = 1; q.eyes = 0.5; q.faceSharp = 12.5; q.faceLuma = 99.5; q.sharp = 41.5; q.meanLuma = 120.25; q.clipHi = 0.125; q.clipLo = 0.0625; q.cutOff = 1;
+        faces(q);
+        f.quality = q;
+        ImageSignals.S g = new ImageSignals.S();
+        g.meanLuma = 100; g.inkBands = 3; g.glare = 0.25;
+        f.signals = g;
+        return f;
+    }
+
+    /** The numbers of every face as measured today (7 each), and the counts taken from them. */
+    static void faces(PhotoQuality.Q q) {
+        q.face = new float[q.faces * 7];
+        for (int i = 0; i < q.face.length; i++) q.face[i] = 0.0625f * (1 + i % 14);
+        try {
+            java.lang.reflect.Method m = PhotoQuality.class.getDeclaredMethod("countPeople", PhotoQuality.Q.class);
+            m.setAccessible(true);
+            m.invoke(null, q);
+        } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+    }
+
+    static FileItem video() {
+        FileItem f = new FileItem("DCIM/Camera/all.mp4", "/sdcard/DCIM/Camera/all.mp4", 90000000, 1700000000000L);
+        f.area = "camera"; f.type = "mp4"; f.vcodec = "video/avc"; f.bitrate = 17000000; f.durationMs = 42000; f.fps = 29.5f; f.width = 1920; f.height = 1080;
+        f.videoVersion = 2; f.vFrames = 5; f.vDark = 2; f.vMotion = 3.5; f.vSharpMax = 20.5; f.vPeople = 2; f.vWords = 7; f.vHash = 0xABCDEFL; f.vHashed = true;
+        f.vIndexed = true; f.vKeyframes = 40; f.vLowDetail = 0.25; f.vStill = 0.5; f.vAudio = 1; f.vQuiet = 0.75;
+        return f;
+    }
+
+    static FileItem document() {
+        FileItem f = new FileItem("Download/all.pdf", "/sdcard/Download/all.pdf", 12000000, 1700000000000L);
+        f.area = "download"; f.type = "pdf"; f.pdfVersion = 3; f.pdfPages = 12; f.pdfScan = 1; f.apkPackage = "com.b.two"; f.apkVersion = 11;
+        return f;
+    }
+
+    /** Fields of c that have their default value (as in fresh) in every item of l. */
+    static List<String> unset(Class<?> c, Object fresh, List<?> l) throws IllegalAccessException {
+        List<String> out = new ArrayList<String>();
+        for (Field f : c.getDeclaredFields()) {
+            if (Modifier.isStatic(f.getModifiers())) continue;
+            f.setAccessible(true);
+            boolean set = false;
+            for (Object o : l) if (!Objects.equals(f.get(o), f.get(fresh))) { set = true; break; }
+            if (!set) out.add(f.getName());
+        }
+        return out;
+    }
+
     static byte[] save(ResultStore.Saved s) throws IOException {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         ResultStore.write(bo, s);
         return bo.toByteArray();
-    }
-
-    static List<String> ids(Planner.Plan p) {
-        List<String> l = new ArrayList<String>();
-        for (Map.Entry<Unit, Option> e : p.chosen.entrySet()) l.add(e.getKey().id + "=" + e.getValue().technique + "/" + e.getValue().saved);
-        return l;
     }
 
     /** A saved file whose ink band count is out of range (more than 8) must be refused. */

@@ -1,8 +1,11 @@
 name: Build APK
 
-# Builds the installable APK on every push (and on demand from the Actions tab),
-# with the same offline script as the released APKs (tools/build_offline.sh), using the Android SDK
-# that comes with GitHub's Ubuntu runners. Download it from the run's "Artifacts" section.
+# Builds two installable APKs on every push (and on demand from the Actions tab), with the same offline script as
+# the released APKs (tools/build_offline.sh), using the Android SDK that comes with GitHub's Ubuntu runners.
+# Download them from the run's "Artifacts" section:
+#   StoragePlanner-<version>-<commit>.apk         the release build, what users get
+#   StoragePlanner-<version>-<commit>-debug.apk   the same with the developer tools (Algorithm Lab, Google Photos, test mode)
+# Both have the same app ID and key, so either installs over the other and over the released app, and keeps its data.
 #
 # Signing: Android only installs a new APK as an update when it is signed with the same key as the installed
 # one. The key comes only from these repository secrets (Settings > Secrets and variables > Actions), which
@@ -81,16 +84,18 @@ jobs:
             $(find app/src/main/java/com/storageplanner/core app/src/main/java/com/google -name "*.java") \
             $T/MotionPhoto.java $T/CopyPaths.java $T/PdfWriter.java \
             jvmtest/com/storageplanner/test/JvmPlatform.java jvmtest/com/storageplanner/test/CategoryTest.java \
-            jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java jvmtest/com/storageplanner/test/VersusTest.java \
+            jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java \
             jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/LearnerTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java jvmtest/com/storageplanner/test/TasteTrainerTest.java jvmtest/com/storageplanner/test/FaceGuardTest.java jvmtest/com/storageplanner/test/DecisionsTest.java \
             jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/ReviewPlanTest.java jvmtest/com/storageplanner/test/LabelExportTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
             jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
             jvmtest/com/storageplanner/test/PdfShrinkTest.java jvmtest/com/storageplanner/test/ClassifierTest.java \
             jvmtest/com/storageplanner/test/StreamingTest.java jvmtest/com/storageplanner/test/RulesTest.java \
-            jvmtest/com/storageplanner/test/RulesEquivalenceTest.java jvmtest/com/storageplanner/test/LegacyUnitBuilder.java
+            jvmtest/com/storageplanner/test/RulesEquivalenceTest.java jvmtest/com/storageplanner/test/LegacyUnitBuilder.java \
+            jvmtest/com/storageplanner/test/ResultStoreTest.java jvmtest/com/storageplanner/test/RuleMatchTest.java \
+            jvmtest/com/storageplanner/test/AppPlanTest.java jvmtest/com/storageplanner/test/CopyChoiceTest.java \
+            jvmtest/com/storageplanner/test/ScreensTest.java jvmtest/com/storageplanner/test/TestFolderTest.java
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SceneTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTest
-          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.VersusTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTagsTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.FinalPlanTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.LearnerTest
@@ -110,6 +115,12 @@ jobs:
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.StreamingTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RulesEquivalenceTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ResultStoreTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.RuleMatchTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.AppPlanTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.CopyChoiceTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ScreensTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TestFolderTest
 
       - name: Android SDK parts
         run: |
@@ -151,27 +162,31 @@ jobs:
           fi
           echo "KEYSTORE_DIR=$KS" >> "$GITHUB_ENV"
 
-      - name: Build
+      # The release build comes last, so build/offline holds it when the job ends.
+      - name: Build and audit (debug, then release)
         run: |
           VC=$(sed -n "s/.*versionCode \([0-9]*\).*/\1/p" app/build.gradle)
           VN=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" app/build.gradle)
           SHA=$(git rev-parse --short HEAD)
-          export VERSION_CODE="$VC" VERSION_NAME="$VN-$SHA"
-          bash tools/build_offline.sh
-          NAME="StoragePlanner-$VN-$SHA.apk"
-          cp build/offline/StoragePlanner.apk "build/offline/$NAME"
-          echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
+          OUT="$RUNNER_TEMP/apks"; mkdir -p "$OUT"
+          export VERSION_CODE="$VC"
           {
-            echo "### $NAME"
-            echo "- version $VN-$SHA (code $VC)"
+            echo "### Storage Planner $VN-$SHA (code $VC)"
             echo "- signed with: $SIGNED"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for KIND in debug release; do
+            if [ "$KIND" = debug ]; then DEV=true; SUFFIX=-debug; else DEV=false; SUFFIX=; fi
+            DEV_TOOLS="$DEV" VERSION_NAME="$VN-$SHA$SUFFIX" bash tools/build_offline.sh
+            NAME="StoragePlanner-$VN-$SHA$SUFFIX.apk"
+            cp build/offline/StoragePlanner.apk "$OUT/$NAME"
+            python3 tools/audit_apk.py "$OUT/$NAME" build/offline/classes "$KIND"
+            echo "- $KIND: $NAME, $(du -h "$OUT/$NAME" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$KIND" = debug ]; then echo "DEBUG_APK=$NAME" >> "$GITHUB_ENV"; else echo "RELEASE_APK=$NAME" >> "$GITHUB_ENV"; fi
+          done
+          {
             echo "- signing certificate SHA-256: \`$(sha256sum "$KEYSTORE_DIR/cert.der" | cut -d' ' -f1)\` (the same for every APK that installs as an update)"
             echo "- signing certificate SHA-1 (for the Google Photos sign-in setup, docs/GOOGLE-PHOTOS.md): \`$(openssl x509 -inform der -in "$KEYSTORE_DIR/cert.der" -noout -fingerprint -sha1 | cut -d= -f2)\`"
-            echo "- size: $(du -h "build/offline/$NAME" | cut -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Audit the APK
-        run: python3 tools/audit_apk.py "build/offline/$APK_NAME" build/offline/classes
 
       - name: Remove the signing key
         if: always()
@@ -179,7 +194,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.APK_NAME }}
-          path: build/offline/${{ env.APK_NAME }}
+          name: ${{ env.RELEASE_APK }}
+          path: ${{ runner.temp }}/apks/${{ env.RELEASE_APK }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.DEBUG_APK }}
+          path: ${{ runner.temp }}/apks/${{ env.DEBUG_APK }}
           if-no-files-found: error
           retention-days: 30

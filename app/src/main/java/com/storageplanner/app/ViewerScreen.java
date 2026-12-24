@@ -119,7 +119,7 @@ public final class ViewerScreen extends Screen {
             addBtn(btns, "Show tags", com.storageplanner.R.drawable.ic_search, false, new View.OnClickListener() {
                 public void onClick(View v) { TagsSheet.show(a, f, query, searcher); }
             });
-            addBtn(btns, "Open in Algorithm Lab", com.storageplanner.R.drawable.ic_lab, false, new View.OnClickListener() {
+            if (Dev.on(a)) addBtn(btns, "Open in Algorithm Lab", com.storageplanner.R.drawable.ic_lab, false, new View.OnClickListener() {
                 public void onClick(View v) { a.push(LabScreen.with(a, java.util.Collections.singletonList(f))); }
             });
         }
