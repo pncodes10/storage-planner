@@ -205,7 +205,7 @@ final class AnalysisRunner {
         Set<String> kept; Map<String, String> accepted;
         try { kept = new HashSet<String>(Session.kept); accepted = new HashMap<String, String>(Session.accepted); }
         catch (RuntimeException e) { kept = new HashSet<String>(); accepted = new HashMap<String, String>(); }   // changed meanwhile
-        List<FinalPlan.Entry> entries = FinalPlan.build(r.files, units, PlanStore.choicesCopy(), kept, accepted, null, null, null, PlanStore.settledCopy());
+        List<FinalPlan.Entry> entries = FinalPlan.build(r.files, units, PlanStore.choicesCopy(), kept, accepted, null, null, PlanStore.settledCopy());
         List<Object[]> ready = new ArrayList<Object[]>();
         for (Piles.Pile p : Piles.build(entries)) if (p.freed() > 0) ready.add(new Object[]{p.title(), p.freed()});
         AnalysisState.ready = ready;

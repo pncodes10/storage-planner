@@ -180,7 +180,7 @@ public final class Rule {
             }
         }
 
-        private boolean categoryTag() { return tag.equals(Tags.CATEGORY) || tag.equals(Tags.V3_CATEGORY); }
+        private boolean categoryTag() { return tag.equals(Tags.CATEGORY); }
 
         private boolean same(String v) {
             if (v.equalsIgnoreCase(value)) return true;
@@ -343,6 +343,18 @@ public final class Rule {
         if (!fileTypeMatches(t)) return false;
         for (int i = 0; i < when.size(); i++) if (!when.get(i).matches(t)) return false;
         return true;
+    }
+
+    /** For each number in the conditions, what the file has and what the rule asks: "age_days 95.2 > 90"; "" without any (Dataset). */
+    public String saw(Tags.T t) {
+        StringBuilder b = new StringBuilder();
+        for (Condition c : when) {
+            double v = Tags.typeOf(c.tag) == Tags.Type.NUMBER ? t.numTag(c.tag) : -1;
+            if (v < 0 || c.op == null) continue;
+            b.append(b.length() == 0 ? "" : "; ").append(c.not ? "not " : "").append(c.tag).append(' ').append(Math.round(v * 100) / 100.0)
+                    .append(' ').append(c.op.text).append(' ').append(c.value);
+        }
+        return b.toString();
     }
 
     /** The risk tier of the options this rule makes in the plan (user rules: R4 for a delete, R2 for a re-encode), or -1 for a keep rule. */

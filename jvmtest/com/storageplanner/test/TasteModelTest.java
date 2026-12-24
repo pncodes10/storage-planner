@@ -9,9 +9,9 @@ import java.util.*;
 import com.storageplanner.core.Scanner;
 
 /**
- * The trained model (core/TasteModel): the shipped model file reads and gives the trainer's answers (its check lines),
- * a damaged or newer file is refused, and in the plan a sure answer changes a suggestion (labelled), an unsure one or one
- * that would delete a photo with people does not, your choices win, and files outside its places are left alone.
+ * The trained model (core/TasteModel): the shipped model file reads and gives the trainer's answers (its check lines), a
+ * damaged, older or newer file is refused, it answers only in its places, and in the plan a sure answer changes a
+ * suggestion within the limits of a release build. (FinalPlanTest has the limits one by one.)
  * usage: TasteModelTest [models/taste-model.tsv]
  */
 public final class TasteModelTest {
@@ -20,12 +20,13 @@ public final class TasteModelTest {
 
     static void check(String what, boolean ok) { checks++; if (!ok) { fails++; System.out.println("FAIL " + what); } }
 
-    static String model(String extraWeights, String checkTags, double[] z, double temp, double threshold) {
-        double m = Math.max(z[0], Math.max(z[1], z[2])), s = 0; double[] p = new double[3];
-        for (int k = 0; k < 3; k++) { p[k] = Math.exp(z[k] / temp - m / temp); s += p[k]; }
-        return "format\t1\nversion\t3\ntrained\t2026-12-05\nexamples\t339\nplaces\tscreenshot,camera,wa_image\ntemperature\t" + temp
-                + "\nthreshold\t" + threshold + "\naccuracy\t0.74\t0.35\nbias\t0\t0\t0\n" + extraWeights
-                + String.format(Locale.ROOT, "check\t%.6f\t%.6f\t%.6f\t%s\n", p[0] / s, p[1] / s, p[2] / s, checkTags);
+    /** A small model; its check line is for one picture with these tags and these sums. */
+    static String model(String weights, String checkTags, double... z) {
+        double s = 0; StringBuilder c = new StringBuilder("check");
+        for (double x : z) s += Math.exp(x);
+        for (double x : z) c.append(String.format(Locale.ROOT, "\t%.6f", Math.exp(x) / s));
+        return "format\t4\nactions\tdelete,compress,extra_compress\nversion\t7\ntrained\t2026-12-24\nexamples\t1454\nplaces\tscreenshot,camera,wa_image\naccuracy\t0.730\t0.450\t333\n"
+                + "bias\t0\t0\t0\n" + weights + c + "\t" + checkTags + "\n";
     }
 
     static FileItem pic(String rel, String area, int faces, long size) {
@@ -34,119 +35,78 @@ public final class TasteModelTest {
         return f;
     }
 
+    static String refused(String text) { try { TasteModel.parse(text); return null; } catch (Exception e) { return String.valueOf(e.getMessage()); } }
+
     public static void main(String[] a) throws Exception {
         // ---- the shipped model
         File shipped = new File(a.length > 0 ? a[0] : "models/taste-model.tsv");
         if (shipped.isFile()) {
             TasteModel m = TasteModel.parse(new String(Files.readAllBytes(shipped.toPath()), StandardCharsets.UTF_8));
-            check("shipped model reads, its checks match the trainer", m.version >= 1 && m.size() > 0 && m.threshold > 0.34 && !m.places.isEmpty());
+            check("shipped model reads, its checks match the trainer", m.version >= 5 && m.size() > 0 && !m.places.isEmpty() && m.accuracyOf > 0);
         } else System.out.println("(no shipped model at " + shipped + ")");
 
-        // ---- a small model: screenshots -> delete (sure), the camera -> compress (unsure)
-        String w = "w\tarea=screenshot\t-2\t-2\t4\nw\tarea=camera\t0\t0.3\t0.1\nw\tfaces=0\t0\t0\t0.5\n";
-        String text = model(w, "area=screenshot faces=0", new double[] {-2, -2, 4.5}, 1.0, 0.8);
+        // ---- reading
+        String w = "w\tarea=screenshot\t4\t-2\t-2\nw\tarea=camera\t0.1\t0.3\t0\nw\tfaces=0\t0.5\t0\t0\nw\tpaper_share=60-80\t-2\t-2\t4\n";
+        String text = model(w, "area=screenshot faces=0", 4.5, -2, -2);
         TasteModel m = TasteModel.parse(text);
         double[] p = m.probs(new String[] {"area=screenshot", "faces=0", "unknown=tag"});
-        check("probabilities: unknown tags ignored, sum to 1", Math.abs(p[0] + p[1] + p[2] - 1) < 1e-9 && p[2] > 0.99);
-        String push = m.pushes(new String[] {"area=screenshot", "faces=0", "area=camera"}, 2, true, 3);
-        check("the tags that push toward delete, strongest first", push.startsWith("area=screenshot (+") && push.contains("faces=0"));
-        check("and against", m.pushes(new String[] {"area=screenshot"}, 0, false, 3).startsWith("area=screenshot (-"));
-        boolean refused = false;
-        try { TasteModel.parse(text.replace("w\tarea=screenshot\t-2\t-2\t4", "w\tarea=screenshot\t-2\t-2\t1")); } catch (Exception e) { refused = true; }
-        check("a file whose checks do not match is refused", refused);
-        refused = false;
-        try { TasteModel.parse(text.replace("format\t1", "format\t4")); } catch (Exception e) { refused = true; }
-        check("a newer format is refused", refused);
-        refused = false;
-        try { TasteModel.parse(text.replace("format\t1", "format\t2")); } catch (Exception e) { refused = true; }
-        check("format 2 without an actions line is refused", refused);
+        check("probabilities: unknown tags ignored, sum to 1", Math.abs(p[0] + p[1] + p[2] - 1) < 1e-9 && p[0] > 0.99);
+        check("written and read again: the same model", TasteModel.parse(m.toText(Collections.singletonList(new String[] {"area=camera", "faces=0"}))).toText(new ArrayList<String[]>()).equals(m.toText(new ArrayList<String[]>())));
+        check("the tags that push toward delete, strongest first", m.pushes(new String[] {"area=screenshot", "faces=0", "area=camera"}, true, 3).matches("area=screenshot \\(\\+6.00\\), faces=0 .*"));
+        check("and away from it", m.pushes(new String[] {"area=screenshot", "area=camera"}, false, 3).startsWith("area=camera (-"));
+        for (int v = 1; v <= 3; v++) check("format " + v + " is refused", refused(text.replace("format\t4", "format\t" + v)).contains("older app"));
+        check("a newer format is refused", refused(text.replace("format\t4", "format\t5")).contains("newer than this app"));
+        check("a file whose checks do not match is refused", refused(text.replace("area=screenshot\t4\t", "area=screenshot\t1\t")).contains("check answers"));
+        check("without its actions, with one unknown, twice, or without a delete: refused", refused(text.replaceAll("actions.*\n", "")) != null && refused(text.replace("delete,compress,extra", "delete,shrink,extra")) != null
+                && refused(text.replace("delete,compress,extra_compress", "delete,delete,compress")) != null && refused(text.replace("delete,compress,extra_compress", "keep,compress,extra_compress")) != null);
+        check("a missing number, a short line, no check lines, not a model: refused", refused(text.replace("bias\t0\t0\t0", "bias\tNaN\t0\t0")) != null && refused(text.replace("bias\t0\t0\t0", "bias\t0\t0")) != null
+                && refused(text.replaceAll("check.*\n", "")) != null && refused("hello") != null && refused("") != null && refused(null) != null);
+        String four = "format\t4\nactions\tdelete,compress,extra_compress,keep\nversion\t9\nplaces\tcamera\nbias\t0\t0\t0\t2\ncheck\t0.096\t0.096\t0.096\t0.711\tarea=camera\n";
+        TasteModel mk = TasteModel.parse(four);
+        check("a model with a keep column would work too", mk.says(pic("DCIM/Camera/k.jpg", "camera", 0, 1000), new String[0]).action.equals(FinalPlan.KEEP));
 
-        // ---- format 2 (the dataset model): columns delete, compress, extra_compress
-        String w2 = "w\tarea=screenshot\t4\t-2\t-2\nw\tarea=camera\t0.1\t0.3\t0\nw\tpaper_share=60-80\t-2\t-2\t4\n";
-        String text2 = model(w2, "area=screenshot", new double[] {4, -2, -2}, 1.0, 0.8).replace("format\t1\n", "format\t2\nactions\tdelete,compress,extra_compress\n");
-        TasteModel m2 = TasteModel.parse(text2);
-        check("format 2 reads its columns", m2.labels[0].equals(FinalPlan.DELETE) && m2.labels[2].equals(TasteModel.EXTRA_COMPRESS)
-                && m2.action(0).equals(FinalPlan.DELETE) && m2.action(2).equals(FinalPlan.COMPRESS));
+        // ---- answers
         FileItem paper = pic("DCIM/Camera/IMG_9.jpg", "camera", 0, 2000000);
-        TasteModel.Says sp = m2.says(paper, new String[] {"area=camera", "paper_share=60-80"});
-        check("extra compress: compress in a plan, named in the reason", sp != null && sp.action.equals(FinalPlan.COMPRESS)
-                && sp.label.equals(TasteModel.EXTRA_COMPRESS) && sp.why.contains("extra compress"));
-        TasteModel.Says sd = m2.says(paper, new String[] {"area=screenshot"});
-        check("format 2 delete is delete", sd.action.equals(FinalPlan.DELETE) && sd.label.equals(FinalPlan.DELETE));
-        check("format 1 columns stay keep, compress, delete", m.labels[0].equals(FinalPlan.KEEP) && m.action(2).equals(FinalPlan.DELETE));
-        refused = false;
-        try { TasteModel.parse(text2.replace("delete,compress,extra_compress", "delete,shrink,extra_compress")); } catch (Exception e) { refused = true; }
-        check("an unknown action is refused", refused);
-        refused = false;
-        try { TasteModel.parse("hello"); } catch (Exception e) { refused = true; }
-        check("not a model: refused", refused);
-
-        // ---- format 3 (model 4 on): owner tags on every picture, a protect threshold, copies never spared
-        String w3 = "w\tarea=wa_image\t0\t0\t0\nw\towner=yes\t1\t0\t0\nw\towner_area=wa_image\t2\t0\t0\nw\tscene=pet\t-4\t3\t0\n";
-        // its check line gives the tags with the owner tags, as the trainer writes them: P(delete) from 1 + 2
-        String text3 = model(w3, "area=wa_image owner=yes owner_area=wa_image", new double[] {3, 0, 0}, 1.0, 0.8)
-                .replace("format\t1\n", "format\t3\nactions\tdelete,compress,extra_compress\nprotect\t0.7\nowner\tyes\n")
-                + "d\tdelete\t1.00\tarea=wa_image owner=yes owner_area=wa_image\tabc123\nd\tcompress\t0.70\tarea=camera\n";
-        TasteModel m3 = TasteModel.parse(text3);
-        check("format 3 reads: owner, protect, d lines with and without an id", m3.owner && Math.abs(m3.protect - 0.7) < 1e-9
-                && m3.data.size() == 2 && m3.data.get(0)[3].equals("abc123") && m3.data.get(1)[3].isEmpty());
-        double[] q = m3.probs(new String[] {"area=wa_image"});
-        double[] q2 = m3.probs(new String[] {"area=wa_image", "owner=yes", "owner_area=wa_image"});
-        check("owner tags are added once, from the picture's area", Math.abs(q[0] - q2[0]) < 1e-12 && q[0] > 0.9
-                && m3.withOwner(new String[] {"area=camera"}).length == 3 && m3.withOwner(new String[] {"owner=yes"}).length == 1);
-        FileItem chat = pic("WhatsApp/Media/WhatsApp Images/IMG-1.jpg", "wa_image", 0, 100000);
-        TasteModel.Says keepPet = m3.says(chat, new String[] {"area=wa_image", "scene=pet", "scene=pet", "scene=pet"});
-        // owner 3 - pet 12 = -9 delete vs 9 compress: sure it is not a delete
-        check("sure it is not a delete: spares a rules' delete", keepPet != null && !FinalPlan.DELETE.equals(keepPet.action)
-                && m3.spares(keepPet, new String[] {"area=wa_image", "scene=pet"}));
-        check("never spares a copy", !m3.spares(keepPet, new String[] {"area=wa_image", "scene=pet", "duplicate=yes"})
-                && !m3.spares(keepPet, new String[] {"burst_extra=yes"}) && !m3.spares(keepPet, new String[] {"sent_copy=yes"}));
-        TasteModel.Says half = m3.says(chat, new String[] {"area=wa_image", "scene=pet"});   // 3 - 4 = -1 delete, 3 compress
-        check("below protect: does not spare", half.pDelete > 0.01 && (1 - half.pDelete >= 0.7) == m3.spares(half, new String[] {"area=wa_image"}));
-        TasteModel.Says del = m3.says(chat, new String[] {"area=wa_image"});
-        check("a delete never spares", FinalPlan.DELETE.equals(del.action) && !m3.spares(del, new String[] {"area=wa_image"}));
-        TasteModel f2 = TasteModel.parse(text2 + "protect\t0.5\nowner\tyes\n");
-        check("format 2 ignores owner and protect: protect is its threshold", !f2.owner && Math.abs(f2.protectAt() - f2.threshold) < 1e-9);
-        refused = false;
-        try { TasteModel.parse(text3.replace("protect\t0.7", "protect\t1.5")); } catch (Exception e) { refused = true; }
-        check("a bad protect is refused", refused);
+        TasteModel.Says sp = m.says(paper, new String[] {"area=camera", "paper_share=60-80"});
+        check("extra compress: compress in a plan", sp.action.equals(FinalPlan.COMPRESS) && sp.label.equals(TasteModel.EXTRA_COMPRESS) && !sp.delete() && sp.sure());
+        check("in words", sp.why.startsWith("The trained model (version 7) is 9") && sp.why.contains("you would not delete it; mainly because of paper_share=60-80"));
+        if (a.length > 1) System.out.println(sp.why);
+        TasteModel.Says sd = m.says(paper, new String[] {"area=screenshot"}), su = m.says(paper, new String[] {"area=camera"});
+        TasteModel three = TasteModel.parse("format\t4\nactions\tdelete,compress,extra_compress\nversion\t1\nplaces\tcamera\nbias\t" + Math.log(0.45) + "\t" + Math.log(0.40) + "\t" + Math.log(0.15) + "\nw\tx=y\t0\t0\t0\ncheck\t0.45\t0.4\t0.15\ta=b\n");
+        TasteModel.Says close = three.says(paper, new String[0]);
+        check("45% delete, 40% compress, 15% extra: not a delete, everywhere", !close.delete() && close.action.equals(FinalPlan.COMPRESS) && close.label.equals("compress") && !three.deletes(new String[0]) && close.why.contains("would not delete") && close.from == three);
+        check("sure of a delete, and not sure", sd.delete() && sd.sure() && !su.sure());
+        check("copies are known from their tags", m.says(paper, new String[] {"sent_copy=yes"}).copy && m.says(paper, new String[] {"duplicate=yes"}).copy
+                && m.says(paper, new String[] {"burst_extra=yes"}).copy && !sd.copy);
 
         // ---- in a plan
         FileItem shot = pic("Pictures/Screenshots/Screenshot_1.png", "screenshot", 0, 300000);
         shot.type = "png";
-        FileItem shot2 = pic("Pictures/Screenshots/Screenshot_2.png", "screenshot", 0, 310000);
-        shot2.type = "png";
-        FileItem selfie = pic("Pictures/Screenshots/Screenshot_3.png", "screenshot", 2, 320000);
-        selfie.type = "png";
-        FileItem cam = pic("DCIM/Camera/IMG_1.jpg", "camera", 0, 3000000);
-        cam.width = 4000; cam.height = 3000;
+        FileItem meme = pic("WhatsApp/Media/WhatsApp Images/IMG-20261101-WA0001.jpg", "wa_image", 0, 300000), cam = pic("DCIM/Camera/IMG_1.jpg", "camera", 0, 3000000);
+        meme.category = PhotoCategory.GRAPHIC; meme.sortVersion = 7;
+        FileItem old = new FileItem(meme.rel, meme.abs, meme.size, NOW - 20 * DAY);
+        old.area = meme.area; old.type = "jpeg"; old.width = 1080; old.height = 2400; old.faces = 0; old.category = PhotoCategory.GRAPHIC; old.sortVersion = 7;
         FileItem doc = pic("Download/a.jpg", "download", 0, 500000);
         Scanner.Result r = new Scanner.Result();
         r.now = NOW;
-        r.files.addAll(Arrays.asList(shot, shot2, selfie, cam, doc));
+        r.files.addAll(Arrays.asList(shot, old, cam, doc));
         UnitBuilder ub = new UnitBuilder(r, new Estimates(), 34, RuleSet.defaults());
         Map<String, Unit> units = new HashMap<String, Unit>();
         for (Unit u : ub.units) units.put(u.id, u);
         Tags.Context ctx = Tags.context(r, ub.det);
-        Map<String, TasteModel.Says> says = TasteModel.sayAll(m, r.files, ctx, NOW);
+        TasteModel keeps = TasteModel.parse(model(w + "w\tarea=wa_image\t-4\t2\t0\n", "area=wa_image", -4, 2, 0));
+        Map<String, TasteModel.Says> says = TasteModel.sayAll(keeps, r.files, ctx, NOW);
         check("only the places it was trained on", says.containsKey(shot.rel) && says.containsKey(cam.rel) && !says.containsKey(doc.rel));
-        Map<String, String> choices = new HashMap<String, String>();
-        choices.put(shot2.rel, FinalPlan.KEEP);
-        List<FinalPlan.Entry> l = FinalPlan.build(r.files, units, choices, new HashSet<String>(), new HashMap<String, String>(), null, null, says);
-        FinalPlan.Entry es = find(l, shot), es2 = find(l, shot2), ef = find(l, selfie), ec = find(l, cam);
-        check("rules do not delete the screenshot", !FinalPlan.DELETE.equals(es.suggestedAction));
-        check("sure: the model deletes it, labelled", FinalPlan.DELETE.equals(es.action) && es.byModel && !es.chosen && es.option != null
-                && es.option.why.startsWith("The trained model (version 3") && FinalPlan.group(es, FinalPlan.DELETE).equals(FinalPlan.MODEL_DELETE));
-        check("it frees the file's size", es.saved() == shot.size);
-        check("your choice wins", FinalPlan.KEEP.equals(es2.action) && !es2.byModel && es2.model != null);
-        check("never deletes a picture with faces", ef.action.equals(ef.suggestedAction) && !ef.byModel && FinalPlan.DELETE.equals(ef.model.action));
-        check("unsure: shown, changes nothing", ec.model != null && !ec.model.decides && !ec.byModel && ec.action.equals(ec.suggestedAction));
-        String ex = "";
-        for (Explain.Section s : Explain.of(es, ctx, RuleSet.defaults(), NOW)) for (String[] ln : s.lines) ex += ln[0] + ": " + ln[1] + "\n";
-        check("the card says so", ex.contains("(suggested by the trained model)") && ex.contains("Trained model: The trained model") && ex.contains("mainly because of area=screenshot"));
+        List<FinalPlan.Entry> l = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), new HashMap<String, String>(), says, null, null);
+        FinalPlan.Entry es = find(l, shot), em = find(l, old);
+        check("sure of a delete the rules do not suggest: left alone", es.model.delete() && es.model.sure() && !es.byModel && !FinalPlan.DELETE.equals(es.action));
+        check("sure that an old forward stays: not deleted", FinalPlan.DELETE.equals(em.suggestedAction) && em.byModel && !FinalPlan.DELETE.equals(em.action));
+        String ex = "", ex2 = "";
+        for (Explain.Section s : Explain.of(em, ctx, RuleSet.defaults(), NOW)) for (String[] ln : s.lines) ex += ln[0] + ": " + ln[1] + "\n";
+        for (Explain.Section s : Explain.of(es, ctx, RuleSet.defaults(), NOW)) for (String[] ln : s.lines) ex2 += ln[0] + ": " + ln[1] + "\n";
+        check("the card says so", ex.contains("(suggested by the trained model)") && ex.contains("Trained model: The trained model") && ex.contains("It changed the suggestion"));
+        check("and where it was not allowed to", ex2.contains("It left the suggestion"));
         if (a.length > 1) System.out.println(ex);
-        List<FinalPlan.Entry> none = FinalPlan.build(r.files, units, choices, new HashSet<String>(), new HashMap<String, String>(), null, null, null);
-        check("no model: the rules' plan", find(none, shot).action.equals(find(none, shot).suggestedAction) && find(none, shot).model == null);
 
         System.out.println("TasteModelTest: " + (checks - fails) + "/" + checks + " checks passed");
         if (fails > 0) System.exit(1);

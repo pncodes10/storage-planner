@@ -26,9 +26,12 @@ public final class BuiltInRules {
             out.add(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL));                                       // up to 1.10
             out.add(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_SEES, Op.IS_NO, ""));  // 1.11-1.12
         }
+        if ("old_reference_photo".equals(id)) out.add(new Rule().when(Tags.REFERENCE_PHOTO, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "60"));       // up to 4.6.1: any category
         if ("installer_not_installed".equals(id)) out.add(new Rule().when(Tags.INSTALLER_NOT_INSTALLED, Op.IS_YES, ""));    // up to 4.6.1: every one, also the last
         if ("old_download".equals(id)) out.add(new Rule().when(Tags.AREA, Op.EQ, "download").when(Tags.AGE_DAYS, Op.GT, num(UnitBuilder.OLD_DOWNLOAD_DAYS))
                 .when(Tags.SIZE_BYTES, Op.GE, num(UnitBuilder.OLD_DOWNLOAD_MIN)));                                          // up to 4.6.1
+        if ("payment_qr_photo".equals(id)) out.add(new Rule().when(Tags.CODE_TYPE, Op.EQ, PhotoMeta.CODE_UPI).when(Tags.CATEGORY, Op.EQ, PhotoCategory.QR).when(Tags.AREA, Op.EQ, "camera")
+                .when(Tags.AGE_DAYS, Op.GT, "7").whenNot(Tags.FACES, Op.GT, "0").when(Tags.LOOKS_LIKE_PAGE, Op.IS_NO, "").whenNot(Tags.TEXT_READ, Op.EQ, Tags.TEXT_NOT_YET));   // test builds of 4.6
         return out;
     }
 
@@ -124,6 +127,14 @@ public final class BuiltInRules {
         // ---- picture categories (a picture has one category, so these exclude each other)
         l.add(del("otp_screenshot", "Screenshot of a one-time code", Techniques.OTP_SHOTS, Option.R4, "Screenshot of a one-time code, {age} days old")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.OTP).when(Tags.AGE_DAYS, Op.GT, "1"));
+        // the stand with a payment code in a shop: a camera photo that is only that. A stand names the payment apps, so it may be
+        // sorted as a payment: then only when its own words are a stand's. Never a payment that was made, never a bill or receipt
+        // with a code on it, never one with a date, a printed page, or one whose text is still to be read. Before the old
+        // payments: this says better what it is
+        l.add(del("payment_qr_photo", "Photo of a payment QR code", Techniques.QR_STANDS, Option.R4, "Photo of a payment QR code, {age} days old")
+                .when(Tags.CODE_TYPE, Op.EQ, PhotoMeta.CODE_UPI).when(Tags.CATEGORY, Op.IN, PhotoCategory.QR + "," + PhotoCategory.PAYMENT).when(Tags.AREA, Op.EQ, "camera")
+                .when(Tags.AGE_DAYS, Op.GT, "7").whenNot(Tags.FACES, Op.GT, "0").when(Tags.LOOKS_LIKE_PAGE, Op.IS_NO, "")
+                .whenNot(Tags.TEXT_READ, Op.EQ, Tags.TEXT_NOT_YET).when(Tags.DATE_IN_PICTURE, Op.IS_NO, "").when(Tags.PAYMENT_PROOF, Op.IS_NO, ""));
         l.add(del("old_payment", "Old payment confirmation", Techniques.OLD_PAYMENTS, Option.R4, "Payment confirmation from {age} days ago")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.PAYMENT).when(Tags.AGE_DAYS, Op.GT, "90"));
         l.add(del("expired_ticket", "Ticket whose date has passed", Techniques.EXPIRED_TICKETS, Option.R4, "Ticket for {date}, which has passed")
@@ -135,16 +146,11 @@ public final class BuiltInRules {
         // received or saved, never your own camera photos, screenshots or what you sent
         l.add(del("old_forward", "Old meme or forward", Techniques.FORWARDS, Option.R4, "Meme or forwarded image, {age} days old")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.GRAPHIC).when(Tags.AGE_DAYS, Op.GT, "7").when(Tags.AREA, Op.IN, "wa_image,telegram_media,download,pictures"));
-        // the stand with a payment code in a shop: a camera photo that is only that. A bill or receipt with a code on it is
-        // sorted as a bill, a printed page is a page, and one whose text is still to be read is not judged yet
-        l.add(del("payment_qr_photo", "Photo of a payment QR code", Techniques.QR_STANDS, Option.R4, "Photo of a payment QR code, {age} days old")
-                .when(Tags.CODE_TYPE, Op.EQ, PhotoMeta.CODE_UPI).when(Tags.CATEGORY, Op.EQ, PhotoCategory.QR).when(Tags.AREA, Op.EQ, "camera")
-                .when(Tags.AGE_DAYS, Op.GT, "7").whenNot(Tags.FACES, Op.GT, "0").when(Tags.LOOKS_LIKE_PAGE, Op.IS_NO, "")
-                .whenNot(Tags.TEXT_READ, Op.EQ, Tags.TEXT_NOT_YET));
-        // a photo of a sign, price tag, screen, label... with no people, kept 2 months (Mirage)
+        // a photo of a sign, price tag, screen, label... with no people, kept 2 months (Mirage). Plain photos and codes only:
+        // a letter, receipt or ticket photographed the same way has its own rule, or none
         l.add(del("old_reference_photo", "Old photo taken to remember something", Techniques.REFERENCE, Option.R4,
                 "Photo of something to remember (a sign, label, screen...), {age} days old")
-                .when(Tags.REFERENCE_PHOTO, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "60"));
+                .when(Tags.REFERENCE_PHOTO, Op.IS_YES, "").when(Tags.CATEGORY, Op.IN, PhotoCategory.PHOTO + "," + PhotoCategory.QR).when(Tags.AGE_DAYS, Op.GT, "60"));
         // ---- PDFs: what kind of paper (PdfCheck, from the name and the text on page 1), each with its time limit
         l.add(del("pdf_expired_ticket", "PDF ticket whose date has passed", Techniques.PDF_TICKETS, Option.R4, "Ticket for {date}, which has passed")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.TICKET).when(Tags.DAYS_SINCE_DATE, Op.GT, "7"));
@@ -174,10 +180,15 @@ public final class BuiltInRules {
         fav.technique = Techniques.FAVOURITES; fav.risk = Option.R0; fav.saving = Saving.FILE_SIZE; fav.why = "";
         fav.when(Tags.FAVOURITE, Op.IS_YES, "");
         l.add(fav);
-        // ---- never delete: photos where Mirage sees people (not drawings); an identical, sent or worse burst copy may still go
+        // ---- never delete: photos of people
+        Rule sorted = rule("protect_people", "People: never delete", Action.PROTECT, Techniques.PEOPLE_PROTECTED, Option.R0, Saving.FILE_SIZE, "");
+        sorted.when(Tags.CATEGORY, Op.EQ, PhotoCategory.PEOPLE);
+        sorted.fixed = true;                                  // done by Protection, always; listed so that you can read what it does
+        l.add(sorted);
+        // ---- and photos where Mirage sees people (not drawings); an identical, sent or worse burst copy may still go
         Rule people = rule("protect_people_mirage", "People seen by Mirage: never delete", Action.PROTECT, Techniques.PEOPLE_PROTECTED, Option.R0, Saving.FILE_SIZE, "");
         people.when(Tags.MIRAGE_PEOPLE, Op.GE, "1").when(new Rule.Condition(Tags.MIRAGE_STYLE, Op.IN, AlgorithmV3.DRAWN + "," + AlgorithmV3.COLLAGE, true));
-        people.fixed = true;                                  // done by Protection, always; listed so that you can read what it does
+        people.fixed = true;                                  // the same
         l.add(people);
         // ---- never delete: important papers, and PDFs that could not be opened or read (an identical copy may still go)
         Rule papers = rule("protect_important_pdf", "Important papers: never delete", Action.PROTECT, Techniques.PDF_IMPORTANT, Option.R0, Saving.FILE_SIZE, "");
@@ -238,6 +249,7 @@ public final class BuiltInRules {
         FILE_TYPE.put("old_forward", Tags.IMAGE);
         FILE_TYPE.put("accidental_shot", Tags.IMAGE);
         FILE_TYPE.put("old_reference_photo", Tags.IMAGE);
+        FILE_TYPE.put("protect_people", Tags.IMAGE);
         FILE_TYPE.put("protect_people_mirage", Tags.IMAGE);
         FILE_TYPE.put("pdf_expired_ticket", "pdf");
         FILE_TYPE.put("pdf_old_ticket_no_date", "pdf");

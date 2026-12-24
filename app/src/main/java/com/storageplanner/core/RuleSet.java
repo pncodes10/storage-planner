@@ -118,7 +118,7 @@ public final class RuleSet {
             if ("burst".equals(r.whyHook)) why = UnitBuilder.burstWhy(f, ctx.byRel.get(t.burstKeptShot));
             else if (r.why == null || r.why.length() == 0) why = r.builtIn ? "" : "Matches your rule \"" + r.name + "\"";
             else why = fill(r.why, f, t, ctx, est, now);
-            u.add(new Option(r.action.option, tech, saved, risk, sv.exact(), why, r.action == Action.DELETE ? r.group : null));
+            u.add(new Option(r.action.option, tech, saved, risk, sv.exact(), why, r.action == Action.DELETE ? r.group : null, r.id));
         }
     }
 
@@ -409,7 +409,7 @@ public final class RuleSet {
         if (!header) { out.warnings.add("not a rules text; using the built-in rules"); out.rules.addAll(defList); return out; }
         if (version > VERSION) { out.warnings.add("rules saved by a newer version; using the built-in rules"); out.rules.addAll(defList); return out; }
         Rule cur = null;
-        boolean curBuiltIn = false, curHasWhen = false;
+        boolean curBuiltIn = false, curHasWhen = false, needsMirage = false;
         for (i++; i < lines.length; i++) {
             String ln = lines[i];
             if (ln.trim().isEmpty() || ln.startsWith("#")) continue;
@@ -417,11 +417,12 @@ public final class RuleSet {
             String key = sp < 0 ? ln : ln.substring(0, sp), val = sp < 0 ? "" : ln.substring(sp + 1);
             if (key.equals("rule")) {
                 cur = new Rule(); cur.id = val.trim(); cur.name = cur.id; cur.technique = Rule.USER_PREFIX + cur.id;
-                cur.saving = null; cur.why = ""; cur.group = null; curBuiltIn = false; curHasWhen = false;
+                cur.saving = null; cur.why = ""; cur.group = null; curBuiltIn = false; curHasWhen = false; needsMirage = false;
                 continue;
             }
             if (cur == null) continue;
             if (key.equals("end")) {
+                if (needsMirage) onlyWhenLooked(cur);
                 finish(out, cur, curBuiltIn, curHasWhen, defaults, user, seen);
                 cur = null;
             } else if (key.equals("builtin")) curBuiltIn = val.trim().equals("yes");
@@ -434,7 +435,8 @@ public final class RuleSet {
             else if (key.equals("filetype")) cur.fileType = val.trim().toLowerCase(Locale.ROOT);
             else if (key.equals("when")) {
                 Condition c = Condition.parse(val);
-                cur.when.add(c != null ? c : new Condition(val.trim(), null, "", false));
+                cur.when.add(c != null ? oneCategory(c) : new Condition(val.trim(), null, "", false));
+                if (c != null && OLD_MIRAGE_CATEGORY.equals(c.tag)) needsMirage = true;
                 curHasWhen = true;
             }                                                   // anything else: a key from a newer version, ignored
         }
@@ -443,6 +445,22 @@ public final class RuleSet {
         out.rules.addAll(defList);
         out.rules.addAll(user);
         return out;
+    }
+
+    /** Up to 4.6.1 a rule could ask for Mirage's category by itself; now there is one category, and Mirage's answer is it. */
+    private static final String OLD_MIRAGE_CATEGORY = "mirage_category";
+
+    private static Condition oneCategory(Condition c) {
+        return OLD_MIRAGE_CATEGORY.equals(c.tag) ? new Condition(Tags.CATEGORY, c.op, c.value, c.not) : c;
+    }
+
+    /** The old tag was known only on pictures Mirage had looked at: such a rule keeps to those. */
+    private static void onlyWhenLooked(Rule r) {
+        java.util.LinkedHashMap<String, Condition> l = new java.util.LinkedHashMap<String, Condition>();
+        for (Condition c : r.when) l.put(c.toText(), c);                       // both categories asked for the same: once is enough
+        Condition looked = new Condition(Tags.MIRAGE_LOOKED, Rule.Op.IS_YES, "", false);
+        l.put(looked.toText(), looked);
+        r.when.clear(); r.when.addAll(l.values());
     }
 
     private static void finish(RuleSet out, Rule r, boolean builtIn, boolean hasWhen, Map<String, Rule> defaults, List<Rule> user, Set<String> seen) {

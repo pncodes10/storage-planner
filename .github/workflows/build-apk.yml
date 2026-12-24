@@ -85,7 +85,7 @@ jobs:
             $T/MotionPhoto.java $T/CopyPaths.java $T/PdfWriter.java \
             jvmtest/com/storageplanner/test/JvmPlatform.java jvmtest/com/storageplanner/test/CategoryTest.java \
             jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java \
-            jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/LearnerTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java jvmtest/com/storageplanner/test/TasteTrainerTest.java jvmtest/com/storageplanner/test/FaceGuardTest.java jvmtest/com/storageplanner/test/DecisionsTest.java \
+            jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/OneCategoryTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java jvmtest/com/storageplanner/test/TasteTrainerTest.java jvmtest/com/storageplanner/test/FaceGuardTest.java jvmtest/com/storageplanner/test/DatasetTest.java jvmtest/com/storageplanner/test/PhoneTrainingLab.java \
             jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/ReviewMarksTest.java jvmtest/com/storageplanner/test/BinCheckTest.java jvmtest/com/storageplanner/test/DwellTest.java jvmtest/com/storageplanner/test/ReviewPlanTest.java jvmtest/com/storageplanner/test/LabelExportTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
             jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
             jvmtest/com/storageplanner/test/PdfShrinkTest.java jvmtest/com/storageplanner/test/ClassifierTest.java \
@@ -97,13 +97,14 @@ jobs:
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SceneTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.MirageTagsTest
+          python3 tools/learner-lab/one_category.py dataset/train/{v1,v2,phone,test}.csv > "$RUNNER_TEMP/one-category.txt"
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.OneCategoryTest "$RUNNER_TEMP/one-category.txt" dataset/train/{v1,v2,phone,test}.csv
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.FinalPlanTest
-          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.LearnerTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TrainSetTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TasteModelTest models/taste-model.tsv
-          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TasteTrainerTest models/taste-model.tsv dataset/train/test.csv
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.TasteTrainerTest models/taste-model.tsv dataset/train/phone.csv
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.FaceGuardTest
-          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.DecisionsTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.DatasetTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PilesTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ReviewMarksTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.BinCheckTest

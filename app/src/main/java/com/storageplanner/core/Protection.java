@@ -22,14 +22,17 @@ public final class Protection {
     /** How this file is protected; anything but {@link #NONE} is never suggested on its own merits. */
     public static int of(FileItem f) {
         if (Boolean.TRUE.equals(f.favourite)) return NEVER;
-        if (PhotoCategory.ID.equals(f.category)) return EXACT_COPIES_MAY_GO;
+        if (PhotoCategory.idDocument(f)) return EXACT_COPIES_MAY_GO;
         if (people(f)) return COPIES_MAY_GO;
         return NONE;
     }
 
-    /** A picture Mirage saw people in; not a drawing or a collage (the same words as the rule "People seen by Mirage"). */
+    /**
+     * A picture sorted as People, or one Mirage counted people in, whatever it is sorted as; not a drawing or a collage (the
+     * same words as the two rules "People" and "People seen by Mirage", which only list this).
+     */
     static boolean people(FileItem f) {
-        return f.mirageVersion > 0 && f.miragePeople >= 1 && Tags.IMAGE.equals(Tags.kind(f)) && f.mirageStyle != null
+        return PhotoCategory.PEOPLE.equals(f.category) || f.mirageVersion > 0 && f.miragePeople >= 1 && Tags.IMAGE.equals(Tags.kind(f)) && f.mirageStyle != null
                 && !AlgorithmV3.DRAWN.equals(f.mirageStyle) && !AlgorithmV3.COLLAGE.equals(f.mirageStyle);
     }
 

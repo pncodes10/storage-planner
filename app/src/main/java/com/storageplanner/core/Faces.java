@@ -129,6 +129,7 @@ public final class Faces {
         f.faces = 0; f.facesUnsure = 0; f.faceEdge = 0;
         f.eyeFaces = -1; f.eyesOpen = -1; f.smiling = -1; f.looking = -1; f.faceSize = -1;
         if (PhotoCategory.PEOPLE.equals(f.category)) f.category = PhotoCategory.PHOTO;
+        if (PhotoCategory.PEOPLE.equals(f.v2Category)) f.v2Category = PhotoCategory.PHOTO;
     }
 
     /** Whether face i (at offset i) has nose and mouth positions. */

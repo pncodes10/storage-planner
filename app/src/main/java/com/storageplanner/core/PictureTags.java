@@ -80,15 +80,13 @@ public final class PictureTags {
     public static List<Group> of(FileItem f, Tags.T plan, PictureIndex.Flags flags, PictureQuery q) {
         List<Group> out = new ArrayList<Group>();
         Map<String, Float> terms = PictureIndex.termsOf(f, flags);
-        boolean id = PhotoCategory.ID.equals(f.category);
+        boolean id = PhotoCategory.idDocument(f);
 
         // kind of picture
         Group kind = new Group("Kind of picture", true);
         if (f.category == null) kind.items.add(new Item("Not sorted yet", "Analyse to sort it", null, false, null));
         else {
             kind.items.add(new Item(PictureIndex.label("cat:" + f.category), PhotoCategory.label(f.category), "cat:" + f.category, matches("cat:" + f.category, q), null));
-            if (has(f.v3Category) && !f.v3Category.equals(f.category))
-                kind.items.add(new Item(PictureIndex.label("cat:" + f.v3Category), "Mirage's view", "cat:" + f.v3Category, matches("cat:" + f.v3Category, q), null));
         }
         out.add(kind);
 

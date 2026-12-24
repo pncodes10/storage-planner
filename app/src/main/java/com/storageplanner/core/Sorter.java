@@ -94,7 +94,12 @@ final class Sorter {
      * Sorts these pictures (all of them, or one batch of the analysis): measures, reads text, looks at what photos show,
      * then Mirage. Returns why Mirage could not look at them (see mirage), or null.
      */
-    static String sort(final Platform pf, Scanner.Progress pr, List<FileItem> pics, long now, final Scanner.Options opt, Map<FileItem, Prep> measured) {
+    static String sort(Platform pf, Scanner.Progress pr, List<FileItem> pics, long now, Scanner.Options opt, Map<FileItem, Prep> measured) {
+        try { return sortAll(pf, pr, pics, now, opt, measured); }
+        finally { for (FileItem f : pics) PhotoCategory.settle(f); }  // also when it was stopped half way
+    }
+
+    private static String sortAll(final Platform pf, Scanner.Progress pr, List<FileItem> pics, long now, final Scanner.Options opt, Map<FileItem, Prep> measured) {
         final Map<FileItem, ImageSignals.S> sig = java.util.Collections.synchronizedMap(new HashMap<FileItem, ImageSignals.S>());
         final Map<FileItem, double[]> aspect = java.util.Collections.synchronizedMap(new HashMap<FileItem, double[]>());
         final List<FileItem> toRead = java.util.Collections.synchronizedList(new ArrayList<FileItem>());
@@ -126,7 +131,8 @@ final class Sorter {
             // sorted before by older rules: measured again, but a verdict that came from the text or a code stays,
             // and the text already read is not read again
             boolean again = p != null && p.category != null && !p.textPending;
-            if (again && !PhotoCategory.PHOTO.equals(p.category) && !PhotoCategory.PEOPLE.equals(p.category) && !PhotoCategory.ACCIDENTAL.equals(p.category)) {
+            String own = p == null ? null : PhotoCategory.own(p);                // this sorting's own answer, not Mirage's
+            if (again && !PhotoCategory.PHOTO.equals(own) && !PhotoCategory.PEOPLE.equals(own) && !PhotoCategory.ACCIDENTAL.equals(own)) {
                 int nf = f.faces, ef = f.eyeFaces, eo = f.eyesOpen, sm = f.smiling, lk = f.looking, fe = f.faceEdge, fu = f.facesUnsure;   // just measured: newer than what the older sort kept
                 float fs = f.faceSize;
                 copyOver(p, f);
@@ -138,7 +144,7 @@ final class Sorter {
             boolean read = PhotoCategory.worthReading(f, s);           // a receipt or ticket can carry a code too
             if (again && !((s.page() || PhotoCategory.cardLike(f, s)) && p.text == null)) read = false;   // read only what the newer checks newly send
             PhotoCategory.Result c = PhotoCategory.classify(f, s, f.code, null, f.faces);
-            f.category = c.category; f.catDate = again && !read ? p.catDate : 0; f.text = again && !read ? p.text : null;
+            f.category = f.v2Category = c.category; f.catDate = f.v2Date = again && !read ? PhotoCategory.ownDate(p) : 0; f.text = again && !read ? p.text : null;
             f.textPending = read; f.sortVersion = VERSION;
             if (read) { toRead.add(f); sig.put(f, s); aspect.put(f, new double[]{m.aspect}); }
         } })) return null;
@@ -201,11 +207,12 @@ final class Sorter {
                 } catch (Throwable ignored) {}
             }
             PhotoCategory.Result c = PhotoCategory.classify(f, s, f.code, v, f.faces);
-            f.category = c.category; f.catDate = c.date; f.textPending = false;
+            f.category = f.v2Category = c.category; f.catDate = f.v2Date = c.date; f.textPending = false;
             String t = TextRules.clean(words);
             f.text = PhotoCategory.ID.equals(c.category) || t.isEmpty() ? null : t.length() > MAX_TEXT ? t.substring(0, MAX_TEXT) : t;
         }
         } finally { if (ex != null) ex.shutdownNow(); }
+        for (FileItem f : pics) PhotoCategory.settle(f);              // pictures Mirage looked at in an earlier scan
         scenes(pf, pr, pics, opt);
         return mirage(pf, pr, pics, opt, now);
     }
@@ -231,7 +238,10 @@ final class Sorter {
     }
 
     /** Whether Mirage looks at this picture in a scan: every sorted picture (photos, screenshots, chats, downloads...). */
-    static boolean mirageWorthy(FileItem f) { return f.category != null && f.mirageVersion != AlgorithmV3.VERSION; }
+    /** Not looked at yet; or, with a payment code in it, looked at before what Mirage read of a payment was kept (4.6): a handful of pictures. */
+    static boolean mirageWorthy(FileItem f) {
+        return f.category != null && (f.mirageVersion != AlgorithmV3.VERSION || f.mirageProof < 0 && PhotoMeta.CODE_UPI.equals(PhotoMeta.codeType(f.code)));
+    }
 
     /**
      * Pass 4: Mirage (AlgorithmV3) on each sorted picture, for the mirage_* tags and v3's category: screenshots, chat
@@ -304,6 +314,7 @@ final class Sorter {
                 double aspect = f.width > 0 && f.height > 0 ? f.width / (double) f.height : dims[2] / (double) Math.max(1, dims[3]);
                 AlgorithmV3.Result v3 = AlgorithmV3.sort(f, s, aspect, s != null && PhotoCategory.worthReading(f, s), a, now);
                 AlgorithmV3.record(f, v3, a);
+                PhotoCategory.settle(f);
             } catch (RuntimeException ignored) {}
         }
         } finally { if (ex != null) ex.shutdownNow(); }
@@ -312,7 +323,7 @@ final class Sorter {
 
     private static void copyMirage(FileItem p, FileItem f) {
         f.mirageVersion = p.mirageVersion; f.mirageStyle = p.mirageStyle; f.miragePeople = p.miragePeople; f.mirageObjects = p.mirageObjects; f.mirageScores = p.mirageScores;
-        f.mirageScene = p.mirageScene; f.mirageReference = p.mirageReference; f.mirageSees = p.mirageSees; f.v3Category = p.v3Category; f.v3Date = p.v3Date;
+        f.mirageScene = p.mirageScene; f.mirageReference = p.mirageReference; f.mirageProof = p.mirageProof; f.mirageSees = p.mirageSees; f.v3Category = p.v3Category; f.v3Date = p.v3Date;
     }
 
     /** Whether the scene network looks at this picture: photos (not screenshots, papers, chats or graphics). */
@@ -380,7 +391,7 @@ final class Sorter {
     }
 
     private static void copyOver(FileItem p, FileItem f) {
-        f.category = p.category; f.code = p.code; f.catDate = p.catDate; f.text = p.text; f.faces = p.faces; f.signals = p.signals;
+        f.category = f.v2Category = PhotoCategory.own(p); f.code = p.code; f.catDate = f.v2Date = PhotoCategory.ownDate(p); f.text = p.text; f.faces = p.faces; f.signals = p.signals;
         f.sortVersion = p.sortVersion; f.textPending = p.textPending; f.eyeFaces = p.eyeFaces; f.eyesOpen = p.eyesOpen;
         f.smiling = p.smiling; f.looking = p.looking; f.faceSize = p.faceSize; f.faceEdge = p.faceEdge; f.facesUnsure = p.facesUnsure;
     }

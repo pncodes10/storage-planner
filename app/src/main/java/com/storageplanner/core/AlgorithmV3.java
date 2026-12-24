@@ -57,6 +57,7 @@ public final class AlgorithmV3 {
         boolean photoLike = !DRAWN.equals(f.mirageStyle) && !COLLAGE.equals(f.mirageStyle) && !SCREENSHOT.equals(f.mirageStyle);
         f.mirageReference = photoLike && f.miragePeople == 0 && !PhotoCategory.isScreenshot(f) && !Mirage.reference(a).isEmpty();
         f.mirageSees = r.recognised != null || f.miragePeople > 0;
+        f.mirageProof = !PhotoMeta.CODE_UPI.equals(PhotoMeta.codeType(f.code)) ? -1 : TextRules.proves(TextRules.clean(Mirage.words(r.clean.kept))) ? 1 : 0;
         f.v3Category = r.category.category;
         f.v3Date = r.category.date;
         f.mirageVersion = VERSION;

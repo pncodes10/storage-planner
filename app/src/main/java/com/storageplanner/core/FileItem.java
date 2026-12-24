@@ -41,10 +41,12 @@ public final class FileItem implements Cloneable {
     public PhotoQuality.Q quality;  // measured for near-duplicate shots only (eyes, faces, light); else null
 
     // ---- picture sorting (1.6)
-    public String category;       // PhotoCategory id; null = not a sorted picture
+    public String category;       // PhotoCategory id, the one answer everyone reads (PhotoCategory.settle); null = not a sorted picture
     public String code;           // what a QR code / barcode in it is for
-    public long catDate;          // a date read in the picture (ticket, receipt), 0 if none
+    public long catDate;          // a date read in the picture (ticket, receipt), 0 if none; settled with category
     public String text;           // words read in the picture (lower case); never kept for ID documents
+    public String v2Category;     // the answer of the app's own sorting (Sorter): stands in until Mirage has looked; null = not a sorted picture
+    public long v2Date;           // the date that sorting read, 0 if none
     public boolean textPending;   // worth reading, but not read yet (time limit or no reader)
     public int faces = -1;        // faces found (-1 = not checked)
     public int eyeFaces = -1;     // faces whose eyes were looked at (big enough, not far in the background); -1 = not looked at
@@ -75,9 +77,11 @@ public final class FileItem implements Cloneable {
     public String mirageObjects;  // the things it named, comma-separated (no "text"); "" = none
     public float[] mirageScores;  // the score of each name in mirageObjects (same order), when kept (results format 18); null = not kept
     public String mirageScene;    // its scene as named pairs ("setting=outdoor; time_of_day=night", see MirageScene; older results hold "setting outdoor; time of day night"); "" = none
+    /** Beside a payment code: 1 when Mirage read words of a payment that was made (TextRules.proves), 0 when not; -1: no such code, or looked at before 4.6. */
+    public int mirageProof = -1;
     public boolean mirageReference;  // a photo taken to remember something (a sign, price tag, screen...): no people, not drawn
     public boolean mirageSees;    // it clearly recognised something: people, an object with a good score, or 3+ words of text
-    public String v3Category;     // the category v3 gives (AlgorithmV3); the scan's own category stays v2's
+    public String v3Category;     // the category Mirage gives (AlgorithmV3), before PhotoCategory.settle
     public long v3Date;           // a date v3 read in the picture, 0 if none
 
     /**

@@ -39,7 +39,7 @@ final class TrainRun {
 
     static final String TAG = "StoragePlanner";
     private static final String FILES = "train_files.tsv", LABELS = "train_labels.tsv", RESULTS = "train_results.bin", ROWS = "train_rows.tsv";
-    /** Worker thread: every analysed picture's row, as saved in ROWS (for the phone's trainer). */
+    /** Worker thread: every analysed picture's row, as saved in ROWS (for the trained model's dataset). */
     private static Map<String, TrainSet.Row> savedRows;
 
     /** Main thread reads; the worker writes. */
@@ -90,6 +90,7 @@ final class TrainRun {
             final TrainSet fs = s;
             post(new Runnable() { public void run() {
                 set = fs; loaded = fs != null; running = false;
+                if (fs != null) DatasetStore.labels(app, fs.labels, fs.rows);
                 if (listener != null) listener.changed();
                 if (fs != null && fs.analysed() < fs.files.size()) start(app);
             } });
@@ -150,10 +151,10 @@ final class TrainRun {
     static void pause() { if (running) { cancelled = true; stage = "Pausing"; changed(); } }
 
     /** Worker thread: the tags of the pictures analysed so far, to the screen. */
-    private static void publish(Context app, Scanner.Result r, int sdk) {
+    private static void publish(final Context app, Scanner.Result r, int sdk) {
         final Map<String, TrainSet.Row> rows = rows(app, r, sdk);
         saveRows(app, rows);
-        post(new Runnable() { public void run() { if (set != null) set.rows.putAll(rows); if (listener != null) listener.changed(); } });
+        post(new Runnable() { public void run() { if (set != null) { set.rows.putAll(rows); DatasetStore.labels(app, set.labels, set.rows); } if (listener != null) listener.changed(); } });
     }
 
     private static Map<String, TrainSet.Row> rows(Context app, Scanner.Result r) { return rows(app, r, new AndroidPlatform(app).sdkInt()); }
@@ -165,7 +166,7 @@ final class TrainRun {
         return TrainSet.rows(r, units, Tags.context(r, ub.det));
     }
 
-    /** Worker thread: adds these to the saved rows (ROWS), so the phone's trainer has their tags without this screen. */
+    /** Worker thread: adds these to the saved rows (ROWS), so their tags are there without this screen (DatasetStore). */
     private static void saveRows(final Context app, Map<String, TrainSet.Row> rows) {
         if (savedRows == null) savedRows = TrainSet.rowsFromText(read(app, ROWS));
         savedRows.putAll(rows);
@@ -173,26 +174,27 @@ final class TrainRun {
         Saver.run(new Runnable() { public void run() { write(app, ROWS, text); } });
     }
 
+    /** Your labels as saved (null: none). */
+    static String savedLabels(Context app) { return read(app, LABELS); }
+
     /**
-     * Any thread but the main one: your labels with their pictures' tags, read from the files (the Train screen need
-     * not be open), as training rows for the phone's trainer. Before 3.13 the tags were not saved: then they are worked
-     * out once from the saved analysis.
+     * Any thread but the main one: the tags of the pictures analysed for this screen, from their file. Before 3.13 the tags
+     * were not saved: then they are worked out from the saved analysis.
      */
-    static List<com.storageplanner.core.TasteTrainer.Row> trainingRows(Context app) {
-        String labels = read(app, LABELS);
-        if (labels == null || labels.isEmpty()) return new java.util.ArrayList<com.storageplanner.core.TasteTrainer.Row>();
-        String text = read(app, ROWS);
-        Map<String, TrainSet.Row> rows = TrainSet.rowsFromText(text);
-        if (text == null) {
-            ResultStore.Saved prev = loadResults(app);
-            if (prev != null) {
-                rows = rows(app, prev.result);
-                final String t = TrainSet.rowsText(rows);
-                final Context c = app;
-                Saver.run(new Runnable() { public void run() { if (read(c, ROWS) == null) write(c, ROWS, t); } });
-            }
-        }
-        return TrainSet.trainingRows(labels, rows);
+    static Map<String, TrainSet.Row> savedLabelRows(Context app) {
+        String labels = read(app, LABELS), text = read(app, ROWS);
+        if (labels == null || labels.isEmpty()) return new HashMap<String, TrainSet.Row>();
+        if (text != null) return TrainSet.rowsFromText(text);
+        ResultStore.Saved prev = loadResults(app);
+        return prev == null ? new HashMap<String, TrainSet.Row>() : rows(app, prev.result);
+    }
+
+    /** Main thread: forgets every label (the pictures and their analysis stay). */
+    static void forgetLabels(Context c) {
+        if (set != null) set.labels.clear();
+        final Context app = c.getApplicationContext();
+        Saver.run(new Runnable() { public void run() { file(app, LABELS).delete(); } });
+        if (listener != null) listener.changed();
     }
 
     private static Scanner.Progress progress() {
@@ -216,20 +218,17 @@ final class TrainRun {
         final Context app = c.getApplicationContext();
         final String text = set.labelsText();
         Saver.run(new Runnable() { public void run() { write(app, LABELS, text); } });
+        DatasetStore.labels(app, java.util.Collections.singletonMap(rel, action), set.rows);
     }
 
-    /** Writes Download/StoragePlanner/training-<time>.csv; returns the message to show. */
+    /** Debug builds: writes Download/StoragePlanner/training-<time>.csv; returns the message to show. */
     static String exportCsv() {
         if (set == null) return "Nothing to save yet.";
         int labelled = set.labelled(), ready = set.ready();
         if (labelled == 0) return "Label some pictures first.";
         if (ready == 0) return "Still waiting for the analysis: none of the " + labelled + " pictures you labelled is analysed yet.";
         try {
-            File dir = new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "StoragePlanner");
-            if (!dir.isDirectory() && !dir.mkdirs()) throw new Exception("cannot create " + dir);
-            String name = "training-" + new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".csv";
-            FileOutputStream out = new FileOutputStream(new File(dir, name));
-            try { out.write(set.csv().getBytes(StandardCharsets.UTF_8)); } finally { out.close(); }
+            String name = DatasetStore.writeCsv("training", set.csv());
             return "Saved " + ready + " labelled pictures to Download/StoragePlanner/" + name
                     + (ready < labelled ? ". " + (labelled - ready) + " more you labelled are still being analysed and are not in it yet." : ".");
         } catch (Throwable t) {

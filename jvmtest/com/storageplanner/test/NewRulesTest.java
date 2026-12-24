@@ -198,6 +198,19 @@ public final class NewRulesTest {
         check("not even sorted as a code: it is a page", Boolean.TRUE.equals(Tags.of(v, ctx, NOW).looksLikePage) && !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), v.rel)));
         String[][] not = {{"bill", PhotoCategory.BILL}, {"receipt", PhotoCategory.RECEIPT}, {"document", PhotoCategory.DOCUMENT}};
         for (String[] x : not) { s.category = x[1]; check("a " + x[0] + " with a payment code stays", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel))); }
+        // with Mirage's answer deciding (4.6): what it reads as a paper is one, and so is what the app's own reader read as one
+        String[] papers = {PhotoCategory.BILL, PhotoCategory.RECEIPT, PhotoCategory.PAYMENT, PhotoCategory.TICKET, PhotoCategory.DOCUMENT};
+        for (String x : papers) for (int k = 0; k < 2; k++) {
+            s.v2Category = k == 0 ? PhotoCategory.QR : x; s.v3Category = k == 0 ? x : PhotoCategory.QR; s.mirageVersion = AlgorithmV3.VERSION;
+            PhotoCategory.settle(s);
+            check("a " + x + " with a payment code stays, whichever reader saw it " + k, s.category.equals(x) && !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+        }
+        s.v2Category = PhotoCategory.PHOTO; s.v3Category = PhotoCategory.QR; s.mirageProof = 0; PhotoCategory.settle(s);
+        check("a stand only Mirage sorted as a code goes", Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+        s.v2Category = PhotoCategory.ID; PhotoCategory.settle(s);
+        check("not when the app's own reader says ID document", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+        s.v2Category = null; s.v3Category = null; s.mirageVersion = 0;
+        standOrProof(r, s);
         s.category = PhotoCategory.QR;
         s.faces = 1;
         check("one with a face stays", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
@@ -207,10 +220,98 @@ public final class NewRulesTest {
         check("and one whose text is still to be read (it may be a bill)", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
         s.textPending = false; s.code = "Link example.com";
         check("another kind of code stays", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
-        s.code = "UPI payment code for Test Shop"; s.mirageVersion = AlgorithmV3.VERSION; s.mirageStyle = AlgorithmV3.PHOTOGRAPH; s.miragePeople = 0; s.mirageReference = true; r.now = NOW + 60 * DAY;
+        s.code = "UPI payment code for Test Shop"; s.mirageVersion = AlgorithmV3.VERSION; s.mirageStyle = AlgorithmV3.PHOTOGRAPH; s.miragePeople = 0; s.mirageProof = 0; s.mirageReference = true; r.now = NOW + 60 * DAY;
         check("it is named a payment code, not only something to remember", Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
         s.area = "wa_image";
         check("one somebody sent you stays", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+    }
+
+    /** The words in the picture, read by the app (own) or only by Mirage; the category each reader makes of them. */
+    static String said(Scanner.Result r, FileItem s, String words, boolean own, boolean mirage) {
+        TextRules.Words w = new TextRules.Words();
+        for (String x : words.split(" ")) w.add(x, 95);
+        TextRules.Verdict v = TextRules.classify(w, 0.75, true, false, NOW);
+        String kind = v.kind == null || v.kind.equals(PhotoCategory.DOCUMENT) || v.kind.equals(PhotoCategory.GREETING) ? PhotoCategory.QR : v.kind;      // a square code (PhotoCategory.classify)
+        s.v2Category = own ? kind : PhotoCategory.QR; s.v2Date = own ? v.date : 0; s.text = own ? words.toLowerCase(java.util.Locale.ROOT) : null;
+        s.mirageVersion = mirage ? AlgorithmV3.VERSION : 0; s.v3Category = mirage ? kind : null; s.v3Date = mirage ? v.date : 0; s.mirageProof = -1; s.mirageStyle = mirage ? AlgorithmV3.PHOTOGRAPH : null;
+        if (mirage) {                                                // what Mirage makes of these words, as a scan has it
+            Mirage.Answer a = Mirage.read("{\"text\":[{\"string\":\"" + words + "\",\"score\":0.9}]}");
+            AlgorithmV3.record(s, AlgorithmV3.sort(s, null, 0.75, true, a, NOW), a);
+            s.mirageStyle = AlgorithmV3.PHOTOGRAPH;
+        }
+        return why(r, s);
+    }
+
+    static int record(FileItem s, String words) {
+        Mirage.Answer a = Mirage.read("{\"text\":[{\"string\":\"" + words + "\",\"score\":0.9}]}");
+        AlgorithmV3.record(s, AlgorithmV3.sort(s, null, 0.75, true, a, NOW), a);
+        return s.mirageProof;
+    }
+
+    /** The picture after its results were saved in this format and read back. */
+    static FileItem saved(Scanner.Result r, FileItem s, int format) throws Exception {
+        ResultStore.Saved x = new ResultStore.Saved(); x.result = r; x.est = new Estimates();
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        ResultStore.write(o, x, format);
+        for (FileItem f : ResultStore.read(new java.io.ByteArrayInputStream(o.toByteArray())).result.files) if (f.rel.equals(s.rel)) return f;
+        return null;
+    }
+
+    static String why(Scanner.Result r, FileItem s) {
+        PhotoCategory.settle(s);
+        UnitBuilder ub = new UnitBuilder(r, new Estimates(), 34);
+        String why = null;
+        for (Unit u : ub.units) if (u.file == s) for (Option o : u.options) if (o.action.equals("delete")) { why = o.technique; break; }
+        return s.category + ":" + why;
+    }
+
+    /** A shop's stand names the payment apps, so it can be sorted as a payment: it goes. A payment that was made stays. */
+    static void standOrProof(Scanner.Result r, FileItem s) throws Exception {
+        String[] stands = {"PhonePe Google Pay Paytm BHIM UPI Scan & Pay", "UPI ID 9876543210@ybl PhonePe Accepted here", "Scan and pay using any UPI app", "Paytm accepted here paytmqr281005050101abcdefgh@paytm",
+                "Sri Ganesh Stores PhonePe Google Pay Paytm UPI ID q123456789@ybl"};
+        int paid = 0, sorted = 0;
+        for (String t : stands) {
+            String o = said(r, s, t, true, false), b = said(r, s, t, true, true);
+            if (o.startsWith("payment")) sorted++;
+            check("a stand goes: " + t + " -> " + o, o.endsWith(":" + Techniques.QR_STANDS) && b.endsWith(":" + Techniques.QR_STANDS));
+            String m = said(r, s, t, false, true);
+            check("a stand only Mirage could read goes -> " + m, m.endsWith(":" + Techniques.QR_STANDS));
+        }
+        check("some of them are sorted as payments (" + sorted + ")", sorted >= 2);
+        String[] proofs = {"Paid to Sri Ganesh Stores PhonePe UPI ID 9876543210@ybl", "Payment successful Google Pay UPI transaction ID 412345678901", "PhonePe Paytm UTR 412345678901", "Transaction successful PhonePe Paytm BHIM",
+                "Google Pay Completed UPI ID shop@ybl", "Paytm Google Pay ₹500 UPI ID shop@paytm", "Paytm Google Pay Rs 1,250.00 UPI ID shop@paytm", "PhonePe BHIM Debited from account XX12", "PhonePe Google Pay UPI ID x@ybl 412345678901",
+                "To: Ganesh Stores From: Pranav Google Pay PhonePe UPI ID x@ybl", "Money sent GPay PhonePe UPI ref", "UPI ID shop@ybl Google Pay PhonePe 12 Nov 2025", "Successful", "₹ 240", "Paid"};
+        for (String t : proofs) {
+            for (int k = 0; k < 3; k++) {                           // read by the app, by Mirage, by both
+                String o = said(r, s, t, k != 1, k != 0);
+                if (o.startsWith("payment")) paid++;
+                check("a payment that was made stays (" + k + "): " + t + " -> " + o, o.endsWith(":null"));
+            }
+        }
+        check("many of those are sorted as payments (" + paid + ")", paid >= 15);
+        String bill = "Tax invoice GSTIN bill to total amount due PhonePe Google Pay Paytm UPI ID shop@ybl";
+        for (int k = 0; k < 3; k++) check("a bill with a payment code stays " + k, said(r, s, bill, k != 1, k != 0).endsWith(":null"));
+        said(r, s, stands[0], true, true); s.v2Category = PhotoCategory.BILL; s.v3Category = PhotoCategory.PAYMENT; PhotoCategory.settle(s);
+        check("also when only the app's reader says bill and Mirage says payment", s.category.equals("payment") && Boolean.TRUE.equals(TextRules.paymentProof(s)));
+        said(r, s, stands[0], true, true); s.v2Date = NOW - 30 * DAY; PhotoCategory.settle(s);
+        check("a date either reader saw keeps it", Boolean.TRUE.equals(TextRules.paymentProof(s)));
+        // the two readers see different words: one of them reading a payment is enough
+        for (String t : proofs) {
+            said(r, s, t, false, true);                             // Mirage reads the payment
+            s.v2Category = PhotoCategory.PAYMENT; s.text = "phonepe google pay paytm bhim upi id shop@ybl";       // the app's reader only what a stand says too
+            check("the app's reader sees a stand, Mirage \"" + t + "\": it stays", why(r, s).endsWith(":null") && Boolean.TRUE.equals(TextRules.paymentProof(s)));
+        }
+        said(r, s, stands[0], true, true); s.mirageProof = -1;
+        check("looked at before 4.6: not known, so it stays, and Mirage looks again", why(r, s).endsWith(":null") && TextRules.paymentProof(s) == null);
+        check("saved and read back", saved(r, s, 20).mirageProof == -1);
+        s.mirageProof = 0; FileItem now20 = saved(r, s, 20), now19 = saved(r, s, 19);
+        check("what Mirage read of a payment is saved; 4.6.1's and a 3a build's results have it as not known", now20.mirageProof == 0 && now19.mirageProof == -1 && now19.opens == s.opens);
+        s.code = null; check("nothing to keep without a payment code", record(s, "Paid") == -1); s.code = "UPI payment code for Test Shop";
+        check("kept with one", record(s, "Paid") == 1 && record(s, "Scan and pay") == 0);
+        said(r, s, stands[0], true, true); s.code = "Link example.com";
+        check("without a payment code nothing is said", TextRules.paymentProof(s) == null);
+        s.code = "UPI payment code for Test Shop";
+        s.v2Category = null; s.v2Date = 0; s.v3Category = null; s.v3Date = 0; s.catDate = 0; s.text = null; s.mirageVersion = 0; s.mirageStyle = null;
     }
 
     static void caches() {

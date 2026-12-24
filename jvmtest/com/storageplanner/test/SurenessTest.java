@@ -98,18 +98,20 @@ public final class SurenessTest {
             Random g = new Random(seed);
             Scanner.Result s = RulesEquivalenceTest.scan(g);
             for (FileItem f : s.files) {
-                int k = g.nextInt(12);
+                int k = g.nextInt(12); if (PhotoCategory.PEOPLE.equals(f.category)) f.category = PhotoCategory.PHOTO;
                 if (k == 0) f.favourite = true;
                 else if (k == 1) f.category = PhotoCategory.ID;
                 else if (k == 2) { f.mirageVersion = 1; f.mirageStyle = AlgorithmV3.PHOTOGRAPH; f.miragePeople = 1 + g.nextInt(3); }
+                else if (k == 3) f.category = PhotoCategory.PEOPLE;
+                else if (k == 4) f.v2Category = PhotoCategory.ID;
             }
             UnitBuilder ub = new UnitBuilder(s, new Estimates(), 34, all);
             for (Unit u : ub.units) {
                 if (u.file == null) continue;
                 files++;
                 FileItem f = u.file;
-                boolean fav = Boolean.TRUE.equals(f.favourite), id = PhotoCategory.ID.equals(f.category);
-                boolean people = f.miragePeople >= 1 && f.mirageVersion > 0 && Tags.IMAGE.equals(Tags.kind(f)) && !AlgorithmV3.DRAWN.equals(f.mirageStyle) && !AlgorithmV3.COLLAGE.equals(f.mirageStyle);
+                boolean fav = Boolean.TRUE.equals(f.favourite), id = PhotoCategory.ID.equals(f.category) || PhotoCategory.ID.equals(f.v2Category);
+                boolean people = PhotoCategory.PEOPLE.equals(f.category) || f.miragePeople >= 1 && f.mirageVersion > 0 && Tags.IMAGE.equals(Tags.kind(f)) && !AlgorithmV3.DRAWN.equals(f.mirageStyle) && !AlgorithmV3.COLLAGE.equals(f.mirageStyle);
                 if (fav || id || people) guarded++;
                 for (Option o : u.options) if (o.action.equals("delete")) {
                     boolean same = o.technique.equals(Techniques.DUPLICATES), copy = same || o.technique.equals(Techniques.SENT) || o.technique.equals(Techniques.BURSTS);
