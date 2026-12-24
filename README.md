@@ -1,6 +1,6 @@
 # Storage Planner
 
-An Android app that scans your phone and builds a plan to reach a storage target (by default 70 GB on a 128 GB phone), using the lowest-risk steps first. It runs the same algorithm as the 128 → 70 GB study. It only **reads**: nothing is deleted or changed, and it never sends your data anywhere: its only internet use is the update check (see **App updates**), plus, only if you sign in with Google on the optional **Google Photos** screen, requests to Google for your storage figures and the photos you pick there (see **Google Photos**). The only files it writes are the report, the Lab log and the Lab's test copies, all in `Download/StoragePlanner/`.
+An Android app that scans your phone and builds a plan of what to delete, make smaller or keep. You review the plan and confirm; files you delete go to the phone's Recycle bin for 30 days. The analysis only **reads**, and nothing about your files leaves the phone: the app goes online only for the update check and the trained model (see **App updates**) and to download the Mirage model once.
 
 ## Install
 
@@ -8,29 +8,10 @@ An Android app that scans your phone and builds a plan to reach a storage target
 2. Open **Storage Planner**. Then:
    - **Grant all files access.** This is needed to read photos, videos, downloads and WhatsApp media.
    - **Grant usage access** (optional). This adds app sizes, caches, and apps you haven't opened in months. If the toggle is greyed out, go to Settings → Apps → Storage Planner → ⋮ → **Allow restricted settings**, then try again.
-3. Check the target (GB of used space) and tap **Analyse my storage**. With tens of thousands of photos this takes a few minutes. You can switch to other apps meanwhile (see below). On Android 13+ the app asks once whether it may show notifications; the scan runs either way.
-3a. While it runs, the progress screen shows a ring with the percentage that glides to each new value, a glow that keeps sweeping round it and a slim bar with a moving highlight, so you can see work goes on even when the percentage stands still. The motion stops when the analysis ends or pauses, or the screen is hidden, and is off when the system "remove animations" setting is on.
-4. **Your storage plan** (overview) shows:
-   - **Mode:** *Reach my target* (the minimum steps needed) or *All safe steps* (everything that loses nothing visible).
-   - **Storage bar:** used now, what the plan frees, and a marker at your target.
-   - **Recommendations:** lowest risk first, each with a risk label in words (Safe / No loss / Looks identical / Small quality loss / Your call), how much it frees, and how many items are in the plan.
-   - **What's using space:** photos, videos, WhatsApp, apps and the rest, largest first.
-5. Tap a recommendation to review its items. Every row shows:
-   - a thumbnail;
-   - the folder, size and date;
-   - **why it was flagged**;
-   - its **plan status**: in plan, not needed, planned another way, or kept by you;
-   - a **Keep / Include** button.
-
-   If you keep something, the plan recalculates and makes up the space elsewhere. Keep decisions are remembered in future scans.
-6. Tap any item for its **details**:
-   - a large preview;
-   - all its information;
-   - every flag, with its status;
-   - for duplicates, bursts and Sent copies, **the copy that is kept**, with a **Compare side by side** button.
-
-   Buttons open the file in your gallery or viewer, or open an app's settings (where you clear its cache, archive it or uninstall it).
-7. **Save report** writes `.txt`, `.csv` and `.json` files to `Download/StoragePlanner/`.
+3. Tap **Start analysing**. With tens of thousands of photos this takes a few minutes. You can switch to other apps meanwhile (see below). On Android 13+ the app asks once whether it may show notifications; the scan runs either way.
+4. **Home** then shows what your plan frees, the biggest wins, what uses space and what is inside your apps. Tap **Review plan** (see **One way in to review your plan**).
+5. **Installed apps** (Home > Inside your apps > *Apps you don't use*) lists every app, largest first, with what the plan suggests for it and why. **Keep** leaves an app out, also in later analyses; a tap opens the app's details, where you can approve the suggestion or open its Android settings (to clear its cache, archive or uninstall it).
+6. **File details** show a large preview, everything known about the file, why it is flagged, what your plan does with it, and for duplicates, bursts and Sent copies **the copy that is kept**, with **Compare side by side**. *Keep this file* and *Undo my choice* change the plan.
 
 Accessibility:
 - TalkBack labels on every row, card and button.
@@ -39,13 +20,13 @@ Accessibility:
 - Text that follows your font-size setting.
 - Risk always shown in words, not colour alone.
 - All text meets the 4.5:1 contrast guideline.
-- Dark theme on Android 10+.
+- Always dark.
 
 Requirements: Android 8.0 or later (API 26+). Archiving apps while keeping their data needs Android 15. On older versions, idle apps can only be suggested for uninstall, which needs your confirmation.
 
-## Google Photos (new)
+## Google Photos (debug builds only)
 
-Home > **Google Photos** finds what to delete in your Google Photos library. Google doesn't let any app delete from
+This screen is only in debug builds (see **Debug and release builds**). Home > **Google Photos** finds what to delete in your Google Photos library. Google doesn't let any app delete from
 Google Photos (and since March 2025 apps can't even read a whole library), so each finding opens in Google Photos with
 **Open in Google Photos** and you delete it there; a **Done** tick tracks what you have dealt with, and the list
 "Delete these N in Google Photos (X MB)", with a link to each item, can be shared or saved. This screen never touches
@@ -70,8 +51,7 @@ Setup steps, what is sent where, and how the matching works: [docs/GOOGLE-PHOTOS
 ## Search by tag (new in 4.2)
 
 Search finds pictures by what the analysis already learned about them. Open it from **Home** (the "Search your pictures"
-card, once there is a plan), from the **search icon on Review plan**, or from the search box under **Your pictures** in the
-overview (it now opens this screen).
+card, once there is a plan) or from the **search icon on Review plan**.
 
 - **Both ways.** With the field empty you see **tag chips** with counts ("dog · 312", "receipt · 40"); only tags that exist
   are offered. Typing shows suggestions as you type ("do" offers dog, with its count). Tap a chip to pick it; several
@@ -90,7 +70,7 @@ overview (it now opens this screen).
 - **Results** are a grid with the count and size, best match first, with filters for date and size and the same pinch
   zoom as the review. **Select** a few pictures to **Keep**, **Compress** (greyed where the picture cannot be made smaller)
   or **Delete** them. These go through the same call as the Review plan, so they are saved in the plan and **teach the
-  learner** (the old Overview search skipped this). ID documents ask for a second tap before a delete, a delete never
+  learner**. ID documents ask for a second tap before a delete, a delete never
   takes the last copy of a picture that has copies, a finalized plan stays locked, and **Undo** puts the last choice back.
 - **Ranking:** field weight (Mirage object 1.0, category 0.9, words read in the picture 0.8, scene and faces 0.7, rule
   tags 0.6, file name 0.5) times the confidence (the share the scene network gave, Mirage's score for the thing), plus a
@@ -98,8 +78,8 @@ overview (it now opens this screen).
   17); pictures analysed before this version rank their Mirage objects at 0.9 until they are analysed again.
 - **Tags of a found picture.** Tap a found picture, then **Show tags** opens a panel at the bottom with everything known about it
   (kind, scene, what Mirage saw with scores, people, text read, plan tags and the terms search holds for it); the tags your
-  search matched are highlighted, and tapping a tag adds it to the search. **Open in Algorithm Lab** opens that picture in the
-  Lab to run the algorithms on it. Both sit next to Open with and Show in folder.
+  search matched are highlighted, and tapping a tag adds it to the search. It sits next to Open with and Show in folder. In debug builds,
+  **Open in Algorithm Lab** there opens that picture in the Lab to run the algorithms on it.
 - **Mirage's scene is stored as named fields.** Mirage describes a picture's scene as fields (setting, surface, lighting, weather,
   time of day, sky, background, style). They are now saved as `key=value` pairs, so search, the tags panel and the learner can
   tell a field name from what was seen: only the values are searchable ("night" finds night photos, "day" no longer finds them,
@@ -155,7 +135,7 @@ Mirage's word and adds two layers (never merging words):
   (`ota/`, `fota/`, `update.zip`), hidden `.cache` / `.tmp` / `.temp` folders (video editors and others), `LOST.DIR`
   fragments and copies made by phone-transfer tools (`SmartSwitch`, `MIUI/backup`, `Huawei/Backup`). The last two are
   *Your call*: look before removing.
-- **Inside your apps** (Clean up): *Clear all app caches* opens Android's own screen that clears every app's cache at
+- **Inside your apps** (Home): *Clear all app caches* opens Android's own screen that clears every app's cache at
   once (Android 11+, you confirm in Android's dialog). *Downloads in video and music apps* lists YouTube, Netflix,
   Prime Video, Hotstar, Spotify and similar apps holding more than 500 MB of data, which is almost all offline
   downloads; Android lets only each app delete them, so a tap opens the app (or its Android settings).
@@ -184,6 +164,8 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   large window (the best copy then has a star, a gold outline and "best"). Each copy has Keep / Compress / Delete (Compress is
   greyed out where it is not possible); the group has Keep all, Compress all and "Delete the N others", which never deletes the
   star copy. In other sections a card is one picture.
+- **Compare**: each group of pictures in the grid has a **Compare** button on its heading (see **Choose which copies to
+  delete**).
 - **Planned files** are those the plan deletes or compresses plus the ones it suggested acting on that you moved to keep;
   "Reviewed X of Y" counts over them. A file is reviewed when you looked at it (`PlanStore.saw`, kept in `seen.txt`) or decided
   on it; the marks are cleared when a new analysis starts (not when you carry on a paused one).
@@ -191,40 +173,23 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   (`Ui.actionIcon`, `Ui.actionInk`, `Ui.actionChip`, `Ui.actionBadgeText`, `ActionBadge`).
 - The pure counting (planned files, progress, sections, groups, "delete the others") is `core/ReviewPlan.java`, tested by
   `jvmtest/.../ReviewPlanTest.java`. Plan logic (`FinalPlan`, rules, the trained model, the guard) is unchanged.
-- Settings, Train the model, the Algorithm Lab, Rules and the full results page ("See all" under What's using space) stay
-  reachable from Home.
+- Settings (rules, analysis, learning, the trained model, app updates) and Train the model are reached from Home; *See all*
+  under What's using space opens Review plan. Debug builds add Google Photos and the Algorithm Lab.
+- This is the only plan. The older one, which aimed at a storage target and had its own screens (overview, swipe deck, picture
+  browser and others), was removed in 4.6; a screen of it that Android restores after the update opens Review plan
+  (`core/Screens`). Choices made there still count.
 
 ## Your plan: every file, by type and action (new in 1.12)
 
-The home screen shows your storage, your plan (once you have analysed) and one **Analyse my storage** button. After an
-analysis, **Your plan** opens:
+How the plan is made (the screens are described above):
 
-- **How much you can free**, with a bar for the three actions: **Delete**, **Compress** and **Keep**.
-- **By file type**: Photos & images, Videos, Music & audio, Documents, App installers (APK) and Other files, each with
-  how many files are set to delete, compress and keep. Installed apps and caches have their own row.
-- Tap a type: tabs **Delete · Compress · Keep**, and two views:
-  - **Gallery**: the files in a grid, grouped by why they are suggested (Exact duplicate, Old meme or forward,
-    Re-encode chat images...). Files to delete or compress are **ticked**; tap a file to untick it (it is then kept),
-    tap again to tick it. **All** / **None**, and **Tick all** / **Untick all** per group. Long-press to look at a file.
-    On Keep, tap **Select** to pick files and delete or compress them instead.
-  - **Cards**: one file at a time, large. **Swipe right** for the tab's action (Delete or Compress; on Keep: Delete),
-    **swipe left** to keep; a DELETE / KEEP stamp shows as you drag, and ↶ undoes. **Swipe up** (scroll the card) for the
-    full analysis: the verdict and why, every option the rules offered, the rules that match (in words), why the ★ best
-    shot of a burst is kept instead, everything the app found about the file (its tags) and the file itself.
-  - **Bursts and copies together**: shots of the same moment, exact duplicates and WhatsApp copies of a photo get their
-    own sub-heading in the gallery (★ best shot first, then the others), and their cards come one after another, each
-    with a strip of the whole set. **Compare side by side** opens two of them full size (zoom together, pick which go);
-    **View similar** shows them all in a grid with what the photo check found, ★ best marked, a tick to delete each one,
-    **Keep best only** and **Keep all**. Both write to your plan.
 - Every file starts with what the rules suggest (delete before compress before keep); your choices win and are kept
-  between sessions (`files/finalplan.tsv`). Earlier decisions from the classic review count as choices.
+  between sessions (`files/finalplan.tsv`). Earlier decisions from the old review screens (kept, approved) count as choices.
 - **Finalize plan** shows the totals and locks the plan (read-only screens with an **Edit plan** button). **Start
   over** puts every file back to its suggestion.
-- **Move to Recycle bin** (after finalizing): moves the files to delete to the phone's Recycle bin (Android's trash,
-  Android 11+), where they stay 30 days and can be restored, after your confirmation and Android's own. **Not switched
-  on in this version**: the APK audit forbids every trash request (the file-deletion guardrail), and changing it is
-  waiting for the owner's approval. The step is built (`TrashAction`) but contains no trash request until then; the
-  button says so. Compressing is planned, not carried out, from these screens.
+- **Clean up** (after you confirm): files to delete move to the phone's Recycle bin (Android's trash, Android 11+), where they
+  stay 30 days and can be put back; files to make smaller get a checked copy first and the original goes to the bin. Details:
+  [docs/CLEANUP.md](docs/CLEANUP.md).
 
 **Trained model (new in 3.5).** A model trained off the phone on pictures labelled with *Train the model* (`tools/learner-lab/train_model.py`, from the CSV exports) is published as a GitHub pre-release `model-N` (`.github/workflows/model-release.yml`, from `models/taste-model.tsv`). The app looks for a newer one when it starts (with the update check) and from Settings > Trained model, downloads `taste-model.tsv`, checks it against its `.sha256` and against the file's own check answers, and keeps it in the app's storage. It reads a picture's tags and says keep, compress or delete with a confidence (calibrated on held-out pictures); every picture's card shows what it says. Where it is at least as sure as the model's threshold (shown in Settings; each model's report in `tools/learner-lab/` gives how often it was right in testing), it changes the suggestion, shown as *suggested by the trained model*. It never deletes pictures with people (faces or Mirage people), favourites or ID documents, only acts on the places it was trained on, never changes your own choices, a finalized plan or what the on-phone learner changed, and can be switched off in Settings. Pre-releases are never offered as app updates. To test it on single pictures: Algorithm Lab > pick pictures > *Trained model: keep, compress or delete?* (or *Trained model on each picture*) measures the picture as a scan does (with Mirage) and shows the model's probability for each action, the rules' suggestion, whether the model would change it in a plan and why not, and the tags that pushed it most each way. To publish a new model: train it with a higher version, commit `models/taste-model.tsv`, run the Model release workflow.
 
@@ -255,14 +220,35 @@ keeps because they could not be made smaller do not, and files moved to the Recy
 It trains in the background (never on the screen you are using) and saves its examples once, a moment after you stop. It only makes a suggestion milder (delete →
 compress or keep, compress → keep), never adds a delete; your own choices always win. Learned changes are shown under
 **Kept: learned from your choices** (or **Compress instead**) with the reason in words on the card's analysis, and are
-applied when you come back to the plan overview (a finalized plan does not change). Settings → **Learning**: switch it
+applied when you come back to Review plan (a finalized plan does not change). Settings → **Learning**: switch it
 off, see how much it learned, or **Forget what was learned**. The examples are in `files/learner.tsv`; `LearnerTest`
 checks it.
 
-**Settings** (menu or ⚙ on the home screen): the target, measuring compression, sorting pictures, your rules,
-**Developer mode**, and about. Developer mode shows the **Algorithm Lab** on the home screen and in Settings; the Lab
-holds every developer tool (model tests, Mirage, v2 vs v3, Try on my pictures, Video/Zip/Motion Photo labs, and the
-**classic plan view** with recommendations, swipe review and the report).
+**Settings** (⚙ on Home): your rules, the analysis (how many pictures, measuring compression), PDFs, learning, the trained
+model, app updates and about. Pictures are always sorted into categories and their text read. A PDF of 10 MB or more counts as
+large.
+
+### Debug and release builds
+
+Developer tools are in debug builds only: the Algorithm Lab and its labs, Google Photos, test mode and loading a model file. One
+constant decides, `BuildConfig.DEV_TOOLS`, read through `app/Dev.java`: it is false unless a build asks for it (Gradle's debug
+build type; `DEV_TOOLS=true tools/build_offline.sh`). In a release build nothing leads to them, whatever an earlier version
+saved. The Build APK workflow makes both APKs, and `tools/audit_apk.py` reads the constant from the finished APK: a release
+must have it off, so a debug build cannot be published. Both have the same app ID and key, so one installs over the other and
+keeps its data.
+
+In a debug build, Settings > **Developer** has:
+
+- **Developer mode**: shows the Algorithm Lab on Home (on unless you switch it off).
+- **Test mode** (`app/TestMode`): restarts the app on the folder `StoragePlannerTest` at the top of the phone's storage, as if
+  that were the whole phone, with its own plan, choices, history, rules and settings (`files/testmode/` and preferences named
+  `test_*`). A clean-up refuses any file outside the folder, clearing all app caches is off, and a strip on every screen says
+  that test mode is on. Turning it off brings back the real data, which was not touched. The app switches only when nothing is
+  running and everything is saved. **Make test files** writes a small invented set (copies, a burst, blank, dark and blurry
+  pictures, screenshots, an old document, an installer...); **Clear test data** forgets test mode's data, not the files. The
+  normal analysis skips the folder in every build.
+- **Load a model file**: tries a trained model before it is published. The published model stays next to it, and *Remove the
+  loaded model* goes back to it.
 
 `FinalPlanTest` checks the suggestions, choices, earlier decisions, compress only where possible, tabs, groups, totals,
 saving the choices and the card's analysis (`core/Explain`).
@@ -285,24 +271,6 @@ Every viewer and details page also has three buttons:
 - **Share.**
 
 Playback stops when you leave the viewer or switch apps, and resumes where it was.
-
-## Swipe review
-
-**Review N planned items with swipe cards** (on the overview, and on each recommendation) shows one card per planned item. Items that need your call come first. Each card has:
-- a large preview (tap it to view or play);
-- the planned action, its risk and how much it frees;
-- the reason.
-
-What you can do:
-- **Swipe left, or tap ← Keep:** keep the file. It leaves every plan, and other items fill the gap at the end of the deck.
-- **Swipe right, or tap Accept →:** accept the decision. It's locked into your plan and marked **Approved by you**.
-- **Undo:** reverts the last card.
-
-**Short swipes (new in 1.4).** A drag of about a thumb's width (at most 56 dp, or 15% of the card) is enough, and so is any quick flick in either direction. The KEEP / ACCEPT stamp is fully visible exactly when letting go will count, and the phone gives a light tick at that point. Shorter drags spring back.
-
-TalkBack users get Keep / Accept / View actions on each card. Decisions are remembered across scans; see them under "You approved N items" and "You chose to keep N items" on the overview.
-
-Accepting doesn't delete anything. Storage Planner stays read-only: act on approved items with Open with, Show in folder, or an app's settings.
 
 ## Tools (for the action taker)
 
@@ -327,43 +295,20 @@ Video compression: the research, desktop measurements and the five quality level
 Zip archives: `ZipCompressor` puts any files into one checked `.zip` at four levels (see the
 [tools README](app/src/main/java/com/storageplanner/tools/README.md#zip-archives-zipcompressor)).
 
-## Choose which copies to delete (new in 1.5)
+## Choose which copies to delete
 
-Some cards are about a file that has copies: exact duplicates, near-identical shots of the same moment, or
-WhatsApp Sent copies of camera photos. These cards show every copy side by side:
-- two copies are shown side by side;
-- three or four copies fill a 2 × 2 grid;
-- with more than four, the last cell says "+N more", and tapping it shows them all.
+Exact duplicates, near-identical shots of the same moment and WhatsApp Sent copies of camera photos are shown together in the
+Review plan, best copy (★) first. **Compare** on a group's heading, or **Compare side by side and choose** on a file's details,
+opens the full-screen compare. The copies your plan deletes are ticked; tick or untick any of them. **Apply** puts the ticks
+into the plan: ticked copies are deleted, the others kept (one that is made smaller stays so), and the copies count as
+reviewed. At least one copy always stays (`core/CopyChoice`, `CopyChoiceTest`). Nothing is deleted until you confirm the
+clean-up.
 
-On each photo:
-
-| Where | What it is |
-|---|---|
-| Top left | A **delete tick box**. Ticked = this copy will be deleted. |
-| Top right | A **✓ KEEP** (green) or **✕ DELETE** (red) badge. It changes as soon as you tick or untick. |
-| Underneath | What the photo check found (★ Best shot, Eyes open / Eyes closed, Sharpest, Best light), plus resolution, size, date and folder. |
-
-The algorithm ticks every copy except the one it suggests keeping (★). You can change that:
-
-| What you tick | What happens when you swipe right (or tap **Delete N →**) |
-|---|---|
-| The suggested copies | Those copies are approved for deletion. |
-| One you prefer to delete instead | The ★ one is deleted and the other one is kept. |
-| All of them | All are deleted. The card warns you first that nothing of that photo will stay. |
-| None | All are kept, the same as swiping left (**← Keep all**). |
-
-- The **frees** figure, the button label and the stamp follow your ticks.
-- **Undo** puts the whole group back, ticks included.
-- TalkBack reads every copy with its state. Each card has actions to tick or untick each photo, apply, keep all, or compare.
-- Like everything else, this only records your approval. The app deletes nothing itself.
-
-**Tap a photo** (or use **Compare side by side and choose** on a file's details page) for the full-screen compare:
 - **Two at a time.** Two copies are shown side by side or stacked, each with its tick box, badge, findings and caption.
 - **Face markers.** Faces are outlined: green for **Eyes open**, red for **Eyes closed**.
 - **Zoom together.** Pinch, drag or double-tap one photo and the other follows to the same spot.
 - **Groups of three or more.** A strip of all copies appears below. Tap one to compare it on the right, long-press to put it on the left, and tick it right there.
 - **Why the ★ one is suggested.** Compared with the other photo shown, for example "Eyes open, Face sharper".
-- **Apply.** When you came from the swipe cards, **Apply and next** applies your ticks and moves to the next card.
 
 ## How the better photo is picked (new in 1.5)
 
@@ -406,8 +351,8 @@ smiles were added are compared again at the next Analyse.
 
 ## Your pictures: categories, search and clean-up (new in 1.6)
 
-The overview has a **Your pictures** section. It shows every category with its count and size, plus a
-**search box** (since 4.2 it opens [Search by tag](#search-by-tag-new-in-42): try a shop name, "pnr", "invoice" or "dog").
+Every picture gets a category, which the rules use and [Search by tag](#search-by-tag-new-in-42) finds (try a shop name,
+"pnr", "invoice" or "dog").
 
 | Category | How it is recognised | Suggested for deletion? |
 |---|---|---|
@@ -598,9 +543,9 @@ building in another photo.
 - Speed: about 0.2 s per picture on a desktop for the best-shot check (640 px copy), less for sorting (512 px copy). On a phone expect 2 to 4 times that, so the first scan takes longer.
 - In the Lab, **Face detection** also lists what Android's old detector finds in the same picture, for comparison.
 
-## Algorithm Lab: debug tool (new in 1.7)
+## Algorithm Lab: debug tool (debug builds only)
 
-**Algorithm Lab (debug)** is on the start screen and at the bottom of the plan. On the compare screen,
+**Algorithm Lab** is on Home in debug builds (see **Debug and release builds**). On the compare screen,
 **Debug this choice in the Algorithm Lab** opens the Lab with every copy of that group already loaded.
 
 **Video compression** (the first button in the Lab) opens the **Video Lab**. Pick one video, then compress test
@@ -673,15 +618,14 @@ The Lab calls the same code as a scan (`core/Lab.java`), so its numbers are the 
 
 ### Try on my pictures
 
-**Try on my pictures (debug)** is on the start screen, in the overview and at the top of the Algorithm Lab. It has a
+**Try on my pictures** is in the Algorithm Lab. It has a
 number field for each place: **Camera photos**, **Screenshots**, **Downloads**, **WhatsApp images (received)**,
 **WhatsApp images (sent)** and **Other pictures** (the Pictures folder), up to 100,000 each. The numbers are remembered.
 
-**Analyse these pictures** runs the real analysis (the same one as **Analyse my storage**, in the background service
+**Analyse these pictures** runs the real analysis (the same one as on Home, in the background service
 with its notification), limited to that many pictures from each place, and opens the plan when it is done. Every
 picked picture goes through the whole pipeline (file type, exact duplicates, bursts, blur, sorting into categories,
-reading text, your rules) and gets the options it would get in a full analysis, in the usual screens: the plan, the
-categories, the swipe review, each file's details and tags.
+reading text, your rules) and gets the options it would get in a full analysis, in the usual screens.
 
 - **Which pictures:** files named .jpg, .jpeg, .png, .webp, .heic or .heif in those places, placed by the same folder
   rules as a scan (`DCIM/.thumbnails` is not a camera photo, `Pictures/Screenshots` is a screenshot). Picked at
@@ -689,9 +633,7 @@ categories, the swipe review, each file's details and tags.
   together. Tick **Pick the same pictures as last time** to analyse the same ones again after changing a rule.
 - **What the plan then covers:** only those pictures. No other files and no apps are included, and duplicates, bursts
   and blur (compared with your other photos) are looked for among the picked pictures only. The plan replaces your
-  last results until you tap **Analyse my storage** again, and the overview says so at the top ("Sample only: 100
-  camera photos, 20 screenshots (random)"). Calibration ("Measure compression on a few of my photos") is skipped,
-  and pictures are always sorted, whatever the start screen's switch says. The target is the start screen's default.
+  last results until you analyse again. Calibration ("Measure compression on a few of your photos") is skipped.
 - **Time:** reading text takes a few seconds per picture, so 1,000 pictures can take over half an hour.
 
 **Lab check only (no plan)** runs each picked picture through the sorting and your rules one by one, exactly as
@@ -775,7 +717,7 @@ the phone through the Cactus engine, linked into a small native library (`lib/ar
 packed in the APK** (an update is a few MB). **The first analysis downloads it by itself** (one time, on Wi-Fi or mobile
 data), shown in the analysis's own progress ("Downloading the Mirage model, MB (one time) 12 of 22"), then carries on.
 It fetches the one pinned file from Hugging Face (fixed revision, SHA-256 checked, only that request) into the app's
-private files folder, which an app update keeps, so a new version reuses it. The Lab and v2 vs v3 also show a box to
+private files folder, which an app update keeps, so a new version reuses it. The Lab also shows a box to
 download it now or remove it (frees 22 MB; the next analysis downloads it again). If the download fails (no connection),
 the analysis carries on without Mirage and its "Done" message says so; the rules that need Mirage (accidental shots,
 photos taken to remember something) then hold back rather than suggest more deletions, and the next analysis tries again.
@@ -820,7 +762,7 @@ and the Lab output with invented data, and the verdict on drawn pictures with sa
 one-time code screenshot are suggested for deletion, a photo of a person is kept, an "accidental" picture Mirage reads is
 not accidental).
 
-### v2 vs v3: which sorting is right more often (new)
+### The two sortings, v2 and v3
 
 **v2** is the app's sorting today (its own text reader, Tesseract, and the picture checks). **v3** is a separate
 algorithm (`AlgorithmV3`) that sorts with Mirage; it never changes v2 or the scan. Mirage has no fixed list of labels:
@@ -830,26 +772,6 @@ receipts, bills, chats, greetings, ID documents, documents), memes and forwards 
 with captions, received or saved), no accidental shot where it clearly sees something, a photo of people when it names
 a person with a score of 0.5 or more (the face detector misses small or dimly lit faces in group photos), and the rest
 as v2 sorts it.
-Both then go through your rules.
-
-Algorithm Lab > **v2 vs v3**:
-- Type how many pictures (default 1,000; the newest, or random) and tap **Start**. It takes them from the camera,
-  screenshots, downloads, WhatsApp (received and sent) and other pictures, and runs both algorithms on each: about 2-5
-  seconds a picture, so 1,000 take about an hour. Keep the page open (the screen stays on). **Stop** and later
-  **Continue** carry on where it stopped; the cards and your marks are kept in the app's own storage.
-- On top: the score, **v2 : v3**, and how many are compared, left to mark, skipped and where both suggest the same.
-- A card shows the picture, and v2's category and suggestion on the left, v3's on the right, with why. Tap **v2 is
-  right** or **v3 is right**, or swipe the card towards the side that is right (left: v2, right: v3); the next card
-  comes. **Skip** when you cannot tell, **Undo** to take back the last mark.
-- Pictures where both agree (the same category and the same suggestion) are counted, not shown (tick "Also show
-  pictures where v2 and v3 agree" to mark those too). A different category is a disagreement even when the
-  suggestion is the same. You can mark cards while the run goes on.
-- At the end the page shows the final score. **Save the score and marks to the Lab log** writes it, with every marked
-  picture, to the log you can save or share; the first 150 pictures' full details are in the log too.
-- **New run** forgets the cards and marks and lets you pick a new number.
-
-`VersusTest` checks that cards are saved and read back unchanged, the score and the order cards come in, both
-algorithms on one picture (with a saved Mirage answer), and which pictures a run takes.
 
 **Faces on received and saved photos (sorting version 6).** Before, the face detector ran only on pictures whose text
 was not read, and pictures received in chats, downloads and the Pictures folder always have their text read, so every
@@ -861,7 +783,7 @@ next analysis.
 
 The analysis runs Mirage (v3, `AlgorithmV3`) on every sorted picture and keeps what it saw as **tags** the rules can test.
 The picture category the plan uses stays **v2's** (the app's own sorting); v3's category is a tag of its own, so nothing
-in your plan changes by category until you decide v3 is better (see v2 vs v3).
+in your plan changes by category.
 
 **How it runs.** After the scene pass: screenshots, chat images, downloads and other pictures first, then camera
 photos, newest first in each, within 20 minutes a scan (`Scanner.Options.mirageBudgetMs`); the rest is done at the next
@@ -915,13 +837,13 @@ scan now (v2's category with Mirage's tags) and with Mirage (v3's category and t
 - **Foreground service.** The analysis runs in a foreground service, so it keeps going while you use other apps or the screen is off. A notification shows the stage and progress, with a **Cancel** button; tapping it opens the app.
 - **Notification when done.** When the plan is ready you get *"Your storage plan is ready: frees X GB"* (or *Analysis failed / cancelled*). If the app is open at that moment, it just shows the plan.
 - **Results are saved.** Finished results are stored in the app's private storage (`last_results.bin`, written atomically, so a crash mid-write never damages it). If Android closes the app while it is in the background, reopening it shows *"Loading your last results..."* and then the last plan, without scanning again. Plans are rebuilt from the saved scan, so they are identical.
-- **Back where you were.** The screen you were on (plan, a recommendation, a category, an item's details) is restored. Items that no longer exist are skipped.
-- **Interrupted scans.** If Android stops the app in the middle of a scan anyway (rare, e.g. "force stop" or a very aggressive battery saver), the start screen says: *"The last analysis was interrupted. Tap Analyse to run it again."* Earlier results stay available under **Open last results**.
+- **Back where you were.** The screen you were on (plan, a section, a file's details) is restored. Items that no longer exist are skipped.
+- **Interrupted scans.** If Android stops the app in the middle of a scan anyway (rare, e.g. "force stop" or a very aggressive battery saver), the start screen says: *"The last analysis was interrupted. Tap Analyse to run it again."* Earlier results stay.
 
 ## App updates (new in 1.9)
 
 - **On every start** the app asks GitHub for this project's latest release (`GET https://api.github.com/repos/pncodes10/storage-planner/releases/latest`). Nothing about your phone or files is sent. If the release is newer than the installed version, a dialog offers **Update now** or **Later**.
-- **Settings: app updates** on the start screen shows the installed version, a **Check for updates** button, and a switch to stop the check at start-up.
+- **Settings > App updates** shows the installed version, a **Check for updates** button, and a switch to stop the check at start-up.
 - **Update now** downloads the release's APK (only from this project's release address), compares its SHA-256 with the `.apk.sha256` file published beside it, confirms it is this app and a higher version code, and opens Android's installer. Android itself requires the same signing key as the installed app and asks you to confirm; an app cannot install silently. The first time, Android asks you to allow Storage Planner to install apps.
 - Pre-releases and drafts are ignored. A build from CI (`1.9.0-abc1234`) is not offered the release of the same version.
 - Only `app/.../Updater.java` (and `MirageModel` and the optional Google sign-in, `GoogleAccount`, which may only reach Google's sign-in, Drive storage and Photos Picker addresses) touch the network; `tools/audit_apk.py` fails the build if any other class does, or if it can delete or rename files outside its known places.
@@ -937,7 +859,7 @@ scan now (v2's category with Mirage's tags) and with Mirage (v3's category and t
 The app also contains one private, read-only file provider. It isn't exported, and it only hands one file at a time to an app you pick under Open with or Share, through a temporary read grant.
 
 - **All files access** (`MANAGE_EXTERNAL_STORAGE`; `READ_EXTERNAL_STORAGE` up to Android 12): read photos, videos, downloads and WhatsApp media. Read only, except the Lab's test copies in `Download/StoragePlanner/`.
-- **`WRITE_EXTERNAL_STORAGE`** (Android 8-10 only): save the report, the Lab log and the Lab's test copies to Download.
+- **`WRITE_EXTERNAL_STORAGE`** (Android 8-10 only): save the exports, the Lab log and the Lab's test copies to Download.
 - **Usage access** (`PACKAGE_USAGE_STATS`, optional) and **`QUERY_ALL_PACKAGES`**: app sizes, caches and last-used dates for every installed app.
 - **`FOREGROUND_SERVICE`** and **`FOREGROUND_SERVICE_DATA_SYNC`** (new in 1.2): run the analysis as a foreground service of type *dataSync* (local file processing) so it is not stopped when you switch apps.
 - **`POST_NOTIFICATIONS`** (new in 1.2, asked on Android 13+): show the progress and "plan is ready" notifications. Optional.
@@ -956,7 +878,7 @@ The app also contains one private, read-only file provider. It isn't exported, a
 | R3 | Small quality trade-off | Music above 256 kbps to 128 kbps |
 | R4 | Needs your confirmation | Burst near-duplicates (keeps the sharpest), possibly blurry photos, unused games/apps, old downloads |
 
-The planner uses the lowest tier that can reach the target. Within that tier it takes the cheapest bytes first, then drops anything not needed.
+The plan suggests, for every file, its delete option if a rule gives one, else making it smaller, else keeping it (`core/FinalPlan`). For an installed app it suggests the option with the lowest risk, so archiving before uninstalling (`core/AppPlan`). There is no storage target.
 
 **Exact vs estimated.** Deletions, caches and app sizes are exact. Re-encoding savings are estimates:
 - **Photos and chat images:** if "Measure compression" is on, these are **measured on a sample of your own files**. The app re-encodes each sampled photo to WebP at the lowest quality that still passes the study's guard (SSIM ≥ 0.98 and PSNR ≥ 38 dB) and records the real size. HEIC usually saves more, so this is conservative.
@@ -1004,7 +926,7 @@ Rules saved before file types existed load as "any file".
 
 ### The Rules screen
 
-Open **Your rules** from the start screen or from the overview (next to the Algorithm Lab button). Your own rules come first, then the built-in ones. Each row says which files the rule is for ("For JPEG pictures only") and in words what it looks for ("Picture category is Greetings & forwards, age more than 7 days and is chat or Telegram media"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
+Open **Your rules** from the top of Settings. Your own rules come first, then the built-in ones. Each row says which files the rule is for ("For JPEG pictures only") and in words what it looks for ("Picture category is Greetings & forwards, age more than 7 days and is chat or Telegram media"), what it does and its risk, and, once you have analysed your storage, how many files and how much space it matches right now. Scanning is not repeated: the counts and the plan come from the scan already on the phone.
 
 - **Switch a rule off or on** with its switch. A rule that is off suggests nothing; a rule that cannot run (it names a tag this version does not know) stays off and says why.
 - **Change a built-in rule:** tap it. Its name, action and conditions are fixed, but its numbers can change (greetings after 3 days instead of 7). **Reset to default** appears on a changed rule, in the list and in the editor.
@@ -1019,13 +941,12 @@ When you save, the rules are stored on the phone (`rules.txt` in the app's priva
 - A delete rule needs at least one condition that says more than the kind of file. "Kind is image" or "File type is jpeg" alone is refused, so a rule cannot delete every picture.
 - A delete rule that matches more than a quarter of all your scanned files shows a warning in words, and Save changes to **Save anyway**: you have to tap it a second time.
 - A delete from your rule is still always "Your call": nothing happens without your confirmation, and the app never deletes anything itself.
-- Saved reports list the technique of each suggestion, so a rule of yours appears there as "My rule: name".
 
 ## Build it yourself
 
 **Android Studio:** open this folder, let it sync (AGP 8.5, JDK 17), then **Build → Build APK(s)**. The project has no dependencies beyond the Android framework.
 
-**On GitHub (no setup):** the **Build APK** workflow (`.github/workflows/build-apk.yml`) runs `tools/build_offline.sh` on every push, and on demand from the Actions tab. It runs the image-compression tests first and the APK audit after. Download the APK from the run's **Artifacts**. Android installs a new APK as an update only when it's signed with the same key. The workflow takes that key from two repository secrets (Settings → Secrets and variables → Actions): `SIGNING_KEY_PEM` (contents of `key.pem`) and `SIGNING_CERT_DER_B64` (`base64 -w0 cert.der`). Use the key the released 1.8.1 was signed with, so builds also install over that release. Without the secrets, each APK is signed with a one-off key and installs only after uninstalling the app. Each run's summary shows its certificate fingerprint. The key is never kept in the Actions cache: in a public repository, a fork's pull request could restore it. The Python packages the job installs are pinned by hash in `tools/ci-requirements.txt`, and the APK is uploaded only after it passes the audit.
+**On GitHub (no setup):** the **Build APK** workflow (`.github/workflows/build-apk.yml`) runs `tools/build_offline.sh` on every push, and on demand from the Actions tab. It runs the image-compression tests first and the APK audit after. Each run makes two APKs, a release and a debug build (see **Debug and release builds**). Download them from the run's **Artifacts**. Android installs a new APK as an update only when it's signed with the same key. The workflow takes that key from two repository secrets (Settings → Secrets and variables → Actions): `SIGNING_KEY_PEM` (contents of `key.pem`) and `SIGNING_CERT_DER_B64` (`base64 -w0 cert.der`). Use the key the released 1.8.1 was signed with, so builds also install over that release. Without the secrets, each APK is signed with a one-off key and installs only after uninstalling the app. Each run's summary shows its certificate fingerprint. The key is never kept in the Actions cache: in a public repository, a fork's pull request could restore it. The Python packages the job installs are pinned by hash in `tools/ci-requirements.txt`, and the APK is uploaded only after it passes the audit.
 
 **Mirage (optional for your own builds):** `bash tools/mirage/fetch.sh` downloads the model and the engine at pinned
 hashes, and `ANDROID_NDK=<NDK r28+> bash tools/mirage/build_native.sh` builds the bridge; `build_offline.sh` then
@@ -1054,10 +975,14 @@ includes them.
 - `app/src/main/assets/ocr/`: the offline text reader (tesseract.js 7.0.0, tesseract.js-core 7.0.0, tessdata_fast English; Apache-2.0).
   - **UnitBuilder:** options (finds duplicates, bursts, blur, sent copies, then lets the rules decide per file; apps are decided in code).
   - **Rule / RuleSet / BuiltInRules:** the rule engine: conditions on tags, the built-in rules, the user's rules and their text format.
-  - **Planner:** tiered planner.
-  - **Report:** output.
+  - **FinalPlan / ReviewPlan / Piles:** what happens to every file, and the review's sections, groups and progress.
+  - **AppPlan / CopyChoice:** what is suggested for installed apps; what the ticks on Compare change.
+  - **Screens:** what opens in place of a screen an older version saved.
+  - **TestFolder:** test mode's folder, and what counts as inside it.
+  - **Report:** sizes and dates in words.
   - **ResultStore:** versioned binary format for saved results (with checksum).
-- `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen, OverviewScreen, ListScreen (review lists), DetailScreen, DeckScreen (swipe cards), CompareScreen and ViewerScreen; Group holds the copies of one photo and the user's ticks; Tick is the delete box; PicturesScreen is the category grid and SearchScreen the search by tag (both use PictureGrid and PictureActions); LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds results and Keep decisions; Thumbs, MeterView, MediaOpen.
+- `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen (Home), PlanScreen, TypeScreen and SectionScreen (Review plan), ConfirmScreen, CleaningScreen and ChangesScreen (clean-up and history), ListScreen (installed apps), DetailScreen, CompareScreen, ViewerScreen, SearchScreen, SettingsScreen, RulesScreen and TrainScreen; Group holds the copies of one photo; Tick is the delete box; LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds the results; PlanStore the plan and your choices; Saver is the one thread that writes the app's files; Thumbs, MeterView, MediaOpen.
+  - **Dev / TestMode / TestFiles / App:** the developer tools' gate, test mode and its files (debug builds).
   - **AndroidPlatform:** reads files and system stats.
   - **Calibrator:** on-device measurement.
   - **Ssim:** matches scikit-image to 1e-14.
@@ -1067,7 +992,7 @@ includes them.
   - **CompressCompareScreen:** the Lab's original vs compressed view: side by side, flip, and amplified difference.
 - `app/src/main/java/com/storageplanner/tools/`: **tools** for the future action taker, never called by the planner. Today: image compression (ImageCompressor, HeifEncoder, Guard, Ssim, Exif, WebpMeta, CopyPaths). See its [README](app/src/main/java/com/storageplanner/tools/README.md).
   - **ResultFiles:** saves and loads results in app-private storage (AtomicFile).
-- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, planner, review, saved-results (ResultStoreTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), group-tick (GroupDecisionTest), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
+- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
 - `tools/eyemodel/`: how the eye model was trained and checked.
 - `tools/test_ocr_page.py`: runs the app's offline text-reader page in Chromium the way the app serves it.
 - `tools/ocr_assets.sha256`, `tools/face_assets.sha256`: pinned hashes of the text-reader and face-detector files (checked by the audit).

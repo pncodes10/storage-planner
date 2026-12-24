@@ -94,7 +94,7 @@ public final class SettingsScreen extends Screen {
                 + "take time to check. For example 100 skips everything under 100 KB. Leave empty or 0 to check all.", "None skipped", PlanStore.minPictureKb(a), new Num() {
             public void set(int v) { PlanStore.setMinPictureKb(a, v); }
         });
-        Ui.add(an, Ui.text(a, "These apply the next time you tap Analyse my storage.", 13, Ui.text2, false), 6);
+        Ui.add(an, Ui.text(a, "These apply the next time you analyse.", 13, Ui.text2, false), 6);
         an.addView(check("Measure compression on a few of your photos (about a minute more, more accurate)", PlanStore.measure(a),
                 new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setMeasure(a, on); } }));
 

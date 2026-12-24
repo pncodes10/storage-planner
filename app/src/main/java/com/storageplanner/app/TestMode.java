@@ -77,8 +77,8 @@ final class TestMode {
     /** What the analysis takes as the phone's storage. */
     static String storageRoot() { return on() ? folder().getAbsolutePath() : Environment.getExternalStorageDirectory().getAbsolutePath(); }
 
-    /** A file's path from the top of the phone's storage (its rel counts from the test folder in test mode). */
-    static String fromTop(FileItem f) { return on() ? TestFolder.NAME + "/" + f.rel : f.rel; }
+    /** A file's path from the top of the phone's storage (in test mode the rel of an analysed file counts from the test folder). */
+    static String fromTop(FileItem f) { return on() && TestFolder.inside(folder(), f.abs) ? TestFolder.NAME + "/" + f.rel : f.rel; }
 
     /** Whether a clean-up may touch this file: anything outside test mode, only the test folder's files in it. */
     static boolean allows(String path) { return !on() || TestFolder.inside(folder(), path); }

@@ -73,7 +73,7 @@ public final class SampleScreen extends Screen {
         hr.addView(Ui.heading(a, "Try on my pictures", 20), hl);
         hero.addView(hr);
         Ui.add(hero, Ui.text(a, "Type how many pictures to analyse from each place, then tap Analyse these pictures. It runs the same "
-                + "analysis as Analyse my storage, on those pictures only, and opens the plan: every picture gets the options it would get "
+                + "analysis as on Home, on those pictures only, and opens the plan: every picture gets the options it would get "
                 + "in a full analysis. Nothing is changed or deleted.", 14, Ui.text, false), 12);
         Ui.addView(root, hero, 0);
         Ui.add(root, Ui.text(a, "The plan then covers only these pictures (no other files, no apps) and replaces the last results until you "
