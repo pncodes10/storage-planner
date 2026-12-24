@@ -152,7 +152,7 @@ public final class SetupScreen extends Screen {
         LinearLayout settings = Ui.listRow(a, com.storageplanner.R.drawable.ic_settings, Ui.accent, "Settings", "Rules, analysis, updates and other options", null,
                 new View.OnClickListener() { public void onClick(View v) { a.push(new SettingsScreen(a)); } });
         LinearLayout train = Ui.listRow(a, com.storageplanner.R.drawable.ic_sparkle, Ui.purple, "Train the model",
-                "Label 1,000 of your pictures keep, compress, extra compress or delete", null,
+                "Show it which pictures you would keep or delete", null,
                 new View.OnClickListener() { public void onClick(View v) { a.push(new TrainScreen(a)); } });
         LinearLayout gp = !Dev.TOOLS ? null : Ui.listRow(a, com.storageplanner.R.drawable.ic_photo, Ui.amber, "Google Photos",
                 gphotosLine(), null,

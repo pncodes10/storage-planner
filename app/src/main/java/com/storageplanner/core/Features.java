@@ -21,6 +21,18 @@ public final class Features {
     /** The tag of a feature: "faces" for "faces=1-2". */
     public static String id(String feature) { int i = feature.indexOf('='); return i < 0 ? feature : feature.substring(0, i); }
 
+    /** A feature for people: "paper-like share 60-80%", "storage area: camera", "blurry: no". */
+    public static String words(String feature) {
+        String id = id(feature), v = feature.substring(Math.min(feature.length(), id.length() + 1));
+        Tags.Info i = Tags.info(id);
+        Tags.Type t = Tags.typeOf(id);
+        String name = i == null ? id.replace('_', ' ') : i.label;
+        if (name.length() > 1 && Character.isLowerCase(name.charAt(1))) name = Character.toLowerCase(name.charAt(0)) + name.substring(1);
+        if (t == Tags.Type.NUMBER) return name + " " + v + (i.unit.isEmpty() ? "" : i.unit.equals("%") ? "%" : " " + i.unit);
+        for (Tags.Choice c : Tags.choices(id)) if (clean(c.value).equals(v)) return name + ": " + c.label;
+        return name + ": " + v.replace('_', ' ').replace(":", " ");
+    }
+
     static List<String> base(Tags.T t) {
         Set<String> out = new LinkedHashSet<String>();
         for (Tags.Entry e : t.all()) {

@@ -133,7 +133,7 @@ public final class TrainScreen extends Screen implements TrainRun.Listener {
             image.setVisibility(View.GONE);
             int left = s.nextUnlabelled(0);
             where.setText(left >= s.files.size() ? "All " + s.files.size() + " pictures labelled. Thank you!" : "End of the list.");
-            pos.setText(left >= s.files.size() ? "The trained model learns from them on this phone." : "Some pictures were skipped: tap Previous, or go to the first one left.");
+            pos.setText(left >= s.files.size() ? "The trained model learns from them, on this phone." : "Some pictures were skipped: tap Previous, or go to the first one left.");
             if (left < s.files.size()) {
                 LinearLayout go = Ui.pill(a, "Go to the first one left", 0, false);
                 final int target = left;

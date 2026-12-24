@@ -111,21 +111,25 @@ public final class SettingsScreen extends Screen {
 
         // ---- the trained model (TrainedModel) and what it learns from (DatasetStore)
         LinearLayout tm = section("Trained model", com.storageplanner.R.drawable.ic_sparkle, Ui.purple);
-        onOff(tm, "Use the trained model", "Where it is more than " + Math.round(100 * com.storageplanner.core.TasteModel.SURE) + "% sure that you would not delete a picture, it takes the delete out of your plan "
-                + "(shown as \"suggested by the trained model\"). It never adds a delete, never spares extra copies, and never changes what you chose yourself.",
-                TrainedModel.use(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); } });
-        onOff(tm, "Learn from my choices", "After a clean-up, and when you label pictures in Train the model, it learns what you delete and what you leave. "
-                + "This happens on your phone, and nothing is sent anywhere.",
+        onOff(tm, "Use it in my plan", "Takes a picture off the delete list when it is quite sure you wouldn't delete it.",
+                "It does this where it is more than " + Math.round(100 * com.storageplanner.core.TasteModel.SURE) + "% sure. The picture is then made smaller or kept, and says \u201c" + com.storageplanner.core.FinalPlan.MODEL + "\u201d.\n\n"
+                + "It never adds a delete, never spares an extra copy, and never changes what you chose yourself.",
+                TrainedModel.use(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); refresh(); } });
+        onOff(tm, "Learn from my choices", "Learns what you delete and what you leave. It stays on your phone.",
+                "It learns after a clean-up, and when you label pictures in Train the model.\n\n"
+                + "After " + com.storageplanner.core.Dataset.ROUND + " new choices it trains itself again. The new one is used if it did better on some of your choices that it hadn't seen. If not, it waits for "
+                + com.storageplanner.core.Dataset.LAST + " new choices, and is then used.\n\n"
+                + "The advice on your rules (Settings, Your rules) counts the same choices. With this off, neither gets new ones. What it has learned stays.",
                 PlanStore.learning(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); } });
         com.storageplanner.core.TasteModel model = TrainedModel.get(a);
         final com.storageplanner.core.Dataset data = DatasetStore.get(a);
-        Ui.add(tm, Ui.text(a, model == null ? "No model downloaded yet. Your plan follows the rules."
-                : TrainedModel.onPhone(a) ? "In use: version " + model.version + ", trained on this phone on " + model.phoneTrained + " with " + PlanScreen.count(model.phoneRows, "choice") + " of yours."
-                : "In use: version " + model.version + " (" + model.trained + "), as downloaded. In testing, " + TrainedModel.accuracyText(model) + ".", 13, Ui.text2, false), 14);
+        line(tm, TrainedModel.inUse(a), "the model in use", TrainedModel.details(a), 14);
         int fresh = data.count(com.storageplanner.core.Dataset.State.NEW);
-        Ui.add(tm, Ui.text(a, TrainedModel.training() ? "Training now…" : PlanScreen.count(fresh, "new choice") + " of " + data.needed() + " for the next training. "
-                + String.format(java.util.Locale.US, "%,d", data.size()) + " kept in all.", 13, Ui.text2, false), 6);
-        if (!TrainedModel.lastTraining(a).isEmpty()) Ui.add(tm, Ui.text(a, "Last training: " + TrainedModel.lastTraining(a), 13, Ui.text2, false), 6);
+        line(tm, TrainedModel.training() ? "Training now…" : String.format(java.util.Locale.US, "%,d of %d new choices", fresh, data.needed()) + (TrainedModel.use(a) && PlanStore.learning(a) ? " until it trains again." : ". It doesn't train while a switch above is off."), "your choices",
+                "The app keeps " + PlanScreen.count(data.size(), "choice") + " of yours in all. New are the ones it hasn't learned from yet. "
+                + "A choice counts as new when it can teach the model something: the model wasn't sure about that picture, or was wrong.", 6);
+        String last = TrainedModel.lastTraining(a), numbers = TrainedModel.lastNumbers(a);
+        if (!last.isEmpty()) line(tm, "Last training: " + last, "the last training", numbers.isEmpty() ? null : numbers, 6);
         final TextView tstatus = Ui.add(tm, Ui.text(a, TrainedModel.status, 13, Ui.text2, false), 6);
         action(tm, "Check for a new model", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
             public void onClick(View v) {
@@ -136,8 +140,8 @@ public final class SettingsScreen extends Screen {
         if (data.size() > 0) action(tm, "Forget what it learned", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
             public void onClick(View v) {
                 new android.app.AlertDialog.Builder(a).setTitle("Forget what it learned?")
-                        .setMessage("This forgets the " + PlanScreen.count(data.size(), "choice") + " it keeps to learn from, your Train the model labels among them, and what was trained from them on this phone. "
-                                + "It can't be undone. Your plan, your rules and what you marked as reviewed stay.")
+                        .setMessage("This forgets the " + PlanScreen.count(data.size(), "choice") + " the app keeps to learn from, your answers in Train the model among them, and what the model learned from them on this phone. "
+                                + "The advice on your rules starts again from nothing. It can't be undone. Your plan, your rules and what you marked as reviewed stay.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Forget", new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface d, int w) { TrainedModel.forget(a); refresh(); a.toast("Forgotten."); }
@@ -315,13 +319,22 @@ public final class SettingsScreen extends Screen {
         refresh();
     }
 
-    /** A switch with its name and what it does. */
-    private void onOff(LinearLayout parent, String name, String what, boolean on, CompoundButton.OnCheckedChangeListener l) {
+    /** A line of text, with an info icon when there is more to say. */
+    private void line(LinearLayout parent, String text, String title, String more, int top) {
+        TextView t = Ui.text(a, text, 14, Ui.text, false);
+        Ui.addView(parent, more == null ? t : Ui.titled(t, Ui.info(a, title, more)), more == null ? top : Math.max(0, top - 6));
+    }
+
+    /** A switch with its name and what it does; more: behind its info icon, or null. */
+    private void onOff(LinearLayout parent, String name, String what, boolean on, CompoundButton.OnCheckedChangeListener l) { onOff(parent, name, what, null, on, l); }
+
+    private void onOff(LinearLayout parent, String name, String what, String more, boolean on, CompoundButton.OnCheckedChangeListener l) {
         LinearLayout row = Ui.row(a), col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(Ui.text(a, name, 16, Ui.text, true));
         col.addView(Ui.text(a, what, 13, Ui.text2, false));
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        if (more != null) row.addView(Ui.info(a, name, more));
         Switch sw = new Switch(a);
         sw.setChecked(on);
         sw.setContentDescription(name);

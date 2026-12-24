@@ -89,9 +89,8 @@ public final class TasteModel {
         for (String t : tags) {
             if (t.equals("duplicate=yes") || t.equals("burst_extra=yes") || t.equals("sent_copy=yes")) s.copy = true;
         }
-        s.why = String.format(Locale.US, "The trained model (version %d%s) is %d%% sure %s", version,
-                phoneRows > 0 ? ", trained on this phone with " + phoneRows + " of your choices" : "", Math.min(99, Math.round(100 * Math.max(s.pDelete, 1 - s.pDelete))),
-                s.delete() ? "you would delete it" : "you would not delete it") + because(tags, s.delete()) + ".";
+        s.why = String.format(Locale.US, "The trained model is %d%% sure %s.", Math.min(99, Math.round(100 * Math.max(s.pDelete, 1 - s.pDelete))),
+                s.delete() ? "you would delete it" : "you wouldn't delete it") + because(tags, s.delete());
         return s;
     }
 
@@ -121,7 +120,7 @@ public final class TasteModel {
         return v[d] - rest / (v.length - 1);
     }
 
-    /** "; mainly because of size_mb=0-1, area=wa_image": the two tags that pushed most toward delete, or away from it. */
+    /** " What counted most: size 0-1 MB; storage area: camera.": the two tags that pushed most toward delete, or away from it. */
     private String because(String[] tags, boolean delete) {
         String[] best = new String[2]; double[] bv = {0, 0};
         for (String t : tags) {
@@ -131,7 +130,7 @@ public final class TasteModel {
             if (x > bv[0]) { bv[1] = bv[0]; best[1] = best[0]; bv[0] = x; best[0] = t; }
             else if (x > bv[1]) { bv[1] = x; best[1] = t; }
         }
-        return best[0] == null ? "" : "; mainly because of " + best[0] + (best[1] != null ? ", " + best[1] : "");
+        return best[0] == null ? "" : " What counted most: " + Features.words(best[0]) + (best[1] != null ? "; " + Features.words(best[1]) : "") + ".";
     }
 
     /** "area=wa_image (+2.1), size_mb=0-1 (+1.4)": the n tags pushing most toward delete (or, delete=false, away from it). */

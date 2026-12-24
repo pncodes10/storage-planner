@@ -69,12 +69,12 @@ public final class TasteModelTest {
         FileItem paper = pic("DCIM/Camera/IMG_9.jpg", "camera", 0, 2000000);
         TasteModel.Says sp = m.says(paper, new String[] {"area=camera", "paper_share=60-80"});
         check("extra compress: compress in a plan", sp.action.equals(FinalPlan.COMPRESS) && sp.label.equals(TasteModel.EXTRA_COMPRESS) && !sp.delete() && sp.sure());
-        check("in words", sp.why.startsWith("The trained model (version 7) is 9") && sp.why.contains("you would not delete it; mainly because of paper_share=60-80"));
+        check("in words", sp.why.startsWith("The trained model is 9") && sp.why.contains("% sure you wouldn't delete it. What counted most: paper-like share 60-80%"));
         if (a.length > 1) System.out.println(sp.why);
         TasteModel.Says sd = m.says(paper, new String[] {"area=screenshot"}), su = m.says(paper, new String[] {"area=camera"});
         TasteModel three = TasteModel.parse("format\t4\nactions\tdelete,compress,extra_compress\nversion\t1\nplaces\tcamera\nbias\t" + Math.log(0.45) + "\t" + Math.log(0.40) + "\t" + Math.log(0.15) + "\nw\tx=y\t0\t0\t0\ncheck\t0.45\t0.4\t0.15\ta=b\n");
         TasteModel.Says close = three.says(paper, new String[0]);
-        check("45% delete, 40% compress, 15% extra: not a delete, everywhere", !close.delete() && close.action.equals(FinalPlan.COMPRESS) && close.label.equals("compress") && !three.deletes(new String[0]) && close.why.contains("would not delete") && close.from == three);
+        check("45% delete, 40% compress, 15% extra: not a delete, everywhere", !close.delete() && close.action.equals(FinalPlan.COMPRESS) && close.label.equals("compress") && !three.deletes(new String[0]) && close.why.contains("wouldn't delete") && close.from == three);
         check("sure of a delete, and not sure", sd.delete() && sd.sure() && !su.sure());
         check("copies are known from their tags", m.says(paper, new String[] {"sent_copy=yes"}).copy && m.says(paper, new String[] {"duplicate=yes"}).copy
                 && m.says(paper, new String[] {"burst_extra=yes"}).copy && !sd.copy);
