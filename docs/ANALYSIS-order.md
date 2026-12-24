@@ -34,11 +34,13 @@ A file not looked at yet is **pending**: it gets no suggestion at all, and none 
 
 - **Pause** (on the progress screen, or in the notification) stops after the files being looked at. It saves what is
   done and opens the plan made from it. A file cut short is done again next time.
-- **Carry on** (on Clean up, or on the start screen) lists the files again. The files done are taken over and the
+- **Resume** (on Home and on Review plan) lists the files again. The files done are taken over and the
   files no longer on the phone are gone from the list, so it goes on with the next biggest file.
 - **✕** asks what to do:
   - **Stop and keep the plan**: the same as pause.
   - **Throw it away**: the saved results are deleted, and the next analysis starts from the beginning.
+- **Review plan** while it runs opens a fixed copy of what is found so far (`Scanner.Result.copy`), made after the files being
+  looked at; the analysis goes on.
 - What is done is also saved every minute. If the app is killed, it opens as a paused plan.
 
 The per-stage time limits are gone: you decide when to stop. Mirage is not tried again in that analysis once it cannot
@@ -67,6 +69,7 @@ Format 14 adds whether each file is pending. Results saved by older versions loa
 - a download.
 
 It checks:
+- that the copy to review while the analysis runs comes when asked for and does not change afterwards;
 - that the biggest file is looked at first, and the shots of its moment come next, before a bigger unrelated photo;
 - that a pause leaves the rest pending, without suggestions;
 - that the two shots done wait for the third;

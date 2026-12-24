@@ -71,7 +71,7 @@ card, once there is a plan) or from the **search icon on Review plan**.
   zoom as the review. **Select** a few pictures to **Keep**, **Compress** (greyed where the picture cannot be made smaller)
   or **Delete** them. These go through the same call as the Review plan, so they are saved in the plan and **teach the
   learner**. ID documents ask for a second tap before a delete, a delete never
-  takes the last copy of a picture that has copies, a finalized plan stays locked, and **Undo** puts the last choice back.
+  takes the last copy of a picture that has copies, nothing can be changed while a clean-up runs, and **Undo** puts the last choice back.
 - **Ranking:** field weight (Mirage object 1.0, category 0.9, words read in the picture 0.8, scene and faces 0.7, rule
   tags 0.6, file name 0.5) times the confidence (the share the scene network gave, Mirage's score for the thing), plus a
   small bonus for newer pictures. Mirage object **scores are now kept** (saved results format 18, which still reads format
@@ -146,20 +146,24 @@ All reviewing happens in one flow: **Home, then Review plan, then a file type, t
 design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `docs/copies-cards-mockup.html`).
 
 - **Home** has three states. Idle: your storage, a Start analysing card, what the analysis looks for, what you freed so
-  far and a tip. Running: progress with Pause and Stop, what is found so far, and a Review plan button (it pauses the
-  analysis and opens the plan made from what is done). Done: the plan card (frees X, reviewed X of Y, Review plan), the
-  biggest wins (each opens its section), what uses space, space inside your apps and what you freed so far.
+  far and a tip. Running: progress with Pause and Stop, what is found so far, and a Review plan button (see **Reviewing
+  while the analysis runs**). Done: the plan card (the big number is what is suggested; a small line says how much is reviewed
+  and what that frees), Resume when the analysis is paused, the biggest wins (each opens its section), what uses space, space
+  inside your apps and what you freed so far.
 - **Review plan**: what the plan frees split into delete / compress / keep, "Reviewed X of Y" with a bar, Continue
   reviewing (opens the first type and section not fully reviewed), a card per file type with a tick once reviewed, and
-  Finalize and clean up. A type card leads with the planned figures ("4 to delete, frees 12 MB") and shows the type's total
-  size second ("65 MB of music in all").
+  Finalize and clean up. A type card leads with the planned figures ("4 to delete, 12 MB"), then the type's total size
+  ("65 MB of music in all"), then what you reviewed in it. Installed apps have their own "Reviewed X of Y".
+- **"Frees" always means what you reviewed**: on a section, a group, a type and the biggest wins. Deletes and files made
+  smaller are counted together there and listed apart (the second is an estimate). Only the big number is what is suggested.
 - **Type screen**: its counts and progress, then one card per section (exact copies, shots of the same moment, sent copies,
   blurry and accidental, memes and forwards, old screenshots and tickets, make smaller, ...), each with a tick when all its
   planned files are reviewed. "Everything else, kept" lists the files nothing is planned for.
 - **Section screen**: Grid or Cards. In the grid, pinch (or the - and + buttons) to zoom between small, medium and large
   tiles; copies stay together in a group with the best copy (star) first and a tick per group once seen; tap switches a file
-  between the suggestion and keep; long-press opens Keep / Compress / Delete. Scrolling past a file for a second (at least half
-  visible) counts as reviewed, and "Mark the rest of this section reviewed" does the rest.
+  between the suggestion and keep; long-press opens Keep / Compress / Delete. A tile that was on screen for a quarter
+  of a second (at least half visible, also while you scroll slowly, not while the list flies past) counts as reviewed and its
+  size strip turns green (`core/Dwell`, `app/DwellWatch`). "Mark the rest of this section reviewed" does the rest.
 - **Copy cards**: one group per card. The best copy is large; the others sit in a row below, and tapping one swaps it into the
   large window (the best copy then has a star, a gold outline and "best"). Each copy has Keep / Compress / Delete (Compress is
   greyed out where it is not possible); the group has Keep all, Compress all and "Delete the N others", which never deletes the
@@ -167,8 +171,16 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
 - **Compare**: each group of pictures in the grid has a **Compare** button on its heading (see **Choose which copies to
   delete**).
 - **Planned files** are those the plan deletes or compresses plus the ones it suggested acting on that you moved to keep;
-  "Reviewed X of Y" counts over them. A file is reviewed when you looked at it (`PlanStore.saw`, kept in `seen.txt`) or decided
-  on it; the marks are cleared when a new analysis starts (not when you carry on a paused one).
+  "Reviewed X of Y" counts over them. A file is reviewed when you looked at it or decided on it (`core/ReviewMarks`,
+  `files/marks.tsv`), and **only for what was shown**: the mark holds the action, for a delete also the pile, and the file's
+  size and date. When any of them changes, the file needs a new look. The marks are cleared when a new analysis starts (not
+  when you resume a paused one). An app is reviewed when you saw it in the Installed apps list or decided on it.
+- **After the update from 4.6.1** its marks are taken over once: for files made smaller and files you chose to keep. They said
+  nothing about the action, so none counts for a delete; a note says how many files need a new look. Your choices stay, and
+  the old mark files (`seen.txt`, `reviewed.txt`) are left as they are.
+- **Reviewing while the analysis runs:** Review plan opens on a fixed copy of what is found so far, and the analysis goes on
+  (`AnalysisRunner.showSoFar`). *Show newest results* makes a new copy; marks and choices carry over. Finalizing waits until
+  the analysis is done or paused. When it ends, you stay where you are and the plan holds everything.
 - **Standard action icons everywhere**: keep is a blue tick, compress a purple arrow, delete an orange bin
   (`Ui.actionIcon`, `Ui.actionInk`, `Ui.actionChip`, `Ui.actionBadgeText`, `ActionBadge`).
 - The pure counting (planned files, progress, sections, groups, "delete the others") is `core/ReviewPlan.java`, tested by
@@ -185,19 +197,22 @@ How the plan is made (the screens are described above):
 
 - Every file starts with what the rules suggest (delete before compress before keep); your choices win and are kept
   between sessions (`files/finalplan.tsv`). Earlier decisions from the old review screens (kept, approved) count as choices.
-- **Finalize plan** shows the totals and locks the plan (read-only screens with an **Edit plan** button). **Start
-  over** puts every file back to its suggestion.
+- **Finalize and clean up** covers only the files you reviewed; the rest of the plan stays open. Those files then leave the
+  plan and are in History: deleted, made smaller, or kept. A kept file, and one that can never be made smaller, is not
+  suggested again (`core/Settled`, `files/settled.tsv`) unless the file changes or you ask for it on its page (**Suggest it
+  again**). What you said no to in Android's dialog, and what the last check held back, stays in the plan. **Start over** puts
+  every file back to its suggestion, those of earlier clean-ups too.
 - **Clean up** (after you confirm): files to delete move to the phone's Recycle bin (Android's trash, Android 11+), where they
   stay 30 days and can be put back; files to make smaller get a checked copy first and the original goes to the bin. Details:
   [docs/CLEANUP.md](docs/CLEANUP.md).
 
-**Trained model (new in 3.5).** A model trained off the phone on pictures labelled with *Train the model* (`tools/learner-lab/train_model.py`, from the CSV exports) is published as a GitHub pre-release `model-N` (`.github/workflows/model-release.yml`, from `models/taste-model.tsv`). The app looks for a newer one when it starts (with the update check) and from Settings > Trained model, downloads `taste-model.tsv`, checks it against its `.sha256` and against the file's own check answers, and keeps it in the app's storage. It reads a picture's tags and says keep, compress or delete with a confidence (calibrated on held-out pictures); every picture's card shows what it says. Where it is at least as sure as the model's threshold (shown in Settings; each model's report in `tools/learner-lab/` gives how often it was right in testing), it changes the suggestion, shown as *suggested by the trained model*. It never deletes pictures with people (faces or Mirage people), favourites or ID documents, only acts on the places it was trained on, never changes your own choices, a finalized plan or what the on-phone learner changed, and can be switched off in Settings. Pre-releases are never offered as app updates. To test it on single pictures: Algorithm Lab > pick pictures > *Trained model: keep, compress or delete?* (or *Trained model on each picture*) measures the picture as a scan does (with Mirage) and shows the model's probability for each action, the rules' suggestion, whether the model would change it in a plan and why not, and the tags that pushed it most each way. To publish a new model: train it with a higher version, commit `models/taste-model.tsv`, run the Model release workflow.
+**Trained model (new in 3.5).** A model trained off the phone on pictures labelled with *Train the model* (`tools/learner-lab/train_model.py`, from the CSV exports) is published as a GitHub pre-release `model-N` (`.github/workflows/model-release.yml`, from `models/taste-model.tsv`). The app looks for a newer one when it starts (with the update check) and from Settings > Trained model, downloads `taste-model.tsv`, checks it against its `.sha256` and against the file's own check answers, and keeps it in the app's storage. It reads a picture's tags and says keep, compress or delete with a confidence (calibrated on held-out pictures); every picture's card shows what it says. Where it is at least as sure as the model's threshold (shown in Settings; each model's report in `tools/learner-lab/` gives how often it was right in testing), it changes the suggestion, shown as *suggested by the trained model*. It never deletes pictures with people (faces or Mirage people), favourites or ID documents, only acts on the places it was trained on, never changes your own choices or what the on-phone learner changed, and can be switched off in Settings. Pre-releases are never offered as app updates. To test it on single pictures: Algorithm Lab > pick pictures > *Trained model: keep, compress or delete?* (or *Trained model on each picture*) measures the picture as a scan does (with Mirage) and shows the model's probability for each action, the rules' suggestion, whether the model would change it in a plan and why not, and the tags that pushed it most each way. To publish a new model: train it with a higher version, commit `models/taste-model.tsv`, run the Model release workflow.
 
 **Faces the scan is not sure of, and faces cut off (new in 3.7).** The scan looks for faces on a small copy (512 px). There a shirt collar and a price label can score 0.72 as a "face", just over the bar (0.70), which made a price-tag photo a photo of people with "someone has eyes closed", and kept the trained model from deleting it. Now a face scoring below 0.80 counts only if the bigger copy (1024 px, the detector's own size with its closer look) finds it too; only pictures with such a face pay for the second look. And when Mirage looked and named nobody, a picture whose only faces are such unsure ones has no faces. Clear faces always count. New tag *A face is cut off by the edge* (`face_cut_off`): a face whose box reaches past the frame. The trained model learns from it once pictures are labelled again (*Train the model*, then a new model); among near-identical shots, a shot with someone cut off loses 1.5 points per face. Pictures are measured again once after the update (sorting version 7); what Mirage saw is kept.
 
 **Your plan decisions as training data (new in 3.8).** Every picture whose action you set in the plan is kept (`core/Decisions`, `files/decisions.tsv`), and when you finalize, so are the pictures you left as suggested in the types you looked through (they count less: weight 0.3 against 1). They stay after the file is deleted. Settings > Trained model > *Export my plan decisions (CSV)* saves them to `Download/StoragePlanner/plan-decisions-<time>.csv`, in *Train the model*'s format plus `source` (you / accepted) and `weight` columns, with no file names. `tools/learner-lab/train_model.py` reads it together with *Train the model* exports: rows are weighted, a picture you decided wins over one you only left, and accuracy and the threshold are measured on your own decisions only. The on-phone learner is separate and unchanged.
 
-**Model 4, and what counts as reviewed (new in 3.13).** A picture you *looked at* now counts as your decision: in the plan's gallery, a picture at least half on screen while the gallery rests for about a second, or a picture whose card is shown. When you finalize, every picture you looked at and left is kept as training data (`core/Decisions`, source `seen`): weight 1 where the trained model was unsure or said something else (you settled it), 0.3 where it already said the same and was sure. Pictures the model or the on-phone learner changed are not kept unless you change them yourself (keeping them taught the model its own answers). Your own changes stay weight 1, source `you`; a seen picture never replaces one of yours. The on-phone learner also learns only from the files you looked at (before: every file of a type you opened).
+**Model 4, and what counts as reviewed (new in 3.13).** A picture you *looked at* now counts as your decision: in the plan's gallery, a picture whose tile was at least half on screen for a moment (a quarter of a second since 4.6), or whose card was shown. After a clean-up, every picture you looked at and left is kept as training data (`core/Decisions`, source `seen`): weight 1 where the trained model was unsure or said something else (you settled it), 0.3 where it already said the same and was sure. Pictures the model or the on-phone learner changed are not kept unless you change them yourself (keeping them taught the model its own answers). Your own changes stay weight 1, source `you`; a seen picture never replaces one of yours. The on-phone learner also learns only from the files you looked at (before: every file of a type you opened).
 Phone training: one row per picture (your label replaces the starting data's); the seen pictures together weigh at most half of your own decisions; the gate compares only on pictures you decided yourself that the published model did not learn from, and with fewer than 5 deletes there every one must be right; a new place is added only after 30 of your own decisions there; your *Train the model* labels are read from their files (`files/train_rows.tsv`), so the Train screen need not be open. A training that finishes after a new model arrived (or after *Use the published model*) is thrown away and started again.
 Model 4 (`models/taste-model.tsv`, format 3; versions before 3.13 refuse it and keep their model): the hidden `favourite` tag is gone (only your pictures had it, so it worked as a hidden "this is yours" flag) and an open owner signal replaces it: your pictures get `owner=yes` and `owner_area=<place>`, and on the phone every picture does. Mirage object words are left out (no better with them). Tested on your 333 labels: 70.6% right (rules 45%); when it says delete it is right 92% of the time (model 2: 79%); deletes it would act on in a plan: 9 of 10 right (threshold 92%). A new *protect* threshold: the model spares a picture the rules would delete only when at least that sure it is not one to delete (model 4: 99%: apart from copies the data showed no safe point lower), and it never spares copies (exact duplicates, extra burst shots, sent copies), whose original stays. Settings now says what the accuracy numbers are. Details: `tools/learner-lab/DATASET-MODEL-4.md`.
 
@@ -210,8 +225,8 @@ Model 4 (`models/taste-model.tsv`, format 3; versions before 3.13 refuse it and 
 **Train the model (new in 3.4).** A *Train the model* row on the start screen opens a labelling screen: 1,000 of your pictures, the newest from each place (camera, screenshots, downloads, WhatsApp received and sent, Pictures; the same number from each, and what a place lacks goes to the others), shown one at a time with Keep, Compress and Delete. Meanwhile the normal analysis runs on those pictures in the background (it never touches your plan or saved results; pictures already analysed are reused), and the circle at the top counts the pictures analysed. *Download CSV* saves `Download/StoragePlanner/training-<time>.csv` with one line per picture that is both labelled and analysed: a short id made from the path (no file names), place, file type, size, your label, the rules' action and reason, and the tags (`id=value`, as the learner sees them). Labelled pictures still waiting for the analysis are left out until they are done. The set, your labels and the analysis are kept in the app's storage, so it carries on after a restart. While it analyses, the main analysis waits (and the other way round). It feeds the pre-training experiment in `tools/learner-lab/`.
 
 **Learning from your changes (new in 3.2).** When you change what the app suggested for a file (untick a photo it
-wanted to delete, compress instead of delete...), the file's tags and your choice are kept as an example; at **Finalize
-plan**, the files you left as suggested in the types you opened count as "the rules were right". A small model trained
+wanted to delete, compress instead of delete...), the file's tags and your choice are kept as an example; at **Clean
+up**, the files it carried out as suggested count as "the rules were right". A small model trained
 on the phone (logistic regression over the tags: source, folder, faces, scene, what Mirage saw, size, age...) then
 predicts what you would choose for the other files, and changes a suggestion when it is sure (80%), you made at
 least 3 changes of that kind yourself (same reason, same new action), **and** at least 3 files of that reason were left as
@@ -220,7 +235,7 @@ keeps because they could not be made smaller do not, and files moved to the Recy
 It trains in the background (never on the screen you are using) and saves its examples once, a moment after you stop. It only makes a suggestion milder (delete →
 compress or keep, compress → keep), never adds a delete; your own choices always win. Learned changes are shown under
 **Kept: learned from your choices** (or **Compress instead**) with the reason in words on the card's analysis, and are
-applied when you come back to Review plan (a finalized plan does not change). Settings → **Learning**: switch it
+applied when you come back to Review plan. Settings → **Learning**: switch it
 off, see how much it learned, or **Forget what was learned**. The examples are in `files/learner.tsv`; `LearnerTest`
 checks it.
 
@@ -245,7 +260,8 @@ In a debug build, Settings > **Developer** has:
   `test_*`). A clean-up refuses any file outside the folder, clearing all app caches is off, and a strip on every screen says
   that test mode is on. Turning it off brings back the real data, which was not touched. The app switches only when nothing is
   running and everything is saved. **Make test files** writes a small invented set (copies, a burst, blank, dark and blurry
-  pictures, screenshots, an old document, an installer...); **Clear test data** forgets test mode's data, not the files. The
+  pictures, screenshots, an old document, an installer...); **Change a test file** and **Remove a kept copy** do what another
+  app might between the review and the clean-up, to test the last check; **Clear test data** forgets test mode's data, not the files. The
   normal analysis skips the folder in every build.
 - **Load a model file**: tries a trained model before it is published. The published model stays next to it, and *Remove the
   loaded model* goes back to it.
@@ -976,6 +992,8 @@ includes them.
   - **UnitBuilder:** options (finds duplicates, bursts, blur, sent copies, then lets the rules decide per file; apps are decided in code).
   - **Rule / RuleSet / BuiltInRules:** the rule engine: conditions on tags, the built-in rules, the user's rules and their text format.
   - **FinalPlan / ReviewPlan / Piles:** what happens to every file, and the review's sections, groups and progress.
+  - **ReviewMarks / Dwell / Settled:** what counts as reviewed, when a tile was looked at, and the files a clean-up is done with.
+  - **BinCheck / Lasting:** the last check before the Recycle bin; the reasons a file is never made smaller.
   - **AppPlan / CopyChoice:** what is suggested for installed apps; what the ticks on Compare change.
   - **Screens:** what opens in place of a screen an older version saved.
   - **TestFolder:** test mode's folder, and what counts as inside it.
@@ -992,7 +1010,7 @@ includes them.
   - **CompressCompareScreen:** the Lab's original vs compressed view: side by side, flip, and amplified difference.
 - `app/src/main/java/com/storageplanner/tools/`: **tools** for the future action taker, never called by the planner. Today: image compression (ImageCompressor, HeifEncoder, Guard, Ssim, Exif, WebpMeta, CopyPaths). See its [README](app/src/main/java/com/storageplanner/tools/README.md).
   - **ResultFiles:** saves and loads results in app-private storage (AtomicFile).
-- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
+- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), the last check before the Recycle bin on real files (BinCheckTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
 - `tools/eyemodel/`: how the eye model was trained and checked.
 - `tools/test_ocr_page.py`: runs the app's offline text-reader page in Chromium the way the app serves it.
 - `tools/ocr_assets.sha256`, `tools/face_assets.sha256`: pinned hashes of the text-reader and face-detector files (checked by the audit).
