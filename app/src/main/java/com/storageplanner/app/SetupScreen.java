@@ -267,7 +267,7 @@ public final class SetupScreen extends Screen {
         Ui.add(c, Ui.text(a, paused != null ? paused + ". Carry on from where you stopped."
                 : "Nothing is deleted until you review the plan and confirm.", 14, Ui.text2, false), 4);
         if (AnalysisState.message != null && !AnalysisState.message.isEmpty()) Ui.add(c, Ui.text(a, AnalysisState.message, 14, Ui.keepInk, false), 8);
-        Ui.addView(c, startButton(AnalysisRunner.paused(a) != null ? "Carry on analysing" : "Start analysing"), 14);
+        Ui.addView(c, startButton(AnalysisRunner.paused(a) != null ? "Resume analysing" : "Start analysing"), 14);
         put(stateBox, c, 0);
 
         LinearLayout how = Ui.card(a);
@@ -319,10 +319,7 @@ public final class SetupScreen extends Screen {
         runReview = Ui.pill(a, "Review plan (found so far)", 0, com.storageplanner.R.drawable.ic_arrow_right, true);
         runReview.setMinimumHeight(dp(52));
         runReview.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            if (!AnalysisState.running || AnalysisState.cancelled) return;
-            MainActivity.reviewAfterPause = true;                  // the plan is made when it pauses; then it opens
-            AnalysisState.cancelled = true;
-            a.toast("Pausing, then your plan opens.");
+            a.askSoFar(true);                                      // Review plan opens once the plan of what is found so far is made
             refresh();
         } });
         Ui.addView(found, runReview, 12);
@@ -381,7 +378,8 @@ public final class SetupScreen extends Screen {
             row.addView(Ui.text(a, Report.size((Long) p[1]), 15, Ui.lightBlue, true));
             runFound.addView(row);
         }
-        boolean usable = !piles.isEmpty() && !stopping;
+        boolean usable = !piles.isEmpty() && !stopping && !AnalysisState.wantPlan;
+        ((TextView) runReview.getChildAt(0)).setText(AnalysisState.wantPlan ? "Getting your plan ready…" : "Review plan (found so far)");
         runReview.setEnabled(usable); runReview.setAlpha(usable ? 1f : 0.5f);
         runPause.setEnabled(!stopping); runPause.setAlpha(stopping ? 0.5f : 1f);
     }
@@ -407,30 +405,40 @@ public final class SetupScreen extends Screen {
         FinalPlan.Totals t = ReviewPlan.plannedTotals(all, null);
         java.util.Set<String> reviewed = Reviews.set(a, all);
         ReviewPlan.Progress pr = ReviewPlan.progress(all, null, reviewed);
-        long fin = PlanStore.finalized(a);
         String pz = AnalysisRunner.pausedLine(a);
 
         LinearLayout c = Ui.heroCard(a);
-        TextView state = Ui.text(a, pz != null ? "PAUSED · " + pz.toUpperCase(java.util.Locale.ROOT).replace("PAUSED · ", "") : fin == 0 ? "YOUR PLAN · DRAFT" : "YOUR PLAN · FINALIZED",
-                12, pz != null ? Ui.amber : fin == 0 ? Ui.lavender : Ui.green, true);
+        TextView state = Ui.text(a, pz != null ? "PAUSED · " + pz.toUpperCase(java.util.Locale.ROOT).replace("PAUSED · ", "") : "YOUR PLAN",
+                12, pz != null ? Ui.amber : Ui.lavender, true);
         state.setLetterSpacing(0.06f);
         c.addView(state);
         Ui.add(c, Ui.text(a, "Your plan frees " + Report.size(t.freed()), 26, Ui.text, true), 6);
         LinearLayout sub = Ui.row(a);
-        sub.addView(Ui.text(a, (Session.result != null && Session.result.now > 0 ? "Analysed " + Ui.date(Session.result.now) + " · " : ""), 13, Ui.text2, false));
-        TextView again = Ui.text(a, AnalysisRunner.paused(a) != null ? "Carry on analysing" : "Analyse again", 13, Ui.accent, true);
+        sub.addView(Ui.text(a, (Session.result != null && Session.result.now > 0 ? "Analysed " + Ui.date(Session.result.now) + (pz == null ? " · " : "") : ""), 13, Ui.text2, false));
+        TextView again = Ui.text(a, "Analyse again", 13, Ui.accent, true);
+        if (pz != null) again.setVisibility(View.GONE);                    // paused: the Resume button below
         again.setMinHeight(dp(36)); again.setGravity(android.view.Gravity.CENTER_VERTICAL);
         again.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startAnalysis(); } });
         sub.addView(again);
         Ui.addView(c, sub, 4);
         Ui.add(c, Ui.text(a, "Reviewed " + num(pr.reviewed) + " of " + num(pr.planned) + " files", 15, Ui.text, true), 14);
+        String freesNow = PlanScreen.reviewedFrees(ReviewPlan.reviewedTotals(all, null, reviewed));
+        if (freesNow != null) Ui.add(c, Ui.text(a, freesNow, 13, Ui.text2, false), 2);
         Ui.addView(c, Ui.progress(a, pr.planned == 0 ? 0f : pr.reviewed / (float) pr.planned, Ui.gradGreen), 8);
         LinearLayout go = Ui.pill(a, "Review plan", 0, com.storageplanner.R.drawable.ic_arrow_right, true);
         go.setMinimumHeight(dp(52));
         go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new PlanScreen(a)); } });
         Ui.addView(c, go, 14);
-        c.setContentDescription("Your plan frees " + Report.size(t.freed()) + ". Reviewed " + pr.reviewed + " of " + pr.planned + " files.");
+        if (pz != null) {
+            LinearLayout resume = Ui.pill(a, "Resume analysing", com.storageplanner.R.drawable.ic_play, false);
+            resume.setMinimumHeight(dp(52));
+            resume.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startAnalysis(); } });
+            Ui.addView(c, resume, 10);
+        }
+        c.setContentDescription("Your plan frees " + Report.size(t.freed()) + ". Reviewed " + pr.reviewed + " of " + pr.planned + " files." + (freesNow == null ? "" : " " + freesNow + "."));
         put(stateBox, c, 0);
+        String note = Reviews.note(a);
+        if (note != null) put(stateBox, Ui.tip(a, note, new Runnable() { public void run() { Reviews.dismissNote(a); refresh(); } }), 16);
 
         searchCard();
         wins(all, reviewed);
@@ -472,11 +480,11 @@ public final class SetupScreen extends Screen {
         put(stateBox, r, 16);
     }
 
-    /** The biggest sections of the plan: each opens its section in the review. */
+    /** The biggest sections of the plan: each opens its section in the review. The figure is what you reviewed in it frees. */
     private void wins(java.util.List<FinalPlan.Entry> all, java.util.Set<String> reviewed) {
         final java.util.List<Object[]> l = new java.util.ArrayList<Object[]>();      // {type, section, progress, size}
         for (String type : FinalPlan.TYPES)
-            for (ReviewPlan.Section s : ReviewPlan.sections(all, type)) {
+            for (ReviewPlan.Section s : ReviewPlan.sections(all, type, Reviews.keyer())) {
                 long worth = s.saved() > 0 ? s.saved() : s.bytes;
                 if (worth > 0) l.add(new Object[]{type, s, s.progress(reviewed), worth});
             }
@@ -497,10 +505,11 @@ public final class SetupScreen extends Screen {
             LinearLayout mid = new LinearLayout(a);
             mid.setOrientation(LinearLayout.VERTICAL);
             mid.addView(Ui.text(a, s.title, 15, Ui.text, true));
-            mid.addView(Ui.text(a, num(s.files.size()) + (s.files.size() == 1 ? " file" : " files") + " · " + (p.done() ? "reviewed ✓" : p.percent() + "% reviewed"), 13, p.done() ? Ui.green : Ui.text2, false));
+            mid.addView(Ui.text(a, num(s.files.size()) + (s.files.size() == 1 ? " file" : " files") + " · " + Report.size(s.bytes) + " · " + (p.done() ? "reviewed ✓" : p.percent() + "% reviewed"), 13, p.done() ? Ui.green : Ui.text2, false));
             r.addView(mid, new LinearLayout.LayoutParams(0, -2, 1));
-            r.addView(Ui.text(a, Report.size((Long) l.get(i)[3]), 15, Ui.lightBlue, true));
-            r.setContentDescription(s.title + ", " + s.files.size() + " files, " + (p.done() ? "reviewed" : p.percent() + " percent reviewed") + ", " + Report.size((Long) l.get(i)[3]) + ". Double tap to review.");
+            String frees = "frees " + Report.size(s.freed(reviewed));
+            r.addView(Ui.text(a, frees, 14, Ui.lightBlue, true));
+            r.setContentDescription(s.title + ", " + s.files.size() + " files, " + (p.done() ? "reviewed" : p.percent() + " percent reviewed") + ", " + frees + ". Double tap to review.");
             r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new SectionScreen(a, type, s.id)); } });
             Ui.pressable(r);
             Ui.addView(box, r, 6);
@@ -548,6 +557,7 @@ public final class SetupScreen extends Screen {
         java.util.Set<String> runs = new java.util.HashSet<String>();
         for (HistoryStore.Record r : HistoryStore.all(a)) {
             freed += r.freed();
+            if (r.freed() <= 0) continue;                    // a clean-up that only kept files freed nothing
             if (r.run != null) runs.add(r.run);
             last = Math.max(last, r.time);
         }

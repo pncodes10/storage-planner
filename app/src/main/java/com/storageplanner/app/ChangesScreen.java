@@ -101,7 +101,7 @@ public final class ChangesScreen extends Screen {
             empty.setVisibility(View.VISIBLE);
             empty.setTextColor(Ui.text2);
             empty.setText(run != null ? "Nothing was changed in this clean-up."
-                    : query.trim().isEmpty() ? "Clean up has not changed any file yet." : "No file named like \"" + query.trim() + "\" was changed by Clean up.");
+                    : query.trim().isEmpty() ? "No clean-up yet." : "No file named like \"" + query.trim() + "\" was in a clean-up.");
         } else {
             long freed = 0;
             for (HistoryStore.Record r : shown) freed += r.freed();
@@ -116,6 +116,7 @@ public final class ChangesScreen extends Screen {
     static String status(HistoryStore.Record r) {
         if (HistoryStore.REMOVED.equals(r.status)) return "Removed: in the Recycle bin";
         if (HistoryStore.BACK.equals(r.status)) return "Removed, then put back where it was";
+        if (HistoryStore.KEPT.equals(r.status)) return "Kept: not suggested again";
         if (HistoryStore.SMALLER.equals(r.status)) return "Made smaller: " + Report.size(r.size) + " → " + Report.size(r.copySize) + ", original in the Recycle bin";
         return "Smaller copy made (" + Report.size(r.copySize) + "); the original is still here";
     }
@@ -146,9 +147,10 @@ public final class ChangesScreen extends Screen {
         if (r.why != null && !r.why.isEmpty()) m.append("Why: ").append(r.why).append('\n');
         if (r.pile != null && !r.pile.isEmpty()) m.append("Pile: ").append(r.pile).append('\n');
         m.append("When: ").append(Ui.date(r.time)).append('\n');
-        m.append("Was at: ").append(r.path).append('\n');
+        final boolean kept = HistoryStore.KEPT.equals(r.status);
+        m.append(kept ? "Is at: " : "Was at: ").append(r.path).append('\n');
         if (r.hasCopy()) m.append("New copy: ").append(r.copy).append(copy == null ? " (no longer there)" : "").append('\n');
-        if (!HistoryStore.COPY.equals(r.status) && !HistoryStore.BACK.equals(r.status))
+        if (!kept && !HistoryStore.COPY.equals(r.status) && !HistoryStore.BACK.equals(r.status))
             m.append(orig != null ? "\nThe original is in the Recycle bin for 30 days. Put back moves it back where it was."
                     : "\nThe original is no longer in the Recycle bin (restored, or removed for good after 30 days).");
         AlertDialog.Builder b = new AlertDialog.Builder(a).setTitle(r.name).setMessage(m.toString());
@@ -158,7 +160,7 @@ public final class ChangesScreen extends Screen {
         if (orig != null) b.setNeutralButton(r.hasCopy() ? "Open original" : "Open file", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) { a.push(new ViewerScreen(a, orig)); }
         });
-        final boolean inBin = orig != null && !HistoryStore.COPY.equals(r.status) && !orig.abs.equals(r.path);
+        final boolean inBin = orig != null && !kept && !HistoryStore.COPY.equals(r.status) && !orig.abs.equals(r.path);
         if (inBin) b.setNegativeButton("Put back", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) { putBack(r, orig.abs); }
         });

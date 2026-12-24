@@ -121,6 +121,7 @@ final class TrainRun {
                 if (mine != null) for (FileItem f : mine.result.files) if (!f.pending) opt.previous.put(f.rel, f);
                 main = null; mine = null;
                 opt.live = new Scanner.Live() {
+                    public boolean wanted() { return false; }
                     long lastSave = System.currentTimeMillis();
                     public void looking(FileItem f) {}
                     public void checkpoint(Scanner.Result r, int fd, int ft, long bd, long bt) {

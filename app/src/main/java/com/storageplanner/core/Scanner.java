@@ -36,6 +36,16 @@ public final class Scanner {
         public boolean prepared;
         /** Files analysed last time that were taken over as they were, and files of last time that are gone. Not saved. */
         public int resumed, gone;
+
+        /** The results as they are now, for a plan to look at while the analysis goes on: its files do not change any more. */
+        public Result copy() {
+            Result c = new Result();
+            for (FileItem f : files) c.files.add(f.copy());
+            c.apps = new ArrayList<AppItem>(apps);
+            c.total = total; c.free = free; c.now = now; c.unreadableDirs = unreadableDirs; c.scannedBytes = scannedBytes;
+            c.sample = sample; c.mirageNote = mirageNote; c.prepared = prepared; c.resumed = resumed; c.gone = gone;
+            return c;
+        }
     }
 
     private static final Set<String> MEDIA_AREAS = new HashSet<String>();
@@ -95,6 +105,8 @@ public final class Scanner {
         void looking(FileItem f);
         /** Between batches: r holds the files done so far (the rest are pending); nothing changes it during the call. */
         void checkpoint(Result r, int filesDone, int filesTotal, long bytesDone, long bytesTotal);
+        /** Whether a checkpoint is wanted right after this batch, without waiting for checkpointMs. */
+        boolean wanted();
     }
 
     /**
@@ -357,7 +369,7 @@ public final class Scanner {
             for (FileItem f : b) { f.pending = false; run.filesDone++; run.bytesDone += f.size; }
             pullNeighbours(b, run);
             long now = System.currentTimeMillis();
-            if (opt.live != null && now - lastCheck >= every) {
+            if (opt.live != null && (now - lastCheck >= every || opt.live.wanted())) {
                 if (!qualities(pf, inner, r, opt, run)) break;
                 long t0 = System.currentTimeMillis();
                 opt.live.checkpoint(r, run.filesDone, run.filesTotal, run.bytesDone, run.bytesTotal);

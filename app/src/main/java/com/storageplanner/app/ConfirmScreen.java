@@ -14,7 +14,8 @@ import java.util.List;
 
 /**
  * The last step: what the clean-up does, in a few lines, that removed files (and the originals of files made smaller) go
- * to the Recycle bin for 30 days, and one button that starts it (CleanupRun). Nothing is changed before this screen.
+ * to the Recycle bin for 30 days, and one button that starts it (CleanupRun). Nothing is changed before this screen. Only
+ * reviewed files are counted. Apps are listed apart: the app cannot remove them, so they are in no total and stay as they are.
  */
 public final class ConfirmScreen extends Screen {
     private LinearLayout content;
@@ -40,14 +41,11 @@ public final class ConfirmScreen extends Screen {
         content.removeAllViews();
         // only the files you have reviewed (scrolled past on their pile's page) are cleaned up
         List<FinalPlan.Entry> all = PlanStore.entries(a);
-        List<FinalPlan.Entry> ready = ReviewStore.ready(a);
         final com.storageplanner.core.ReviewPlan.Finalization fz = com.storageplanner.core.ReviewPlan.finalization(all, Reviews.set(a, all));
-        FinalPlan.Totals t = FinalPlan.totals(ready, null), whole = FinalPlan.totals(all, null);
-        final List<FinalPlan.Entry> act = new java.util.ArrayList<FinalPlan.Entry>();
-        for (FinalPlan.Entry e : ready) if (FinalPlan.DELETE.equals(e.action) || FinalPlan.COMPRESS.equals(e.action)) act.add(e);
+        FinalPlan.Totals t = FinalPlan.totals(fz.acting, null), whole = FinalPlan.totals(all, null);
         int unreviewed = whole.count(FinalPlan.DELETE) + whole.count(FinalPlan.COMPRESS) - t.count(FinalPlan.DELETE) - t.count(FinalPlan.COMPRESS);
-        long[] apps = AppSpace.unusedApps();
-        long total = t.freed() + apps[1];
+        long[] apps = Reviews.unusedApps(a);
+        long total = t.freed();
         LinearLayout hero = Ui.heroCard(a);
         LinearLayout hr = Ui.row(a);
         hr.addView(Ui.icon(a, R.drawable.ic_broom, Ui.lightBlue, 44));
@@ -64,8 +62,8 @@ public final class ConfirmScreen extends Screen {
         hero.setContentDescription("Ready to free up " + Report.size(total));
         content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView scope = Ui.medium(Ui.text(a, fz.canFinalize() ? fz.summary() + (fz.unreviewed.isEmpty() ? "" : ". The other " + Piles.count(fz.unreviewed.size(), "file") + " stay as they are.")
-                : "You have not reviewed any file yet, so there is nothing to finalize. Open a pile and scroll through its files first.", 14, Ui.text2, false));
+        TextView scope = Ui.medium(Ui.text(a, fz.canFinalize() ? fz.summary() + (fz.unreviewed.isEmpty() ? "" : ". The other " + Piles.count(fz.unreviewed.size(), "file") + " stay in the plan as they are.")
+                : "You have not reviewed any file yet, so there is nothing to finalize. Open a section and scroll through its files first.", 14, Ui.text2, false));
         scope.setContentDescription(scope.getText().toString());
         Ui.addView(content, scope, 12);
 
@@ -75,18 +73,21 @@ public final class ConfirmScreen extends Screen {
             line(box, Ui.actionIcon(FinalPlan.DELETE), Ui.actionInk(FinalPlan.DELETE), Piles.count(t.count(FinalPlan.DELETE), "file"),
                     "go to the Recycle bin", Report.size(t.saved(FinalPlan.DELETE)), lines++ > 0);
         }
-        if (apps[0] > 0) {
-            View r = line(box, R.drawable.ic_apps, Ui.removeInk, Piles.count((int) apps[0], "app"), "you uninstall them one by one from the Apps list", Report.size(apps[1]), lines++ > 0);
-            r.setClickable(true);
-            r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ListScreen.apps(a)); } });
-        }
         if (t.count(FinalPlan.COMPRESS) > 0)
             line(box, Ui.actionIcon(FinalPlan.COMPRESS), Ui.actionInk(FinalPlan.COMPRESS), Piles.count(t.count(FinalPlan.COMPRESS), "file") + " to make smaller",
                     "a checked copy is saved next to each, named …" + CleanupRun.SUFFIX + "; the original goes to the Recycle bin",
                     "about " + Report.size(t.saved(FinalPlan.COMPRESS)), lines++ > 0);
+        if (!fz.kept.isEmpty())
+            line(box, Ui.actionIcon(FinalPlan.KEEP), Ui.actionInk(FinalPlan.KEEP), Piles.count(fz.kept.size(), "file") + " you keep",
+                    "stay as they are, leave the plan and are not suggested again", "", lines++ > 0);
         if (unreviewed > 0)
             line(box, R.drawable.ic_history, Ui.text2, Piles.count(unreviewed, "file") + " not reviewed yet",
-                    "left as they are: scroll through their pile first", Report.size(whole.freed() - t.freed()), lines++ > 0);
+                    "left as they are: scroll through their section first", Report.size(whole.freed() - t.freed()), lines++ > 0);
+        if (apps[0] > 0) {
+            View r = line(box, R.drawable.ic_apps, Ui.removeInk, Piles.count((int) apps[0], "app"), "by hand, not counted above: open the Apps list to archive or uninstall them", Report.size(apps[1]), lines++ > 0);
+            r.setClickable(true);
+            r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ListScreen.apps(a)); } });
+        }
         if (lines == 0) Ui.add(box, Ui.text(a, "Nothing is set to be removed.", 15, Ui.text, false), 0);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(14);
         content.addView(box, bl);
@@ -105,8 +106,8 @@ public final class ConfirmScreen extends Screen {
         Ui.addView(content, note, 14);
 
         final boolean analysing = AnalysisState.running;
-        boolean can = CleanupRun.busy() || !analysing && fz.canFinalize() && (!act.isEmpty() || !bin);
-        LinearLayout go = Ui.pill(a, CleanupRun.busy() ? "See the clean-up" : analysing ? "Pause the analysis first" : bin ? "Clean up now" : "Finish my plan", R.drawable.ic_broom, true);
+        boolean can = CleanupRun.busy() || !analysing && fz.canFinalize();
+        LinearLayout go = Ui.pill(a, CleanupRun.busy() ? "See the clean-up" : analysing ? "Pause the analysis first" : bin && !fz.acting.isEmpty() ? "Clean up now" : "Finish", R.drawable.ic_broom, true);
         go.setMinimumHeight(dp(56));
         go.setBackground(Ui.round(can ? Ui.REMOVE : Ui.surface2, dp(28)));
         Ui.pressable(go);
@@ -117,14 +118,11 @@ public final class ConfirmScreen extends Screen {
             else if (ch instanceof android.widget.ImageView) ((android.widget.ImageView) ch).setImageTintList(android.content.res.ColorStateList.valueOf(ink));
         }
         go.setEnabled(can);
-        final boolean canBin = bin;
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (CleanupRun.busy()) { a.push(new CleaningScreen(a)); return; }
                 if (!fz.canFinalize()) { a.toast("Review some files first: only reviewed files are finalized."); return; }
-                PlanStore.setFinalized(a, true);
-                if (canBin && !act.isEmpty()) CleanupRun.start(a, act);
-                else { a.toast("Your plan is saved. Nothing has been removed."); a.onBackPressed(); }
+                CleanupRun.start(a, fz);
             }
         });
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2); gl.topMargin = dp(22);

@@ -23,7 +23,7 @@ import java.util.Map;
 
 /** Everything about one file or app: preview, facts, its place in the plan and why, the copies it belongs to, actions. */
 public final class DetailScreen extends Screen {
-    private final Row row;
+    private Row row;
     private LinearLayout content;
 
     private static final Map<String, String> AREA = new HashMap<String, String>();
@@ -60,6 +60,8 @@ public final class DetailScreen extends Screen {
     @Override public void refresh() {
         if (content == null) return;
         content.removeAllViews();
+        Row now = Row.fromRef(row.ref);                     // the plan may have been made again: the same file or app in it
+        if (now != null) row = now;
         if (row.file != null) fileHeader(row.file); else appHeader();
         flags();
         if (row.file != null) tags(row.file);
@@ -190,7 +192,7 @@ public final class DetailScreen extends Screen {
             LinearLayout c = Ui.card(a);
             String what = "Your plan: " + FinalPlan.actionLabel(e.action) + (e.saved() > 0 ? ", frees " + Report.size(e.saved()) + (e.option.exact ? "" : " (est.)") : "");
             c.addView(Ui.text(a, what, 16, Ui.actionInk(e.action), true));
-            String by = e.chosen ? "You chose this." : e.learned != null ? "Learned from your choices: " + e.learned
+            String by = e.settled ? "Done in an earlier clean-up: it stays, and is not suggested again." : e.chosen ? "You chose this." : e.learned != null ? "Learned from your choices: " + e.learned
                     : e.byModel ? "Suggested by the trained model." : "Suggested by the rules below.";
             Ui.add(c, Ui.text(a, by, 14, Ui.text2, false), 4);
             c.setContentDescription(what + ". " + by);
@@ -343,10 +345,22 @@ public final class DetailScreen extends Screen {
             LinearLayout k = Ui.pill(a, "Keep this file", com.storageplanner.R.drawable.ic_shield, false);
             k.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (PlanStore.finalized(a) != 0) { a.toast(PlanStore.LOCKED); return; }
+                    if (PlanStore.locked()) { a.toast(PlanStore.LOCKED); return; }
                     PlanStore.set(a, java.util.Collections.singletonList(e), FinalPlan.KEEP);
                     refresh();
                     content.announceForAccessibility("Kept. Plan updated.");
+                }
+            });
+            add(btns, k);
+        }
+        if (e.settled && !FinalPlan.KEEP.equals(e.suggestedAction)) {
+            LinearLayout k = Ui.pill(a, "Suggest it again", com.storageplanner.R.drawable.ic_history, false);
+            k.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (PlanStore.locked()) { a.toast(PlanStore.LOCKED); return; }
+                    PlanStore.unsettle(a, row.file.rel);
+                    refresh();
+                    content.announceForAccessibility("The suggestion applies again. Plan updated.");
                 }
             });
             add(btns, k);
@@ -355,7 +369,7 @@ public final class DetailScreen extends Screen {
             LinearLayout k = Ui.pill(a, "Undo my choice, use the suggestion", com.storageplanner.R.drawable.ic_history, false);
             k.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (PlanStore.finalized(a) != 0) { a.toast(PlanStore.LOCKED); return; }
+                    if (PlanStore.locked()) { a.toast(PlanStore.LOCKED); return; }
                     PlanStore.clearChoice(a, row.file.rel);
                     refresh();
                     content.announceForAccessibility("The suggestion applies again. Plan updated.");
@@ -375,6 +389,7 @@ public final class DetailScreen extends Screen {
             ab.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     PlanStore.setAppApproved(a, row.units, !acc);
+                    Reviews.markApp(a, row);
                     refresh();
                     content.announceForAccessibility(acc ? "Approval removed." : "Approved.");
                 }
@@ -385,6 +400,7 @@ public final class DetailScreen extends Screen {
         k.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 PlanStore.setAppKept(a, row.units, !kept);
+                Reviews.markApp(a, row);
                 refresh();
                 content.announceForAccessibility(kept ? "Included again." : "Kept.");
             }

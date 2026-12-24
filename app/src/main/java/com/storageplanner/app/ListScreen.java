@@ -29,11 +29,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Installed apps, largest first: what each takes, what the plan suggests for it and why, and a Keep / Include button. */
+/**
+ * Installed apps, largest first: what each takes, what the plan suggests for it and why, and a Keep / Include button. An app
+ * something is suggested for counts as reviewed once it was on screen for a moment, or you decided on it (Reviews.app).
+ */
 public final class ListScreen extends Screen {
     private final List<Row> rows = new ArrayList<Row>();
     private LinearLayout header;
     private BaseAdapter adapter;
+    private TextView progress;
+    private DwellWatch watch;
     private static final Map<String, Drawable> ICONS = new HashMap<String, Drawable>();
 
     private ListScreen(MainActivity a) { super(a); loadRows(); }
@@ -66,6 +71,15 @@ public final class ListScreen extends Screen {
         adapter = new Adapter();
         lv.setAdapter(adapter);
         fillHeader();
+        watch = new DwellWatch(lv) {                       // position 0 is the header
+            boolean counts(int row) { return row >= 1 && row <= rows.size() && rows.get(row - 1).flagged() && !Reviews.app(a, rows.get(row - 1)); }
+            void seen(List<Integer> up) {
+                for (int row : up) if (row >= 1 && row <= rows.size()) Reviews.markApp(a, rows.get(row - 1));
+                fillProgress();
+                adapter.notifyDataSetChanged();
+            }
+        };
+        watch.start();
         return lv;
     }
 
@@ -73,7 +87,10 @@ public final class ListScreen extends Screen {
         if (Session.result != null) loadRows();            // the plan may have been built again since
         if (header != null) fillHeader();
         if (adapter != null) adapter.notifyDataSetChanged();
+        if (watch != null) watch.again();
     }
+
+    @Override public void onHide() { if (watch != null) watch.stop(); }
 
     // ------------------------------------------------------------------ header
     private void fillHeader() {
@@ -82,7 +99,18 @@ public final class ListScreen extends Screen {
         hero.addView(Ui.heading(a, title(), 22));
         Ui.add(hero, Ui.text(a, Session.appStats ? "App size, data and cache from Android, largest first, with when you last opened each app."
                 : "Usage access is off, so sizes and last-opened dates are not available.", 15, Ui.text2, false), 6);
+        progress = Ui.add(hero, Ui.text(a, "", 15, Ui.text, true), 10);
         header.addView(hero, new LinearLayout.LayoutParams(-1, -2));
+        fillProgress();
+    }
+
+    /** "Reviewed 12 of 54 · 3.1 GB if you remove them": what you looked at, in the apps something is suggested for. */
+    private void fillProgress() {
+        int[] n = Reviews.apps(a);
+        progress.setVisibility(n[1] == 0 ? View.GONE : View.VISIBLE);
+        if (n[1] == 0) return;
+        long[] un = Reviews.unusedApps(a);
+        progress.setText(String.format(Locale.US, "Reviewed %,d of %,d", n[0], n[1]) + (un[0] > 0 ? " · " + Report.size(un[1]) + " if you remove or archive the unused ones" : ""));
     }
 
     // ------------------------------------------------------------------ rows
@@ -161,10 +189,11 @@ public final class ListScreen extends Screen {
         else for (Unit u : r.units) if (shown == null) shown = AppPlan.suggestion(u);
         String flag = "Not flagged", status = "";
         int statusColor = Ui.text2;
+        boolean seen = Reviews.app(a, r);
         if (shown != null) {
             flag = "⚑ " + shown.technique + ": " + shown.why;
-            status = status(r);
-            if (!kept) statusColor = r.appApproved() ? Ui.green : Ui.lightBlue;
+            status = status(r) + (seen && !kept && !r.appApproved() ? " · reviewed" : "");
+            if (!kept) statusColor = r.appApproved() || seen ? Ui.green : Ui.lightBlue;
         }
         h.flag.setText(flag); h.flag.setTextColor(shown == null ? Ui.text2 : Ui.tier[shown.risk]);
         h.status.setText(status); h.status.setTextColor(statusColor);
@@ -176,6 +205,7 @@ public final class ListScreen extends Screen {
         h.keep.setOnClickListener(new View.OnClickListener() {
             public void onClick(View b) {
                 PlanStore.setAppKept(a, r.units, !kept);
+                Reviews.markApp(a, r);
                 refresh();
                 b.announceForAccessibility(r.title() + (kept ? " included again." : " kept."));
             }

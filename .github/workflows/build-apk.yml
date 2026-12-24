@@ -86,7 +86,7 @@ jobs:
             jvmtest/com/storageplanner/test/JvmPlatform.java jvmtest/com/storageplanner/test/CategoryTest.java \
             jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java \
             jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/LearnerTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java jvmtest/com/storageplanner/test/TasteTrainerTest.java jvmtest/com/storageplanner/test/FaceGuardTest.java jvmtest/com/storageplanner/test/DecisionsTest.java \
-            jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/ReviewPlanTest.java jvmtest/com/storageplanner/test/LabelExportTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
+            jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/ReviewMarksTest.java jvmtest/com/storageplanner/test/BinCheckTest.java jvmtest/com/storageplanner/test/DwellTest.java jvmtest/com/storageplanner/test/ReviewPlanTest.java jvmtest/com/storageplanner/test/LabelExportTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
             jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
             jvmtest/com/storageplanner/test/PdfShrinkTest.java jvmtest/com/storageplanner/test/ClassifierTest.java \
             jvmtest/com/storageplanner/test/StreamingTest.java jvmtest/com/storageplanner/test/RulesTest.java \
@@ -105,6 +105,9 @@ jobs:
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.FaceGuardTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.DecisionsTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PilesTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ReviewMarksTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.BinCheckTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.DwellTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.ReviewPlanTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.LabelExportTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.VideoCheckTest

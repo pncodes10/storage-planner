@@ -4,9 +4,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.MediaScannerConnection;
 
+import com.storageplanner.core.BinCheck;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
+import com.storageplanner.core.Lasting;
 import com.storageplanner.core.Piles;
+import com.storageplanner.core.ReviewPlan;
 import com.storageplanner.core.Tags;
 import com.storageplanner.core.Techniques;
 import com.storageplanner.tools.CopyPaths;
@@ -28,7 +31,10 @@ import java.util.Set;
  * 2. The Recycle bin: the files to remove, and the originals of the copies made, go to Android's Recycle bin in one
  *    request (Android asks you to confirm; everything can be restored for 30 days).
  * 3. History: each file's outcome is kept (HistoryStore) for the summary, "See what changed" and the search.
- * A file that changed since the analysis (size or date) is left alone. Nothing is deleted outright, ever.
+ * Right before each move every file is checked again (core/BinCheck): it is unchanged, the plan still says so, and a copy
+ * leaves another copy behind. What fails stays where it is, and the summary says why. Nothing is deleted outright, ever.
+ * Then the files it is done with leave the plan (PlanStore.settle): moved, made smaller, kept by you, or never to be made
+ * smaller. The rest of the plan, also what you said no to in Android's dialog, stays as it was, with your marks.
  */
 final class CleanupRun {
     private CleanupRun() {}
@@ -39,13 +45,16 @@ final class CleanupRun {
     static final class Item {
         final FileItem f;
         final boolean smaller;         // make smaller (else remove)
+        final String action;           // as you finalized it
         final String technique, why, pile;
         String copy;                   // the smaller copy, once made
         long copySize;
         String skipped;                // why it was not made smaller
+        Lasting lasting;               // set when it never will be
         HistoryStore.Record record;    // the copy's history line (status COPY until the original is in the bin)
         Item(FinalPlan.Entry e) {
             f = e.file;
+            action = e.action;
             smaller = FinalPlan.COMPRESS.equals(e.action);
             technique = e.option != null ? e.option.technique : e.reason();
             why = Piles.why(e);
@@ -64,8 +73,11 @@ final class CleanupRun {
     static volatile String current;
     static String run;                                       // this clean-up's id (its start time)
     static final List<Item> items = new ArrayList<Item>();
+    private static final List<Item> keeps = new ArrayList<Item>();   // planned files you keep: they leave the plan too
     /** The summary, once done. */
-    static int removed, madeSmaller, copiesKept, notSmaller, notListed;
+    static int removed, madeSmaller, copiesKept, notSmaller, notListed, kept;
+    /** Files the last check held back: reason -> how many. */
+    static final Map<String, Integer> left = new java.util.TreeMap<String, Integer>();
     static String binError;                                          // what Android said when it refused, if it did
     static long freed;
     static boolean declined;
@@ -75,29 +87,43 @@ final class CleanupRun {
 
     static boolean busy() { return COPIES.equals(phase) || BIN.equals(phase); }
 
-    /** Starts the clean-up of these (reviewed) entries and shows its screen. */
-    static void start(MainActivity a, List<FinalPlan.Entry> ready) {
+    /** Starts the clean-up of the reviewed part of the plan and shows its screen; nothing else is touched. */
+    static void start(MainActivity a, ReviewPlan.Finalization fz) {
         if (busy()) { a.push(new CleaningScreen(a)); return; }
-        items.clear(); reasons.clear();
-        removed = madeSmaller = copiesKept = notSmaller = notListed = 0; freed = 0; declined = false; binError = null;
+        if (AnalysisState.running) { a.toast("Pause the analysis first."); return; }
+        items.clear(); keeps.clear(); reasons.clear(); left.clear();
+        removed = madeSmaller = copiesKept = notSmaller = notListed = kept = 0; freed = 0; declined = false; binError = null;
         copiesDone = 0; copySaved = 0; current = null; stop = false; binAsked = false;
         run = String.valueOf(System.currentTimeMillis());
         int n = 0;
-        for (FinalPlan.Entry e : ready) {
-            if (FinalPlan.KEEP.equals(e.action)) continue;
+        if (TrashAction.supported()) for (FinalPlan.Entry e : fz.acting) {
+            if (FinalPlan.KEEP.equals(e.action) || !Reviews.is(a, e)) continue;       // only what you reviewed, as it is now
             Item it = new Item(e);
             items.add(it);
             if (it.smaller) n++;
         }
+        for (FinalPlan.Entry e : fz.kept) if (FinalPlan.KEEP.equals(e.action) && Reviews.is(a, e)) keeps.add(new Item(e));
         copiesTotal = n;
+        reuseCopies(a);
+        phase = n > 0 ? COPIES : BIN;
         a.push(new CleaningScreen(a));
-        if (n > 0) {
-            phase = COPIES;
-            Intent i = new Intent(a, AnalysisService.class).setAction(AnalysisService.ACTION_CLEANUP);
-            a.startForegroundService(i);
-        } else {
-            phase = BIN;
-            toBin(a);
+        if (n > 0) a.startForegroundService(new Intent(a, AnalysisService.class).setAction(AnalysisService.ACTION_CLEANUP));
+        else toBin(a);
+    }
+
+    /**
+     * A smaller copy made earlier whose original never went to the bin (you said no, or the app was closed): it is still
+     * there, so it is used instead of making it again.
+     */
+    private static void reuseCopies(Context c) {
+        Map<String, HistoryStore.Record> made = new HashMap<String, HistoryStore.Record>();
+        for (HistoryStore.Record r : HistoryStore.all(c))
+            if (HistoryStore.COPY.equals(r.status) && r.hasCopy() && !made.containsKey(r.path)) made.put(r.path, r);
+        for (Item it : items) {
+            HistoryStore.Record r = it.smaller ? made.get(it.f.abs) : null;
+            if (r == null || r.size != it.f.size || r.time < it.f.mtime || !TestMode.allows(r.copy)) continue;
+            File f = new File(r.copy);
+            if (r.copySize > 0 && f.isFile() && f.length() == r.copySize) { it.copy = r.copy; it.copySize = r.copySize; it.record = r; }
         }
     }
 
@@ -111,11 +137,12 @@ final class CleanupRun {
         List<Item> l = new ArrayList<Item>(items);
         for (Item it : l) {
             if (!it.smaller) continue;
+            if (it.copy != null) { copiesDone++; copySaved += Math.max(0, it.f.size - it.copySize); p.update(); continue; }   // made earlier
             if (stop) { it.skipped = "stopped before it was its turn"; continue; }
             current = it.f.name();
             p.update();
             try { copy(c, it, hints, work); }
-            catch (Throwable t) { it.skipped = "could not be made smaller (" + t.getClass().getSimpleName() + ")"; }
+            catch (Throwable t) { it.lasting = null; it.skipped = "could not be made smaller (" + t.getClass().getSimpleName() + ")"; }
             if (it.skipped != null) LabLog.line(c, "Clean up: " + it.f.name() + " not made smaller: " + it.skipped);
             copiesDone++;
             if (it.copy != null) copySaved += Math.max(0, it.f.size - it.copySize);
@@ -139,13 +166,13 @@ final class CleanupRun {
             }
             File o = new File(base + ".mp4");
             VideoCompressor.Outcome r = VideoCompressor.compress(src, VideoLevel.HIGH, o, new File(work, "video"));
-            if (!r.ok) { it.skipped = r.skipped != null ? r.skipped : "the copy did not pass its checks"; return; }
+            if (!r.ok) { it.skipped = r.skipped != null ? r.skipped : "the copy did not pass its checks"; it.lasting = r.lasting; return; }
             out = r.output; after = r.after;
         } else if (Tags.IMAGE.equals(kind)) {
             ImageCompressor.Kind k = Techniques.SCREENSHOTS.equals(it.technique) || "png".equals(it.f.type) ? ImageCompressor.Kind.LOSSLESS : ImageCompressor.Kind.PHOTO;
             if (!ImageCompressor.available(k)) { it.skipped = ImageCompressor.unavailableReason(k); return; }
             ImageCompressor.Outcome r = ImageCompressor.compress(src, k, base, hints, new File(work, "image"));
-            if (!r.ok) { it.skipped = r.skipped != null ? r.skipped : "the copy did not pass its checks"; return; }
+            if (!r.ok) { it.skipped = r.skipped != null ? r.skipped : "the copy did not pass its checks"; it.lasting = r.lasting; return; }
             out = r.output; after = r.after;
         } else if (Tags.DOCUMENT.equals(kind) && "pdf".equals(it.f.type)) {
             if (src.getParentFile() == null || src.getParentFile().getUsableSpace() < it.f.size + (100L << 20)) {
@@ -153,10 +180,10 @@ final class CleanupRun {
             }
             com.storageplanner.tools.PdfShrinker.Outcome r = com.storageplanner.tools.PdfShrinker.shrink(src, new File(base + ".pdf"));
             for (String line : r.trace) LabLog.line(c, "Clean up: " + it.f.name() + ": " + line);
-            if (!r.ok) { it.skipped = r.skipped != null ? r.skipped : "the copy did not pass its checks"; return; }
+            if (!r.ok) { it.skipped = r.skipped != null ? r.skipped : "the copy did not pass its checks"; it.lasting = r.lasting; return; }
             out = r.output; after = r.after;
         } else {
-            it.skipped = "making music smaller is not available yet"; return;
+            it.skipped = "making music smaller is not available yet"; it.lasting = Lasting.MUSIC; return;
         }
         File copy = out == null ? null : new File(out);
         if (copy == null || !copy.isFile() || copy.length() <= 0) { it.skipped = "the copy is missing"; return; }
@@ -183,37 +210,23 @@ final class CleanupRun {
         phase = BIN;
         for (Item it : items) if (it.smaller && it.copy == null) {
             notSmaller++;
-            String why = plain(it.skipped);
+            String why = it.lasting != null ? it.lasting.words : plain(it.skipped);
             if (why != null && reasons.size() < 6 && !reasons.contains(why)) reasons.add(why);
-        }
-        // a file that could not be made smaller is kept as it is, so the plan does not suggest it again
-        MainActivity m = MainActivity.current;
-        if (m != null) {
-            List<FinalPlan.Entry> keep = new ArrayList<FinalPlan.Entry>();
-            for (Item it : items) if (it.smaller && it.copy == null && !"you stopped before its turn".equals(plain(it.skipped))) {
-                FinalPlan.Entry e = PlanStore.entry(m, it.f.rel);
-                if (e != null) keep.add(e);
-            }
-            if (!keep.isEmpty()) PlanStore.set(m, keep, FinalPlan.KEEP, false);   // the app's doing, not yours: teaches nothing
         }
         MainActivity.planChanged();          // the clean-up screen, if open, asks for the bin step (once)
     }
 
-    /** The tool's reason in plain words (its details are in the log). */
+    /** A reason that may be different next time, in plain words (its details are in the log). */
     static String plain(String why) {
         if (why == null) return null;
         String w = why.toLowerCase(java.util.Locale.ROOT);
-        if (w.contains("frames a second") || w.contains("slow motion") || w.contains("fps")) return "slow-motion or high-speed video, which a smaller copy cannot keep looking the same";
-        if (w.contains("hdr") || w.contains("10-bit")) return "HDR video, which a smaller copy cannot keep looking the same";
-        if (w.contains("ssim") || w.contains("psnr") || w.contains("target") || w.contains("did not pass")) return "a smaller copy would not look the same";
-        if (w.contains("already") && (w.contains("small") || w.contains("saving"))) return "already about as small as it can be";
-        if (w.contains("motion photo") || w.contains("gain map") || w.contains("depth")) return "a Motion Photo or a photo with extra layers a copy would lose";
+        if (w.contains("already exists")) return "a file with the smaller copy's name is already there";
         if (w.contains("space")) return "not enough free space for the copy";
+        if (w.contains("memory")) return "not enough free memory";
         if (w.contains("changed")) return "it changed since the analysis";
         if (w.contains("no longer")) return "no longer on the phone";
-        if (w.contains("music")) return "making music smaller is not available yet";
         if (w.contains("stopped")) return "you stopped before its turn";
-        return "the smaller copy did not pass its checks";
+        return "the smaller copy could not be made this time";
     }
 
     // ------------------------------------------------------------------ 2. the Recycle bin (main thread)
@@ -227,36 +240,82 @@ final class CleanupRun {
         if (binAsked || !BIN.equals(phase)) return;
         binAsked = true;
         List<FileItem> files = new ArrayList<FileItem>();
-        for (Item it : items) if (!it.smaller || it.copy != null) files.add(it.f);
-        if (files.isEmpty()) { finished(a, new java.util.HashSet<String>(), 0, false); return; }
-        TrashAction.start(a, files, new TrashAction.Done() {
+        List<BinCheck.Item> check = new ArrayList<BinCheck.Item>();
+        BinCheck.Copies copies = Session.ub == null ? null : new BinCheck.Copies(Session.ub.det, Session.fileByRel);
+        for (Item it : items) {
+            if (it.smaller && it.copy == null) continue;
+            FinalPlan.Entry e = PlanStore.entry(a, it.f.rel);
+            if (e == null || copies == null || !it.action.equals(e.action)) { left("your plan changed meanwhile"); continue; }   // a rule was edited while the copies were made
+            files.add(it.f);
+            check.add(it.smaller ? new BinCheck.Item(it.f, it.copy, it.copySize) : new BinCheck.Item(it.f, copies.stayers(e)).rank(BinCheck.rank(e)));
+        }
+        if (files.isEmpty()) { finished(a, new java.util.HashSet<String>(), 0, false); MainActivity.planChanged(); return; }
+        TrashAction.start(a, files, check, new TrashAction.Done() {
             public void finished(Set<String> moved, int notIndexed, boolean no) { CleanupRun.finished(a, moved, notIndexed, no); }
         });
     }
+
+    private static void left(String why) { Integer n = left.get(why); left.put(why, n == null ? 1 : n + 1); }
 
     private static void finished(MainActivity a, Set<String> moved, int notIndexed, boolean no) {
         declined = no;
         notListed = notIndexed;
         binError = TrashAction.lastError;
+        for (String why : TrashAction.refused.values()) left(why);
+        List<HistoryStore.Record> lines = new ArrayList<HistoryStore.Record>();
+        List<FinalPlan.Entry> carriedOut = new ArrayList<FinalPlan.Entry>();
+        List<FileItem> done = new ArrayList<FileItem>();
         for (Item it : items) {
             boolean inBin = moved.contains(it.f.abs);
             if (it.smaller) {
-                if (it.copy == null) continue;
+                if (it.copy == null) {
+                    if (it.lasting != null) { done.add(it.f); lines.add(0, kept(it, "Not made smaller: " + it.lasting.words + ".")); }
+                    continue;
+                }
                 if (inBin) {
                     madeSmaller++; freed += Math.max(0, it.f.size - it.copySize);
-                    if (it.record != null) { it.record.status = HistoryStore.SMALLER; it.record.time = System.currentTimeMillis(); it.record.binPath = binPath(it.f.abs); }
+                    if (it.record != null) { it.record.status = HistoryStore.SMALLER; it.record.run = run; it.record.time = System.currentTimeMillis(); it.record.binPath = binPath(it.f.abs); }
+                    done.add(it.f); done.add(copyItem(it));
+                    add(a, it, carriedOut);
                 } else copiesKept++;
             } else if (inBin) {
                 removed++; freed += it.f.size;
                 HistoryStore.Record r = record(it, HistoryStore.REMOVED);
                 r.binPath = binPath(it.f.abs);
-                HistoryStore.all(a).add(0, r);
+                lines.add(0, r);
+                done.add(it.f);
+                add(a, it, carriedOut);
             }
         }
+        for (Item it : keeps) {
+            FinalPlan.Entry e = PlanStore.entry(a, it.f.rel);
+            if (e == null || !it.action.equals(e.action)) continue;              // changed while the copies were made
+            kept++;
+            lines.add(kept(it, it.why));
+            done.add(it.f);
+            carriedOut.add(e);
+        }
+        HistoryStore.all(a).addAll(0, lines);
         HistoryStore.save(a);
+        PlanStore.learnFrom(a, carriedOut);
+        PlanStore.settle(a, done);
         phase = DONE;
-        PlanStore.setFinalized(a, true);
         MainActivity.planChanged();
+    }
+
+    private static void add(Context c, Item it, List<FinalPlan.Entry> to) { FinalPlan.Entry e = PlanStore.entry(c, it.f.rel); if (e != null) to.add(e); }
+
+    private static HistoryStore.Record kept(Item it, String why) {
+        HistoryStore.Record r = record(it, HistoryStore.KEPT);
+        r.copy = null; r.copySize = 0; r.why = why;
+        return r;
+    }
+
+    /** The smaller copy as the next analysis will find it: next to the original. */
+    private static FileItem copyItem(Item it) {
+        File f = new File(it.copy);
+        int s = it.f.rel.lastIndexOf('/');
+        return new FileItem((s < 0 ? "" : it.f.rel.substring(0, s + 1)) + f.getName(), it.copy, f.length(), f.lastModified());
     }
 
     /** Where Android put a file in the bin: ".trashed-<time>-NAME" in the same folder (the newest such), or null. */

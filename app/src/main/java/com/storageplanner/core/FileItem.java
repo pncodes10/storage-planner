@@ -1,7 +1,7 @@
 package com.storageplanner.core;
 
 /** One file on shared storage plus everything the analyzer learned about it. */
-public final class FileItem {
+public final class FileItem implements Cloneable {
     public final String rel;      // path relative to the storage root, '/' separated
     public final String abs;      // absolute path
     public final long size;
@@ -98,6 +98,11 @@ public final class FileItem {
 
     public FileItem(String rel, String abs, long size, long mtime) {
         this.rel = rel; this.abs = abs; this.size = size; this.mtime = mtime;
+    }
+
+    /** This file as it is now: what the analysis finds out later does not show in the copy (it sets fields, it never changes what they hold). */
+    public FileItem copy() {
+        try { return (FileItem) clone(); } catch (CloneNotSupportedException e) { throw new AssertionError(e); }
     }
 
     public String name() {

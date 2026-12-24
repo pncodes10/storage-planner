@@ -30,6 +30,7 @@ import java.util.Set;
  */
 public final class CompareScreen extends Screen {
     private final Group g;
+    private final Object of = Session.ub;         // the results these copies are from
     private final Set<String> sel;                // ticked: to delete
     private final Map<String, String> now;        // what the plan did with each copy when this opened
     private FileItem left, right;
@@ -135,7 +136,7 @@ public final class CompareScreen extends Screen {
         apply = Ui.button(a, "", true);
         apply.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                if (PlanStore.finalized(a) != 0) { a.toast(PlanStore.LOCKED); return; }
+                if (PlanStore.locked()) { a.toast(PlanStore.LOCKED); return; }
                 if (!g.allowed(sel)) { a.toast("At least one copy stays."); return; }
                 g.apply(a, sel);
                 a.toast(g.summary(sel, now) + ". Your plan is updated; nothing is deleted until you confirm the clean-up.");
@@ -315,7 +316,23 @@ public final class CompareScreen extends Screen {
         }, "compare-image").start();
     }
 
-    @Override public void refresh() { if (pane[0] != null) show(); load(); }
+    @Override public void refresh() {
+        if (of != Session.ub && !replaced) {                  // the plan was made again: these copies as they are in it, your ticks as they were
+            replaced = true;
+            Group n = Group.of(Session.fileByRel.get(right.rel));
+            if (n == null) n = Group.of(Session.fileByRel.get(left.rel));
+            if (n != null) {
+                CompareScreen c = new CompareScreen(a, n, Session.fileByRel.get(left.rel), Session.fileByRel.get(right.rel));
+                for (FileItem m : n.members) if (now.containsKey(m.rel)) { if (sel.contains(m.rel)) c.sel.add(m.rel); else c.sel.remove(m.rel); }
+                if (a.showing(CompareScreen.class)) { a.replaceTop(c); return; }
+            }
+            sel.clear();                                      // no copies of each other any more: nothing to apply
+        }
+        if (pane[0] != null) show();
+        load();
+    }
+
+    private boolean replaced;
 
     /** Frees the two full-size bitmaps while hidden; they are decoded again when the screen comes back. */
     @Override public void onHide() {

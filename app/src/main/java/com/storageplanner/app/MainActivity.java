@@ -42,10 +42,11 @@ public final class MainActivity extends Activity {
     private final AnalysisState.Listener listener = new AnalysisState.Listener() {
         public void onProgress(String stage, int done, int total) {
             setup.progress(stage, done, total);
+            if (!stack.isEmpty() && top() instanceof PlanScreen) ((PlanScreen) top()).progress();
         }
         public void onFinished(String msg, boolean ok) {
             setup.finished(msg);
-            if (ok && Session.hasResults()) showFreshOverview();
+            if (ok && Session.hasResults()) finishedPlan();
             else if (!stack.isEmpty()) top().refresh();
         }
     };
@@ -86,7 +87,7 @@ public final class MainActivity extends Activity {
         if (AnalysisState.pendingOverview && !AnalysisState.running && Session.hasResults()) {
             AnalysisState.pendingOverview = false;       // finished while we were away
             setup.refresh();
-            showFreshOverview();
+            finishedPlan();
         } else if (!stack.isEmpty()) top().refresh();
         if (!AnalysisState.running) AnalysisService.clearResultNotification(this);
         updateKeepScreenOn();
@@ -232,17 +233,55 @@ public final class MainActivity extends Activity {
         top().refresh();
     }
 
+    /** The analysis ended with results: Home shows them, but someone who is reviewing stays where they are. */
+    private void finishedPlan() {
+        boolean reviewing = false;
+        for (Screen s : stack) reviewing |= s instanceof PlanScreen || s instanceof SectionScreen || s instanceof ListScreen;
+        if (!reviewing) { showFreshOverview(); return; }
+        openSoFar = false;
+        PlanStore.invalidate();
+        setup.refresh();
+        if (top() != setup) top().refresh();
+        toast(AnalysisRunner.paused(this) != null ? "Paused. The plan now has everything analysed so far." : "The analysis is finished. The plan now has everything.");
+    }
+
     private void showFreshOverview() {
         if (!stack.isEmpty()) top().onHide();
         while (stack.size() > 1) stack.remove(stack.size() - 1);
         PlanStore.invalidate();
         setup.refresh();
         show(top());
-        if (reviewAfterPause) { reviewAfterPause = false; if (Session.hasResults()) push(new PlanScreen(this)); }
+        if (openSoFar) { openSoFar = false; push(new PlanScreen(this)); }          // it ended before the plan so far was made
     }
 
-    /** Set when you tap Review plan while the analysis runs: it pauses, then the plan opens. */
-    static boolean reviewAfterPause;
+    /** Set when you tap Review plan while the analysis runs: Review plan opens when the plan of what is found so far is made. */
+    private static boolean openSoFar;
+
+    /** Asks for a plan of what is found so far; the analysis goes on. open: Review plan opens with it. */
+    void askSoFar(boolean open) {
+        if (!AnalysisState.running || AnalysisState.cancelled) return;
+        openSoFar = open;
+        AnalysisState.wantPlan = true;
+    }
+
+    /** Main thread, from the analysis: the plan of what is found so far is in Session (or could not be made). */
+    static void soFarReady(boolean ok) {
+        MainActivity m = current;
+        boolean open = openSoFar;
+        openSoFar = false;
+        if (m == null || m.stack.isEmpty()) return;
+        if (!ok) { m.toast("The plan so far could not be made. Try again in a moment."); m.top().refresh(); return; }
+        m.setup.refresh();
+        if (open && m.stack.size() == 1) m.push(new PlanScreen(m));
+        else m.top().refresh();
+    }
+
+    /** Puts another screen in place of the one on top (the same thing, read again). */
+    void replaceTop(Screen s) {
+        top().onHide();
+        stack.set(stack.size() - 1, s);
+        show(s);
+    }
 
     private Screen top() { return stack.get(stack.size() - 1); }
 
@@ -254,7 +293,7 @@ public final class MainActivity extends Activity {
         if (stack.size() > 1) showStart(); else if (!stack.isEmpty()) top().refresh();
     }
 
-    /** Play: carries on a paused analysis (unchanged files done before are taken over in seconds). */
+    /** Resume: carries on a paused analysis (unchanged files done before are taken over in seconds). */
     void carryOn() {
         if (!AndroidPlatform.hasFilesAccess(this)) { toast("Allow access to files first."); return; }
         startAnalysis(PlanStore.measure(this));
@@ -419,7 +458,7 @@ public final class MainActivity extends Activity {
             stack.remove(stack.size() - 1);
             Screen t = top();
             t.refresh();
-            show(t);
+            show(top());                                     // refresh may have put a newer one in its place
         } else super.onBackPressed();
     }
 
@@ -531,9 +570,11 @@ public final class MainActivity extends Activity {
     /** sample: only the pictures picked on Try on my pictures; the start screen shows the progress, then the plan. */
     void startAnalysis(final boolean measure, final boolean sample) {
         if (TrainRun.running) { toast("Train the model is analysing its pictures. Pause it there first (Train the model > Pause analysis)."); return; }
+        if (CleanupRun.busy()) { toast("A clean-up is running. Analyse again when it is done."); return; }
         if (!AnalysisState.begin()) { showProgress(); return; }
+        PlanStore.share(this);
         if (!sample && AnalysisRunner.paused(this) == null) Reviews.clear(this);     // a new analysis: nothing is reviewed yet
-        if (!sample) showProgress();
+        if (!sample) { if (showing(PlanScreen.class)) { setup.refresh(); top().refresh(); } else showProgress(); }
         // the scan runs whether or not this is granted; it only decides whether the notification shows
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 2);

@@ -147,10 +147,14 @@ public final class CleaningScreen extends Screen {
                 "they were not moved to the bin, so both are on the phone now", lines);
         if (CleanupRun.notSmaller > 0) lines += line(box, R.drawable.ic_history, Ui.text2, Piles.count(CleanupRun.notSmaller, "file") + " not made smaller",
                 "left exactly as they were" + (CleanupRun.reasons.isEmpty() ? "" : ": " + join(CleanupRun.reasons)), lines);
+        if (CleanupRun.kept > 0) lines += line(box, Ui.actionIcon(com.storageplanner.core.FinalPlan.KEEP), Ui.actionInk(com.storageplanner.core.FinalPlan.KEEP), Piles.count(CleanupRun.kept, "file") + " you keep",
+                "they left the plan and are not suggested again", lines);
+        for (java.util.Map.Entry<String, Integer> e : CleanupRun.left.entrySet()) lines += line(box, R.drawable.ic_shield, Ui.amber, Piles.count(e.getValue(), "file") + " left where " + (e.getValue() == 1 ? "it is" : "they are"),
+                e.getKey() + (e.getKey().equals(com.storageplanner.core.BinCheck.CHANGED) || e.getKey().equals(com.storageplanner.core.BinCheck.GONE) ? ": analyse again" : ""), lines);
         if (CleanupRun.notListed > 0) lines += line(box, R.drawable.ic_info, Ui.text2, Piles.count(CleanupRun.notListed, "file") + " not moved",
                 "Android could not find them in its file list, even after looking again", lines);
         if (CleanupRun.binError != null) lines += line(box, R.drawable.ic_warning, Ui.amber, "Some files could not be moved", CleanupRun.binError, lines);
-        if (CleanupRun.declined) lines += line(box, R.drawable.ic_info, Ui.text2, "You said no in Android's dialog", "those files stay where they are", lines);
+        if (CleanupRun.declined) lines += line(box, R.drawable.ic_info, Ui.text2, "You said no in Android's dialog", "those files stay where they are, and in your plan", lines);
         if (lines == 0) Ui.add(box, Ui.text(a, "Nothing was changed.", 15, Ui.text, false), 8);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(14);
         content.addView(box, bl);

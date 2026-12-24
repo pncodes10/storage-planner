@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * The plan in plain words for the "Clean up" screens: each file goes into one pile (copies, memes and forwards, blurry
@@ -26,6 +25,7 @@ public final class Piles {
 
     /** The pile a file belongs to, or null when nothing would change it. */
     public static String of(FinalPlan.Entry e) {
+        if (e.settled && FinalPlan.KEEP.equals(e.action)) return null;           // done in an earlier clean-up
         if (FinalPlan.DELETE.equals(e.suggestedAction)) return removePile(e.reason());
         if (FinalPlan.COMPRESS.equals(e.suggestedAction)) return SMALLER;
         if (!FinalPlan.KEEP.equals(e.action)) return FinalPlan.COMPRESS.equals(e.action) ? SMALLER : PICKED;
@@ -95,6 +95,7 @@ public final class Piles {
     /** One sentence: why this file is removed, made smaller or kept. */
     public static String why(FinalPlan.Entry e) {
         if (FinalPlan.KEEP.equals(e.action)) {
+            if (e.settled) return "You are done with this one: it stays, and is not suggested again.";
             if (e.chosen && !FinalPlan.KEEP.equals(e.suggestedAction)) return "You chose to keep this.";
             if (Techniques.PEOPLE_PROTECTED.equals(e.reason())) return "It has people in it, so it is never removed.";
             if (Techniques.PDF_IMPORTANT.equals(e.reason()))
@@ -155,12 +156,6 @@ public final class Piles {
         public long freed() { long b = 0; for (FinalPlan.Entry e : files) b += e.saved(); return b; }
         public String title() { return Piles.title(id); }
 
-        /** How many of its files you have looked at (scrolled past or tapped) on its page. */
-        public int reviewed(Set<String> keys) { int n = 0; for (FinalPlan.Entry e : files) if (Piles.reviewed(e, keys)) n++; return n; }
-
-        /** What its reviewed files free: the part of the pile a clean-up acts on. */
-        public long readyFreed(Set<String> keys) { long b = 0; for (FinalPlan.Entry e : files) if (Piles.reviewed(e, keys)) b += e.saved(); return b; }
-
         /** "412 photos · the best copy is kept". */
         public String subtitle() {
             int n = acting();
@@ -183,27 +178,10 @@ public final class Piles {
         return out;
     }
 
-    // ------------------------------------------------------------------ review: only files you have looked at are acted on
-
-    /**
-     * The key a file is marked reviewed under: its pile and its path. A file that moves to another pile (a new analysis
-     * suggests something else for it) needs a new look. Null for a file in no pile (nothing happens to it).
-     */
+    /** The key 4.6.1 kept a reviewed file under: its pile and its path (ReviewMarks.takeOld). Null for a file in no pile. */
     public static String reviewKey(FinalPlan.Entry e) {
         String p = of(e);
         return p == null ? null : p + "\t" + e.file.rel;
-    }
-
-    public static boolean reviewed(FinalPlan.Entry e, Set<String> keys) {
-        String k = reviewKey(e);
-        return k != null && keys.contains(k);
-    }
-
-    /** The files a clean-up acts on: removed or made smaller, and reviewed on their pile's page. */
-    public static List<FinalPlan.Entry> ready(List<FinalPlan.Entry> all, Set<String> keys) {
-        List<FinalPlan.Entry> out = new ArrayList<FinalPlan.Entry>();
-        for (FinalPlan.Entry e : all) if (!FinalPlan.KEEP.equals(e.action) && reviewed(e, keys)) out.add(e);
-        return out;
     }
 
     /** Biggest saving first (what removing or shrinking it frees; its size when it is kept), then the bigger file. */

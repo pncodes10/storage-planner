@@ -106,6 +106,24 @@ public final class FinalPlanTest {
         List<FinalPlan.Entry> l3 = FinalPlan.build(r.files, units, new HashMap<String, String>(), kept, approved);
         check("earlier review decisions: kept is keep, approved is that action", FinalPlan.KEEP.equals(find(l3, meme).action) && find(l3, meme).chosen
                 && FinalPlan.COMPRESS.equals(find(l3, cam).action) && find(l3, cam).chosen);
+        // ---- after a clean-up: what is done with stays done with, a later choice wins
+        Settled done = new Settled();
+        done.add(meme.rel, meme.size, meme.mtime);
+        List<FinalPlan.Entry> s1 = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), new HashMap<String, String>(), null, null, null, done);
+        check("kept in a clean-up: the next analysis keeps it and plans nothing", FinalPlan.KEEP.equals(find(s1, meme).action) && find(s1, meme).settled
+                && !find(s1, meme).chosen && !ReviewPlan.planned(find(s1, meme)));
+        Map<String, String> oldOk = new HashMap<String, String>(); oldOk.put(meme.rel, Techniques.FORWARDS);
+        List<FinalPlan.Entry> s2 = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), oldOk, null, null, null, done);
+        check("approved in 4.6.1, cleaned up, put back from the bin: not deleted again", FinalPlan.KEEP.equals(find(s2, meme).action) && find(s2, meme).settled);
+        Map<String, String> later = new HashMap<String, String>(); later.put(meme.rel, FinalPlan.DELETE);
+        List<FinalPlan.Entry> s3 = FinalPlan.build(r.files, units, later, new HashSet<String>(), oldOk, null, null, null, done);
+        check("you choose again after that: your choice", FinalPlan.DELETE.equals(find(s3, meme).action) && find(s3, meme).chosen && !find(s3, meme).settled);
+        FileItem was = new FileItem(cam.rel, cam.abs, cam.size + 1, cam.mtime);
+        Settled other = new Settled();
+        other.add(was.rel, was.size, was.mtime);
+        List<FinalPlan.Entry> s4 = FinalPlan.build(r.files, units, new HashMap<String, String>(), new HashSet<String>(), new HashMap<String, String>(), null, null, null, other);
+        check("another file under the same name is planned as usual", !find(s4, cam).settled && FinalPlan.COMPRESS.equals(find(s4, cam).action));
+
         // ---- the card's analysis
         Tags.Context ctx = Tags.context(r, ub.det);
         List<Explain.Section> ex = Explain.of(find(l3, meme), ctx, RuleSet.defaults(), NOW);

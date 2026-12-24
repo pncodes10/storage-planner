@@ -159,6 +159,30 @@ final class TestMode {
         }
     }
 
+    // ------------------------------------------------------------------ what happens to files between the review and the clean-up
+    /** Test files a clean-up test changes or removes by hand (made by TestFiles): one the plan deletes, and the copy that stays of three. */
+    static final String TO_CHANGE = "Download/old-backup.zip", KEPT_COPY = "DCIM/Camera/IMG_20250314_101500.jpg";
+
+    /** Test mode only: adds a byte to one test file, as if another app had changed it after the analysis. Says what it did. */
+    static String changeFile() {
+        File f = new File(folder(), TO_CHANGE);
+        if (!Dev.TOOLS || !on || !allows(f.getPath()) || !f.isFile()) return "Make the test files first.";
+        try {
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f, true);
+            try { o.write(0); } finally { o.close(); }
+            return f.getName() + " is one byte larger now.";
+        } catch (Exception e) { return "Could not change it: " + e.getMessage(); }
+    }
+
+    /** Test mode only: removes the copy that is kept of the test photo with copies; its copies must then stay. */
+    static String removeKeptCopy() {
+        File f = new File(folder(), KEPT_COPY);
+        if (!Dev.TOOLS || !on || !allows(f.getPath()) || !f.isFile()) return "Make the test files first.";
+        boolean ok = false;
+        if (Dev.TOOLS) ok = f.delete();
+        return ok ? f.getName() + " is gone." : "Could not remove it.";
+    }
+
     private static void restart(MainActivity a) {
         a.startActivity(Intent.makeRestartActivityTask(new android.content.ComponentName(a, MainActivity.class)));
         Runtime.getRuntime().exit(0);

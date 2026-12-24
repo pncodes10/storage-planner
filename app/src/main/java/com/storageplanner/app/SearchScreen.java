@@ -74,7 +74,7 @@ public final class SearchScreen extends Screen implements PictureGrid.Host {
         return b.toString();
     }
 
-    private boolean locked() { return PlanStore.finalized(a) != 0; }
+    private boolean locked() { return PlanStore.locked(); }
 
     private PictureIndex ix() { return Session.index; }
 
