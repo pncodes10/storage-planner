@@ -14,7 +14,6 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.storageplanner.core.FileItem;
-import com.storageplanner.core.PhotoQuality;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,8 +27,7 @@ import java.util.Set;
  */
 public final class CompareScreen extends Screen {
     private final Group g;
-    private final Set<String> sel;                // shared with the swipe card that opened this screen
-    private final Runnable onApply;               // null: apply records the decision here
+    private final Set<String> sel;                // ticked: to delete
     private FileItem left, right;
     private boolean together = true, stacked;
     private LinearLayout panes;
@@ -43,9 +41,10 @@ public final class CompareScreen extends Screen {
     private final class Pane { FileItem f; FrameLayout box; ZoomImageView iv; Tick tick; TextView badge, note, facts; ProgressBar pb; }
     private static final class Thumb { FileItem f; Tick tick; TextView badge; View frame; }
 
-    public CompareScreen(MainActivity a, Group g, Set<String> sel, FileItem left, FileItem right, Runnable onApply) {
+    /** left / right: the copies to start with (null: the best one, and the next). */
+    public CompareScreen(MainActivity a, Group g, FileItem left, FileItem right) {
         super(a);
-        this.g = g; this.sel = sel; this.onApply = onApply;
+        this.g = g; this.sel = g.current(a);
         this.left = left != null ? left : g.best;
         this.right = right != null && right != this.left ? right : g.members.get(this.left == g.members.get(0) ? 1 : 0);
         stacked = this.left.width > this.left.height && this.right.width > this.right.height;   // landscape: one above the other
@@ -132,9 +131,10 @@ public final class CompareScreen extends Screen {
         apply = Ui.button(a, "", true);
         apply.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                if (onApply != null) { onApply.run(); return; }
-                g.apply(a, new java.util.HashSet<String>(sel));
-                a.toast(g.summary(sel) + ". Nothing is deleted from here: approved files are listed under “You approved”.");
+                if (PlanStore.finalized(a) != 0) { a.toast(PlanStore.LOCKED); return; }
+                if (!g.allowed(sel)) { a.toast("At least one copy stays."); return; }
+                g.apply(a, sel);
+                a.toast(g.summary(sel) + ". Your plan is updated; nothing is deleted until you confirm the clean-up.");
                 a.onBackPressed();
             }
         });
@@ -267,10 +267,12 @@ public final class CompareScreen extends Screen {
         }
         why.setText(b.toString());
         int n = sel.size();
-        if (n == g.members.size()) { warn.setText("All " + n + " are ticked: nothing of this photo would stay."); warn.setVisibility(View.VISIBLE); }
+        boolean ok = g.allowed(sel);
+        if (!ok) { warn.setText("All " + n + " are ticked. At least one copy stays: untick one."); warn.setVisibility(View.VISIBLE); }
         else if (sel.contains(g.best.rel)) { warn.setText("You're keeping a different one than the suggested ★ best shot."); warn.setVisibility(View.VISIBLE); }
         else warn.setVisibility(View.GONE);
-        apply.setText(onApply != null ? "Apply and next: " + g.summary(sel).toLowerCase(java.util.Locale.ROOT) : "Apply: " + g.summary(sel).toLowerCase(java.util.Locale.ROOT));
+        apply.setText(ok ? "Apply: " + g.summary(sel).toLowerCase(java.util.Locale.ROOT) : "Untick one to keep");
+        apply.setEnabled(ok); apply.setAlpha(ok ? 1f : 0.5f);
     }
 
     // ------------------------------------------------------------------ images

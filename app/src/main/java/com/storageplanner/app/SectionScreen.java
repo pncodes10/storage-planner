@@ -82,7 +82,7 @@ public final class SectionScreen extends Screen {
 
     private boolean locked() { return PlanStore.finalized(a) != 0; }
 
-    private void lockedToast() { a.toast("The plan is final. Tap Edit plan on the Review plan screen to change it."); }
+    private void lockedToast() { a.toast(PlanStore.LOCKED); }
 
     protected View build() {
         root = new LinearLayout(a);
@@ -431,11 +431,12 @@ public final class SectionScreen extends Screen {
         }
     }
 
-    /** A group's heading: name, copies, what it frees, and a tick once reviewed. */
+    /** A group's heading: name, copies, what it frees, Compare for pictures, and a tick once reviewed. */
     private final class Header {
         final LinearLayout root = Ui.row(a);
         final TextView title = Ui.text(a, "", 15, Ui.text, true), sub = Ui.text(a, "", 12, Ui.text2, false);
         final FrameLayout tickHolder = new FrameLayout(a);
+        final TextView compare = Ui.chip(a, "Compare", false);
 
         Header() {
             root.setPadding(dp(2), dp(12), 0, dp(6));
@@ -444,12 +445,19 @@ public final class SectionScreen extends Screen {
             Ui.ellipsizeMiddle(title);
             col.addView(title); col.addView(sub);
             root.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, dp(40)); cl.rightMargin = dp(8);
+            root.addView(compare, cl);
             root.addView(tickHolder, new LinearLayout.LayoutParams(dp(28), dp(28)));
             root.setLayoutParams(new AbsListView.LayoutParams(-1, -2));
             root.setTag(this);
         }
 
-        void bind(Unit u) {
+        void bind(final Unit u) {
+            int pics = 0;
+            for (FinalPlan.Entry e : u.members) if (FileKind.of(e.file) == FileKind.IMAGE && Thumbs.canPreview(e.file)) pics++;
+            compare.setVisibility(pics >= 2 ? View.VISIBLE : View.GONE);
+            compare.setContentDescription("Compare the " + u.members.size() + " copies of " + u.title + " side by side");
+            compare.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new CompareScreen(a, u.g, null, null)); } });
             long frees = 0; int del = 0;
             for (FinalPlan.Entry e : u.members) { frees += e.saved(); if (FinalPlan.DELETE.equals(e.action)) del++; }
             title.setText(u.title);

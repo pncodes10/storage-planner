@@ -3,6 +3,7 @@ package com.storageplanner.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.storageplanner.core.AppPlan;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.Decisions;
@@ -63,6 +64,9 @@ final class PlanStore {
         return entries;
     }
 
+    /** What the suggested plan frees, as the home screen says it. */
+    static long frees(Context c) { return com.storageplanner.core.ReviewPlan.plannedTotals(entries(c), null).freed(); }
+
     /** The plan entry of a file (null if it has none). */
     static FinalPlan.Entry entry(Context c, String rel) {
         List<FinalPlan.Entry> l = entries(c);
@@ -118,6 +122,40 @@ final class PlanStore {
         }
         entries = null; byRel = null;
         save(c);
+    }
+
+    /** Shown when a change is asked for while the plan is finalized. */
+    static final String LOCKED = "The plan is final. Tap Edit plan on the Review plan screen to change it.";
+
+    /** A file goes back to the plan's own suggestion: forgets your choice, and a keep or approval from an earlier version. */
+    static void clearChoice(Context c, String rel) {
+        Session.kept.remove(rel); Session.accepted.remove(rel);
+        Session.saveDecisions(c);
+        Map<String, String> none = new java.util.HashMap<String, String>();
+        none.put(rel, null);
+        restoreChoices(c, none);
+    }
+
+    // ---- installed apps (core/AppPlan): your choices are kept by unit id in Session.kept and Session.accepted
+    /** What the plan does with an app or its cache; null when you keep it or nothing is suggested. */
+    static com.storageplanner.core.Option appOption(com.storageplanner.core.Unit u) { return AppPlan.option(u, Session.kept, Session.accepted); }
+
+    static boolean appApproved(com.storageplanner.core.Unit u) { return AppPlan.approved(u, Session.kept, Session.accepted); }
+
+    /** Keep = suggest nothing for these (also forgets an approval). */
+    static void setAppKept(Context c, Collection<com.storageplanner.core.Unit> units, boolean keep) {
+        for (com.storageplanner.core.Unit u : units) { if (keep) { Session.kept.add(u.id); Session.accepted.remove(u.id); } else Session.kept.remove(u.id); }
+        Session.saveDecisions(c);
+    }
+
+    /** Approve = you want what the plan suggests for these now, also when a later analysis would suggest something else. */
+    static void setAppApproved(Context c, Collection<com.storageplanner.core.Unit> units, boolean on) {
+        for (com.storageplanner.core.Unit u : units) {
+            if (!on) { Session.accepted.remove(u.id); continue; }
+            com.storageplanner.core.Option o = appOption(u);
+            if (o != null) { Session.accepted.put(u.id, o.technique); Session.kept.remove(u.id); }
+        }
+        Session.saveDecisions(c);
     }
 
     /**
@@ -391,14 +429,14 @@ final class PlanStore {
                         android.util.Log.i("StoragePlanner", "Learner: trained " + learner(c).size() + " examples in " + ms + " ms");
                         if (!current) { trainLater(c); return; }
                         MainActivity m = MainActivity.current;
-                        if (m != null && (m.showing(PlanScreen.class) || m.showing(CleanupScreen.class))) MainActivity.planChanged();
+                        if (m != null && (m.showing(PlanScreen.class))) MainActivity.planChanged();
                     }
                 });
             }
         });
     }
 
-    // ---- saving: one writer thread, one save a moment after the changes stop, written to a temp file and renamed
+    // ---- saving: on the app's one writer thread (Saver), one save a moment after the changes stop, written to a temp file and renamed
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
     private static Runnable pendingLearnerSave;
 
@@ -449,16 +487,6 @@ final class PlanStore {
     }
 
     // ---- analysis settings (shown on the Settings page)
-    /** Used space to reach, in GB; default the 70-of-128 GB ratio of the phone. */
-    static double targetGb(Context c) {
-        float v = prefs(c).getFloat("target_gb", -1);
-        if (v > 0) return v;
-        long total = new AndroidPlatform(c).totalBytes();
-        return Math.max(1, Math.round(total / 1e9 * 70.0 / 128.0));
-    }
-
-    static void setTargetGb(Context c, double gb) { prefs(c).edit().putFloat("target_gb", (float) gb).apply(); }
-
     /** Analyse at most this many pictures, the newest (0 = all). */
     static int maxPictures(Context c) { return prefs(c).getInt("max_pictures", 0); }
 
@@ -473,20 +501,6 @@ final class PlanStore {
     static int minPdfKb(Context c) { return prefs(c).getInt("min_pdf_kb", 100); }
 
     static void setMinPdfKb(Context c, int kb) { prefs(c).edit().putInt("min_pdf_kb", Math.max(0, kb)).apply(); }
-
-    /** A PDF this many MB or bigger is large: shrunk when it is a scan, suggested by what is in it (0 = none is large). */
-    static int largePdfMb(Context c) { return prefs(c).getInt("large_pdf_mb", 10); }
-
-    static void setLargePdfMb(Context c, int mb) {
-        prefs(c).edit().putInt("large_pdf_mb", Math.max(0, mb)).apply();
-        applyPdfLimits(c);
-    }
-
-    /** Hands the large-PDF size to the rules (Tags reads PdfCheck.largeBytes). */
-    static void applyPdfLimits(Context c) {
-        int mb = largePdfMb(c);
-        com.storageplanner.core.PdfCheck.largeBytes = mb <= 0 ? Long.MAX_VALUE : mb * 1000L * 1000L;
-    }
 
     static boolean measure(Context c) { return prefs(c).getBoolean("measure", true); }
 

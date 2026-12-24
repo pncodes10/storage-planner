@@ -10,7 +10,6 @@ import android.text.style.ForegroundColorSpan;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import com.storageplanner.R;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -25,7 +24,6 @@ import com.storageplanner.core.ReviewPlan;
  * a debug build (Dev) adds Google Photos and the Algorithm Lab here.
  */
 public final class SetupScreen extends Screen {
-    private TextView updateLine;
     private LinearLayout L, permCard, devBox, stateBox;
     private TextView usedLine, freeLine, filesStatus, usageStatus;
     private View filesBtn, usageBtn;
@@ -49,15 +47,6 @@ public final class SetupScreen extends Screen {
         L.setPadding(dp(16), dp(8), dp(16), dp(32));
         sv.addView(L);
 
-        // header: logo and the promise
-        LinearLayout head = Ui.row(a);
-        head.addView(Ui.appTile(a, 52));
-        TextView promise = Ui.text(a, "Free up space safely. Everything stays on your phone, and nothing is deleted unless you say so.", 14, Ui.text2, false);
-        LinearLayout.LayoutParams pl0 = new LinearLayout.LayoutParams(0, -2, 1); pl0.leftMargin = dp(14);
-        head.addView(promise, pl0);
-        head.setFocusable(true);
-        card(head, 4);
-
         // storage hero: ring + numbers + capacity bar
         LinearLayout st = Ui.heroCard(a);
         LinearLayout top = Ui.row(a);
@@ -78,7 +67,7 @@ public final class SetupScreen extends Screen {
         meter = new MeterView(a);
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, -2); ml.topMargin = dp(14);
         st.addView(meter, ml);
-        card(st, 14);
+        card(st, 4);
 
         // the state of the analysis: idle, running or done (see renderState)
         stateBox = new LinearLayout(a);
@@ -112,30 +101,6 @@ public final class SetupScreen extends Screen {
         add(permCard, usageBtn, 10);
         card(permCard, 16);
 
-        // app updates
-        LinearLayout upd = Ui.card(a);
-        upd.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_download, Ui.accent, "App updates", 18, Ui.text, null, null));
-        Ui.add(upd, Ui.text(a, "Version " + Updater.installedVersion(a) + ". Over the internet this app only asks GitHub for the latest release "
-                + "(nothing about your phone or files is sent)" + (Dev.TOOLS ? " and, if you sign in with Google on the Google Photos screen, talks to Google" : "") + ". Updates are checked against a published "
-                + "checksum, and Android asks you before installing.", 14, Ui.text2, false), 10);
-        updateLine = Ui.add(upd, Ui.text(a, "", 15, Ui.text, false), 8);
-        updateLine.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        CheckBox autoBox = new CheckBox(a);
-        autoBox.setText("Check for updates every time the app starts");
-        autoBox.setTextColor(Ui.text);
-        autoBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        autoBox.setButtonTintList(ColorStateList.valueOf(Ui.accent));
-        autoBox.setChecked(Updater.autoCheck(a));
-        autoBox.setMinHeight(dp(48));
-        autoBox.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) { Updater.setAutoCheck(a, on); }
-        });
-        upd.addView(autoBox, new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout updBtn = Ui.pill(a, "Check for updates", com.storageplanner.R.drawable.ic_download, false);
-        updBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.checkForUpdates(true); } });
-        Ui.addView(upd, updBtn, 8);
-        card(upd, 16);
-
         // settings and, in developer mode, the Algorithm Lab
         devBox = new LinearLayout(a);
         devBox.setOrientation(LinearLayout.VERTICAL);
@@ -167,12 +132,10 @@ public final class SetupScreen extends Screen {
         String tail = Report.gb(free) + " free";
         sp.setSpan(new ForegroundColorSpan(Ui.lightBlue), sp.length() - tail.length(), sp.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         freeLine.setText(sp);
-        updateLine.setText(MainActivity.updateStatus);
-        updateLine.setVisibility(MainActivity.updateStatus.isEmpty() ? View.GONE : View.VISIBLE);
         boolean running = AnalysisState.running, loading = ResultFiles.loading;
         boolean results = Session.hasResults() && !running && !loading;
         FinalPlan.Totals t = results ? ReviewPlan.plannedTotals(PlanStore.entries(a), null) : null;
-        meter.set(total, used, t == null ? 0 : t.freed(), (long) (PlanStore.targetGb(a) * 1e9));
+        meter.set(total, used, t == null ? 0 : t.freed());
         meter.setContentDescription(Report.gb(used) + " used of " + Report.gb(total) + (t == null ? "" : ", your plan frees " + Report.size(t.freed())));
 
         boolean files = AndroidPlatform.hasFilesAccess(a), usage = AndroidPlatform.hasUsageAccess(a);
@@ -186,7 +149,7 @@ public final class SetupScreen extends Screen {
         renderState(running, loading, results);
 
         devBox.removeAllViews();
-        LinearLayout settings = Ui.listRow(a, com.storageplanner.R.drawable.ic_settings, Ui.accent, "Settings", "Target, analysis and other options", null,
+        LinearLayout settings = Ui.listRow(a, com.storageplanner.R.drawable.ic_settings, Ui.accent, "Settings", "Rules, analysis, updates and other options", null,
                 new View.OnClickListener() { public void onClick(View v) { a.push(new SettingsScreen(a)); } });
         LinearLayout train = Ui.listRow(a, com.storageplanner.R.drawable.ic_sparkle, Ui.purple, "Train the model",
                 "Label 1,000 of your pictures keep, compress, extra compress or delete", null,
@@ -226,7 +189,7 @@ public final class SetupScreen extends Screen {
 
     private void startAnalysis() {
         if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Allow access to files first."); return; }
-        a.startAnalysis(PlanStore.targetGb(a), PlanStore.measure(a));
+        a.startAnalysis(PlanStore.measure(a));
         refresh();
     }
 
@@ -300,7 +263,7 @@ public final class SetupScreen extends Screen {
     private void idle() {
         LinearLayout c = Ui.card(a);
         c.addView(Ui.heading(a, "Find what you can free", 20));
-        String paused = AnalysisScreen.pausedLine(a);
+        String paused = AnalysisRunner.pausedLine(a);
         Ui.add(c, Ui.text(a, paused != null ? paused + ". Carry on from where you stopped."
                 : "Nothing is deleted until you review the plan and confirm.", 14, Ui.text2, false), 4);
         if (AnalysisState.message != null && !AnalysisState.message.isEmpty()) Ui.add(c, Ui.text(a, AnalysisState.message, 14, Ui.keepInk, false), 8);
@@ -445,7 +408,7 @@ public final class SetupScreen extends Screen {
         java.util.Set<String> reviewed = Reviews.set(a, all);
         ReviewPlan.Progress pr = ReviewPlan.progress(all, null, reviewed);
         long fin = PlanStore.finalized(a);
-        String pz = AnalysisScreen.pausedLine(a);
+        String pz = AnalysisRunner.pausedLine(a);
 
         LinearLayout c = Ui.heroCard(a);
         TextView state = Ui.text(a, pz != null ? "PAUSED · " + pz.toUpperCase(java.util.Locale.ROOT).replace("PAUSED · ", "") : fin == 0 ? "YOUR PLAN · DRAFT" : "YOUR PLAN · FINALIZED",
@@ -476,7 +439,7 @@ public final class SetupScreen extends Screen {
         if (!Session.breakdown.isEmpty()) {
             LinearLayout sp = Ui.card(a);
             sp.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_chart, Ui.accent, "What's using space", 18, Ui.text, "See all", new View.OnClickListener() {
-                public void onClick(View v) { a.push(new OverviewScreen(a)); }
+                public void onClick(View v) { a.push(new PlanScreen(a)); }
             }));
             final java.util.Map<String, Long> bd = Session.breakdown;
             java.util.List<String> cats = new java.util.ArrayList<String>(bd.keySet());
@@ -551,7 +514,7 @@ public final class SetupScreen extends Screen {
         long caches = 0;
         for (com.storageplanner.core.AppItem ap : Session.result.apps) caches += ap.cacheBytes;
         java.util.List<com.storageplanner.core.AppItem> streaming = com.storageplanner.core.Streaming.withDownloads(Session.result.apps);
-        long[] unused = CleanupScreen.unusedApps();
+        long[] unused = AppSpace.unusedApps();
         if (caches <= 0 && streaming.isEmpty() && unused[0] == 0) return;
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);

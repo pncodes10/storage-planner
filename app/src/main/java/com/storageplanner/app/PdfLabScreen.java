@@ -26,7 +26,6 @@ import com.storageplanner.core.TextRules;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -214,7 +213,7 @@ final class PdfLabScreen extends Screen {
         if (v.date > 0) s.append("Date found: ").append(Ui.date(v.date)).append(String.format(Locale.US, " (%d days ago)", Math.round((now - v.date) / 86400000.0))).append('\n');
         s.append("Scan: ").append(si.scanned() ? "yes, the pages are pictures" : si.pictureHeavy() ? "mostly pictures, with some text" : "no")
                 .append(" (").append(si).append(")")
-                .append(large ? "; large (" + PlanStore.largePdfMb(a) + " MB or more)" : "; not large").append('\n');
+                .append(large ? "; large (" + PdfCheck.largeBytes / 1000000 + " MB or more)" : "; not large").append('\n');
         PdfCheck.Decision d = PdfCheck.decide(f, RulesStore.get(a).copy(), now);
         s.append("\nThe plan: ");
         if (d.protectedPaper) s.append(PdfCheck.UNREAD.equals(v.kind) ? "KEEP: it could not be read, so it is never suggested for removal (only an identical copy may go)"

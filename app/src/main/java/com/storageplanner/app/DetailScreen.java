@@ -11,6 +11,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.storageplanner.core.FileItem;
+import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Option;
 import com.storageplanner.core.Report;
 import com.storageplanner.core.Unit;
@@ -20,7 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Everything about one file or app: preview, facts, every flag and its status, the related kept copy, actions. */
+/** Everything about one file or app: preview, facts, its place in the plan and why, the copies it belongs to, actions. */
 public final class DetailScreen extends Screen {
     private final Row row;
     private LinearLayout content;
@@ -179,15 +180,28 @@ public final class DetailScreen extends Screen {
     }
 
     // ------------------------------------------------------------------ flags
+    /** The file's place in the plan; null for apps, and for files already in the phone's trash. */
+    private FinalPlan.Entry entry() { return row.file == null ? null : PlanStore.entry(a, row.file.rel); }
+
     private void flags() {
         Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_warning, Ui.amber, "Why it's flagged", 22, Ui.text, null, null), 24);
+        FinalPlan.Entry e = entry();
+        if (e != null && (row.flagged() || e.chosen || !FinalPlan.KEEP.equals(e.action))) {
+            LinearLayout c = Ui.card(a);
+            String what = "Your plan: " + FinalPlan.actionLabel(e.action) + (e.saved() > 0 ? ", frees " + Report.size(e.saved()) + (e.option.exact ? "" : " (est.)") : "");
+            c.addView(Ui.text(a, what, 16, Ui.actionInk(e.action), true));
+            String by = e.chosen ? "You chose this." : e.learned != null ? "Learned from your choices: " + e.learned
+                    : e.byModel ? "Suggested by the trained model." : "Suggested by the rules below.";
+            Ui.add(c, Ui.text(a, by, 14, Ui.text2, false), 4);
+            c.setContentDescription(what + ". " + by);
+            addCard(c, 10);
+        }
         if (!row.flagged()) {
-            Ui.add(content, Ui.text(a, "Not flagged. Nothing is recommended for this item.", 15, Ui.text2, false), 8);
+            Ui.add(content, Ui.text(a, "Not flagged. No rule suggests anything for this item.", 15, Ui.text2, false), 8);
             return;
         }
-        boolean kept = row.anyKept();
         for (Unit u : row.units) {
-            Option chosen = Session.plan.chosen.get(u);
+            Option chosen = row.file != null ? (e == null ? null : e.option) : PlanStore.appOption(u);
             for (Option o : u.options) {
                 LinearLayout c = Ui.card(a);
                 LinearLayout top = Ui.row(a);
@@ -197,12 +211,15 @@ public final class DetailScreen extends Screen {
                 c.addView(top, new LinearLayout.LayoutParams(-1, -2));
                 Ui.add(c, Ui.text(a, o.technique, 16, Ui.text, true), 8);
                 Ui.add(c, Ui.text(a, o.why, 15, Ui.text2, false), 4);
-                String st; int col;
-                if (kept) { st = "You chose to keep this item. It is not in any plan."; col = Ui.text2; }
-                else if (o == chosen && Session.isAccepted(u)) { st = "Approved by you: locked into your plan."; col = Ui.green; }
-                else if (o == chosen) { st = "This is in your plan."; col = Ui.lightBlue; }
-                else if (chosen != null) { st = "Not chosen: “" + chosen.technique + "” is planned for this item instead."; col = Ui.text2; }
-                else { st = Session.mode == Session.MODE_SAFE && o.risk > Option.R2 ? "Not included at this risk level." : "Not needed to reach your target."; col = Ui.text2; }
+                String st; int col = Ui.text2;
+                if (o == chosen) {
+                    boolean yours = row.file != null ? e.chosen : PlanStore.appApproved(u);
+                    st = yours ? (row.file != null ? "In your plan: you chose it." : "Approved by you.") : "Suggested in your plan.";
+                    col = yours ? Ui.green : Ui.lightBlue;
+                } else if (row.file != null && e == null) st = "Not in the plan: the file is already in the phone's trash.";
+                else if (row.file == null && row.appKept()) st = "You keep this app: nothing is suggested for it.";
+                else if (chosen == null) st = "Not in the plan: the file is kept.";
+                else st = "Not chosen: \u201c" + chosen.technique + "\u201d is in the plan instead.";
                 Ui.add(c, Ui.text(a, st, 15, col, true), 8);
                 c.setContentDescription(o.technique + ". Risk: " + Ui.TIER_SPOKEN[o.risk] + ". Frees " + Report.size(o.saved)
                         + (o.exact ? "" : ", estimated") + ". " + o.why + ". " + st);
@@ -238,7 +255,7 @@ public final class DetailScreen extends Screen {
             LinearLayout cmp = Ui.pill(a, "Compare side by side and choose", com.storageplanner.R.drawable.ic_photo, true);
             cmp.setContentDescription("Compare the " + g.members.size() + " copies side by side and tick which ones to delete");
             cmp.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { a.push(new CompareScreen(a, g, g.current(), g.best, f == g.best ? null : f, null)); }
+                public void onClick(View v) { a.push(new CompareScreen(a, g, g.best, f == g.best ? null : f)); }
             });
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.topMargin = dp(10);
             content.addView(cmp, cl);
@@ -311,44 +328,68 @@ public final class DetailScreen extends Screen {
                 add(btns, dl);
             }
         }
-        if (row.flagged() && !row.anyKept()) {
-            final boolean acc = row.anyAccepted();
-            final Unit planned = plannedUnit();
-            if (acc || planned != null) {
-                LinearLayout ab = Ui.pill(a, acc ? "Undo approval" : "Accept this decision", com.storageplanner.R.drawable.ic_check_circle, false);
-                ab.setContentDescription(acc ? "Remove your approval of the planned action" : "Accept the planned action: " + Session.plan.chosen.get(planned).technique);
-                ab.setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (acc) { for (Unit u : row.units) Session.setAccepted(a, u, null); }
-                        else Session.setAccepted(a, planned, Session.plan.chosen.get(planned).technique);
-                        refresh();
-                        content.announceForAccessibility(acc ? "Approval removed. Plan updated." : "Accepted. Plan updated.");
-                    }
-                });
-                add(btns, ab);
-            }
-        }
-        if (row.flagged()) {
-            final boolean kept = row.anyKept();
-            LinearLayout k = Ui.pill(a, kept ? "Include in planning again" : "Keep this — leave it out of the plan", com.storageplanner.R.drawable.ic_shield, false);
-            k.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    Session.setKept(a, row.units, !kept);
-                    refresh();
-                    content.announceForAccessibility(kept ? "Included. Plan updated." : "Kept. Plan updated.");
-                }
-            });
-            add(btns, k);
-        }
-        Ui.add(btns, Ui.text(a, "Storage Planner never deletes or changes files. Use the viewer, your gallery or file manager to act.", 13, Ui.text2, false), 12);
+        if (row.file != null) fileChoice(btns); else appChoice(btns);
+        Ui.add(btns, Ui.text(a, row.file != null ? "Nothing is deleted from here. Files are removed only when you confirm the clean-up, and go to the Recycle bin."
+                : "Storage Planner cannot remove an app itself. Use the button above to archive, uninstall or clear it in Android's settings.", 13, Ui.text2, false), 12);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(24);
         content.addView(btns, lp);
     }
 
-    /** The unit of this row that currently has a planned action, if any. */
-    private Unit plannedUnit() {
-        for (Unit u : row.units) if (Session.plan.chosen.containsKey(u)) return u;
-        return null;
+    /** Keep the file, or go back to what the plan suggests for it. */
+    private void fileChoice(LinearLayout btns) {
+        final FinalPlan.Entry e = entry();
+        if (e == null) return;
+        if (!FinalPlan.KEEP.equals(e.action)) {
+            LinearLayout k = Ui.pill(a, "Keep this file", com.storageplanner.R.drawable.ic_shield, false);
+            k.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (PlanStore.finalized(a) != 0) { a.toast(PlanStore.LOCKED); return; }
+                    PlanStore.set(a, java.util.Collections.singletonList(e), FinalPlan.KEEP);
+                    refresh();
+                    content.announceForAccessibility("Kept. Plan updated.");
+                }
+            });
+            add(btns, k);
+        }
+        if (e.chosen) {
+            LinearLayout k = Ui.pill(a, "Undo my choice, use the suggestion", com.storageplanner.R.drawable.ic_history, false);
+            k.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (PlanStore.finalized(a) != 0) { a.toast(PlanStore.LOCKED); return; }
+                    PlanStore.clearChoice(a, row.file.rel);
+                    refresh();
+                    content.announceForAccessibility("The suggestion applies again. Plan updated.");
+                }
+            });
+            add(btns, k);
+        }
+    }
+
+    /** Approve what is suggested for the app, or keep the app. */
+    private void appChoice(LinearLayout btns) {
+        if (!row.flagged()) return;
+        final boolean kept = row.appKept();
+        if (!kept) {
+            final boolean acc = row.appApproved();
+            LinearLayout ab = Ui.pill(a, acc ? "Undo approval" : "Approve the suggestion", com.storageplanner.R.drawable.ic_check_circle, false);
+            ab.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    PlanStore.setAppApproved(a, row.units, !acc);
+                    refresh();
+                    content.announceForAccessibility(acc ? "Approval removed." : "Approved.");
+                }
+            });
+            add(btns, ab);
+        }
+        LinearLayout k = Ui.pill(a, kept ? "Include this app again" : "Keep this app", com.storageplanner.R.drawable.ic_shield, false);
+        k.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                PlanStore.setAppKept(a, row.units, !kept);
+                refresh();
+                content.announceForAccessibility(kept ? "Included again." : "Kept.");
+            }
+        });
+        add(btns, k);
     }
 
     private void add(LinearLayout p, View b) {

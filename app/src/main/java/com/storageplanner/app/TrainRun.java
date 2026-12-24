@@ -20,7 +20,6 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -261,7 +260,7 @@ final class TrainRun {
 
     private static void saveResults(Context c, Scanner.Result r, int sdk) {
         ResultStore.Saved s = new ResultStore.Saved();
-        s.result = r; s.est = new Estimates(); s.sdk = sdk; s.mode = Session.mode;
+        s.result = r; s.est = new Estimates(); s.sdk = sdk;
         AtomicFile af = file(c, RESULTS);
         FileOutputStream fos = null;
         try {

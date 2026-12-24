@@ -96,8 +96,8 @@ final class ResultFiles {
 
     static ResultStore.Saved snapshot() {
         ResultStore.Saved s = new ResultStore.Saved();
-        s.result = Session.result; s.est = Session.est; s.targetUsed = Session.targetUsed;
-        s.appStats = Session.appStats; s.sdk = Session.sdk; s.mode = Session.mode;
+        s.result = Session.result; s.est = Session.est;
+        s.appStats = Session.appStats; s.sdk = Session.sdk;
         return s;
     }
 

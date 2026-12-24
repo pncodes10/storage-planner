@@ -344,9 +344,7 @@ public final class SearchScreen extends Screen implements PictureGrid.Host {
         if (cv.analysed == 0) {
             LinearLayout c = Ui.card(a);
             c.addView(Ui.heading(a, "No pictures are analysed yet", 18));
-            Ui.add(c, Ui.text(a, AnalysisRunner.sortPictures(a)
-                    ? "Search finds pictures by what the analysis learned about them: kind of picture, text, scene, faces and what Mirage sees. Analyse your pictures to start."
-                    : "Sorting pictures is turned off in Settings (“Sort pictures into categories and read the text in them”). Turn it on and analyse to use search.", 15, Ui.text2, false), 6);
+            Ui.add(c, Ui.text(a, "Search finds pictures by what the analysis learned about them: kind of picture, text, scene, faces and what Mirage sees. Analyse your pictures to start.", 15, Ui.text2, false), 6);
             Ui.addView(emptyBox, c, 12);
             addCoverageButtons(c, cv);
             return;
@@ -392,7 +390,7 @@ public final class SearchScreen extends Screen implements PictureGrid.Host {
             go.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Allow access to files first (Home)."); return; }
-                    a.startAnalysis(PlanStore.targetGb(a), PlanStore.measure(a));
+                    a.startAnalysis(PlanStore.measure(a));
                 }
             });
             Ui.addView(box, go, 8);
@@ -468,7 +466,7 @@ public final class SearchScreen extends Screen implements PictureGrid.Host {
     private void act(String action) {
         List<FileItem> l = pickedFiles();
         if (l.isEmpty()) return;
-        if (locked()) { a.toast("The plan is final. Tap Edit plan on the Review plan screen to change it."); return; }
+        if (locked()) { a.toast(PlanStore.LOCKED); return; }
         if (FinalPlan.DELETE.equals(action) && PictureActions.hasId(l) && !confirmId) {     // sensitive: a second tap, no dialog
             confirmId = true; updateActions();
             a.toast("Some of these look like ID documents. Tap Delete again to delete them anyway.");

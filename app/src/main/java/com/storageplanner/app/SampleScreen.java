@@ -240,9 +240,7 @@ public final class SampleScreen extends Screen {
         if (AnalysisState.running) { a.toast("An analysis is already running."); return; }
         if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Grant all files access first (on the start screen)."); return; }
         if (readCounts() == null) return;
-        long total = new AndroidPlatform(a).totalBytes();
-        double gb = Math.max(1, total / 1e9 * 70.0 / 128.0);          // the start screen's default target
-        a.startAnalysis(gb, false, true);
+        a.startAnalysis(false, true);
         a.showStart();
     }
 

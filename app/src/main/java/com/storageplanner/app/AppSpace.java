@@ -9,9 +9,9 @@ import android.os.storage.StorageManager;
 import android.widget.Toast;
 
 import com.storageplanner.core.AppItem;
+import com.storageplanner.core.AppPlan;
 import com.storageplanner.core.Report;
 import com.storageplanner.core.Streaming;
-import com.storageplanner.core.Techniques;
 
 /**
  * Space inside other apps, which this app cannot remove itself: all app caches at once (Android's own "clear app
@@ -23,7 +23,7 @@ final class AppSpace {
 
     static final int REQ_CLEAR_CACHES = 4730;
 
-    /** Android's screen that clears every app's cache; before Android 11, the list of apps to clear one by one. */
+    /** Android's screen that clears every app's cache; before Android 11, the installed apps, to clear one by one. */
     static void clearAllCaches(MainActivity a) {
         if (TestMode.on()) { a.toast("Off in test mode: this would clear your real apps' caches."); return; }
         if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
@@ -35,7 +35,7 @@ final class AppSpace {
             }
         }
         Toast.makeText(a, "This phone can't clear all caches at once. Tap each app, then Storage > Clear cache.", Toast.LENGTH_LONG).show();
-        a.push(ListScreen.technique(a, Techniques.CACHE));
+        a.push(ListScreen.apps(a));
     }
 
     /** Android's answer to {@link #clearAllCaches}. */
@@ -43,6 +43,12 @@ final class AppSpace {
         LabLog.line(a, "clear app caches: " + (ok ? "done" : "not done"));
         Toast.makeText(a, ok ? "App caches cleared. Analyse again to see the new numbers." : "App caches were not cleared.",
                 Toast.LENGTH_LONG).show();
+    }
+
+    /** {count, bytes} of the installed apps the plan uninstalls or archives; the ones you keep are left out. */
+    static long[] unusedApps() {
+        if (Session.ub == null || !Session.appStats) return new long[]{0, 0};
+        return AppPlan.unused(Session.ub.units, Session.kept, Session.accepted);
     }
 
     /** Opens the app (its downloads are inside it); falls back to its Android settings page. */

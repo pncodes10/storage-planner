@@ -106,7 +106,10 @@ public final class RulesScreen extends Screen {
     }
 
     private static final Runnable planNote = new Runnable() {
-        public void run() { if (note.length() > 0 && Session.hasResults()) note += " Your plan now frees " + Report.gb(Session.plan.saved()) + "."; }
+        public void run() {
+            MainActivity m = MainActivity.current;
+            if (m != null && note.length() > 0 && Session.hasResults()) note += " Your plan now frees " + Report.gb(PlanStore.frees(m)) + ".";
+        }
     };
 
     private void showStatus() {

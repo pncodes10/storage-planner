@@ -35,17 +35,15 @@ final class AnalysisRunner {
         long saved;          // bytes the plan frees (for the notification)
     }
 
-    static Outcome run(final Context app, double targetGb, boolean measure, Scanner.Progress pr) { return run(app, targetGb, measure, false, pr); }
-
     /** sample: analyse only the pictures picked on Try on my pictures (SampleScreen.limit), not the whole phone. */
-    static Outcome run(final Context app, double targetGb, boolean measure, boolean sample, Scanner.Progress pr0) {
+    static Outcome run(final Context app, boolean measure, boolean sample, Scanner.Progress pr0) {
         Scanner.Progress pr = pr0;
         Outcome o = new Outcome();
         ResultFiles.setRunning(app, true);
         try {
             AndroidPlatform pf = new AndroidPlatform(app);
             Scanner.Options opt = new Scanner.Options();
-            opt.sortPictures = sortPictures(app);
+            opt.sortPictures = true;              // always (a "no" saved by 4.6.1 or earlier is ignored)
             Perf.apply(app, opt);
             final Perf.Timer timer = new Perf.Timer();
             final Scanner.Progress inner = pr;
@@ -53,12 +51,11 @@ final class AnalysisRunner {
                 public void update(String stage, int done, int total) { timer.tick(stage, done, total); inner.update(stage, done, total); }
                 public boolean cancelled() { return inner.cancelled(); }
             };
-            if (sample) { opt.limit = SampleScreen.limit(app); opt.sortPictures = true; }
+            if (sample) { opt.limit = SampleScreen.limit(app); }
             else {                                                                       // the Settings limits on pictures
                 opt.maxPictures = PlanStore.maxPictures(app);
                 opt.minPictureBytes = PlanStore.minPictureKb(app) * 1000L;
                 opt.minPdfBytes = PlanStore.minPdfKb(app) * 1000L;
-                PlanStore.applyPdfLimits(app);
             }
             // a limited run on Try on my pictures starts from scratch: timing it against saved results would measure nothing
             ResultStore.Saved prev = sample ? null : ResultFiles.load(app);               // unchanged pictures are not measured or read again
@@ -84,7 +81,7 @@ final class AnalysisRunner {
                     // what is done is saved now and then, so a crash or a killed app loses little: it opens as a paused plan
                     if (partSaves && System.currentTimeMillis() - lastSave > SAVE_EVERY_MS) {
                         lastSave = System.currentTimeMillis();
-                        saveAs(app, r, new Estimates(), targetGb, pf, sdk);
+                        saveAs(app, r, new Estimates(), pf, sdk);
                         setPaused(app, ft - fd, ft);
                     }
                 }
@@ -117,8 +114,8 @@ final class AnalysisRunner {
             final UnitBuilder ub = new UnitBuilder(r, est, pf.sdkInt(), RulesStore.get(app));
 
             final ResultStore.Saved s = new ResultStore.Saved();
-            s.result = r; s.est = est; s.targetUsed = (long) (targetGb * 1e9);
-            s.appStats = pf.appStatsAvailable; s.sdk = pf.sdkInt(); s.mode = Session.mode;
+            s.result = r; s.est = est;
+            s.appStats = pf.appStatsAvailable; s.sdk = pf.sdkInt();
             pr.update("Saving results", 0, 0);
             ResultFiles.save(app, s);                 // a failed save only costs a rescan after process death
             setLastSample(app, r.sample);             // the overview says when the plan covers only some pictures
@@ -130,9 +127,9 @@ final class AnalysisRunner {
                 public void run() {
                     try {
                         Session.loadKept(app);
-                        Session.set(s.result, ub, s.est, s.targetUsed, s.appStats, s.sdk);
+                        Session.set(s.result, ub, s.est, s.appStats, s.sdk);
                         if (RulesStore.version() != rulesVersion) Session.rebuild(app, null);       // the rules were saved while the scan ran
-                        saved[0] = Session.plan.saved();
+                        saved[0] = PlanStore.frees(app);
                     } finally { set.countDown(); }
                 }
             });
@@ -189,10 +186,10 @@ final class AnalysisRunner {
     }
 
     /** Saves the files done so far (the rest pending) as the last results. */
-    static void saveAs(Context app, Scanner.Result r, Estimates est, double targetGb, AndroidPlatform pf, int sdk) {
+    static void saveAs(Context app, Scanner.Result r, Estimates est, AndroidPlatform pf, int sdk) {
         ResultStore.Saved s = new ResultStore.Saved();
-        s.result = r; s.est = est; s.targetUsed = (long) (targetGb * 1e9);
-        s.appStats = pf.appStatsAvailable; s.sdk = sdk; s.mode = Session.mode;
+        s.result = r; s.est = est;
+        s.appStats = pf.appStatsAvailable; s.sdk = sdk;
         ResultFiles.save(app, s);
     }
 
@@ -201,6 +198,12 @@ final class AnalysisRunner {
         android.content.SharedPreferences p = c.getSharedPreferences("analysis", Context.MODE_PRIVATE);
         int n = p.getInt("paused_pending", 0), t = p.getInt("paused_total", 0);
         return n > 0 && t > 0 ? new int[]{n, t} : null;
+    }
+
+    /** "Paused · 1,240 of 8,912 files done" for the home screen; null after a finished analysis. */
+    static String pausedLine(Context c) {
+        int[] p = paused(c);
+        return p == null ? null : String.format(java.util.Locale.US, "Paused · %,d of %,d files done", p[1] - p[0], p[1]);
     }
 
     static void setPaused(Context c, int pending, int total) {
@@ -215,8 +218,6 @@ final class AnalysisRunner {
         e.apply();
     }
 
-    static boolean sortPictures(Context c) { return c.getSharedPreferences("analysis", Context.MODE_PRIVATE).getBoolean("sort_pictures", true); }
-    static void setSortPictures(Context c, boolean on) { c.getSharedPreferences("analysis", Context.MODE_PRIVATE).edit().putBoolean("sort_pictures", on).apply(); }
 
     /** Progress callback that feeds AnalysisState (the activity) plus an optional extra sink (the notification). */
     static Scanner.Progress progress(final Scanner.Progress extra) {

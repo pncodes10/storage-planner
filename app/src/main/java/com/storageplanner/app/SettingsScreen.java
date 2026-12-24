@@ -13,11 +13,11 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
-import java.util.Locale;
 
-/** Settings: what the analysis aims for, your rules, developer mode (shows the Algorithm Lab), about. */
+/** Settings: your rules, the analysis, learning, the trained model, app updates, about; and in debug builds the developer tools. */
 public final class SettingsScreen extends Screen {
     private LinearLayout content;
+    private TextView updateLine;
 
     public SettingsScreen(MainActivity a) { super(a); }
 
@@ -76,26 +76,16 @@ public final class SettingsScreen extends Screen {
         if (content == null) return;
         content.removeAllViews();
 
+        // ---- rules
+        LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple);
+        Ui.add(ru, Ui.text(a, "Why files are suggested. Switch a rule off, change its numbers, or write your own.", 13, Ui.text2, false), 6);
+        LinearLayout rules = Ui.pill(a, "Your rules", com.storageplanner.R.drawable.ic_rules, false);
+        rules.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new RulesScreen(a)); } });
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(12);
+        ru.addView(rules, rl);
+
         // ---- analysis
         LinearLayout an = section("Analysis", com.storageplanner.R.drawable.ic_chart, Ui.blue);
-        TextView tl = Ui.add(an, Ui.text(a, "Target: used space to reach, in GB", 15, Ui.text, false), 10);
-        Ui.add(an, Ui.text(a, "The plan aims to bring your used storage down to this. The default fits the 70-of-128 GB ratio to your phone.", 13, Ui.text2, false), 2);
-        final EditText target = new EditText(a);
-        target.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        target.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        target.setTextColor(Ui.text);
-        target.setText(String.format(Locale.US, "%.0f", PlanStore.targetGb(a)));
-        target.setId(View.generateViewId());
-        tl.setLabelFor(target.getId());
-        target.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int st, int c, int af) {}
-            public void onTextChanged(CharSequence s, int st, int b, int c) {}
-            public void afterTextChanged(Editable s) {
-                try { double v = Double.parseDouble(s.toString().trim()); if (v > 0) PlanStore.setTargetGb(a, v); } catch (NumberFormatException ignored) {}
-            }
-        });
-        style(target);
-        Ui.addView(an, target, 8);
         number(an, "Pictures to analyse", "Only the newest this many pictures are analysed, so a run is quick when you want to try the "
                 + "screens. Leave empty or 0 for all of them. Other files and apps are still checked.", "All", PlanStore.maxPictures(a), new Num() {
             public void set(int v) { PlanStore.setMaxPictures(a, v); }
@@ -107,19 +97,12 @@ public final class SettingsScreen extends Screen {
         Ui.add(an, Ui.text(a, "These apply the next time you tap Analyse my storage.", 13, Ui.text2, false), 6);
         an.addView(check("Measure compression on a few of your photos (about a minute more, more accurate)", PlanStore.measure(a),
                 new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setMeasure(a, on); } }));
-        an.addView(check("Sort pictures into categories and read the text in them (the first time takes longer)", AnalysisRunner.sortPictures(a),
-                new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { AnalysisRunner.setSortPictures(a, on); } }));
 
         // ---- PDFs
         LinearLayout pd = section("PDFs", com.storageplanner.R.drawable.ic_pdf, Ui.pink);
         number(pd, "Skip PDFs smaller than (KB)", "PDFs under this size are not opened and read: their name alone decides what they are. "
                 + "They free little space. Leave empty or 0 to read every PDF. Applies the next time you analyse.", "Read all", PlanStore.minPdfKb(a), new Num() {
             public void set(int v) { PlanStore.setMinPdfKb(a, v); }
-        });
-        number(pd, "A large PDF is at least (MB)", "Large PDFs made of scanned pages are made smaller, and large books, manuals, brochures and "
-                + "old downloads are suggested for removal. Important papers are never removed. Leave empty or 0 to turn this off. "
-                + "Your plan updates right away.", "Off", PlanStore.largePdfMb(a), new Num() {
-            public void set(int v) { PlanStore.setLargePdfMb(a, v); Session.rebuild(a, null); }
         });
 
         // ---- learning from your changes
@@ -248,13 +231,16 @@ public final class SettingsScreen extends Screen {
         LinearLayout.LayoutParams tel = new LinearLayout.LayoutParams(-2, -2); tel.topMargin = dp(8);
         tm.addView(texp, tel);
 
-        // ---- rules
-        LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple);
-        Ui.add(ru, Ui.text(a, "Why files are suggested. Switch a rule off, change its numbers, or write your own.", 13, Ui.text2, false), 6);
-        LinearLayout rules = Ui.pill(a, "Your rules", com.storageplanner.R.drawable.ic_rules, false);
-        rules.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new RulesScreen(a)); } });
-        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(12);
-        ru.addView(rules, rl);
+        // ---- app updates
+        LinearLayout up = section("App updates", com.storageplanner.R.drawable.ic_download, Ui.accent);
+        Ui.add(up, Ui.text(a, "Version " + Updater.installedVersion(a) + ". The app asks GitHub for the latest release; nothing about your phone or files is sent. "
+                + "An update is checked against its checksum, and Android asks you before installing.", 13, Ui.text2, false), 6);
+        updateLine = Ui.add(up, Ui.text(a, "", 15, Ui.text, false), 8);
+        updateLine.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        showUpdateStatus();
+        up.addView(check("Check for updates every time the app starts", Updater.autoCheck(a),
+                new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { Updater.setAutoCheck(a, on); } }));
+        action(up, "Check for updates", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() { public void onClick(View v) { a.checkForUpdates(true); } });
 
         // ---- developer (debug builds only)
         if (Dev.TOOLS) developer();
@@ -369,6 +355,13 @@ public final class SettingsScreen extends Screen {
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.topMargin = dp(10);
         parent.addView(b, lp);
+    }
+
+    /** The update check's state: only this line changes, so a field being typed in keeps its text and focus. */
+    void showUpdateStatus() {
+        if (updateLine == null) return;
+        updateLine.setText(MainActivity.updateStatus);
+        updateLine.setVisibility(MainActivity.updateStatus.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private LinearLayout section(String title, int icon, int tint) {
