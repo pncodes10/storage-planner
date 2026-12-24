@@ -172,6 +172,8 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   with the card as it stands. **Undo** steps back, choices and marks included. The buttons under the card do the same as the
   swipes, a long press (or More) opens Keep / Compress / Delete, and *Why?* shows everything behind the suggestion
   (`core/Explain`). A card counts as reviewed for what it shows after a quarter of a second, like a tile.
+  The picture takes the height that is left, and what the card does and its links stay in sight above the buttons. With very
+  large letters the rest of the card scrolls; a swipe that starts on one file's picture is always a swipe.
 - **Order** (4.6): every section starts with the biggest saving, copies by what their whole group frees. *Sort* also offers
   newest first, oldest first and, where files are deleted, most sure first, with a heading per group. The choice is kept for
   every section. Installed apps sort by saving, longest unused or last used; the types and the biggest wins by what they free
