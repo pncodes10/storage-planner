@@ -302,6 +302,9 @@ public final class MainActivity extends Activity {
         } }, 300);
     }
 
+    /** Whether the app is on the screen. */
+    static boolean open() { return current != null && current.resumed; }
+
     /** Whether you are looking at Home: the app is open and nothing lies on top of it. */
     boolean homeOpen() { return resumed && current == this && !stack.isEmpty() && top() == setup; }
 

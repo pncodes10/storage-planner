@@ -21,7 +21,33 @@ import java.util.Map;
  */
 public final class Notices {
     public static final String BIG = "big", SHOTS = "shots", LATER = "later";
+    /** The kinds that offer files. */
     public static final String[] KINDS = {BIG, SHOTS, LATER};
+    /** The reminder to carry on with a paused analysis: it offers no file, so nothing of it is kept here. */
+    public static final String RESUME = "resume";
+    /** Not in the first hour after a pause: you have only just paused it. */
+    public static final long PAUSED_FOR_MS = 3600000L;
+
+    /**
+     * Whether the reminder is due: files are left, nothing analyses them now, and it has rested for an hour. at: when it was
+     * paused, or last saved before Android stopped it; 0 when that is not known (paused by an older version). A clock set
+     * back since doesn't hold it up.
+     */
+    public static boolean resumeDue(int left, boolean running, long at, long now) {
+        return left > 0 && !running && (at <= 0 || now < at || now - at >= PAUSED_FOR_MS);
+    }
+
+    /** What the reminder says: {title, text}. */
+    public static String[] resumeWords(int left, int total) {
+        String n = String.format(java.util.Locale.US, "%,d", left);
+        return new String[]{"Analysis paused: " + n + (left == 1 ? " file left" : " files left"),
+                String.format(java.util.Locale.US, "%,d of %,d are done. It carries on where it stopped.", Math.max(0, total - left), total)};
+    }
+
+    /** What a suggestion adds while files are left; "" when all are analysed. */
+    public static String soFar(int left) {
+        return left <= 0 ? "" : String.format(java.util.Locale.US, "The biggest found so far: %,d %s not analysed yet.", left, left == 1 ? "file is" : "files are");
+    }
 
     /** The biggest file is worth a notification from this size. */
     public static final long MIN_BYTES = 10000000L;
@@ -46,6 +72,7 @@ public final class Notices {
      */
     public static String refuse(FileItem f, Boolean favourite) {
         if (guarded(f) || Boolean.TRUE.equals(favourite)) return PROTECTED;
+        if (f.pending) return UNCHECKED;                      // the analysis has not come to it yet
         String kind = Tags.kind(f);
         boolean image = Tags.IMAGE.equals(kind), video = Tags.VIDEO.equals(kind);
         if ((image || video) && (favourite == null || f.favourite == null)) return FAVOURITE_UNKNOWN;

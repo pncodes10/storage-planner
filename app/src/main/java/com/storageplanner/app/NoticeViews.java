@@ -37,7 +37,7 @@ final class NoticeViews {
     private static boolean allowed(MainActivity a) { return NoticeStore.allowed(a, Notices.BIG) || NoticeStore.allowed(a, Notices.SHOTS); }
 
     /**
-     * The card on Home, after a finished analysis: that these notifications are on, what they are, and where to change them.
+     * The card on Home, once there is something to suggest, also while the analysis is paused: that these notifications are on, what they are, and where to change them.
      * None comes before this was on screen (Shown). Where Android blocks them it offers to turn them on; Android's own
      * question is asked once by itself. Null when there is nothing to say.
      */
@@ -45,9 +45,12 @@ final class NoticeViews {
         if (!NoticeStore.supported() || !NoticeStore.anyOn(a)) return null;
         final boolean blocked = !allowed(a);
         if (NoticeStore.cardClosed(a, blocked)) return null;
+        final boolean left = AnalysisRunner.paused(a) != null;
+        if (left && !found(a)) return null;
         LinearLayout c = Ui.card(a);
         c.addView(Ui.sectionHeader(a, R.drawable.ic_bulb, Ui.amber, blocked ? "Get one suggestion a day" : "One suggestion a day is on", 18, Ui.text, null, null));
-        Ui.add(c, Ui.text(a, "At " + time(a, NoticeStore.minute(a)) + " a notification shows the biggest file your plan would delete, from 10 MB. On days with new blurry or blank photos, a second one shows those.", 14, Ui.text, false), 8);
+        Ui.add(c, Ui.text(a, "At " + time(a, NoticeStore.minute(a)) + " a notification shows the biggest file your plan would delete" + (left ? ", of those analysed so far" : "") + ", from 10 MB. On days with new blurry or blank photos, a second one shows those."
+                + (NoticeStore.on(a, Notices.RESUME) ? " While the analysis is paused, one reminds you to resume it." : ""), 14, Ui.text, false), 8);
         Ui.add(c, Ui.text(a, "People, favourites and ID documents never come in one. Nothing is deleted before you tap Delete and say yes in the app.", 13, Ui.text2, false), 6);
         if (blocked) Ui.add(c, Ui.text(a, "Android doesn't let this app send notifications yet.", 13, Ui.amber, false), 6);
         LinearLayout r = Ui.row(a);
@@ -57,7 +60,7 @@ final class NoticeViews {
         } });
         other.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             NoticeStore.closeCard(a, blocked);
-            if (blocked) { NoticeStore.setOn(a, Notices.BIG, false); NoticeStore.setOn(a, Notices.SHOTS, false); redraw.run(); a.toast("Off. You can turn them on in Settings."); }
+            if (blocked) { NoticeStore.setOn(a, Notices.BIG, false); NoticeStore.setOn(a, Notices.SHOTS, false); NoticeStore.setOn(a, Notices.RESUME, false); redraw.run(); a.toast("Off. You can turn them on in Settings."); }
             else a.push(new SettingsScreen(a));
         } });
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1); l.rightMargin = Ui.dp(a, 10);
@@ -66,6 +69,18 @@ final class NoticeViews {
         Ui.addView(c, r, 14);
         if (!NoticeStore.told(a) || asks(a)) new Shown(a, c);
         return c;
+    }
+
+    private static Object foundIn;                 // the results in which a file was found that could come
+
+    /** Whether the plan so far has a file that could come in the notification. */
+    private static boolean found(MainActivity a) {
+        if (Session.ub != null && foundIn == Session.ub) return true;
+        int n = 0;
+        for (com.storageplanner.core.FinalPlan.Entry e : NoticeStore.get(a).biggest(PlanStore.entries(a), DailyCheck.today()))
+            if (Notices.refuse(e.file, e.file.favourite) == null) { foundIn = Session.ub; return true; }
+            else if (++n == 200) break;                                       // it reads the start of some files: enough for one drawing of Home
+        return false;
     }
 
     /** Whether Android's question is still to be asked by the app itself, once. */
@@ -147,8 +162,10 @@ final class NoticeViews {
 
     // ------------------------------------------------------------------ Settings
     static void settings(final MainActivity a, LinearLayout c, final Runnable redraw) {
-        toggle(a, c, Notices.BIG, "Biggest file, once a day", "The biggest file your plan would delete, from 10 MB.", redraw);
-        toggle(a, c, Notices.SHOTS, "New blurry or blank photos", "Only on days when there are some. New camera photos are looked at on the phone.", redraw);
+        boolean files = NoticeStore.supported();
+        if (files) toggle(a, c, Notices.BIG, "Biggest file, once a day", "The biggest file your plan would delete, from 10 MB. Until everything is analysed: the biggest found so far.", redraw);
+        if (files) toggle(a, c, Notices.SHOTS, "New blurry or blank photos", "Only on days when there are some. New camera photos are looked at on the phone.", redraw);
+        toggle(a, c, Notices.RESUME, "Reminder to resume", "Once a day while the analysis is paused: how many files are left, and a button to carry on.", redraw);
         final int m = NoticeStore.minute(a);
         LinearLayout when = Ui.pill(a, "At " + time(a, m) + " · change", 0, false);
         when.setContentDescription("Time of the notifications: " + time(a, m) + ". Double tap to change.");
@@ -161,10 +178,10 @@ final class NoticeViews {
         c.addView(when, wl);
         long next = DailyJob.planned(a);
         if (next > 0) Ui.add(c, Ui.text(a, "Next look: " + Ui.date(next) + ", " + DateFormat.getTimeFormat(a).format(new Date(next)) + ". Android may be some minutes late.", 13, Ui.text2, false), 8);
-        Ui.add(c, Ui.text(a, "Files you set to delete later are reminded of at the same time, also with both switches off. "
+        if (files) Ui.add(c, Ui.text(a, "Files you set to delete later are reminded of at the same time, also with these switches off. "
                 + "People, favourites and ID documents never come in a notification, and nothing is deleted before you say yes in the app.", 13, Ui.text2, false), 8);
-        if (NoticeStore.allowed(a, Notices.BIG) && NoticeStore.allowed(a, Notices.LATER)) return;
-        Ui.add(c, Ui.text(a, "Android blocks these notifications, so none can come.", 14, Ui.amber, true), 10);
+        if (NoticeStore.allowed(a, Notices.BIG) && NoticeStore.allowed(a, Notices.LATER) && NoticeStore.allowed(a, Notices.RESUME)) return;
+        Ui.add(c, Ui.text(a, "Android blocks notifications of this app, or some of these, so they can't come.", 14, Ui.amber, true), 10);
         LinearLayout ok = Ui.pill(a, "Allow notifications", 0, true);
         ok.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { allow(a); } });
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-2, -2); ol.topMargin = Ui.dp(a, 10);

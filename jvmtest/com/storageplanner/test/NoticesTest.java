@@ -89,9 +89,21 @@ public final class NoticesTest {
     public static void main(String[] args) throws Exception {
         dir = File.createTempFile("notices", "");
         dir.delete(); new File(dir, "sdcard").mkdirs();
-        try { shots(); biggest(); kinds(); remembered(); } finally { delete(dir); }
+        try { shots(); biggest(); kinds(); remembered(); paused(); } finally { delete(dir); }
         System.out.println((checks - fails) + "/" + checks + " notification checks pass");
         if (fails > 0) System.exit(1);
+    }
+
+    // ------------------------------------------------------------------ an analysis that is paused
+    static void paused() {
+        long h = 3600000L;
+        check("files left and paused for an hour: a reminder", Notices.resumeDue(5, false, NOW - h, NOW) && Notices.resumeDue(1, false, NOW - 90 * DAY, NOW));
+        check("not in the first hour", !Notices.resumeDue(5, false, NOW - h + 1, NOW) && !Notices.resumeDue(5, false, NOW, NOW));
+        check("paused by an older version, or the clock was set back: a reminder", Notices.resumeDue(5, false, 0, NOW) && Notices.resumeDue(5, false, NOW + DAY, NOW));
+        check("none while it runs, none when nothing is left", !Notices.resumeDue(5, true, 0, NOW) && !Notices.resumeDue(0, false, 0, NOW));
+        String[] w = Notices.resumeWords(18267, 31689), one = Notices.resumeWords(1, 9);
+        check("it says how many are left: " + w[0] + " / " + w[1], w[0].equals("Analysis paused: 18,267 files left") && w[1].equals("13,422 of 31,689 are done. It carries on where it stopped.") && one[0].endsWith(": 1 file left"));
+        check("the biggest so far says so, the biggest of all doesn't", Notices.soFar(18267).equals("The biggest found so far: 18,267 files are not analysed yet.") && Notices.soFar(1).contains("1 file is not") && Notices.soFar(0).isEmpty());
     }
 
     // ------------------------------------------------------------------ new shots, looked at for real
@@ -225,6 +237,9 @@ public final class NoticesTest {
         check("a photo of an ID document, also when a copy stays", Notices.PROTECTED.equals(Notices.refuse(i, false)));
         i.category = PhotoCategory.PHOTO;
         check("the same photo of something else may come", Notices.refuse(i, false) == null);
+        i.pending = true;
+        check("a file the analysis has not come to does not come", Notices.UNCHECKED.equals(Notices.refuse(i, false)));
+        i.pending = false;
         i.miragePeople = 1; i.mirageStyle = "photograph";
         check("not with people, also when a copy stays", Notices.PROTECTED.equals(Notices.refuse(i, false)));
         check("a zip may come", Notices.refuse(file("Download/a.zip", "download", "zip", 20000000, 400), null) == null);

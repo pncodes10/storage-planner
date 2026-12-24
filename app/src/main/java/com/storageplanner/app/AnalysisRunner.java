@@ -40,6 +40,7 @@ final class AnalysisRunner {
         Scanner.Progress pr = pr0;
         Outcome o = new Outcome();
         ResultFiles.setRunning(app, true);
+        AnalysisState.UI.post(new Runnable() { public void run() { NoticeStore.analysisChanged(app); } });
         try {
             DailyCheck.waitOver(15000);
             AndroidPlatform pf = new AndroidPlatform(app);
@@ -162,7 +163,27 @@ final class AnalysisRunner {
         } finally {
             ResultFiles.setRunning(app, false);
             AnalysisState.finished(o.message, o.ok);
+            AnalysisState.UI.post(new Runnable() { public void run() { NoticeStore.analysisChanged(app); } });
         }
+    }
+
+    /**
+     * Carries on with the paused analysis without the app being open (Resume in the notification): the same steps as
+     * MainActivity.startAnalysis, with your marks kept. Null when it can go on now (the service then runs it), else why not.
+     * Main thread.
+     */
+    static String resume(Context c) {
+        if (paused(c) == null) return "Nothing is left to analyse.";
+        if (!AndroidPlatform.hasFilesAccess(c)) return "The app may not read your files at the moment. Tap to open it and allow that.";
+        if (TrainRun.running) return "Train the model is analysing its pictures. Pause it there first, then resume.";
+        if (CleanupRun.busy()) return "A clean-up comes first. Tap to open the app and finish it, then resume.";
+        if (!AnalysisState.begin()) return null;
+        DailyCheck.stop();
+        Session.loadKept(c);
+        MirageGroupsAssets.ensure(c);
+        PlanStore.share(c);
+        MainActivity.planChanged();
+        return null;
     }
 
     /** A checkpoint is saved this often (the plan so far survives a crash or the app being killed). */
@@ -234,8 +255,11 @@ final class AnalysisRunner {
         return p == null ? null : String.format(java.util.Locale.US, "Paused · %,d of %,d files done", p[1] - p[0], p[1]);
     }
 
+    /** When it was paused, or last saved before it was stopped; 0 when not known. */
+    static long pausedAt(Context c) { return c.getSharedPreferences("analysis", Context.MODE_PRIVATE).getLong("paused_at", 0); }
+
     static void setPaused(Context c, int pending, int total) {
-        c.getSharedPreferences("analysis", Context.MODE_PRIVATE).edit().putInt("paused_pending", pending).putInt("paused_total", total).apply();
+        c.getSharedPreferences("analysis", Context.MODE_PRIVATE).edit().putInt("paused_pending", pending).putInt("paused_total", total).putLong("paused_at", System.currentTimeMillis()).apply();
     }
 
     /** What the last finished analysis covered when it was limited to some pictures; null after a full one. */

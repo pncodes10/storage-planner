@@ -106,7 +106,7 @@ public final class SettingsScreen extends Screen {
         });
 
         // ---- the daily notifications
-        if (NoticeStore.supported()) NoticeViews.settings(a, section("Notifications", com.storageplanner.R.drawable.ic_bulb, Ui.amber), new Runnable() { public void run() { refresh(); } });
+        NoticeViews.settings(a, section("Notifications", com.storageplanner.R.drawable.ic_bulb, Ui.amber), new Runnable() { public void run() { refresh(); } });
 
         // ---- the trained model (TrainedModel) and what it learns from (DatasetStore)
         LinearLayout tm = section("Trained model", com.storageplanner.R.drawable.ic_sparkle, Ui.purple);

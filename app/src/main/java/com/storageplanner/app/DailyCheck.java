@@ -24,7 +24,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * What the daily job does (DailyJob; in test mode also a button): files whose day to be deleted has come, the biggest file
- * the plan deletes, and new blurry or blank photos, each as a notification of its own (NoticeStore). It only reads: from the
+ * the plan deletes, new blurry or blank photos, and a paused analysis, each as a notification of its own (NoticeStore). It
+ * doesn't wait for the end of an analysis: the plan of what is analysed so far will do, and says so. It only reads: from the
  * saved plan, and pictures taken since the last look. Each file passes three checks here, and again when you tap Delete:
  * nothing in it to protect and every check for that has run (Notices.refuse, favourites asked again now), it is on the phone
  * as it was analysed, and a copy leaves a copy (BinCheck).
@@ -43,6 +44,7 @@ final class DailyCheck {
     private final StringBuilder said = new StringBuilder();
     private volatile boolean stop;
     private Set<String> favourites;
+    private int up;                             // shown by this check: from the second on without a sound
 
     private DailyCheck(Context c, long day, Set<String> kinds) { this.c = c; this.day = day; this.kinds = kinds; }
 
@@ -57,9 +59,9 @@ final class DailyCheck {
         for (long end = System.currentTimeMillis() + ms; running != null && System.currentTimeMillis() < end; ) try { Thread.sleep(50); } catch (InterruptedException e) { return; }
     }
 
-    /** Something else works on the plan or with the same tools: the check has to wait. */
+    /** Something else works on the plan or with the same tools: the check has to wait. An analysis doesn't count: it works on its own list. */
     static boolean busy() {
-        return running != null || AnalysisState.running || CleanupRun.busy() || TrainRun.running || TrainedModel.training() || Session.rebuilding();
+        return running != null || CleanupRun.busy() || TrainRun.running || TrainedModel.training() || Session.rebuilding();
     }
 
     /** Runs the check on a thread; d on the main thread afterwards. day: noted as shown; DailyTime.NONE: a test, nothing is noted. Main thread. */
@@ -82,24 +84,45 @@ final class DailyCheck {
 
     private void say(String s) { if (said.length() > 0) said.append(' '); said.append(s); }
 
+    /** The reminder of a paused analysis is due now (Notices.resumeDue). */
+    static boolean resumeDue(Context c) {
+        int[] p = AnalysisRunner.paused(c);
+        return p != null && Notices.resumeDue(p[0], AnalysisState.running, AnalysisRunner.pausedAt(c), System.currentTimeMillis());
+    }
+
     private void run() throws Exception {
-        if (!plan()) { say("There is no plan to look at yet."); return; }
-        favourites = new AndroidPlatform(c).favourites();
-        if (kinds.contains(Notices.LATER)) later();
-        if (kinds.contains(Notices.BIG)) biggest();
+        boolean files = kinds.contains(Notices.LATER) || kinds.contains(Notices.BIG) || kinds.contains(Notices.SHOTS), plan = files && plan();
+        if (files && !plan) say("There is no plan to look at yet.");
+        if (plan) {
+            favourites = new AndroidPlatform(c).favourites();
+            if (kinds.contains(Notices.LATER)) later();
+            if (kinds.contains(Notices.BIG)) biggest();
+        }
+        if (kinds.contains(Notices.RESUME)) resume();
         go();
         if (day != DailyTime.NONE) main(new Runnable() { public void run() { NoticeStore.setLastDay(c, day); } });
-        if (kinds.contains(Notices.SHOTS)) shots();
+        if (plan && kinds.contains(Notices.SHOTS)) shots();
+    }
+
+    private void resume() throws Exception {
+        go();
+        main(new Runnable() { public void run() {
+            int[] p = AnalysisRunner.paused(c);
+            if (p == null || AnalysisState.running) say("The analysis is not paused.");
+            else if (stop || !NoticeStore.showResume(c, p, up > 0)) say("Android blocks the reminder to resume.");
+            else { up++; say("Shown: " + Notices.resumeWords(p[0], p[1])[0] + "."); }
+        } });
     }
 
     // ------------------------------------------------------------------ the plan
     /** Loads the saved plan if need be and waits until the model's answers are in it (the model may spare a file). */
     private boolean plan() throws Exception {
+        soFar();
         final boolean[] state = new boolean[2];                          // there is one; it is ready
         for (long end = System.currentTimeMillis() + 90000; System.currentTimeMillis() < end; ) {
             main(new Runnable() { public void run() {
                 boolean has = Session.hasResults();
-                state[0] = has || ResultFiles.loading || ResultFiles.exists(c);
+                state[0] = has || ResultFiles.loading || !AnalysisState.running && ResultFiles.exists(c);       // what a running one saves is not opened
                 if (!has && !ResultFiles.loading && state[0]) {
                     if (tried) { state[0] = false; return; }                // it could not be read
                     tried = true;
@@ -117,6 +140,23 @@ final class DailyCheck {
         return false;
     }
     private boolean tried;
+
+    /**
+     * While an analysis runs: asks it for a plan of what is found so far, and waits a while for that. Not while you look at
+     * the app, where the lists would change under your finger: then the plan you see will do.
+     */
+    private void soFar() throws Exception {
+        final long[] since = {0};
+        final boolean[] wait = {false};
+        main(new Runnable() { public void run() {
+            if (!AnalysisState.running || AnalysisState.cancelled || MainActivity.open() && Session.hasResults()) return;
+            wait[0] = true; since[0] = System.currentTimeMillis();
+            AnalysisState.wantPlan = true;
+        } });
+        for (long end = System.currentTimeMillis() + SO_FAR_MS; wait[0] && System.currentTimeMillis() < end; Thread.sleep(150))
+            main(new Runnable() { public void run() { wait[0] = AnalysisState.running && AnalysisState.planAt < since[0]; } });
+    }
+    private static final long SO_FAR_MS = 60000;
 
     // ------------------------------------------------------------------ the checks for one file
     /** What the gallery says now; null when it does not say. */
@@ -143,12 +183,19 @@ final class DailyCheck {
         for (FinalPlan.Entry e : l) n.items.add(Notices.Item.of(e));
         final Bitmap pic = picture(l.get(0).file);
         final boolean[] shown = {false};
-        main(new Runnable() { public void run() { if (!stop) shown[0] = NoticeStore.show(c, n, pic); } });
+        main(new Runnable() { public void run() { if (!stop) { shown[0] = NoticeStore.show(c, n, pic, left(), up > 0); if (shown[0]) up++; } } });
         say(!shown[0] ? "Android blocks the notification for " + n.items.get(0).name() + "." : "Shown: " + n.items.get(0).name() + (l.size() > 1 ? " and " + (l.size() - 1) + " more" : "") + ".");
         return shown[0];
     }
 
-    // ------------------------------------------------------------------ the three kinds
+    /** Files the plan knows only from the list, because the analysis has not come to them yet. */
+    private static int left() {
+        int k = 0;
+        if (Session.hasResults()) for (FileItem f : Session.result.files) if (f.pending) k++;
+        return k;
+    }
+
+    // ------------------------------------------------------------------ the kinds that offer files
     /** Files you set to delete later whose day has come: one notification for all, once. The app's own opinion and the 10 MB don't count here. */
     private void later() throws Exception {
         final List<FinalPlan.Entry> l = new ArrayList<FinalPlan.Entry>();

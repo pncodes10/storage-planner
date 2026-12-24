@@ -19,6 +19,7 @@ never suggest again*.
 - What the notification showed counts as the review of its files, in this clean-up only. No mark, choice or day changes before a
   file is in the bin: after a no (here or to Android's own question), when a file can't be moved, or when the app is closed
   while the question waits, it is in the plan exactly as before. After a no those files come in no notification for a week.
+- While an analysis runs nothing can move: the app offers to pause it, and asks its question once it has stopped.
 - Before the question each file is looked at again (`NoticeTap`): still the same file, still suggested for the same reason,
   nothing in it to protect. Then comes the last check below.
 - A file you set to delete later may be one the plan keeps. This clean-up treats it as if you had chosen "delete", so a copy

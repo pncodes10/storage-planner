@@ -32,6 +32,7 @@ final class TestNotices {
             }
             if (n == 0) a.toast("No file has a date."); else check(a, Notices.LATER);
         } });
+        button(a, dev, "Show the resume reminder now", R.drawable.ic_play, new Runnable() { public void run() { check(a, Notices.RESUME); } });
     }
 
     private static void check(final MainActivity a, String kind) {

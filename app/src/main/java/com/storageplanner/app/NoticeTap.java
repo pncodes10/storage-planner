@@ -39,6 +39,13 @@ final class NoticeTap {
     static void go(final MainActivity a) {
         if (kind == null || a != MainActivity.current) return;
         if (ResultFiles.loading) return;                                              // MainActivity.onResultsLoaded comes back here
+        if (Notices.RESUME.equals(kind)) {
+            kind = null;
+            if (AnalysisState.running) a.showProgress();
+            else if (!NoticeStore.isResume(a, at) || AnalysisRunner.paused(a) == null) a.toast("Nothing is left to resume.");
+            else a.carryOn();
+            return;
+        }
         if (CleanupRun.busy()) {                                                      // perhaps the question for this very notification
             kind = null;
             if (!a.showing(CleaningScreen.class)) a.push(new CleaningScreen(a));
@@ -46,7 +53,7 @@ final class NoticeTap {
         }
         final Notices.Notice n = NoticeStore.get(a).find(kind, at);
         if (n == null) { over(a, null, "This notification is out of date. Your plan has the files it suggests now."); return; }
-        if (AnalysisState.running) { over(a, null, "An analysis is running. Pause it, then tap the notification again."); return; }
+        if (AnalysisState.running) { pause(a); return; }
         if (!Session.hasResults()) { over(a, n.kind, "The saved plan could not be read, so nothing was changed. Analyse again."); return; }
         if (Session.rebuilding() || !PlanStore.ready(a)) {                            // the model's answers are a moment behind
             if (tries++ > 100) { over(a, null, "The plan is still being made. Tap the notification again in a moment."); return; }
@@ -56,6 +63,28 @@ final class NoticeTap {
         kind = null;
         if (Notices.SHOTS.equals(n.kind)) NewShots.join(a, new Runnable() { public void run() { check(n); } });
         else check(n);
+    }
+
+    /** A clean-up and an analysis don't go together: offers to pause it, and goes on when it has stopped. */
+    private static void pause(final MainActivity a) {
+        final String k = kind; final long t = at;
+        kind = null;
+        new android.app.AlertDialog.Builder(a).setTitle("Pause the analysis?")
+                .setMessage("Files can only be moved while no analysis runs. What it has done is kept, and you can resume it afterwards.")
+                .setNegativeButton("Not now", null)
+                .setPositiveButton("Pause it", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
+                    if (AnalysisState.running) AnalysisState.cancelled = true;
+                    kind = k; at = t; tries = 0;
+                    paused(System.currentTimeMillis() + 5 * 60000L);
+                } }).show();
+    }
+
+    private static void paused(final long end) {
+        MainActivity a = MainActivity.current;
+        if (kind == null || a == null) return;
+        if (!AnalysisState.running) { go(a); return; }
+        if (System.currentTimeMillis() > end) { over(a, null, "The analysis is still busy. Tap the notification again when it has paused."); return; }
+        AnalysisState.UI.postDelayed(new Runnable() { public void run() { paused(end); } }, 300);
     }
 
     private static void over(MainActivity a, String drop, String why) {

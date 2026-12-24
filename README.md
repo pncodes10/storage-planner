@@ -293,18 +293,27 @@ In a debug build, Settings > **Developer** has:
 `FinalPlanTest` checks the suggestions, choices, earlier decisions, compress only where possible, tabs, groups, totals,
 saving the choices and the card's analysis (`core/Explain`).
 
-## One suggestion a day, and delete later (new in 4.6)
-Android 11 and newer (they need the phone's Recycle bin).
+## One suggestion a day, a reminder to resume, and delete later (new in 4.6)
+The suggestions and *Delete later* need Android 11 and newer (the phone's Recycle bin); the reminder works on every version.
 
 **The daily notification** is on until you switch it off; Home explains it on a card first, and none comes before that card
 was really on the screen. At 8 PM, or the time you set in Settings > Notifications:
 - **The biggest file your plan would delete**, from 10 MB: one a rule suggests and the trained model does not spare, not one
-  only you picked, reviewed or not. The same file may come again the next day until you answer.
+  only you picked, reviewed or not. The same file may come again the next day until you answer. It doesn't wait for a finished
+  analysis: paused or running, it is the biggest of the files analysed so far, and says how many are left. The card on Home
+  comes as soon as there is such a file.
 - **New blurry or blank photos**, on days when there are some: camera photos since the last look, at most two days back and 80
   of them (not screenshots: no rule calls one blurry or blank). The ones the last analysis doesn't have are looked at then, on the phone, with the same checks.
   Not in battery saver, below 15%, or without the Mirage model.
 
-*Delete* opens the app, which asks before anything moves ([docs/CLEANUP.md](docs/CLEANUP.md)). *Keep* means it is never
+**A paused analysis** gets a reminder at the same time, once a day: how many files are left, and *Resume*. Paused also means that
+Android or a restart ended it. None in the first hour after a pause, while an analysis runs, or when nothing is left. *Resume*
+starts the analysis from the notification (`AnalysisService.ACTION_RESUME`); where Android doesn't allow that, because the app's
+battery use is restricted or its access to files is gone, it opens the app and resumes there. Its own switch in Settings.
+
+When several come on one day only the first makes a sound, and Android shows them as one group.
+
+*Delete* opens the app, which asks before anything moves ([docs/CLEANUP.md](docs/CLEANUP.md)); while an analysis runs it offers to pause it first. *Keep* means it is never
 suggested again. Both count as your decision, for History and for the trained model.
 
 **What never comes in one** (`core/Notices.refuse`): people, favourites, ID documents and important papers, not even a copy of
@@ -944,7 +953,7 @@ The app also contains one private, read-only file provider. It isn't exported, a
 - **`WRITE_EXTERNAL_STORAGE`** (Android 8-10 only): save the exports, the Lab log and the Lab's test copies to Download.
 - **Usage access** (`PACKAGE_USAGE_STATS`, optional) and **`QUERY_ALL_PACKAGES`**: app sizes, caches and last-used dates for every installed app.
 - **`FOREGROUND_SERVICE`** and **`FOREGROUND_SERVICE_DATA_SYNC`** (new in 1.2): run the analysis as a foreground service of type *dataSync* (local file processing) so it is not stopped when you switch apps.
-- **`POST_NOTIFICATIONS`** (new in 1.2, asked on Android 13+): show the progress, "plan is ready" and daily notifications. Optional.
+- **`POST_NOTIFICATIONS`** (new in 1.2, asked on Android 13+): show the progress, "plan is ready" and daily notifications, and the reminder to resume. Optional.
 - **`RECEIVE_BOOT_COMPLETED`** (new in 4.6): Android wants it for a job that is still there after the phone restarts (the daily notification). The app itself does not start with the phone.
 - **`WAKE_LOCK`** (new in 1.2): keep the processor awake during the scan when the screen turns off (released when done, at most 60 minutes).
 - **`ACCESS_MEDIA_LOCATION`** (new with the Motion Photo Lab, asked on Android 10+ when the Lab opens): without it Android hides the GPS location inside photos from the app, so a Motion Photo copy would silently lose it. It only lets the app read the location already stored in your photos; nothing is sent anywhere. Optional: without it the Lab warns that copies may lack the location.

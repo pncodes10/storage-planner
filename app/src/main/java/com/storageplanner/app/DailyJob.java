@@ -19,7 +19,7 @@ import java.util.Set;
  * The daily time. One job waits for the next time of day you chose (Android keeps it over a restart); when it starts it
  * first sets the next one, under a second id, so the chain never ends, also when Android stops it. Whether now is the time is
  * asked of the clock then (core/DailyTime): after a changed clock or time zone a job comes at the wrong moment, sets itself
- * right and shows nothing. No receiver and no exact alarm: a few minutes late is fine. There is no job while nothing is
+ * right and shows nothing. While an analysis runs it suggests from what is found so far. No receiver and no exact alarm: a few minutes late is fine. There is no job while nothing is
  * switched on and nothing is set to delete later.
  */
 public final class DailyJob extends JobService {
@@ -37,6 +37,7 @@ public final class DailyJob extends JobService {
     private static Set<String> wanted(Context c) {
         Set<String> s = new HashSet<String>();
         for (String k : Notices.KINDS) if (NoticeStore.wanted(c, k)) s.add(k);
+        if (NoticeStore.wanted(c, Notices.RESUME)) s.add(Notices.RESUME);
         return s;
     }
 
@@ -47,6 +48,7 @@ public final class DailyJob extends JobService {
         Context c = ctx.getApplicationContext();
         if (js(c) == null || active != 0) return;                              // one that runs sets the next itself, and syncs when done
         if (wanted(c).isEmpty()) { cancel(c); return; }
+        NoticeStore.first(c);
         long now = System.currentTimeMillis();
         long at = due(c) != DailyTime.NONE ? now + SOON_MS : DailyTime.next(now, NoticeStore.minute(c), ZoneId.systemDefault());
         long has = planned(c);
@@ -92,8 +94,12 @@ public final class DailyJob extends JobService {
         Set<String> kinds = wanted(c);
         long day = due(c);
         if (day != DailyTime.NONE && PlanStore.later(c).due(day, true).isEmpty()) kinds.remove(Notices.LATER);      // nothing due today: the plan need not be loaded for it
-        if (kinds.isEmpty() || day == DailyTime.NONE) return over();            // switched off, shown already, or the wrong moment
-        if (DailyCheck.busy()) { plan(c, System.currentTimeMillis() + AGAIN_MS); return over(); }       // an analysis or a clean-up: again in a while
+        boolean something = !kinds.isEmpty(), shots = kinds.contains(Notices.SHOTS);
+        if (AnalysisState.running) kinds.remove(Notices.SHOTS);                 // it has the same tools in hand, and takes the new photos along
+        if (!DailyCheck.resumeDue(c)) kinds.remove(Notices.RESUME);
+        if (day == DailyTime.NONE || !something) return over();                 // switched off, shown already, or the wrong moment
+        if (kinds.isEmpty() && !shots) { NoticeStore.setLastDay(c, day); return over(); }       // nothing to remind you of at today's time: not an hour later either
+        if (kinds.isEmpty() || DailyCheck.busy()) { plan(c, System.currentTimeMillis() + AGAIN_MS); return over(); }       // a clean-up or a training: again in a while
         DailyCheck.start(c, day, kinds, new DailyCheck.Done() { public void done(boolean finished, String said) {
             if (active != p.getJobId()) return;                                // Android stopped it meanwhile
             if (!finished && due(c) != DailyTime.NONE) plan(c, System.currentTimeMillis() + AGAIN_MS);
