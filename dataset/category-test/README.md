@@ -43,3 +43,11 @@ v3 calls 14 of 20 pictures with only a hand or a far-away person People. Mirage 
 People only when the face finder counts a face or Mirage names a man, woman, child...: 0 of 20, and 40 of 46 pictures of people kept (v3 alone 44);
 category right on 95 of 109. The pattern was found on these pictures, so it needs new ones. Mirage's boxes (position, size) are not stored, so they are untested.
 Scripts: `parts.py`, `person.py`, `person2.py`, `words333.py`, `Faces2.java`.
+
+### On 50 new pictures (`sample2.py`, `new.py`, `protect.py`)
+
+All unseen pictures v3 calls People with no face and no man or woman named, and random ones of the other kinds, labelled blind.
+Hands, far-away people and pictures without people still called People: 5 of 19 (v3: 19; statues, printed faces, a screen). Real people found: 29 of 31.
+In the 1,000 pictures the check changes 37: 29 hands, far-away people or nobody, 8 real people. All 8 stay protected by Mirage's person count,
+and none is suggested for deletion. Without the count, one people picture (a captioned one sorted as a greeting) would be.
+Mirage could not be run (its model file could not be downloaded there), so its boxes are still untested.
