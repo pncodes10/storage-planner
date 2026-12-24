@@ -138,7 +138,7 @@ public final class ReviewPlan {
             case Techniques.SENT: return "sent";
             case Techniques.BLURRY: case Techniques.ACCIDENTAL: case Techniques.ACCIDENTAL_CLIPS: return "blurry";
             case Techniques.FORWARDS: case Techniques.GREETINGS: case Techniques.FORWARD_VIDEOS: case Techniques.TELEGRAM: return "forwards";
-            case Techniques.OTP_SHOTS: case Techniques.OLD_PAYMENTS: case Techniques.EXPIRED_TICKETS: case Techniques.REFERENCE: return "screens";
+            case Techniques.OTP_SHOTS: case Techniques.OLD_PAYMENTS: case Techniques.QR_STANDS: case Techniques.EXPIRED_TICKETS: case Techniques.REFERENCE: return "screens";
             case Techniques.PDF_TICKETS: case Techniques.PDF_PAYMENTS: case Techniques.PDF_CODES: return "papers";
             case Techniques.PDF_LARGE_READING: case Techniques.PDF_LARGE_OLD: return "bigpdf";
             case Techniques.OLD_DOWNLOADS: case Techniques.INSTALLED_APK: case Techniques.INSTALLER_EXTRAS: return "downloads";

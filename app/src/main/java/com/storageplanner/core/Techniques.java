@@ -31,6 +31,7 @@ public final class Techniques {
     public static final String OLD_DOWNLOADS = "Old downloads and installers";
     public static final String OTP_SHOTS = "Screenshots of one-time codes";
     public static final String OLD_PAYMENTS = "Old payment screenshots";
+    public static final String QR_STANDS = "Photos of payment QR codes";
     public static final String EXPIRED_TICKETS = "Tickets for past trips and shows";
     public static final String GREETINGS = "Greeting images from chats";
     public static final String FORWARDS = "Memes and forwards";
@@ -99,6 +100,8 @@ public final class Techniques {
         put(OTP_SHOTS, "Screenshots of one-time passwords and login codes. A code stops working within minutes.",
             "Delete them in your gallery (Screenshots).");
         put(OLD_PAYMENTS, "Screenshots of UPI and bank payment confirmations older than 3 months. Your bank statement and the payment app keep the record.",
+            "Check each one, then delete it in your gallery.");
+        put(QR_STANDS, "Camera photos of a shop's payment QR code, more than a week old. The payment is made, and the shop still has its code.",
             "Check each one, then delete it in your gallery.");
         put(EXPIRED_TICKETS, "Train, flight, bus and movie tickets whose date has passed.",
             "Check each one (some are needed for refunds or expense claims), then delete it.");

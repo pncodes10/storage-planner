@@ -18,6 +18,8 @@ public final class UnitBuilder {
     public static final int NEAR_DUP_BITS = 10, SENT_MATCH_BITS = 8;
     public static final long BURST_WINDOW_MS = 10 * 60 * 1000L;
     static final long DAY = 86400000L;
+    /** An app's cache below 1 MB is not worth a trip to Android's settings: it is not in the plan. */
+    public static final long MIN_CACHE = 1000000;
     public static final double OLD_DOWNLOAD_DAYS = 180; public static final long OLD_DOWNLOAD_MIN = 1000000;
 
     public static final class Detections {
@@ -48,7 +50,7 @@ public final class UnitBuilder {
 
         // ---------------- apps
         for (AppItem a : r.apps) {
-            if (a.cacheBytes > 0) {
+            if (a.cacheBytes >= MIN_CACHE) {
                 Unit cu = Unit.forCache(a);
                 cu.add(new Option("clear_cache", Techniques.CACHE, a.cacheBytes, Option.R0, true,
                         "Cache of " + a.label + " (rebuilt automatically)"));

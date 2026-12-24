@@ -57,7 +57,7 @@ public final class LegacyUnitBuilder {
 
         // ---------------- apps
         for (AppItem a : r.apps) {
-            if (a.cacheBytes > 0) {
+            if (a.cacheBytes >= 1000000) {                                                      // 4.6: nothing under 1 MB
                 Unit cu = Unit.forCache(a);
                 cu.add(new Option("clear_cache", Techniques.CACHE, a.cacheBytes, Option.R0, true,
                         "Cache of " + a.label + " (rebuilt automatically)"));

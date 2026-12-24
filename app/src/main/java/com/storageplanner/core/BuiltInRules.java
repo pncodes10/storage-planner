@@ -135,6 +135,12 @@ public final class BuiltInRules {
         // received or saved, never your own camera photos, screenshots or what you sent
         l.add(del("old_forward", "Old meme or forward", Techniques.FORWARDS, Option.R4, "Meme or forwarded image, {age} days old")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.GRAPHIC).when(Tags.AGE_DAYS, Op.GT, "7").when(Tags.AREA, Op.IN, "wa_image,telegram_media,download,pictures"));
+        // the stand with a payment code in a shop: a camera photo that is only that. A bill or receipt with a code on it is
+        // sorted as a bill, a printed page is a page, and one whose text is still to be read is not judged yet
+        l.add(del("payment_qr_photo", "Photo of a payment QR code", Techniques.QR_STANDS, Option.R4, "Photo of a payment QR code, {age} days old")
+                .when(Tags.CODE_TYPE, Op.EQ, PhotoMeta.CODE_UPI).when(Tags.CATEGORY, Op.EQ, PhotoCategory.QR).when(Tags.AREA, Op.EQ, "camera")
+                .when(Tags.AGE_DAYS, Op.GT, "7").whenNot(Tags.FACES, Op.GT, "0").when(Tags.LOOKS_LIKE_PAGE, Op.IS_NO, "")
+                .whenNot(Tags.TEXT_READ, Op.EQ, Tags.TEXT_NOT_YET));
         // a photo of a sign, price tag, screen, label... with no people, kept 2 months (Mirage)
         l.add(del("old_reference_photo", "Old photo taken to remember something", Techniques.REFERENCE, Option.R4,
                 "Photo of something to remember (a sign, label, screen...), {age} days old")
@@ -212,7 +218,7 @@ public final class BuiltInRules {
         for (String id : new String[] {"junk_thumbnails", "stale_temp", "app_residue", "pc_leftover", "log_file", "hidden_cache", "system_update", "ext_cache",
                 "expired_status", "trash", "old_whatsapp_backup", "exact_duplicate", "installer_installed", "sent_copy", "video_sent_copy", "accidental_shot", "empty_file", "broken_picture"})
             GROUP.put(id, Sureness.SURE);
-        for (String id : new String[] {"otp_screenshot", "old_payment", "expired_ticket", "pdf_expired_ticket", "pdf_old_receipt", "pdf_old_code"})
+        for (String id : new String[] {"otp_screenshot", "old_payment", "expired_ticket", "pdf_expired_ticket", "pdf_old_receipt", "pdf_old_code", "payment_qr_photo"})
             GROUP.put(id, Sureness.CERTAIN);
     }
 
@@ -225,6 +231,7 @@ public final class BuiltInRules {
         FILE_TYPE.put("blurry_photo", Tags.IMAGE);
         FILE_TYPE.put("otp_screenshot", Tags.IMAGE);
         FILE_TYPE.put("old_payment", Tags.IMAGE);
+        FILE_TYPE.put("payment_qr_photo", Tags.IMAGE);
         FILE_TYPE.put("expired_ticket", Tags.IMAGE);
         FILE_TYPE.put("old_ticket_no_date", Tags.IMAGE);
         FILE_TYPE.put("old_greeting", Tags.IMAGE);

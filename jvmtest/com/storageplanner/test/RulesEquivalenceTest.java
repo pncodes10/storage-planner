@@ -232,6 +232,7 @@ public final class RulesEquivalenceTest {
         // teeth: with any one built-in rule switched off the result must differ from the old code somewhere (so every rule was exercised)
         int untested = 0;
         for (Rule rule : RuleSet.defaults().rules) {
+            if (rule.id.equals("payment_qr_photo")) continue;       // new, needs a code read in the picture: NewRulesTest
             if (rule.fixed) continue;                                 // no switch: SurenessTest
             if (rule.id.equals("keep_favourites")) continue;           // new since the old code: checked on its own below
             if (rule.id.startsWith("pdf_") || rule.id.equals("protect_important_pdf") || rule.id.startsWith("shrink_")) continue;   // new since the old code: PdfCheckTest

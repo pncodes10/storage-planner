@@ -57,6 +57,8 @@ public final class NewRulesTest {
 
     public static void main(String[] args) throws Exception {
         emptyAndBroken();
+        payments();
+        caches();
         System.out.println("NewRulesTest: " + (checks - fails) + "/" + checks + " checks passed");
         if (fails > 0) System.exit(1);
     }
@@ -137,6 +139,86 @@ public final class NewRulesTest {
         FileItem other = new FileItem(f.rel, f.abs, f.size + 1, f.mtime); other.type = "jpeg";
         FileItem heic = new FileItem(f.rel, f.abs, f.size, f.mtime); heic.type = "heic";
         check("a file that is not as it was, and HEIC: no answer", BrokenCheck.look(other, decoder(true, false)) == BrokenCheck.UNKNOWN && BrokenCheck.look(heic, decoder(true, false)) == BrokenCheck.UNKNOWN);
+    }
+
+    /** A photo of a card with a code on it: a coloured one on a counter (a shop's stand), or white paper all over with lines of print. */
+    static byte[] codePhoto(boolean stand) throws Exception {
+        int w = 1600, h = 1200, n = TestFolder.QR.length, cell = stand ? 14 : 8;
+        BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = im.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        Random r = new Random(11);
+        int x0, y0;
+        if (stand) {
+            g.setPaint(new java.awt.GradientPaint(0, 0, new Color(120, 85, 55), w, h, new Color(70, 50, 40))); g.fillRect(0, 0, w, h);
+            for (int i = 0; i < 2500; i++) { g.setColor(new Color(80 + r.nextInt(70), 55 + r.nextInt(50), 35 + r.nextInt(40))); g.fillRect(r.nextInt(w), r.nextInt(h), 20 + r.nextInt(60), 3); }
+            g.setColor(new Color(95, 37, 159)); g.fillRect(480, 90, 640, 1030);
+            g.setColor(Color.WHITE); g.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 64)); g.drawString("Test Pay", 640, 200);
+            g.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 40)); g.drawString("Test Shop", 700, 1050);
+            x0 = (w - n * cell) / 2; y0 = 400;
+            g.fillRect(x0 - 50, y0 - 50, n * cell + 100, n * cell + 100);
+        } else {
+            g.setColor(new Color(238, 237, 234)); g.fillRect(0, 0, w, h);
+            g.setColor(new Color(40, 40, 45)); g.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 26));
+            for (int i = 0; i < 26; i++) g.drawString((i + 1) + ". Item no " + (1000 + i * 7) + "   qty " + (1 + i % 4) + "   rate " + (20 + i) + ".00   amount " + (40 + 3 * i) + ".00", 90, 90 + i * 42);
+            x0 = 1250; y0 = 850;
+        }
+        g.setColor(Color.BLACK);
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) if (TestFolder.QR[y].charAt(x) == '#') g.fillRect(x0 + x * cell, y0 + y * cell, cell, cell);
+        g.dispose();
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {                    // grain, as in a photo
+            int p = im.getRGB(x, y), d = r.nextInt(11) - 5;
+            im.setRGB(x, y, clip((p >> 16 & 255) + d) << 16 | clip((p >> 8 & 255) + d) << 8 | clip((p & 255) + d));
+        }
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        ImageIO.write(im, "jpg", o);
+        return o.toByteArray();
+    }
+
+    static int clip(int v) { return Math.max(0, Math.min(255, v)); }
+
+    static void payments() throws Exception {
+        File dev = Files.createTempDirectory("newrules").toFile();
+        new File(dev, "meta").mkdirs();
+        Files.write(new File(dev, "meta/usagestats.json").toPath(), "{}".getBytes(StandardCharsets.UTF_8));
+        put(dev, "DCIM/Camera/stand.jpg", codePhoto(true), 30); put(dev, "DCIM/Camera/invoice.jpg", codePhoto(false), 30);
+        Scanner.Result r = Scanner.scan(new JvmPlatform(dev.getPath()), QUIET);
+        FileItem s = item(r, "DCIM/Camera/stand.jpg"), v = item(r, "DCIM/Camera/invoice.jpg");
+        UnitBuilder ub = new UnitBuilder(r, new Estimates(), 34);
+        Tags.Context ctx = Tags.context(r, ub.det);
+        System.out.println("  stand: " + s.category + ", " + s.code + ", faces " + s.faces + ", page " + Tags.of(s, ctx, NOW).looksLikePage + ", text " + Tags.of(s, ctx, NOW).textRead
+                + "; invoice: " + v.category + ", " + v.code + ", page " + Tags.of(v, ctx, NOW).looksLikePage);
+        check("the stand's code is read, and nothing else is in the photo", PhotoMeta.CODE_UPI.equals(PhotoMeta.codeType(s.code)) && PhotoCategory.QR.equals(s.category) && s.faces == 0);
+        s.textPending = false;                                                       // no text reader on the desktop: say it was read, and gave little
+        ub = new UnitBuilder(r, new Estimates(), 34);
+        check("a photo of a payment stand goes", Techniques.QR_STANDS.equals(reason(ub, s.rel)));
+        v.textPending = false;
+        check("a printed invoice with the same code does not, whatever it is sorted as", PhotoMeta.CODE_UPI.equals(PhotoMeta.codeType(v.code)) && !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), v.rel)));
+        v.category = PhotoCategory.QR;
+        check("not even sorted as a code: it is a page", Boolean.TRUE.equals(Tags.of(v, ctx, NOW).looksLikePage) && !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), v.rel)));
+        String[][] not = {{"bill", PhotoCategory.BILL}, {"receipt", PhotoCategory.RECEIPT}, {"document", PhotoCategory.DOCUMENT}};
+        for (String[] x : not) { s.category = x[1]; check("a " + x[0] + " with a payment code stays", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel))); }
+        s.category = PhotoCategory.QR;
+        s.faces = 1;
+        check("one with a face stays", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+        s.faces = -1;
+        check("so does one where faces were not looked for", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+        s.faces = 0; s.textPending = true;
+        check("and one whose text is still to be read (it may be a bill)", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+        s.textPending = false; s.code = "Link example.com";
+        check("another kind of code stays", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+        s.code = "UPI payment code for Test Shop"; s.mirageVersion = AlgorithmV3.VERSION; s.mirageStyle = AlgorithmV3.PHOTOGRAPH; s.miragePeople = 0; s.mirageReference = true; r.now = NOW + 60 * DAY;
+        check("it is named a payment code, not only something to remember", Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+        s.area = "wa_image";
+        check("one somebody sent you stays", !Techniques.QR_STANDS.equals(reason(new UnitBuilder(r, new Estimates(), 34), s.rel)));
+    }
+
+    static void caches() {
+        Scanner.Result r = RulesTest.scan();
+        for (long b : new long[] {0, 999999, 1000000, 5000000}) { AppItem a = new AppItem("com.c" + b, "C" + b); a.cacheBytes = b; r.apps.add(a); }
+        java.util.List<String> l = new java.util.ArrayList<String>();
+        for (Unit u : new UnitBuilder(r, new Estimates(), 34).units) l.add(u.id);
+        check("a cache under 1 MB is not in the plan", l.equals(Arrays.asList("cache:com.c1000000", "cache:com.c5000000")));
     }
 
     static BrokenCheck.Decoder decoder(final boolean works, final Boolean shows) {

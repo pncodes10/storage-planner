@@ -39,7 +39,7 @@ public final class Piles {
             case Techniques.FORWARDS: case Techniques.GREETINGS: case Techniques.TELEGRAM: return FORWARDS;
             case Techniques.BLURRY: case Techniques.ACCIDENTAL: case Techniques.ACCIDENTAL_CLIPS: return BLURRY;
             case Techniques.FORWARD_VIDEOS: return FORWARDS;
-            case Techniques.OTP_SHOTS: case Techniques.OLD_PAYMENTS: case Techniques.EXPIRED_TICKETS: case Techniques.REFERENCE: return SCREENSHOTS;
+            case Techniques.OTP_SHOTS: case Techniques.OLD_PAYMENTS: case Techniques.QR_STANDS: case Techniques.EXPIRED_TICKETS: case Techniques.REFERENCE: return SCREENSHOTS;
             case Techniques.PDF_TICKETS: case Techniques.PDF_PAYMENTS: case Techniques.PDF_CODES: return PAPERS;
             case Techniques.PDF_LARGE_READING: case Techniques.PDF_LARGE_OLD: return BIG_PDFS;
             case Techniques.OLD_DOWNLOADS: case Techniques.INSTALLED_APK: case Techniques.INSTALLER_EXTRAS: return DOWNLOADS;
@@ -131,6 +131,7 @@ public final class Piles {
             case Techniques.TELEGRAM: return "Telegram media you can download again from the chat.";
             case Techniques.OTP_SHOTS: return "A screenshot of a one-time code. The code has expired.";
             case Techniques.OLD_PAYMENTS: return "An old payment screenshot.";
+            case Techniques.QR_STANDS: return "A photo of a shop's payment QR code, more than a week old.";
             case Techniques.EXPIRED_TICKETS: return "A ticket for a trip or show that is over.";
             case Techniques.REFERENCE: return "A photo taken to remember something, now months old.";
             case Techniques.PDF_TICKETS: return "A ticket or boarding pass for a trip or show that is over.";

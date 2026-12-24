@@ -38,7 +38,7 @@ public final class SurenessTest {
         Map<String, String> want = new HashMap<String, String>();
         for (String id : ("junk_thumbnails stale_temp app_residue pc_leftover log_file hidden_cache system_update ext_cache expired_status trash old_whatsapp_backup "
                 + "exact_duplicate installer_installed sent_copy video_sent_copy accidental_shot empty_file broken_picture").split(" ")) want.put(id, Sureness.SURE);
-        for (String id : "otp_screenshot old_payment expired_ticket pdf_expired_ticket pdf_old_receipt pdf_old_code".split(" ")) want.put(id, Sureness.CERTAIN);
+        for (String id : "otp_screenshot old_payment expired_ticket pdf_expired_ticket pdf_old_receipt pdf_old_code payment_qr_photo".split(" ")) want.put(id, Sureness.CERTAIN);
         for (String id : ("blurry_photo accidental_clip burst_extra old_forward old_greeting old_reference_photo pdf_large_reading pdf_large_old installer_not_installed "
                 + "old_ticket_no_date pdf_old_ticket_no_date lost_dir transfer_backup telegram_media old_download").split(" ")) want.put(id, Sureness.JUDGE);
         int deletes = 0;
