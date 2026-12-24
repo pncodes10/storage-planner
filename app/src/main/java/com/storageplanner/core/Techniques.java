@@ -14,6 +14,7 @@ public final class Techniques {
     public static final String DUPLICATES = "Exact duplicates";
     public static final String SENT = "WhatsApp Sent copies";
     public static final String INSTALLED_APK = "Installers already installed";
+    public static final String INSTALLER_EXTRAS = "Extra installers";
     public static final String WA_BACKUP = "Old WhatsApp backups";
     public static final String TELEGRAM = "Telegram downloaded media";
     public static final String ARCHIVE = "Archive idle apps";
@@ -69,8 +70,10 @@ public final class Techniques {
             "Delete the listed copies in your file manager. Open an item to see which copy is kept.");
         put(SENT, "Compressed copies WhatsApp made of photos you sent, while the original is still in your camera roll.",
             "Delete them from WhatsApp > Media > Sent, or with your file manager.");
-        put(INSTALLED_APK, "Installer files (.apk) for apps that are already installed.",
+        put(INSTALLED_APK, "Installer files (.apk, .xapk, .apks) of apps that are on the phone, whatever their version.",
             "Delete them from Downloads.");
+        put(INSTALLER_EXTRAS, "Several installers of one app that is not on the phone. The newest version stays, the others can go.",
+            "Delete them from Downloads. Open an item to see which one stays.");
         put(WA_BACKUP, "Older local chat backups. WhatsApp keeps the newest one; your Google Drive backup is separate.",
             "Delete them from WhatsApp/Databases with your file manager.");
         put(TELEGRAM, "Media Telegram downloaded for you. It stays available in Telegram's cloud and downloads again when opened.",

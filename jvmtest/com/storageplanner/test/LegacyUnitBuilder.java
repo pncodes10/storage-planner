@@ -30,6 +30,21 @@ public final class LegacyUnitBuilder {
         public int duplicateGroups, burstGroups;
     }
 
+    /** Folders whose files go for being there, or belong to an app: no copy there counts as the one that stays. */
+    static final List<String> GOING = Arrays.asList("trash", "thumbnails", "temp", "wa_status", "ext_cache", "ext_data", "residue", "app_obb", "wa_old_backup",
+            "telegram_media", "pc_junk", "lost_dir", "logs", "ota", "hidden_cache", "transfer_backup");
+
+    /** The installer of a missing app that stays: the highest version, then the newest; never an exact extra or one in GOING. */
+    private FileItem stays(List<FileItem> files, String pkg) {
+        FileItem best = null;
+        for (FileItem f : files) {
+            if (!pkg.equals(f.apkPackage) || f.size == 0 || GOING.contains(f.area) || det.duplicateOf.containsKey(f.rel)) continue;
+            if (best == null || f.apkVersion > best.apkVersion || f.apkVersion == best.apkVersion
+                    && (f.mtime > best.mtime || f.mtime == best.mtime && f.rel.compareTo(best.rel) < 0)) best = f;
+        }
+        return best;
+    }
+
     public final List<Unit> units = new ArrayList<Unit>();
     public final Detections det = new Detections();
 
@@ -75,7 +90,7 @@ public final class LegacyUnitBuilder {
             Collections.sort(g, new Comparator<FileItem>() {
                 public int compare(FileItem a, FileItem b) {
                     int pa = prio.indexOf(a.area), pb = prio.indexOf(b.area);
-                    if (pa < 0) pa = 99; if (pb < 0) pb = 99;
+                    if (pa < 0) pa = GOING.contains(a.area) ? 100 : 99; if (pb < 0) pb = GOING.contains(b.area) ? 100 : 99;   // 4.6
                     if (pa != pb) return pa - pb;
                     if (a.rel.length() != b.rel.length()) return a.rel.length() - b.rel.length();
                     return a.rel.compareTo(b.rel);
@@ -122,6 +137,9 @@ public final class LegacyUnitBuilder {
         // ---------------- per-file units
         java.util.Set<String> keepers = new java.util.HashSet<String>();
         keepers.addAll(det.duplicateOf.values()); keepers.addAll(det.burstExtraOf.values()); keepers.addAll(det.sentCopyOf.values());
+        java.util.Set<String> kept = new java.util.HashSet<String>();
+        for (FileItem f : r.files) if (f.apkPackage != null && !apps.containsKey(f.apkPackage) && stays(r.files, f.apkPackage) == f) kept.add(f.rel);
+        keepers.addAll(kept);
         for (FileItem f : r.files) {
             Unit u = Unit.forFile(f);
             String a = f.area; long s = f.size; double age = f.ageDays(now);
@@ -146,13 +164,12 @@ public final class LegacyUnitBuilder {
             if (f.opens == 0 && age > 1 && !dot && Tags.IMAGE.equals(Tags.kind(f)))
                 u.add(new Option("delete", Techniques.EMPTY, s, Option.R1, true, "Broken: the phone reads the whole file and can show nothing of it"));
             String dupOf = det.duplicateOf.get(f.rel);
+            AppItem inst = f.apkPackage == null ? null : apps.get(f.apkPackage);                                    // 4.6: any version, and before the copies
+            if (inst != null) u.add(new Option("delete", Techniques.INSTALLED_APK, s, Option.R1, true, "Installer for " + inst.label + ", already installed"));
             if (dupOf != null) u.add(new Option("delete", Techniques.DUPLICATES, s, Option.R1, true, "Identical to " + dupOf));
-            if (f.apkPackage != null) {
-                AppItem inst = apps.get(f.apkPackage);
-                if (inst != null && inst.versionCode >= f.apkVersion)
-                    u.add(new Option("delete", Techniques.INSTALLED_APK, s, Option.R1, true, "Installer for " + inst.label + ", already installed"));
-                else u.add(new Option("delete", Techniques.OLD_DOWNLOADS, s, Option.R4, true, "Installer for an app that is not installed"));
-            }
+            FileItem stays = f.apkPackage == null || inst != null ? null : stays(r.files, f.apkPackage);              // 4.6: one installer of a missing app stays
+            if (stays != null && stays != f && s > 0 && dupOf == null && !GOING.contains(f.area))
+                u.add(new Option("delete", Techniques.INSTALLER_EXTRAS, s, Option.R4, true, "The app is not installed, and another installer of it stays: " + stays.rel));
             String sentOf = det.sentCopyOf.get(f.rel);
             if (sentOf != null) u.add(new Option("delete", Techniques.SENT, s, Option.R1, true, "Compressed copy of " + sentOf + ", which is kept"));
             String burstOf = det.burstExtraOf.get(f.rel);
@@ -183,7 +200,7 @@ public final class LegacyUnitBuilder {
             if (video && a.equals("camera") && Boolean.TRUE.equals(VideoCheck.accidental(f, camSharp)))       // 1.15: by the junk score
                 u.add(new Option("delete", Techniques.ACCIDENTAL_CLIPS, s, Option.R4, true, "Junk score " + VideoCheck.junkScore(f, camSharp)
                         + " of 100: very short, dark or covered, blurred, still or silent, and nobody in it"));
-            if (a.equals("download") && age > OLD_DOWNLOAD_DAYS && s >= OLD_DOWNLOAD_MIN && u.options.isEmpty())
+            if (a.equals("download") && age > OLD_DOWNLOAD_DAYS && s >= OLD_DOWNLOAD_MIN && u.options.isEmpty() && !kept.contains(f.rel))
                 u.add(new Option("delete", Techniques.OLD_DOWNLOADS, s, Option.R4, true, "Download not changed for " + Math.round(age) + " days"));
 
             // re-encoding (estimated or calibrated sizes)

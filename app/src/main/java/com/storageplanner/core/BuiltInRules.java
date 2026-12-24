@@ -19,24 +19,41 @@ import com.storageplanner.core.Rule.Saving;
 public final class BuiltInRules {
     private BuiltInRules() {}
 
-    /**
-     * The conditions built-in rules shipped with in earlier versions, by rule id (each as the conditions' text joined by
-     * "; "). A saved rule whose conditions are exactly one of these was never edited by the user, so RuleSet.fromText
-     * gives it today's conditions; a rule the user changed keeps theirs.
-     */
-    static List<String> previousWhen(String id) {
-        List<String> out = new ArrayList<String>();
+    /** The conditions built-in rules shipped with in earlier versions, by rule id. */
+    private static List<Rule> previous(String id) {
+        List<Rule> out = new ArrayList<Rule>();
         if ("accidental_shot".equals(id)) {
-            out.add(whenText(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL)));                                       // up to 1.10
-            out.add(whenText(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_SEES, Op.IS_NO, "")));  // 1.11-1.12
+            out.add(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL));                                       // up to 1.10
+            out.add(new Rule().when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_SEES, Op.IS_NO, ""));  // 1.11-1.12
         }
+        if ("installer_not_installed".equals(id)) out.add(new Rule().when(Tags.INSTALLER_NOT_INSTALLED, Op.IS_YES, ""));    // up to 4.6.1: every one, also the last
+        if ("old_download".equals(id)) out.add(new Rule().when(Tags.AREA, Op.EQ, "download").when(Tags.AGE_DAYS, Op.GT, num(UnitBuilder.OLD_DOWNLOAD_DAYS))
+                .when(Tags.SIZE_BYTES, Op.GE, num(UnitBuilder.OLD_DOWNLOAD_MIN)));                                          // up to 4.6.1
         return out;
     }
 
-    static String whenText(Rule r) {
-        StringBuilder b = new StringBuilder();
-        for (Condition c : r.when) b.append(b.length() == 0 ? "" : "; ").append(c.toText());
-        return b.toString();
+    /**
+     * A saved built-in rule whose conditions are the ones of an earlier version, with the numbers of then or with your own:
+     * today's conditions, with your numbers. Null when they are not (a rule of today, or one with other conditions).
+     */
+    static List<Condition> upgraded(String id, List<Condition> saved, List<Condition> today) {
+        for (Rule old : previous(id)) {
+            if (old.when.size() != saved.size()) continue;
+            List<Condition> out = new ArrayList<Condition>(today);
+            boolean same = true;
+            for (int i = 0; i < saved.size() && same; i++) {
+                Condition was = old.when.get(i), is = saved.get(i);
+                if (!was.tag.equals(is.tag) || was.op != is.op || was.not != is.not) { same = false; break; }
+                if (was.value.equals(is.value)) continue;
+                same = Tags.typeOf(is.tag) == Tags.Type.NUMBER;
+                for (int k = 0; k < out.size() && same; k++) {
+                    Condition c = out.get(k);
+                    if (c.tag.equals(is.tag) && c.op == is.op && c.not == is.not) out.set(k, c.withValue(is.value));
+                }
+            }
+            if (same) return out;
+        }
+        return null;
     }
 
     public static List<Rule> all() {
@@ -78,12 +95,13 @@ public final class BuiltInRules {
         l.add(del("broken_picture", "Broken picture", Techniques.EMPTY, Option.R1, "Broken: the phone reads the whole file and can show nothing of it")
                 .when(Tags.BROKEN_PICTURE, Op.IS_YES, "").when(Tags.AGE_DAYS, Op.GT, "1").when(Tags.HIDDEN_FILE, Op.IS_NO, ""));
         // ---- what the planner found in the whole scan
-        l.add(del("exact_duplicate", "Exact duplicate", Techniques.DUPLICATES, Option.R1, "Identical to {dup_of}")
-                .when(Tags.DUPLICATE, Op.IS_YES, ""));
+        // before the copies: the app is on the phone, so no copy of its installer has to stay
         l.add(del("installer_installed", "Installer, app already installed", Techniques.INSTALLED_APK, Option.R1, "Installer for {app_label}, already installed")
                 .when(Tags.INSTALLER_INSTALLED, Op.IS_YES, ""));
-        l.add(del("installer_not_installed", "Installer, app not installed", Techniques.OLD_DOWNLOADS, Option.R4, "Installer for an app that is not installed")
-                .when(Tags.INSTALLER_NOT_INSTALLED, Op.IS_YES, ""));
+        l.add(del("exact_duplicate", "Exact duplicate", Techniques.DUPLICATES, Option.R1, "Identical to {dup_of}")
+                .when(Tags.DUPLICATE, Op.IS_YES, ""));
+        l.add(del("installer_not_installed", "Extra installer, app not installed", Techniques.INSTALLER_EXTRAS, Option.R4, "The app is not installed, and another installer of it stays: {installer_kept}")
+                .when(Tags.INSTALLER_EXTRA, Op.IS_YES, ""));
         l.add(del("sent_copy", "Sent copy of a camera photo", Techniques.SENT, Option.R1, "Compressed copy of {sent_of}, which is kept")
                 .when(Tags.SENT_COPY, Op.IS_YES, ""));
         Rule burst = del("burst_extra", "Extra shot of a burst", Techniques.BURSTS, Option.R4, "")
@@ -141,7 +159,7 @@ public final class BuiltInRules {
         // ---- last of the deletes: only when nothing else found a reason for this file
         Rule old = del("old_download", "Old large download", Techniques.OLD_DOWNLOADS, Option.R4, "Download not changed for {age} days")
                 .when(Tags.AREA, Op.EQ, "download").when(Tags.AGE_DAYS, Op.GT, num(UnitBuilder.OLD_DOWNLOAD_DAYS))
-                .when(Tags.SIZE_BYTES, Op.GE, num(UnitBuilder.OLD_DOWNLOAD_MIN));
+                .when(Tags.SIZE_BYTES, Op.GE, num(UnitBuilder.OLD_DOWNLOAD_MIN)).when(Tags.INSTALLER_KEPT, Op.IS_NO, "");
         old.onlyIfNoOtherOption = true;
         l.add(old);
         // ---- keep: a favourite in the gallery gets no suggestion at all (you marked it; unknown before Android 11)

@@ -42,7 +42,7 @@ public final class Piles {
             case Techniques.OTP_SHOTS: case Techniques.OLD_PAYMENTS: case Techniques.EXPIRED_TICKETS: case Techniques.REFERENCE: return SCREENSHOTS;
             case Techniques.PDF_TICKETS: case Techniques.PDF_PAYMENTS: case Techniques.PDF_CODES: return PAPERS;
             case Techniques.PDF_LARGE_READING: case Techniques.PDF_LARGE_OLD: return BIG_PDFS;
-            case Techniques.OLD_DOWNLOADS: case Techniques.INSTALLED_APK: return DOWNLOADS;
+            case Techniques.OLD_DOWNLOADS: case Techniques.INSTALLED_APK: case Techniques.INSTALLER_EXTRAS: return DOWNLOADS;
             case Techniques.JUNK: case Techniques.TRASH: case Techniques.WA_BACKUP: case Techniques.CACHE: return JUNK;
             case Techniques.EMPTY: return EMPTY;
             case Techniques.PICKED: return PICKED;
@@ -140,6 +140,7 @@ public final class Piles {
             case Techniques.PDF_LARGE_OLD: return "A large PDF from downloads or a chat, not changed in over 6 months.";
             case Techniques.OLD_DOWNLOADS: return "An old download nobody has changed in over 6 months.";
             case Techniques.INSTALLED_APK: return "The app is already installed, so its installer isn't needed.";
+            case Techniques.INSTALLER_EXTRAS: return "The app isn't installed. The newest of its installers stays.";
             case Techniques.WA_BACKUP: return "An old WhatsApp backup. A newer one exists.";
             case Techniques.JUNK: return "Leftover junk: thumbnails or temp files.";
             case Techniques.EMPTY: return e.file.size == 0 ? "An empty file: there is nothing in it." : "A broken picture: the phone can show nothing of it.";

@@ -265,13 +265,13 @@ final class CleanupRun {
             // a rule may have been edited meanwhile: only what you reviewed goes, for the reason you saw
             if (e == null || copies == null || !it.action.equals(e.action) || !Reviews.is(c, e)) { held.put(it.f.abs, "the plan has another action or reason for them now: review them again"); continue; }
             files.add(it.f);
-            check.add(it.smaller ? new BinCheck.Item(it.f, it.copy, it.copySize) : new BinCheck.Item(it.f, copies.stayers(e)).rank(BinCheck.rank(e)));
+            check.add(it.smaller ? new BinCheck.Item(it.f, it.copy, it.copySize) : BinCheck.Item.of(e, copies));
         }
         return check;
     }
 
     /** Checks the files and makes the question ready; the clean-up screen calls it while it waits, also after the plan was made again. */
-    static void prepareAsk(Context c) {
+    static void prepareAsk(final Context c) {
         if (!waiting() || asking || Session.rebuilding() || ask != null && askedFor == Session.ub) return;     // a plan being made again calls this once more when it is done
         asking = true; ask = null;
         final Object made = Session.ub;
@@ -282,7 +282,7 @@ final class CleanupRun {
         for (Item it : items) if (it.smaller) small.add(it.f.abs);
         new Thread(new Runnable() {
             public void run() {
-                BinCheck b = new BinCheck(check, TrashAction.PHONE);
+                BinCheck b = new BinCheck(check, TrashAction.phone(c));
                 for (FileItem f : files) {
                     String why = b.refuse(f.abs);
                     if (why != null) { q.held.put(f.abs, why); continue; }

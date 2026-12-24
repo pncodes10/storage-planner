@@ -96,7 +96,7 @@ public final class FileItem implements Cloneable {
     /** A picture nothing could be read from: BrokenCheck.BROKEN or OPENS; -1 = not asked (it was read, or is no picture) or not known. */
     public int opens = -1;
 
-    public String apkPackage;     // for .apk files: the package inside
+    public String apkPackage;     // for installers (.apk, .apks, .xapk): the package inside
     public long apkVersion;
 
     public FileItem(String rel, String abs, long size, long mtime) {

@@ -141,7 +141,7 @@ public final class ReviewPlan {
             case Techniques.OTP_SHOTS: case Techniques.OLD_PAYMENTS: case Techniques.EXPIRED_TICKETS: case Techniques.REFERENCE: return "screens";
             case Techniques.PDF_TICKETS: case Techniques.PDF_PAYMENTS: case Techniques.PDF_CODES: return "papers";
             case Techniques.PDF_LARGE_READING: case Techniques.PDF_LARGE_OLD: return "bigpdf";
-            case Techniques.OLD_DOWNLOADS: case Techniques.INSTALLED_APK: return "downloads";
+            case Techniques.OLD_DOWNLOADS: case Techniques.INSTALLED_APK: case Techniques.INSTALLER_EXTRAS: return "downloads";
             case Techniques.JUNK: case Techniques.TRASH: case Techniques.WA_BACKUP: case Techniques.CACHE: return "junk";
             case Techniques.EMPTY: return "empty";
             case Techniques.PICKED: return "picked";

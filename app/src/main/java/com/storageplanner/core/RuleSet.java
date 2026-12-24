@@ -133,7 +133,7 @@ public final class RuleSet {
     }
 
     /**
-     * Fills the {placeholders} of a why text: age (days, rounded), name, size_mb, dup_of, sent_of, burst_of, pkg, app_label,
+     * Fills the {placeholders} of a why text: age (days, rounded), name, size_mb, dup_of, sent_of, burst_of, installer_kept, pkg, app_label,
      * date (the date read in the picture), kbps, mbps, photo_source, chat_source, screenshot_source. Unknown ones stay as written.
      */
     public static String fill(String tpl, FileItem f, Tags.T t, Tags.Context ctx, Estimates est, long now) {
@@ -160,6 +160,7 @@ public final class RuleSet {
             case "pages": return f.pdfPages > 0 ? String.valueOf(f.pdfPages) : "all";
             case "dup_of": return t.duplicateOf;
             case "sent_of": return t.sentCopyOf;
+            case "installer_kept": return t.installerExtraOf;
             case "burst_of": return t.burstKeptShot;
             case "pkg": return String.valueOf(f.pkg);
             case "app_label": {
@@ -451,8 +452,9 @@ public final class RuleSet {
             if (!seen.add(r.id) || d.fixed) return;                 // a fixed rule stays as the app ships it, whatever was saved
             d.enabled = r.enabled;
             if (r.group != null) d.group = r.group;
-            // conditions an earlier version shipped (never edited): take today's instead
-            if (hasWhen && !BuiltInRules.previousWhen(r.id).contains(BuiltInRules.whenText(r))) { d.when.clear(); d.when.addAll(r.when); }
+            // the conditions of an earlier version: today's instead, with the numbers you changed
+            List<Condition> now = hasWhen ? BuiltInRules.upgraded(r.id, r.when, d.when) : null;
+            if (hasWhen) { d.when.clear(); d.when.addAll(now != null ? now : r.when); }
             String p = d.problem();
             if (p != null) { d.enabled = false; out.warnings.add("rule " + d.id + ": " + p + "; switched off"); }
             return;

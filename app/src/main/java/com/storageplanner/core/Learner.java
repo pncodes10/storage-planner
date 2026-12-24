@@ -122,7 +122,7 @@ public final class Learner {
     // ------------------------------------------------------------------ features
     /** Tags that say nothing about what you want (sizes in pixels and bytes are covered by megapixels and MB). */
     private static final Set<String> SKIP = new java.util.HashSet<String>(Arrays.asList(Tags.SIZE_BYTES, Tags.WIDTH, Tags.HEIGHT,
-            Tags.MIRAGE_LOOKED, Tags.VIDEO_LOOKED, Tags.HIDDEN_FILE, Tags.BROKEN_PICTURE));
+            Tags.MIRAGE_LOOKED, Tags.VIDEO_LOOKED, Tags.HIDDEN_FILE, Tags.BROKEN_PICTURE, Tags.INSTALLER_EXTRA, Tags.INSTALLER_KEPT));
 
     /** The features of a file: each known tag as "id=value" (numbers in ranges). */
     public static String[] features(Tags.T t) { return base(t).toArray(new String[0]); }

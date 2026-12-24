@@ -54,7 +54,8 @@ public final class Scanner {
                       "music", "pictures"};
         for (String s : a) MEDIA_AREAS.add(s);
     }
-    private static final Set<String> NO_DEDUP = new HashSet<String>();
+    /** Folders whose files are on their way out or belong to apps: no copy there counts as the one that stays. */
+    static final Set<String> NO_DEDUP = new HashSet<String>();
     static {
         String[] a = {"trash", "thumbnails", "temp", "wa_status", "ext_cache", "ext_data", "residue",
                       "app_obb", "wa_old_backup", "telegram_media", "pc_junk", "lost_dir", "logs", "ota", "hidden_cache"};
@@ -209,7 +210,7 @@ public final class Scanner {
         for (FileItem f : r.files) {
             if (pr.cancelled()) return r;
             String lower = f.rel.toLowerCase();
-            if (MEDIA_AREAS.contains(f.area) || f.area.startsWith("wa_") || lower.endsWith(".apk") || lower.endsWith(".pdf"))
+            if (MEDIA_AREAS.contains(f.area) || f.area.startsWith("wa_") || ApkBundle.installer(f.rel) || lower.endsWith(".pdf"))
                 f.type = Classifier.magic(f.abs, f.size);
             else f.type = "other";
             if (++i % 500 == 0) pr.update("Reading file types", i, r.files.size());
@@ -242,8 +243,8 @@ public final class Scanner {
         // ---- installers: which app is inside (from the file list, no looking inside pictures)
         for (FileItem f : r.files) {
             if (pr.cancelled()) return r;
-            if (f.rel.toLowerCase().endsWith(".apk") && "zip".equals(f.type)) {
-                String[] info = pf.apkInfo(f.abs);
+            if (ApkBundle.installer(f.rel) && "zip".equals(f.type)) {
+                String[] info = ApkBundle.bundle(f.rel) ? ApkBundle.info(f.abs) : pf.apkInfo(f.abs);
                 if (info != null) { f.apkPackage = info[0]; try { f.apkVersion = Long.parseLong(info[1]); } catch (Exception ignored) {} }
             }
         }
