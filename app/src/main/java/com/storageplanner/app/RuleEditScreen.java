@@ -41,7 +41,7 @@ import java.util.concurrent.Executors;
 /**
  * Edit one rule, or write a new one: name, what it does, and a list of conditions that must all be true. Below the form a
  * live preview shows how many files of the current scan the rule matches, with a grid of the largest ones. A built-in rule
- * keeps its name, action and conditions; only its numbers and its on/off switch can change. Nothing is deleted anywhere:
+ * keeps its name, action and conditions; only its numbers, how sure it is and its on/off switch can change. Nothing is deleted anywhere:
  * saving stores the rule and rebuilds the plan from the scan already in memory.
  */
 public final class RuleEditScreen extends Screen {
@@ -63,6 +63,7 @@ public final class RuleEditScreen extends Screen {
     private Action action = Action.DELETE;
     private String fileType = Rule.ANY_FILE;
     private boolean enabled = true;
+    private String group = com.storageplanner.core.Sureness.JUDGE;
     private final List<Cond> conds = new ArrayList<Cond>();
 
     private LinearLayout content, previewBox, problemBox;
@@ -89,7 +90,7 @@ public final class RuleEditScreen extends Screen {
         base = r == null ? null : r.copy();
         builtIn = base != null && base.builtIn;
         if (base != null) {
-            name = base.name; action = base.action; enabled = base.enabled;
+            name = base.name; action = base.action; enabled = base.enabled; group = base.group;
             fileType = base.fileType == null ? Rule.ANY_FILE : base.fileType;
             for (Condition c : base.when) conds.add(fromCondition(c));
         } else if (ruleId == null) {
@@ -185,6 +186,7 @@ public final class RuleEditScreen extends Screen {
         Rule r = base != null ? base.copy() : new Rule();
         if (base == null) { r.builtIn = false; r.why = ""; }
         r.enabled = enabled;
+        r.group = group;
         if (!builtIn) {
             r.name = name.trim();
             r.technique = Rule.USER_PREFIX + r.name;
@@ -207,7 +209,7 @@ public final class RuleEditScreen extends Screen {
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(0, -2, 1); hl.leftMargin = dp(12);
             hr.addView(Ui.heading(a, base.name, 20), hl);
             hero.addView(hr);
-            Ui.add(hero, Ui.text(a, "A built-in rule. Its name, what it does and its conditions are fixed. You can change its numbers and switch it on or off; "
+            Ui.add(hero, Ui.text(a, "A built-in rule. Its name, what it does and its conditions are fixed. You can change its numbers" + (base.action == Action.DELETE ? ", how sure it is" : "") + " and switch it on or off; "
                     + "“Reset to default” puts it back.", 14, Ui.text2, false), 10);
             Ui.addView(content, hero, 0);
         } else {
@@ -251,10 +253,26 @@ public final class RuleEditScreen extends Screen {
             rr.addView(sentence, new LinearLayout.LayoutParams(0, -2, 1));
             Ui.addView(act, rr, 12);
             if (shown.action == Action.KEEP)
-                Ui.add(act, Ui.text(a, "Files this rule matches get no suggestion at all, from any rule. ID documents are protected like this anyway.", 13, Ui.text2, false), 4);
+                Ui.add(act, Ui.text(a, "Files this rule matches get no suggestion at all, from any rule. People, favourites and ID documents are never suggested for deletion anyway.", 13, Ui.text2, false), 4);
             if (shown.action == Action.PROTECT)
                 Ui.add(act, Ui.text(a, "Files this rule matches are never suggested for deletion by any rule, except an identical copy, a sent copy or a worse "
                         + "shot of a burst; they can still be compressed.", 13, Ui.text2, false), 4);
+        }
+
+        if (shown.action == Action.DELETE) {
+            LinearLayout sure = section("How sure is it?", com.storageplanner.R.drawable.ic_shield, Ui.amber, 14);
+            FlowLayout chips = new FlowLayout(a, dp(8));
+            for (final String g : com.storageplanner.core.Sureness.ALL) {
+                final boolean on = g.equals(group);
+                String label = com.storageplanner.core.Sureness.label(g);
+                TextView chip = Ui.chip(a, label, on);
+                chip.setMinHeight(dp(40));
+                chip.setContentDescription(label + ": " + com.storageplanner.core.Sureness.hint(g) + (on ? ", selected" : "") + ". Double tap to choose.");
+                chip.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (!on) { group = g; edited(); render(); } } });
+                chips.addView(chip);
+            }
+            Ui.addView(sure, chips, 12);
+            Ui.add(sure, Ui.text(a, "The files this rule suggests are listed in this group when you sort by “Most sure first”. It changes nothing about what is suggested.", 13, Ui.text2, false), 6);
         }
 
         LinearLayout ft = section("File type", com.storageplanner.R.drawable.ic_file, Ui.green, 14);
@@ -769,8 +787,8 @@ public final class RuleEditScreen extends Screen {
         if (m.overridden > 0)
             Ui.add(previewBox, Ui.text(a, m.overridden + " of them are already compressed by a built-in rule that comes first, so that rule is used for them instead. "
                     + "Only the first compressing rule that matches a file counts.", 14, Ui.text2, false), 6);
-        if (m.idProtected > 0)
-            Ui.add(previewBox, Ui.text(a, m.idProtected + " look like ID documents. They are never suggested for deletion, so they are left out.", 14, Ui.text2, false), 6);
+        if (m.guarded > 0)
+            Ui.add(previewBox, Ui.text(a, m.guarded + (m.guarded == 1 ? " more is" : " more are") + " people, a favourite or an ID document. Those are never suggested for deletion, so they are left out.", 14, Ui.text2, false), 6);
         if (m.count > m.files.size() && !m.files.isEmpty())
             Ui.add(previewBox, Ui.text(a, "Showing the largest " + m.files.size() + " of " + m.count + ". Tap one to see its details.", 13, Ui.text2, false), 8);
         previewBox.addView(grid(m.files), new LinearLayout.LayoutParams(-1, -2));

@@ -139,10 +139,10 @@ public final class RuleMatchTest {
                     if (c.action == Action.DELETE) for (FileItem f : m.files) ids &= !PhotoCategory.ID.equals(f.category);
                     if (c.action == Action.DELETE) {
                         int idHit = 0;
-                        for (FileItem f : r.files) if (PhotoCategory.ID.equals(f.category) && c.matches(Tags.of(f, ctx, NOW))) idHit++;
-                        ids &= m.idProtected == idHit;
+                        for (FileItem f : r.files) if (Protection.of(f) != Protection.NONE && c.matches(Tags.of(f, ctx, NOW))) idHit++;
+                        ids &= m.guarded == idHit;
                     }
-                    if (c.action == Action.DELETE) { long b = 0; for (FileItem f : r.files) if (!PhotoCategory.ID.equals(f.category) && c.matches(Tags.of(f, ctx, NOW)) && f.size > 0) b += f.size; same &= m.bytes == b && m.saved == b; }
+                    if (c.action == Action.DELETE) { long b = 0; for (FileItem f : r.files) if (Protection.of(f) == Protection.NONE && c.matches(Tags.of(f, ctx, NOW)) && f.size > 0) b += f.size; same &= m.bytes == b && m.saved == b; }
                 }
                 // tally agrees with matches, rule by rule, for the built-ins and for the user's rules
                 RuleSet withUser = rs.copy();
@@ -150,7 +150,7 @@ public final class RuleMatchTest {
                 Map<String, RuleSet.Matches> tally = withUser.tally(r, ctx, est, NOW);
                 for (Rule x : withUser.rules) {
                     RuleSet.Matches m = withUser.matches(x, r, ctx, est, NOW, 0), t = tally.get(x.id);
-                    tallyOk &= t != null && t.count == m.count && t.bytes == m.bytes && t.saved == m.saved && t.idProtected == m.idProtected;
+                    tallyOk &= t != null && t.count == m.count && t.bytes == m.bytes && t.saved == m.saved && t.guarded == m.guarded;
                 }
             }
             check("matches() counts exactly the files the planner's engine acts on (" + checked + " rules over 40 scans)", same && checked > 100 && nonEmpty > 50);
@@ -174,7 +174,7 @@ public final class RuleMatchTest {
             RuleSet rs = RuleSet.defaults();
             Rule g = user(rs, "Chat pictures now", Action.DELETE, "area = wa_image", "age_days > 3");
             RuleSet.Matches m = rs.matches(g, r, ctx, est, NOW, 5);
-            check("hand-made: 10 chat pictures, the ID document left out", m.count == 10 && m.bytes == 10000000L && m.saved == 10000000L && m.idProtected == 1 && m.files.size() == 5 && m.total == 42);
+            check("hand-made: 10 chat pictures, the ID document left out", m.count == 10 && m.bytes == 10000000L && m.saved == 10000000L && m.guarded == 1 && m.files.size() == 5 && m.total == 42);
             check("hand-made: the built-in rule already suggests them (age > 7)", m.alsoSuggested == 10);
             Rule g30 = user(rs, "Greetings later", Action.DELETE, "category = greeting", "age_days > 30");
             check("hand-made: nothing matches, nothing is already suggested", rs.matches(g30, r, ctx, est, NOW, 5).count == 0 && rs.matches(g30, r, ctx, est, NOW, 5).alsoSuggested == 0);

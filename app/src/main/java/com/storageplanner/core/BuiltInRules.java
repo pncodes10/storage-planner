@@ -84,6 +84,11 @@ public final class BuiltInRules {
                 .when(Tags.BURST_EXTRA, Op.IS_YES, "");
         burst.whyHook = "burst";                                // the reason lists what is better in the kept shot: needs code
         l.add(burst);
+        // before the blurry rule: such a shot is blurry too, and this says more
+        // only once Mirage has looked and sees no people, things or text in it: the pixel checks alone also flag dark or
+        // plain photos that matter, so without Mirage (model not downloaded yet, or a phone it can't run on) it holds back
+        l.add(del("accidental_shot", "Accidental shot", Techniques.ACCIDENTAL, Option.R4, "Almost nothing visible in this shot")
+                .when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_LOOKED, Op.IS_YES, "").when(Tags.MIRAGE_SEES, Op.IS_NO, ""));
         l.add(del("blurry_photo", "Much blurrier than your other photos", Techniques.BLURRY, Option.R4, "Much softer than your other photos")
                 .when(Tags.BLURRY, Op.IS_YES, ""));
         // ---- videos (VideoCheck looked at a few frames; never when a face is in one of them)
@@ -106,10 +111,6 @@ public final class BuiltInRules {
         // received or saved, never your own camera photos, screenshots or what you sent
         l.add(del("old_forward", "Old meme or forward", Techniques.FORWARDS, Option.R4, "Meme or forwarded image, {age} days old")
                 .when(Tags.CATEGORY, Op.EQ, PhotoCategory.GRAPHIC).when(Tags.AGE_DAYS, Op.GT, "7").when(Tags.AREA, Op.IN, "wa_image,telegram_media,download,pictures"));
-        // only once Mirage has looked and sees no people, things or text in it: the pixel checks alone also flag dark or
-        // plain photos that matter, so without Mirage (model not downloaded yet, or a phone it can't run on) it holds back
-        l.add(del("accidental_shot", "Accidental shot", Techniques.ACCIDENTAL, Option.R4, "Almost nothing visible in this shot")
-                .when(Tags.CATEGORY, Op.EQ, PhotoCategory.ACCIDENTAL).when(Tags.MIRAGE_LOOKED, Op.IS_YES, "").when(Tags.MIRAGE_SEES, Op.IS_NO, ""));
         // a photo of a sign, price tag, screen, label... with no people, kept 2 months (Mirage)
         l.add(del("old_reference_photo", "Old photo taken to remember something", Techniques.REFERENCE, Option.R4,
                 "Photo of something to remember (a sign, label, screen...), {age} days old")
@@ -146,6 +147,7 @@ public final class BuiltInRules {
         // ---- never delete: photos where Mirage sees people (not drawings); an identical, sent or worse burst copy may still go
         Rule people = rule("protect_people_mirage", "People seen by Mirage: never delete", Action.PROTECT, Techniques.PEOPLE_PROTECTED, Option.R0, Saving.FILE_SIZE, "");
         people.when(Tags.MIRAGE_PEOPLE, Op.GE, "1").when(new Rule.Condition(Tags.MIRAGE_STYLE, Op.IN, AlgorithmV3.DRAWN + "," + AlgorithmV3.COLLAGE, true));
+        people.fixed = true;                                  // done by Protection, always; listed so that you can read what it does
         l.add(people);
         // ---- never delete: important papers, and PDFs that could not be opened or read (an identical copy may still go)
         Rule papers = rule("protect_important_pdf", "Important papers: never delete", Action.PROTECT, Techniques.PDF_IMPORTANT, Option.R0, Saving.FILE_SIZE, "");
@@ -174,8 +176,20 @@ public final class BuiltInRules {
         l.add(re("reencode_music", "Music to 128 kbps", Action.REENCODE_AUDIO, Techniques.MUSIC, Option.R3, Saving.MUSIC,
                 "{kbps} kbps -> 128 kbps; small audible trade-off for some listeners")
                 .when(Tags.AREA, Op.EQ, "music").when(Tags.BITRATE_KBPS, Op.GT, "0").when(Tags.FILE_TYPE, Op.KNOWN, ""));
-        for (Rule r : l) { String t = FILE_TYPE.get(r.id); if (t != null) r.fileType = t; }
+        for (Rule r : l) { String t = FILE_TYPE.get(r.id); if (t != null) r.fileType = t; r.group = group(r.id); }
         return l;
+    }
+
+    /** The group a built-in delete rule ships in (Sureness); the rest, your judgement. */
+    static String group(String id) { String g = GROUP.get(id); return g == null ? Sureness.JUDGE : g; }
+
+    private static final java.util.Map<String, String> GROUP = new java.util.HashMap<String, String>();
+    static {
+        for (String id : new String[] {"junk_thumbnails", "stale_temp", "app_residue", "pc_leftover", "log_file", "hidden_cache", "system_update", "ext_cache",
+                "expired_status", "trash", "old_whatsapp_backup", "exact_duplicate", "installer_installed", "sent_copy", "video_sent_copy", "accidental_shot"})
+            GROUP.put(id, Sureness.SURE);
+        for (String id : new String[] {"otp_screenshot", "old_payment", "expired_ticket", "pdf_expired_ticket", "pdf_old_receipt", "pdf_old_code"})
+            GROUP.put(id, Sureness.CERTAIN);
     }
 
     /** Which files each built-in rule is for; the rest are for any file (areas, duplicates, old downloads). */

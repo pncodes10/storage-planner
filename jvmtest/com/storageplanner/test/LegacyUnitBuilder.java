@@ -152,6 +152,8 @@ public final class LegacyUnitBuilder {
             if (sentOf != null) u.add(new Option("delete", Techniques.SENT, s, Option.R1, true, "Compressed copy of " + sentOf + ", which is kept"));
             String burstOf = det.burstExtraOf.get(f.rel);
             if (burstOf != null) u.add(new Option("delete", Techniques.BURSTS, s, Option.R4, true, burstWhy(f, byRel.get(burstOf))));
+            if (PhotoCategory.ACCIDENTAL.equals(f.category) && f.mirageVersion > 0 && !f.mirageSees)       // 1.13: only once Mirage looked and sees nothing; 4.6: before the blurry reason
+                u.add(new Option("delete", Techniques.ACCIDENTAL, s, Option.R4, true, "Almost nothing visible in this shot"));
             if (det.blurry.contains(f.rel)) u.add(new Option("delete", Techniques.BLURRY, s, Option.R4, true, "Much softer than your other photos"));
             // picture categories (1.6)
             if (f.category != null) {
@@ -167,8 +169,6 @@ public final class LegacyUnitBuilder {
                     u.add(new Option("delete", Techniques.GREETINGS, s, Option.R4, true, "Greeting image received " + Math.round(age) + " days ago"));
                 else if (c.equals(PhotoCategory.GRAPHIC) && age > 7 && (a.equals("wa_image") || a.equals("telegram_media") || a.equals("download") || a.equals("pictures")))
                     u.add(new Option("delete", Techniques.FORWARDS, s, Option.R4, true, "Meme or forwarded image, " + Math.round(age) + " days old"));   // 1.11
-                else if (c.equals(PhotoCategory.ACCIDENTAL) && f.mirageVersion > 0 && !f.mirageSees)       // 1.13: only once Mirage looked and sees nothing
-                    u.add(new Option("delete", Techniques.ACCIDENTAL, s, Option.R4, true, "Almost nothing visible in this shot"));
             }
             boolean image = Tags.IMAGE.equals(Tags.kind(f));
             if (image && f.mirageVersion > 0 && f.mirageReference && age > 60)                                 // 1.11: Mirage reference photos

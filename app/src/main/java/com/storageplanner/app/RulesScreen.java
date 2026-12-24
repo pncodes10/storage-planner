@@ -10,11 +10,15 @@ import com.storageplanner.core.Report;
 import com.storageplanner.core.Rule;
 import com.storageplanner.core.RuleSet;
 import com.storageplanner.core.RuleText;
+import com.storageplanner.core.Sureness;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
- * The rules: the user's own, then the built-in ones. Each row says in words what the rule looks for and does, what risk it
+ * The rules: the user's own, then the built-in ones by how sure they are (Sureness), then those that make smaller, keep or
+ * never delete. Each row says in words what the rule looks for and does, what risk it
  * carries, how many files of the current scan it matches, and has a switch. Tap a row to change it. Every change is saved
  * and the plan is rebuilt from the scan already in memory (no new scan).
  */
@@ -60,7 +64,7 @@ public final class RulesScreen extends Screen {
         ih.addView(it, itl);
         intro.addView(ih);
         Ui.add(intro, Ui.text(a, "Rules decide what this app suggests for each file. Nothing is ever deleted by the app: it only suggests, "
-                + "and every file your own delete rules suggest needs your confirmation. ID documents are never suggested for deletion. "
+                + "and every file your own delete rules suggest needs your confirmation. People, favourites and ID documents are never suggested for deletion, whatever the rules say. "
                 + "A file is matched when all the conditions of a rule are true; a file the app could not measure never matches.", 15, Ui.text2, false), 10);
         content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
 
@@ -93,8 +97,27 @@ public final class RulesScreen extends Screen {
             Ui.add(content, Ui.text(a, "You have no rules of your own yet. A rule can suggest deleting, suggest compressing, or protect files from every suggestion.", 14, Ui.text2, false), 10);
 
         Ui.addView(content, Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_shield, Ui.green, "Built-in rules", 22, Ui.text, null, null), 28);
-        Ui.add(content, Ui.text(a, "These make today's suggestions. Switch one off, or tap it to change its numbers. Reset puts it back.", 14, Ui.text2, false), 6);
-        for (Rule r : rs.rules) if (r.builtIn) row(rs, r);
+        Ui.add(content, Ui.text(a, "These make today's suggestions. Switch one off, or tap it to change its numbers or how sure it is. Reset puts it back.", 14, Ui.text2, false), 6);
+        for (String g : Sureness.ALL) {
+            List<Rule> l = new ArrayList<Rule>();
+            for (Rule r : rs.rules) if (r.builtIn && r.action == Rule.Action.DELETE && g.equals(r.group)) l.add(r);
+            group(rs, Sureness.label(g), "Deletes: " + Sureness.hint(g), l);
+        }
+        List<Rule> smaller = new ArrayList<Rule>(), keep = new ArrayList<Rule>(), never = new ArrayList<Rule>();
+        for (Rule r : rs.rules) if (r.builtIn && r.action != null)
+            if (r.action.compress()) smaller.add(r); else if (r.action == Rule.Action.KEEP) keep.add(r); else if (r.action == Rule.Action.PROTECT) never.add(r);
+        group(rs, "Make smaller", "Nothing is deleted", smaller);
+        group(rs, "Keep", "No suggestion at all", keep);
+        group(rs, "Never delete", "May still be made smaller", never);
+    }
+
+    /** A heading and its rules; nothing without rules. */
+    private void group(RuleSet rs, String title, String hint, List<Rule> l) {
+        if (l.isEmpty()) return;
+        TextView h = Ui.heading(a, title, 18);
+        Ui.addView(content, h, 24);
+        Ui.add(content, Ui.text(a, hint + " · " + l.size() + (l.size() == 1 ? " rule" : " rules"), 13, Ui.text2, false), 2);
+        for (Rule r : l) row(rs, r);
     }
 
     @Override public void onHide() { note = ""; confirmDelete = null; }
@@ -171,18 +194,22 @@ public final class RulesScreen extends Screen {
         act.addView(actText);
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2); alp.topMargin = dp(6);
         text.addView(act, alp);
+        if (!r.builtIn && r.action == Rule.Action.DELETE) Ui.add(text, Ui.text(a, "How sure: " + Sureness.label(r.group), 14, Ui.text2, false), 4);
         String matchText = null;
         if (Session.hasResults()) {
             RuleSet.Matches m = tally == null ? null : tally.get(r.id);
             matchText = m == null ? "Counting matches…" : matchLine(r, m);
             Ui.add(text, Ui.text(a, matchText, 14, Ui.lightBlue, false), 4);
         }
+        final boolean favourites = r.builtIn && "keep_favourites".equals(r.id);
+        if (favourites) Ui.add(text, Ui.text(a, "Never deleted, also when this is off: the switch only decides whether they may be made smaller.", 14, Ui.text2, false), 4);
+        if (r.fixed) Ui.add(text, Ui.text(a, "Always on: this is built into the app and can't be changed.", 14, Ui.text2, false), 4);
         if (problem != null) Ui.add(text, Ui.text(a, "Cannot run: " + problem + ". Tap to fix it.", 14, Ui.pink, true), 4);
-        text.setClickable(true); text.setFocusable(true);
-        text.setContentDescription(r.name + (on ? ", on" : ", off") + ". " + RuleText.appliesTo(r) + ". " + RuleText.conditions(r) + ". " + RuleText.action(r) + ". "
+        text.setClickable(!r.fixed); text.setFocusable(true);
+        text.setContentDescription(r.name + (r.fixed ? ", always on" : on ? ", on" : ", off") + ". " + RuleText.appliesTo(r) + ". " + RuleText.conditions(r) + ". " + RuleText.action(r) + ". "
                 + (risk >= 0 ? Ui.TIER_SPOKEN[risk] + ". " : "No risk. ") + (matchText != null ? matchText + ". " : "")
-                + (problem != null ? "Cannot run: " + problem + ". " : "") + "Double tap to change.");
-        text.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { confirmDelete = null; a.push(new RuleEditScreen(a, r.id)); } });
+                + (problem != null ? "Cannot run: " + problem + ". " : "") + (r.action == Rule.Action.DELETE ? Sureness.label(r.group) + ". " : "") + (r.fixed ? "" : "Double tap to change."));
+        if (!r.fixed) text.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { confirmDelete = null; a.push(new RuleEditScreen(a, r.id)); } });
         head.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
 
         Switch sw = new Switch(a);
@@ -203,7 +230,7 @@ public final class RulesScreen extends Screen {
             }
         });
         LinearLayout.LayoutParams swl = new LinearLayout.LayoutParams(-2, -2); swl.leftMargin = dp(8);
-        head.addView(sw, swl);
+        if (!r.fixed) head.addView(sw, swl);
         card.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
         if (r.builtIn && RuleSet.changed(r)) {

@@ -19,10 +19,14 @@ public final class Option {
     public final int risk;
     public final boolean exact;     // true = measured size; false = estimate
     public final String why;
+    /** How sure a suggestion to delete is ({@link Sureness}), from the rule that made it; null when no rule did, and for anything but a delete. */
+    public final String group;
 
-    public Option(String action, String technique, long saved, int risk, boolean exact, String why) {
+    public Option(String action, String technique, long saved, int risk, boolean exact, String why) { this(action, technique, saved, risk, exact, why, null); }
+
+    public Option(String action, String technique, long saved, int risk, boolean exact, String why, String group) {
         this.action = action; this.technique = technique; this.saved = Math.max(0, saved);
-        this.risk = risk; this.exact = exact; this.why = why;
+        this.risk = risk; this.exact = exact; this.why = why; this.group = group;
     }
 
     public double cost() { return COST[risk]; }
