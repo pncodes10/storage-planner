@@ -189,8 +189,8 @@ public final class SettingsScreen extends Screen {
         tm.addView(tcheck, tcl);
         final com.storageplanner.core.Decisions dec = PlanStore.decisions(a);
         Ui.add(tm, Ui.text(a, "Your plan decisions on pictures, to train the model: " + dec.yours() + " you set yourself, "
-                + (dec.size() - dec.yours()) + " you looked at and left when you finalized (a picture counts as looked at when it stays "
-                + "on screen about a second in the gallery, or its card is shown; " + PlanStore.seenCount(a) + " files so far since the last finalize). "
+                + (dec.size() - dec.yours()) + " you looked at and left when you cleaned up (a picture counts as looked at when its "
+                + "tile is on screen for a moment, or its card is shown). "
                 + "Save them as a CSV and share it to retrain the model (no file names in it).", 13, Ui.text2, false), 12);
         // ---- training on this phone (TrainedModel.train, core/TasteTrainer)
         com.storageplanner.core.TasteModel pubm = TrainedModel.published(a);
@@ -200,8 +200,8 @@ public final class SettingsScreen extends Screen {
                   + " pictures and " + model.phoneRows + " pictures you reviewed. " + (model.accuracyOf > 0 ? "Tested on " + model.accuracyOf
                   + " pictures you decided yourself, it said delete or keep right " + Math.round(model.accuracy * 100) + "% of the time, the rules "
                   + Math.round(model.rulesAccuracy * 100) + "%." : "")
-                : "Every picture you review in your plan (the ones you change, and the ones you look at and leave when you finalize) "
-                  + "and every Train the model label trains the model again on this phone, after each finalize. The new model is used "
+                : "Every picture you review in your plan (the ones you change, and the ones you look at and leave when you clean up) "
+                  + "and every Train the model label trains the model again on this phone, after each clean-up. The new model is used "
                   + "only if, on the pictures you decided yourself, it does at least as well as the published one and its deletes are right. "
                   + "Nothing leaves the phone.", 13, Ui.text2, false), 4);
         if (!TrainedModel.trainStatus.isEmpty()) Ui.add(tm, Ui.text(a, TrainedModel.trainStatus, 13, Ui.text2, false), 6);
@@ -262,7 +262,7 @@ public final class SettingsScreen extends Screen {
         Ui.add(ab, Ui.text(a, "Storage Planner " + version, 16, Ui.text, true), 4);
         Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only to check for updates and for a newer trained model, and to download the Mirage model if you use it"
                 + (Dev.TOOLS ? ", and, if you sign in with Google on the Google Photos screen, to talk to Google" : "") + ". It never deletes a file by itself: files you choose to "
-                + "delete go to your phone's Recycle bin, after you and Android confirm, and stay there for 30 days.", 13, Ui.text2, false), 4);
+                + "delete go to your phone's Recycle bin, after you confirm, and stay there for 30 days.", 13, Ui.text2, false), 4);
         Ui.add(ab, Ui.text(a, "Free and open source, under the MIT licence.", 13, Ui.text2, false), 8);
         Ui.add(ab, Ui.link(a, "Open-source licences", new View.OnClickListener() { public void onClick(View v) { a.push(new LicencesScreen(a)); } }), 0);
     }
@@ -316,6 +316,8 @@ public final class SettingsScreen extends Screen {
                 refresh();
             }
         });
+        action(dev, "Change a test file", com.storageplanner.R.drawable.ic_rules, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.changeFile()); } });
+        action(dev, "Remove a kept copy", com.storageplanner.R.drawable.ic_trash, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.removeKeptCopy()); } });
         action(dev, "Clear test data", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
             public void onClick(View v) {
                 new android.app.AlertDialog.Builder(a).setTitle("Clear test data?")

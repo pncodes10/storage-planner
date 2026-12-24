@@ -1,12 +1,10 @@
 package com.storageplanner.app;
 
-import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.database.Cursor;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -14,8 +12,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 
+import com.storageplanner.core.BinCheck;
 import com.storageplanner.core.FileItem;
-import com.storageplanner.core.Report;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -32,12 +30,15 @@ import java.util.concurrent.TimeUnit;
  * It never deletes a file outright: trashed files stay in the bin for 30 days and can be put back (History, or the Files
  * app's bin), after which Android removes them.
  *
- * - Photos, videos and music: Android's trash request (MediaStore.createTrashRequest), which shows Android's own
- *   confirmation. It takes only items of those collections, by id: a general "files" item or a download makes Android
- *   refuse the whole request ("All requested items must be referenced by specific ID": 2.2.0 and 2.2.1).
- * - Other files (documents, downloads, leftovers, installers): Android has no trash request for them. After you
- *   confirm in the app, they are marked as trashed in Android's media index (IS_TRASHED), which the all-files access
- *   allows: the same Recycle bin, the same 30 days.
+ * The app has asked its own question before this starts (CleanupRun.Ask): nothing here may count on Android asking.
+ *
+ * - Photos, videos and music: Android's trash request (MediaStore.createTrashRequest). Whether Android shows a dialog of its
+ *   own for it depends on the phone: newer versions of its media component show none to an app with all-files access. It
+ *   takes only items of those collections, by id: a general "files" item or a download makes Android refuse the whole
+ *   request ("All requested items must be referenced by specific ID": 2.2.0 and 2.2.1).
+ * - Other files (documents, downloads, leftovers, installers): Android has no trash request for them. They are marked as
+ *   trashed in Android's media index (IS_TRASHED), which the all-files access allows: the same Recycle bin, the same 30
+ *   days.
  * - A file Android does not list yet is scanned into its index first.
  *
  * The APK audit (tools/audit_apk.py) allows the trash request and changes to the media index from this class only;
@@ -47,7 +48,7 @@ final class TrashAction {
     private TrashAction() {}
 
     static final int REQ = 4720;
-    /** Files per Android request (one system confirmation each). */
+    /** Files per Android request (one dialog each, on phones where Android shows one). */
     static final int BATCH = 500;
 
     /** What happened, on the main thread: the paths now in the bin, how many could not be listed, whether you said no. */
@@ -62,6 +63,12 @@ final class TrashAction {
     private static int notIndexed;
     private static boolean declined;
     private static Done done;
+    /** The last check before each move (core/BinCheck), and what it held back: path -> why. */
+    private static BinCheck check;
+    static final Map<String, String> refused = new java.util.concurrent.ConcurrentHashMap<String, String>();
+    static final BinCheck.Phone PHONE = new BinCheck.Phone() {
+        public long[] stat(String abs) { File f = new File(abs); return f.isFile() ? new long[]{f.length(), f.lastModified()} : null; }
+    };
     /** What went wrong last time, in words (null when nothing did); shown in the clean-up summary. */
     static String lastError;
 
@@ -73,16 +80,18 @@ final class TrashAction {
         return "Moving files to the Recycle bin needs Android 11 or newer. Your plan is saved; delete the files in your gallery or file manager.";
     }
 
-    static void start(MainActivity a, List<FileItem> files) { start(a, files, null); }
-
-    /** Looks the files up (scanning those Android does not list yet), then asks Android, then tells d what happened. */
-    static void start(final MainActivity a, List<FileItem> files, final Done d) {
+    /**
+     * After your yes: looks the files up (scanning those Android does not list yet), hands them to Android, then tells d what happened.
+     * checks: one for each file; it is asked again right before each request, and a file that fails stays where it is.
+     */
+    static void start(final MainActivity a, List<FileItem> files, final List<BinCheck.Item> checks, final Done d) {
         lastError = null;
-        if (!supported()) { a.toast(why()); if (d != null) d.finished(new HashSet<String>(), 0, false); return; }
+        refused.clear();
+        if (!supported()) { a.toast(why()); d.finished(new HashSet<String>(), 0, false); return; }
         for (FileItem f : files) if (!TestMode.allows(f.abs)) {              // test mode: only the test folder's files, or nothing at all
             lastError = "Test mode: " + f.name() + " is outside the test folder. Nothing was moved.";
             LabLog.line(a, lastError);
-            if (d != null) d.finished(new HashSet<String>(), 0, false); else a.toast(lastError);
+            d.finished(new HashSet<String>(), 0, false);
             return;
         }
         queue.clear(); queuePaths.clear(); moved.clear(); direct.clear(); directUri.clear(); declined = false; notIndexed = 0;
@@ -92,13 +101,25 @@ final class TrashAction {
         final Context app = a.getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
+                check = new BinCheck(checks, PHONE);                       // which copies stay, for the whole clean-up
+                List<String> go = new ArrayList<String>();
+                for (String p : paths) if (allowed(p)) go.add(p);
+                paths.retainAll(new HashSet<String>(go));
                 final Map<String, Uri[]> found = resolve(app, paths);
                 AnalysisState.UI.post(new Runnable() { public void run() { plan(a, paths, found); } });
             }
         }, "trash-lookup").start();
     }
 
-    /** Main thread: Android's dialog for the media and downloads, a batch at a time, then the other files. */
+    /** Asks the check; a file that must not go is noted with the reason. */
+    private static boolean allowed(String path) {
+        String why = check.refuse(path);
+        if (why == null) return true;
+        refused.put(path, why);
+        return false;
+    }
+
+    /** Main thread: Android's request for the media, a batch at a time, then the other files. */
     private static void plan(MainActivity a, List<String> paths, Map<String, Uri[]> found) {
         List<Uri> batch = new ArrayList<Uri>();
         List<String> bp = new ArrayList<String>();
@@ -116,21 +137,34 @@ final class TrashAction {
 
     private static void next(final MainActivity a) {
         if (!queue.isEmpty()) {
-            List<Uri> l = queue.remove(0);
-            asking = queuePaths.remove(0);
-            try {
-                PendingIntent pi = MediaStore.createTrashRequest(a.getContentResolver(), l, true);
-                a.startIntentSenderForResult(pi.getIntentSender(), REQ, null, 0, 0, 0);
-            } catch (Throwable t) {
-                asking = null;
-                lastError = "Android did not accept the request (" + t.getMessage() + ")";
-                LabLog.line(a, "Recycle bin request refused: " + t);
-                next(a);                      // the other batches and files may still go
-            }
+            final List<Uri> l = queue.remove(0);
+            final List<String> paths = queuePaths.remove(0);
+            new Thread(new Runnable() {                                       // an earlier dialog may have been open for long: check again
+                public void run() {
+                    final List<Uri> ok = new ArrayList<Uri>();
+                    final List<String> okPaths = new ArrayList<String>();
+                    for (int i = 0; i < l.size(); i++) if (allowed(paths.get(i))) { ok.add(l.get(i)); okPaths.add(paths.get(i)); }
+                    AnalysisState.UI.post(new Runnable() { public void run() { ask(a, ok, okPaths); } });
+                }
+            }, "trash-check").start();
             return;
         }
-        if (!direct.isEmpty()) { askDirect(a); return; }
+        if (!direct.isEmpty()) { trashDirect(a); return; }
         finish(a);
+    }
+
+    private static void ask(MainActivity a, List<Uri> l, List<String> paths) {
+        if (l.isEmpty()) { next(a); return; }
+        asking = paths;
+        try {
+            PendingIntent pi = MediaStore.createTrashRequest(a.getContentResolver(), l, true);
+            a.startIntentSenderForResult(pi.getIntentSender(), REQ, null, 0, 0, 0);
+        } catch (Throwable t) {
+            asking = null;
+            lastError = "Android did not accept the request (" + t.getMessage() + ")";
+            LabLog.line(a, "Recycle bin request refused: " + t);
+            next(a);                      // the other batches and files may still go
+        }
     }
 
     /** From MainActivity.onActivityResult: Android's answer for the batch it asked about. */
@@ -142,23 +176,7 @@ final class TrashAction {
         next(a);
     }
 
-    /** The files Android has no dialog for: one confirmation in the app, then the index marks them trashed. */
-    private static void askDirect(final MainActivity a) {
-        long b = 0;
-        for (String p : direct) b += new File(p).length();
-        final int n = direct.size();
-        new AlertDialog.Builder(a).setTitle("Move " + n + (n == 1 ? " other file" : " other files") + " to the Recycle bin?")
-                .setMessage(n + (n == 1 ? " file" : " files") + " (" + Report.size(b) + ") are not photos, videos or music, so Android "
-                        + "has no dialog of its own for them. They go to the same Recycle bin and can be put back for 30 days (History > the file > Put back).")
-                .setPositiveButton("Move to bin", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { trashDirect(a); }
-                })
-                .setNegativeButton("Keep them", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { declined = true; direct.clear(); finish(a); }
-                })
-                .setCancelable(false).show();
-    }
-
+    /** The files Android has no request for: the index marks them trashed. */
     private static void trashDirect(final MainActivity a) {
         final List<String> l = new ArrayList<String>(direct);
         final Map<String, Uri> uris = new LinkedHashMap<String, Uri>(directUri);
@@ -169,6 +187,7 @@ final class TrashAction {
                 final Set<String> ok = new HashSet<String>();
                 String err = null;
                 for (String p : l) {
+                    if (!allowed(p)) continue;
                     try {
                         ContentValues v = new ContentValues();
                         v.put(MediaStore.MediaColumns.IS_TRASHED, 1);
@@ -188,36 +207,23 @@ final class TrashAction {
         }, "trash-index").start();
     }
 
-    /** Removes the moved files from the results and the plan, and says what happened. */
+    /** Says what happened, and removes the moved files from the results and the plan. */
     private static void finish(final MainActivity a) {
         final Done d = done;
         done = null;
         final Set<String> gone = new HashSet<String>(moved);
         moved.clear();
-        if (d != null) d.finished(gone, notIndexed, declined);
-        if (gone.isEmpty()) {
-            if (d == null) a.toast(lastError != null ? lastError : "Nothing was moved to the Recycle bin.");
-            return;
-        }
-        long bytes = 0;
+        d.finished(gone, notIndexed, declined);
+        if (gone.isEmpty()) return;
         List<String> rels = new ArrayList<String>();
         if (Session.result != null) {
             for (java.util.Iterator<FileItem> it = Session.result.files.iterator(); it.hasNext(); ) {
                 FileItem f = it.next();
-                if (gone.contains(f.abs)) { rels.add(f.rel); bytes += f.size; it.remove(); }
+                if (gone.contains(f.abs)) { rels.add(f.rel); it.remove(); }
             }
         }
         PlanStore.forget(a, rels);
-        final int n = gone.size();
-        final long fb = bytes;
-        final int skipped = notIndexed;
-        Session.rebuild(a, new Runnable() {
-            public void run() {
-                ResultFiles.saveSessionAsync(a);
-                if (d == null) a.toast("Moved " + n + (n == 1 ? " file" : " files") + " (" + Report.size(fb) + ") to the Recycle bin. They stay there for 30 days."
-                        + (skipped > 0 ? " " + skipped + " could not be moved." : ""));
-            }
-        });
+        Session.rebuild(a, new Runnable() { public void run() { ResultFiles.saveSessionAsync(a); } });
     }
 
     // ------------------------------------------------------------------ looking files up in Android's media index

@@ -5,6 +5,7 @@ import android.content.Context;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.PhotoCategory;
+import com.storageplanner.core.ReviewMarks;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,6 +29,8 @@ final class PictureActions {
         /** rel -> the choice before (null = none): PlanStore.restoreChoices puts it back. */
         final Map<String, String> before = new LinkedHashMap<String, String>();
         long bytes;
+        /** Which of them counted as reviewed before, and for what. */
+        ReviewMarks marks;
     }
 
     /** Whether any of them is an ID document (asks for a second tap before deleting). */
@@ -101,14 +104,15 @@ final class PictureActions {
         }
         Map<String, String> m = PlanStore.choices(c);
         for (FinalPlan.Entry e : ch) { r.before.put(e.file.rel, m.get(e.file.rel)); r.bytes += e.file.size; }
+        r.marks = Reviews.some(c, r.before.keySet());
         r.changed = ch.size();
         if (!ch.isEmpty()) PlanStore.set(c, ch, action);
-        return r;           // a choice counts as reviewed by itself (Reviews.is); looking at a list does not
-
+        return r;           // a choice counts as reviewed (PlanStore.set); looking at a list of results does not
     }
 
     /** Takes the last apply() back. */
     static void undo(Context c, Result r) {
         PlanStore.restoreChoices(c, r.before);
+        Reviews.restore(c, r.before.keySet(), r.marks);
     }
 }

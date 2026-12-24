@@ -28,7 +28,7 @@ public final class AnalysisService extends Service {
 
     static final String ACTION_START = "com.storageplanner.app.action.START";
     static final String ACTION_CANCEL = "com.storageplanner.app.action.CANCEL";
-    /** Clean up: make the smaller copies (CleanupRun.copies), then the app asks Android to move the originals to the bin. */
+    /** Clean up: make the smaller copies (CleanupRun.copies), then the app asks you before anything goes to the bin. */
     static final String ACTION_CLEANUP = "com.storageplanner.app.action.CLEANUP";
     static final String ACTION_STOP_CLEANUP = "com.storageplanner.app.action.STOP_CLEANUP";
     static final String EXTRA_MEASURE = "measure", EXTRA_SAMPLE = "sample";
@@ -120,7 +120,7 @@ public final class AnalysisService extends Service {
                         lastNotify = now;
                         try { NotificationManager nm = nm(); if (nm != null) nm.notify(ID_PROGRESS, cleanupNotification()); } catch (Throwable ignored) {}
                     }
-                    MainActivity.planChangedLater();
+                    MainActivity.cleanupProgress();
                 }
             });
         } catch (Throwable t) {
@@ -131,13 +131,13 @@ public final class AnalysisService extends Service {
                 public void run() {
                     workerActive = false;
                     stopForeground(STOP_FOREGROUND_REMOVE);
-                    CleanupRun.copiesFinished();
+                    CleanupRun.copiesFinished(getApplicationContext());
                     if (MainActivity.current == null || !MainActivity.current.showing(CleaningScreen.class)) try {
                         NotificationManager nm = nm();
                         if (nm != null) nm.notify(ID_RESULT, builder(CH_RESULT).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(openApp())
                                 .setSmallIcon(android.R.drawable.stat_notify_sdcard)
-                                .setContentTitle("Smaller copies are ready")
-                                .setContentText("Open Storage Planner to move the originals to the Recycle bin.").build());
+                                .setContentTitle(CleanupRun.waiting() ? "Your clean-up waits for your answer" : "Your clean-up is done")
+                                .setContentText(CleanupRun.waiting() ? "Nothing moves to the Recycle bin before that. Tap to open Storage Planner." : "Tap to open Storage Planner.").build());
                     } catch (Throwable ignored) {}
                     stopSelf(lastStartId);
                 }
@@ -179,7 +179,7 @@ public final class AnalysisService extends Service {
                 if (o != null && o.ok && o.paused) {
                     b.setSmallIcon(android.R.drawable.stat_notify_sdcard)
                      .setContentTitle("Analysis paused: frees " + Report.gb(o.saved) + " so far")
-                     .setContentText("Tap to review what is ready, or carry on.");
+                     .setContentText("Tap to review what is ready, or resume.");
                 } else if (o != null && o.ok) {
                     b.setSmallIcon(android.R.drawable.stat_notify_sdcard)
                      .setContentTitle("Your storage plan is ready: frees " + Report.gb(o.saved))

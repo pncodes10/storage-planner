@@ -1,5 +1,7 @@
 package com.storageplanner.tools;
 
+import com.storageplanner.core.Lasting;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -58,14 +60,17 @@ public final class VideoSearch {
     public static final class Refusal {
         public final String why;
         public final boolean hard;
+        /** Set when the video itself is the reason (not one that could not be read this time). */
+        public Lasting lasting = Lasting.VIDEO;
         Refusal(String why, boolean hard) { this.why = why; this.hard = hard; }
+        Refusal mayPass() { lasting = null; return this; }
     }
 
     /** Checks done before any encoding, in the order a user would care about them. */
     public static Refusal refuse(Facts f) {
         Mp4.Info m = f.mp4;
-        if (m != null && m.problem != null) return new Refusal("it could not be read as an MP4 video (" + m.problem + ")", true);
-        if (f.videoMime == null || f.frameUs.length == 0) return new Refusal("it has no video track", true);
+        if (m != null && m.problem != null) return new Refusal("it could not be read as an MP4 video (" + m.problem + ")", true).mayPass();
+        if (f.videoMime == null || f.frameUs.length == 0) return new Refusal("it has no video track", true).mayPass();
         if (f.hdr != null) return new Refusal("it is an HDR video (" + f.hdr + "); a copy would lose the HDR look", true);
         if (m != null && m.count("vide") > 1) return new Refusal("it has " + m.count("vide") + " video tracks", true);
         if (f.durationUs < 1_000_000L) return new Refusal("it is shorter than a second", true);
@@ -258,13 +263,14 @@ public final class VideoSearch {
     public static final class Outcome {
         public boolean ok;
         public String skipped;
+        public Lasting lasting;              // set when that will not be different next time
         public int bitrate;
         public Copy copy;
         public FrameScore score;
         public long before, after, ms;
         public final List<String> trace = new ArrayList<String>();
 
-        Outcome fail(String why) { ok = false; skipped = why; return this; }
+        Outcome fail(String why, Lasting l) { ok = false; skipped = why; lasting = l; return this; }
     }
 
     /** Searches the bitrate, encodes the whole video and checks it. The caller removes the copy when it is not kept. */
@@ -276,7 +282,7 @@ public final class VideoSearch {
         try {
             if (p.hiBps < p.loBps)
                 return o.fail(String.format(Locale.US, "it is already small for this level (video %d kbps; this level would use at least %d kbps)",
-                        f.videoBitrate / 1000, p.loBps / 1000));
+                        f.videoBitrate / 1000, p.loBps / 1000), Lasting.SMALL);
             int best = -1, maxFail = -1, b = p.startBps;
             for (int round = 0; round < ROUNDS; round++) {
                 boolean pass = probe(f, p, e, b, o);
@@ -291,7 +297,7 @@ public final class VideoSearch {
                 b = next;
             }
             if (best < 0)
-                return o.fail(String.format(Locale.US, "no bitrate up to %d kbps reached the %s target (%s)", p.hiBps / 1000, p.level.label, lastScore(o)));
+                return o.fail(String.format(Locale.US, "no bitrate up to %d kbps reached the %s target (%s)", p.hiBps / 1000, p.level.label, lastScore(o)), Lasting.LOOKS);
 
             int full = (int) Math.min(p.hiBps, best * MARGIN);
             for (int attempt = 0; attempt < 2; attempt++) {
@@ -304,6 +310,7 @@ public final class VideoSearch {
                     if (c.bytes > o.before * (1 - MIN_SAVING)) {
                         o.ok = false;
                         o.skipped = String.format(Locale.US, "the copy saves only %.0f%% (at least %.0f%% needed)", 100.0 * (1 - (double) c.bytes / o.before), MIN_SAVING * 100);
+                        o.lasting = Lasting.SMALL;
                         return o;
                     }
                     o.ok = true;
@@ -313,7 +320,7 @@ public final class VideoSearch {
                 if (full >= p.hiBps) break;
                 full = (int) Math.min(p.hiBps, full * 1.3);
             }
-            return o.fail("the whole video did not reach the target at the searched bitrate (" + lastScore(o) + ")");
+            return o.fail("the whole video did not reach the target at the searched bitrate (" + lastScore(o) + ")", Lasting.LOOKS);
         } finally {
             o.ms = System.currentTimeMillis() - t0;
         }

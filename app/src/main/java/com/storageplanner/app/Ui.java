@@ -47,6 +47,8 @@ public final class Ui {
     public static int hero1, hero2, heroBorder, blue, lightBlue, tip1, tip2;
     /** Status / category colours (bright, for icons and ink on dark). */
     public static int green, amber, pink, purple, lavender;
+    /** The size strip of a reviewed tile: a green that white words can be read on. */
+    public static int reviewed;
     /** Ready-made gradients for {@link #progress}: blue (storage), violet (free-up), green (done). */
     public static int[] gradBlue, gradViolet, gradGreen;
 
@@ -75,7 +77,7 @@ public final class Ui {
         cardBorder = 0xFF252B4A; track = 0xFF121733; btnDark = 0xFF1A1F35;
         hero1 = 0xFF1A2250; hero2 = 0xFF2B3F8F; heroBorder = 0x553F5BD0; blue = 0xFF5B8CFF; lightBlue = 0xFF8FC1FF;
         tip1 = 0xFF3B2F8F; tip2 = 0xFF4B3BB0;
-        green = 0xFF4ADE80; amber = 0xFFF5B544; pink = 0xFFFF5C8A; purple = 0xFF8B7BFF; lavender = 0xFFC9CCFF;
+        reviewed = 0xFF15803D; green = 0xFF4ADE80; amber = 0xFFF5B544; pink = 0xFFFF5C8A; purple = 0xFF8B7BFF; lavender = 0xFFC9CCFF;
         gradBlue = new int[]{0xFF5B8CFF, 0xFF8FC1FF};
         gradViolet = new int[]{0xFF6D5BFF, 0xFF8AB8FF};
         gradGreen = new int[]{0xFF2E9E62, 0xFF4ADE80};

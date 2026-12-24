@@ -1,5 +1,7 @@
 package com.storageplanner.tools;
 
+import com.storageplanner.core.Lasting;
+
 import android.graphics.Bitmap;
 import android.graphics.pdf.PdfRenderer;
 import android.os.ParcelFileDescriptor;
@@ -38,11 +40,13 @@ public final class PdfShrinker {
         public boolean ok;
         public String output;          // the copy's path, when ok
         public String skipped;         // why there is no copy (the original is untouched)
+        public Lasting lasting;        // set when that will not be different next time
         public long before, after, ms;
         public int pages;
         public double worstSsim = -1;
         public final List<String> trace = new ArrayList<String>();
         Outcome fail(String why) { ok = false; skipped = why; trace.add("no copy: " + why); return this; }
+        Outcome fail(String why, Lasting l) { lasting = l; return fail(why); }
     }
 
     public static Outcome shrink(File src, File out) {
@@ -63,12 +67,12 @@ public final class PdfShrinker {
                 o.after = tmp.length();
                 o.trace.add(String.format(Locale.US, "%d dpi, quality %d: %d pages, %d -> %d bytes (%.0f%%)", tries[t][0], tries[t][1], o.pages, o.before, o.after,
                         100.0 * o.after / Math.max(1, o.before)));
-                if (o.after > MAX_RATIO * o.before) return o.fail("it is already about as small as it can be (the copy would save under 30%)");
+                if (o.after > MAX_RATIO * o.before) return o.fail("it is already about as small as it can be (the copy would save under 30%)", Lasting.SMALL);
                 why = check(src, tmp, o);
                 if (why == null) break;
                 o.trace.add("try " + (t + 1) + ": " + why);
             }
-            if (why != null) return o.fail(why);
+            if (why != null) return o.fail(why, why.startsWith("page ") ? Lasting.LOOKS : null);
             tmp.setLastModified(src.lastModified());
             if (out.exists()) return o.fail("a file already exists at " + out.getName());
             if (!tmp.renameTo(out)) return o.fail("could not put the copy in place");

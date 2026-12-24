@@ -39,7 +39,7 @@ public final class Learner {
     public static final int MIN_CORRECTIONS = 3;
     /** Files of that reason you left as suggested (or set back to it) before the model may change one. */
     public static final int MIN_AGREEMENTS = 3;
-    /** Weight of an example you set yourself, and of one you left as suggested and finalized. */
+    /** Weight of an example you set yourself, and of one you left as suggested and cleaned up. */
     public static final double EXPLICIT = 1.0, IMPLICIT = 0.3;
     /** At most this many examples are kept (the oldest you left as suggested go first, your own changes last). */
     public static final int MAX_EXAMPLES = 5000;

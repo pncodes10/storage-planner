@@ -1,16 +1,38 @@
 # Clean up: what really happens (2.2)
 
-Only files you have **reviewed** (scrolled past on their pile's page) are acted on.
+Only files you have **reviewed** are acted on, with the action you saw (`core/ReviewMarks`).
+
+## One question (4.6)
+The app asks once, for all files together, after the smaller copies are made and before anything moves (`CleanupRun.Ask`, on
+the clean-up screen). It says how many files go, how much that is, and which stay and why. Only the files in the question go.
+A no leaves every file where it is and in the plan. If you leave the screen, Home leads back to it.
+
+The app can't count on Android asking: newer versions of Android's media component show no dialog for a trash request from an
+app that has all-files access, as this one has; older versions still show theirs, after the app's question. An app can't tell
+beforehand, so it always asks itself. Up to 4.6.1 the app relied on Android's dialog, and on newer phones photos and videos
+went to the bin without one.
+
+## The last check (4.6)
+`core/BinCheck` looks at the phone, not at the plan: before the question below, again after your yes, and again right before
+each request to Android and each file moved without one.
+- **Unchanged:** the file is there with the size and date it was analysed with (two seconds apart is the same date).
+- **A copy leaves a copy:** a file that goes because it is a copy needs another one that is on the phone, unchanged, and not
+  part of the same clean-up: an identical file for an exact copy, the original for a sent copy, a better or other shot of the
+  moment for a worse shot. This is worked out for the whole clean-up first, so the order does not matter. A copy you set to
+  delete yourself needs any other copy of the group. A file that goes for a reason of its own (an old meme) needs none.
+- **Made smaller:** the new copy is there, whole.
+
+A file also needs to be reviewed still: when a rule edited meanwhile gives it another action or another reason, it stays.
+
+What fails stays where it is, and in the plan. The summary says how many and why.
 
 ## Removing
 Files to remove go to **Android's Recycle bin** (`TrashAction`). The app never deletes a file outright. Anything in the bin
 can be put back for 30 days, from History (the file > Put back) or the Files app's bin.
-- **Photos, videos, music and downloads**: Android's trash request (`MediaStore.createTrashRequest`), with Android's own
-  confirmation. Each file is looked up in its own collection. In 2.2.0 the general "files" items made Android refuse the
-  whole request, and nothing moved.
-- **Other files** (documents, leftovers, installers outside Download) have no Android trash request. After one
-  confirmation in the app, they are marked as trashed in Android's media index (`IS_TRASHED`). That is the same bin,
-  with the same 30 days.
+- **Photos, videos and music**: Android's trash request (`MediaStore.createTrashRequest`). Each file is looked up in its own
+  collection. In 2.2.0 the general "files" items made Android refuse the whole request, and nothing moved.
+- **Other files** (documents, downloads, leftovers, installers) have no Android trash request. They are marked as trashed in
+  Android's media index (`IS_TRASHED`). That is the same bin, with the same 30 days.
 - A file Android does not list yet is scanned into its index first.
 
 The APK audit allows the trash request and changes to the media index from `TrashAction` only. Delete and write
@@ -25,14 +47,18 @@ requests stay forbidden.
 3. Once the copies are made, the originals go to the Recycle bin in the same request as the files to remove.
 
 Copies are made in the background service (`AnalysisService`, action `CLEANUP`), one file at a time. You can stop
-it between files.
+it between files. If you say no to the question, the copies stay, and the next clean-up uses them instead of making
+them again.
 
 ## After
-- **Summary**: space freed, files removed, files made smaller, and what was left alone and why.
+- The files it is done with leave the plan (`core/Settled`): removed, made smaller, kept by you, or never to be made smaller
+  (`core/Lasting`: a Motion Photo, a picture that does not get smaller, music...). A reason that can pass, like too little free
+  space, leaves the file in the plan.
+- **Summary**: space freed, files removed, files made smaller, files you keep, and what was left alone and why.
 - **See what changed**: every file of that clean-up. A file made smaller shows the original on the left and the new
   copy on the right.
 - **History** (Clean up > More, or the summary): every clean-up, searchable by file name. A name copied from the
-  Recycle bin (`.trashed-1712345678-IMG_2041.jpg`) works as it is. Tap a file to see what happened and why, and to
+  Recycle bin (`.trashed-1712345678-IMG_2041.jpg`) works as it is. Files you kept are listed too. Tap a file to see what happened and why, and to
   open the new copy or the original in the bin.
 
 History is kept in `history.tsv` in the app's private files (`HistoryStore`).

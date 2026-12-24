@@ -1,5 +1,7 @@
 package com.storageplanner.tools;
 
+import com.storageplanner.core.Lasting;
+
 import android.graphics.Bitmap;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
@@ -39,6 +41,7 @@ public final class VideoCompressor {
     public static final class Outcome {
         public boolean ok;
         public String output, skipped;
+        public Lasting lasting;      // set when it was skipped for a reason that will not be different next time
         /** Lab only: the copy was made anyway, but a real run would have refused the video for this reason. */
         public String wouldSkip;
         public String encoder, audio;
@@ -82,7 +85,7 @@ public final class VideoCompressor {
             if (f.mp4.trailerBytes > 0) o.lost.add(f.mp4.trailerBytes + " bytes after the video" + (f.mp4.samsungTrailer ? " (Samsung's trailer)" : ""));
             VideoSearch.Refusal r = VideoSearch.refuse(f);
             if (r != null) {
-                if (!lab || r.hard) { o.skipped = r.why; return o; }
+                if (!lab || r.hard) { o.skipped = r.why; o.lasting = r.lasting; return o; }
                 o.wouldSkip = r.why;
                 o.trace.add("a real run would not compress this video: " + r.why);
             }
@@ -109,12 +112,12 @@ public final class VideoCompressor {
             o.trace.addAll(s.trace);
             if (e.decoderOutput != null) o.trace.add("decoder output: " + e.decoderOutput);
             o.audio = e.audio;
-            if (s.copy == null) { o.skipped = s.skipped; return o; }
+            if (s.copy == null) { o.skipped = s.skipped; o.lasting = s.lasting; return o; }
             // dates: MediaMuxer writes "now"; write the original's back, and its modified time
             if (f.mp4.created > 0) Mp4.writeTimes(new File(s.copy.path), f.mp4.created, f.mp4.modified > 0 ? f.mp4.modified : f.mp4.created);
             new File(s.copy.path).setLastModified(src.lastModified());
             o.after = new File(s.copy.path).length();
-            if (!s.ok && !lab) { o.skipped = s.skipped; new File(s.copy.path).delete(); return o; }
+            if (!s.ok && !lab) { o.skipped = s.skipped; o.lasting = s.lasting; new File(s.copy.path).delete(); return o; }
             if (!s.ok) o.wouldSkip = o.wouldSkip != null ? o.wouldSkip : s.skipped;
             if (out.exists()) throw new IOException("a file already exists at " + out + " (a tool never replaces a file)");
             if (!new File(s.copy.path).renameTo(out)) throw new IOException("cannot rename the copy into place");

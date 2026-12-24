@@ -21,6 +21,7 @@ import android.widget.TextView;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Report;
+import com.storageplanner.core.Piles;
 import com.storageplanner.core.ReviewPlan;
 
 import java.util.ArrayList;
@@ -36,7 +37,8 @@ import java.util.Set;
  * Grid: pinch (or the - and + buttons) to zoom between small, medium and large tiles; copies stay together in a group, the
  * best copy (star) first, with a tick once the group is reviewed; tap switches a file between the suggestion and keep,
  * long-press opens keep / compress / delete. Cards: one group (copies) or one file at a time. A file counts as reviewed when
- * it stayed on screen about a second (at least half visible), or its card was shown, or you decided on it.
+ * its tile was on screen for a quarter of a second (at least half visible, not while the list flies past), or its card was
+ * shown, or you decided on it. Its size strip turns green then. A group's heading marks nothing: only tiles do.
  */
 public final class SectionScreen extends Screen {
     private static final int GOLD = 0xFFFFC83D;
@@ -65,6 +67,7 @@ public final class SectionScreen extends Screen {
     private FrameLayout body;
     private LinearLayout bottom;
     private ListView grid;
+    private DwellWatch watch;
     private Adapter adapter;
     private TextView gridBtn, cardsBtn;
 
@@ -80,9 +83,9 @@ public final class SectionScreen extends Screen {
 
     @Override public String descriptor() { return "section:" + type + ":" + id; }
 
-    private boolean locked() { return PlanStore.finalized(a) != 0; }
+    private boolean locked() { return PlanStore.locked(); }
 
-    private void lockedToast() { a.toast(PlanStore.LOCKED); }
+    private void lockedToast() { a.toast(PlanStore.lockedText()); }
 
     protected View build() {
         root = new LinearLayout(a);
@@ -104,10 +107,21 @@ public final class SectionScreen extends Screen {
         grid = new ListView(a);
         grid.setDivider(null);
         grid.setSelector(new android.graphics.drawable.ColorDrawable(0));
-        grid.setOnScrollListener(new AbsListView.OnScrollListener() {
-            public void onScrollStateChanged(AbsListView v, int state) { lookLater(); }
-            public void onScroll(AbsListView v, int first, int count, int total) { lookLater(); }
-        });
+        watch = new DwellWatch(grid) {
+            boolean counts(int row) {
+                if (row >= rows.size() || !"c".equals(rows.get(row)[0])) return false;
+                for (FinalPlan.Entry e : tiles(row)) if (!Reviews.is(a, e)) return true;
+                return false;
+            }
+            void seen(List<Integer> up) {
+                List<FinalPlan.Entry> l = new ArrayList<FinalPlan.Entry>();
+                for (int row : up) if (row < rows.size()) l.addAll(tiles(row));
+                Reviews.mark(a, l);
+                reviewed = Reviews.set(a, PlanStore.entries(a));
+                adapter.notifyDataSetChanged();
+                updateSummary();
+            }
+        };
         load();
         return root;
     }
@@ -116,8 +130,14 @@ public final class SectionScreen extends Screen {
 
     // ------------------------------------------------------------------ data
     private void load() {
+        // where you are, by file: the plan may have been made again since (more files, another order)
+        String at = null, card = cards && cardAt < units.size() ? units.get(cardAt).members.get(0).file.rel : null;
+        int top = 0;
+        boolean end = cards && !units.isEmpty() && cardAt >= units.size();
+        for (int i = 0, first = grid.getFirstVisiblePosition(); at == null && !cards && i < grid.getChildCount(); i++)
+            if (first + i < rows.size() && "c".equals(rows.get(first + i)[0])) { at = tiles(first + i).get(0).file.rel; top = grid.getChildAt(i).getTop(); }
         List<FinalPlan.Entry> all = PlanStore.entries(a);
-        List<FinalPlan.Entry> files = ReviewPlan.section(all, type, id);
+        List<FinalPlan.Entry> files = ReviewPlan.section(all, type, id, Reviews.keyer());
         copySection = ReviewPlan.copySection(id);
         reviewed = Reviews.set(a, all);
         units.clear(); unitOf.clear();
@@ -139,12 +159,22 @@ public final class SectionScreen extends Screen {
         }
         for (Unit u : units) for (FinalPlan.Entry e : u.members) unitOf.put(e.file.rel, u);
         if (focus != null && !unitOf.containsKey(focus.file.rel)) focus = null;
-        if (cardAt >= units.size()) cardAt = 0;
+        if (end) cardAt = units.size();
+        else if (cardAt >= units.size()) cardAt = 0;
+        if (card != null && unitOf.containsKey(card)) cardAt = units.indexOf(unitOf.get(card));
         buildRows();
         drawToolbar();
         show();
+        if (at != null) for (int i = 0; i < rows.size(); i++) {
+            if (!"c".equals(rows.get(i)[0])) continue;
+            boolean here = false;
+            for (FinalPlan.Entry e : tiles(i)) here |= e.file.rel.equals(at);
+            if (here) { grid.setSelectionFromTop(i, top); break; }
+        }
         updateSummary();
     }
+
+    @SuppressWarnings("unchecked") private List<FinalPlan.Entry> tiles(int row) { return (List<FinalPlan.Entry>) rows.get(row)[1]; }
 
     private static String stripExt(String n) { int d = n.lastIndexOf('.'); return d > 0 ? n.substring(0, d) : n; }
 
@@ -171,11 +201,12 @@ public final class SectionScreen extends Screen {
 
     private void updateSummary() {
         int planned = 0, rev = 0;
-        for (Unit u : units) for (FinalPlan.Entry e : u.planned) { planned++; if (reviewed.contains(e.file.rel)) rev++; }
+        long frees = 0;                                        // what you reviewed frees
+        for (Unit u : units) for (FinalPlan.Entry e : u.planned) { planned++; if (reviewed.contains(e.file.rel)) { rev++; frees += e.saved(); } }
         String s;
-        if (ReviewPlan.REST.equals(id)) s = String.format(Locale.US, "%,d files kept as they are. Tap to look; long-press to delete or compress one.", units.size());
+        if (ReviewPlan.REST.equals(id)) s = Piles.count(units.size(), "file") + " kept as " + (units.size() == 1 ? "it is" : "they are") + ". Tap to look; long-press to change one.";
         else {
-            s = String.format(Locale.US, "Reviewed %,d of %,d", rev, planned);
+            s = String.format(Locale.US, "Reviewed %,d of %,d · frees %s", rev, planned, Report.size(frees));
             if (copySection) {
                 int g = 0, gr = 0;
                 for (Unit u : units) { g++; if (unitReviewed(u)) gr++; }
@@ -259,7 +290,7 @@ public final class SectionScreen extends Screen {
         grid.setAdapter(adapter);
         grid.setSelection(Math.min(first, Math.max(0, rows.size() - 1)));
         a.toast(zoom == 0 ? "Small tiles" : zoom == 1 ? "Medium tiles" : "Large tiles");
-        lookLater();
+        watch.again();
     }
 
     /** Takes a pinch: spread = bigger tiles, pinch = smaller. */
@@ -304,48 +335,18 @@ public final class SectionScreen extends Screen {
             body.addView(pf, new FrameLayout.LayoutParams(-1, -1));
             adapter = new Adapter();
             grid.setAdapter(adapter);
-            lookLater();
+            watch.again();
             return;
         }
         showCard();
     }
 
-    // ---- what you looked at: tiles on screen for about a second (the grid resting, at least half visible)
-    private final Runnable look = new Runnable() {
-        public void run() {
-            if (grid == null || grid.getParent() == null || cards) return;
-            int first = grid.getFirstVisiblePosition(), h = grid.getHeight();
-            List<FinalPlan.Entry> l = new ArrayList<FinalPlan.Entry>();
-            for (int i = 0; i < grid.getChildCount(); i++) {
-                View ch = grid.getChildAt(i);
-                int shown = Math.min(ch.getBottom(), h) - Math.max(ch.getTop(), 0);
-                int pos = first + i;
-                if (ch.getHeight() <= 0 || shown * 2 < ch.getHeight() || pos < 0 || pos >= rows.size()) continue;
-                Object[] r = rows.get(pos);
-                if ("c".equals(r[0])) { @SuppressWarnings("unchecked") List<FinalPlan.Entry> es = (List<FinalPlan.Entry>) r[1]; l.addAll(es); }
-                else l.addAll(((Unit) r[1]).members);
-            }
-            List<FinalPlan.Entry> fresh = new ArrayList<FinalPlan.Entry>();
-            for (FinalPlan.Entry e : l) if (!Reviews.is(a, e)) fresh.add(e);
-            if (fresh.isEmpty()) return;
-            Reviews.mark(a, fresh);
-            reviewed = Reviews.set(a, PlanStore.entries(a));
-            adapter.notifyDataSetChanged();
-            updateSummary();
-        }
-    };
-
-    private void lookLater() {
-        if (grid == null) return;
-        grid.removeCallbacks(look);
-        grid.postDelayed(look, 1000);
-    }
-
-    @Override public void onHide() { if (grid != null) grid.removeCallbacks(look); }
+    @Override public void onHide() { if (watch != null) watch.stop(); }
 
     // ------------------------------------------------------------------ changes
     private void afterChange() {
         reviewed = Reviews.set(a, PlanStore.entries(a));
+        watch.again();
         if (cards) showCard(); else adapter.notifyDataSetChanged();
         updateSummary();
     }
@@ -401,6 +402,17 @@ public final class SectionScreen extends Screen {
             });
             Ui.addView(v, chip, 10);
         }
+        String back = PlanStore.backLabel(e);
+        if (back != null) Ui.add(v, Ui.link(a, back, new View.OnClickListener() {
+            public void onClick(View x) {
+                dlg[0].dismiss();
+                if (locked()) { lockedToast(); return; }
+                PlanStore.back(a, e);
+                FinalPlan.Entry now = PlanStore.entry(a, e.file.rel);
+                load();                                                     // it may belong to another section now
+                a.toast(now == null || FinalPlan.KEEP.equals(now.action) ? "The plan keeps this file." : "Suggested again: " + FinalPlan.actionLabel(now.action).toLowerCase(Locale.ROOT) + ".");
+            }
+        }), 6);
         TextView look = Ui.link(a, "Look closer", new View.OnClickListener() {
             public void onClick(View x) { dlg[0].dismiss(); a.push(new ViewerScreen(a, e.file)); }
         });
@@ -458,14 +470,15 @@ public final class SectionScreen extends Screen {
             compare.setVisibility(pics >= 2 ? View.VISIBLE : View.GONE);
             compare.setContentDescription("Compare the " + u.members.size() + " copies of " + u.title + " side by side");
             compare.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new CompareScreen(a, u.g, null, null)); } });
-            long frees = 0; int del = 0;
-            for (FinalPlan.Entry e : u.members) { frees += e.saved(); if (FinalPlan.DELETE.equals(e.action)) del++; }
+            long frees = ReviewPlan.freed(u.planned, reviewed), bytes = 0; int del = 0;       // a copy made smaller is counted in its own section
+            for (FinalPlan.Entry e : u.planned) if (FinalPlan.DELETE.equals(e.action)) { del++; bytes += e.file.size; }
             title.setText(u.title);
-            sub.setText("frees " + Report.size(frees) + " · " + del + " to delete");
+            String what = del + " to delete" + (del > 0 ? ", " + Report.size(bytes) : "") + (frees > 0 ? " · reviewed frees " + Report.size(frees) : "");
+            sub.setText(what);
             tickHolder.removeAllViews();
             boolean done = unitReviewed(u);
             if (done) tickHolder.addView(Ui.statusDisc(a, com.storageplanner.R.drawable.ic_check_circle, Ui.green, 26), new FrameLayout.LayoutParams(-1, -1));
-            root.setContentDescription(u.title + ", frees " + Report.size(frees) + (done ? ", reviewed" : ""));
+            root.setContentDescription(u.title + ", " + what.replace(" · ", ", ") + (done ? ", reviewed" : ""));
         }
     }
 
@@ -548,12 +561,17 @@ public final class SectionScreen extends Screen {
             star.setVisibility(best ? View.VISIBLE : View.GONE);
             root.setForeground(best ? Ui.outlineDrawable(a, GOLD, 3) : null);
             badge.set(en.action);
-            if (cols >= 5) caption.setVisibility(View.GONE);
-            else {
+            boolean seen = !ReviewPlan.REST.equals(id) && Reviews.is(a, en);
+            caption.setBackgroundColor(Ui.alpha(seen ? Ui.reviewed : Ui.bg, 0xB0));
+            if (cols >= 5) {                                       // too small for words: a thin green strip once reviewed
+                caption.setVisibility(seen ? View.VISIBLE : View.GONE);
+                caption.setText("");
+                caption.setTextSize(3);
+            } else {
                 caption.setVisibility(View.VISIBLE);
                 caption.setText(cols == 1 ? detail(en, u, best) : (best ? "best · " : "") + Report.size(f.size));
             }
-            root.setContentDescription(f.name() + ", " + Report.size(f.size) + ", " + FinalPlan.actionLabel(en.action) + (best ? ", best copy" : "")
+            root.setContentDescription(f.name() + ", " + Report.size(f.size) + ", " + FinalPlan.actionLabel(en.action) + (best ? ", best copy" : "") + (seen ? ", reviewed" : "")
                     + ". Double tap to " + (ReviewPlan.REST.equals(id) ? "look at it" : "switch between keep and the suggestion") + ", long press for keep, compress or delete.");
         }
     }

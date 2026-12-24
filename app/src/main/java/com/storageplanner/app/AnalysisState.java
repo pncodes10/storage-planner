@@ -33,6 +33,10 @@ final class AnalysisState {
     static volatile java.util.List<Object[]> ready = new java.util.ArrayList<Object[]>();
     /** Carrying on from a pause: what was taken over ("1,026 files already done are skipped ..."), or null. */
     static volatile String resumeNote;
+    /** You asked to review what is found so far: the next checkpoint makes a plan of it (AnalysisRunner.showSoFar). */
+    static volatile boolean wantPlan;
+    /** When the plan of what is found so far was made; 0 = none in this run (the plan in Session is an older one). */
+    static volatile long planAt;
     /** Last outcome / notice shown on the setup screen when idle (main thread). */
     static String message;
     /** Finished successfully while no activity was listening: the next onResume opens the Overview (main thread). */
@@ -48,7 +52,7 @@ final class AnalysisState {
         if (running) return false;
         running = true; cancelled = false; discard = false; pendingOverview = false; message = null;
         stage = "Starting"; done = 0; total = 0; lastPost = 0;
-        freed = -1; bytesDone = 0; bytesTotal = 0; filesDone = 0; filesTotal = 0; looking = null; resumeNote = null;
+        freed = -1; bytesDone = 0; bytesTotal = 0; filesDone = 0; filesTotal = 0; looking = null; resumeNote = null; wantPlan = false; planAt = 0;
         ready = new java.util.ArrayList<Object[]>();
         return true;
     }
@@ -75,7 +79,7 @@ final class AnalysisState {
     static void finished(final String msg, final boolean ok) {
         UI.post(new Runnable() {
             public void run() {
-                running = false;
+                running = false; wantPlan = false; planAt = 0;
                 message = msg;
                 if (listener != null) { pendingOverview = false; listener.onFinished(msg, ok); }
                 else pendingOverview = ok;

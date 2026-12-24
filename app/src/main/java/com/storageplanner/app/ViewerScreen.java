@@ -115,6 +115,10 @@ public final class ViewerScreen extends Screen {
         hs.setBackgroundColor(Ui.surface);
         addBtn(btns, "Open with…", com.storageplanner.R.drawable.ic_file, true, new View.OnClickListener() { public void onClick(View v) { FileActions.openWith(a, f); } });
         addBtn(btns, "Show in folder", com.storageplanner.R.drawable.ic_folder, false, new View.OnClickListener() { public void onClick(View v) { FileActions.showInFolder(a, f); } });
+        final FileItem known = Session.fileByRel.get(f.rel);              // in the last analysis: its place in the plan, and why
+        if (known != null && known.abs.equals(f.abs)) addBtn(btns, "In your plan", com.storageplanner.R.drawable.ic_info, false, new View.OnClickListener() {
+            public void onClick(View v) { a.push(new DetailScreen(a, Row.forFile(known))); }
+        });
         if (kind == FileKind.IMAGE) {
             addBtn(btns, "Show tags", com.storageplanner.R.drawable.ic_search, false, new View.OnClickListener() {
                 public void onClick(View v) { TagsSheet.show(a, f, query, searcher); }

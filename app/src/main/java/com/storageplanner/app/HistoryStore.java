@@ -23,12 +23,14 @@ final class HistoryStore {
 
     /** removed: moved to the bin as part of the plan; smaller: a smaller copy was made and the original moved to the bin;
      *  copy: a smaller copy was made but the original is still there (you said no to Android, or it was stopped). */
-    static final String REMOVED = "removed", SMALLER = "smaller", COPY = "copy", BACK = "back";
+    static final String REMOVED = "removed", SMALLER = "smaller", COPY = "copy", BACK = "back",
+            /** Reviewed and kept (or it cannot be made smaller): nothing was changed, and the plan does not suggest it again. */
+            KEPT = "kept";
 
     static final class Record {
         long time;              // when Clean up did it
         String run;             // which clean-up (its start time), for "See what changed"
-        String status;          // REMOVED, SMALLER, COPY
+        String status;          // REMOVED, SMALLER, COPY, BACK, KEPT
         String name;            // the original's file name
         String path;            // where the original was
         long size;
@@ -51,10 +53,10 @@ final class HistoryStore {
         return all;
     }
 
-    /** Records of one clean-up, in the order they were done. */
+    /** What one clean-up changed, in the order it was done (not the files it left as they are). */
     static List<Record> ofRun(Context c, String run) {
         List<Record> out = new ArrayList<Record>();
-        for (Record r : all(c)) if (run.equals(r.run)) out.add(r);
+        for (Record r : all(c)) if (run.equals(r.run) && !KEPT.equals(r.status)) out.add(r);
         Collections.reverse(out);
         return out;
     }

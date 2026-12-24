@@ -3,6 +3,7 @@ package com.storageplanner.test;
 import com.storageplanner.core.AppItem;
 import com.storageplanner.core.AppPlan;
 import com.storageplanner.core.Option;
+import com.storageplanner.core.ReviewMarks;
 import com.storageplanner.core.Techniques;
 import com.storageplanner.core.Unit;
 
@@ -56,6 +57,26 @@ public final class AppPlanTest {
         kept.add(one.id);
         t = AppPlan.unused(Arrays.asList(both, one, nothing, cache), kept, ok);
         check("unused apps: the ones you keep are left out", t[0] == 1 && t[1] == 100);
+
+        // ---- reviewed: what you decided, or what you saw
+        kept.clear(); ok.clear();
+        ReviewMarks m = new ReviewMarks();
+        check("an app nobody looked at is not reviewed, and frees nothing yet", !AppPlan.reviewed(both, kept, ok, m)
+                && AppPlan.unused(Arrays.asList(both, one), kept, ok, m)[0] == 0);
+        m.mark(one, AppPlan.option(one, kept, ok));
+        t = AppPlan.unused(Arrays.asList(both, one, nothing, cache), kept, ok, m);
+        check("seen: reviewed, and only it is counted", AppPlan.reviewed(one, kept, ok, m) && t[0] == 1 && t[1] == 300);
+        check("the mark holds after saving", AppPlan.reviewed(one, kept, ok, ReviewMarks.fromText(m.toText())));
+        one.options.add(0, new Option("archive_app", Techniques.ARCHIVE, 50, Option.R1, true, "not opened"));
+        check("another suggestion since: to be looked at again", !AppPlan.reviewed(one, kept, ok, m));
+        kept.add(both.id);
+        check("a keep counts, also one saved by 4.6.1, with no mark", AppPlan.reviewed(both, kept, ok, m) && AppPlan.unused(Arrays.asList(both), kept, ok, m)[0] == 0);
+        kept.clear();
+        ok.put(both.id, Techniques.ARCHIVE);
+        check("so does an approval", AppPlan.reviewed(both, kept, ok, m) && AppPlan.unused(Arrays.asList(both), kept, ok, m)[1] == 100);
+        ok.put(both.id, "An option of an older version");
+        check("not one whose option is gone", !AppPlan.reviewed(both, kept, ok, m));
+        check("an app with no suggestion has nothing to review", AppPlan.planned(both) && AppPlan.planned(cache) && !AppPlan.planned(nothing));
 
         System.out.println((checks - fails) + "/" + checks + " app plan checks pass");
         if (fails > 0) System.exit(1);

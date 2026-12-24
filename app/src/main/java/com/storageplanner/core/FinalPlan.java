@@ -52,6 +52,7 @@ public final class FinalPlan {
         public String learned;                  // why the learner changed the suggestion (Learner); null = it did not
         public TasteModel.Says model;           // what the trained model says for it (TasteModel); null = nothing
         public boolean byModel;                 // the trained model changed the suggestion
+        public boolean settled;                 // done in an earlier clean-up (Settled): kept, and not suggested again
 
         Entry(FileItem f, Unit u) {
             file = f; unit = u; type = Tags.kind(f);
@@ -104,12 +105,29 @@ public final class FinalPlan {
     public static List<Entry> build(Collection<FileItem> files, Map<String, Unit> units, Map<String, String> choices,
                                     Set<String> kept, Map<String, String> approved, Learner learner, Learner.Features features,
                                     Map<String, TasteModel.Says> model) {
+        return build(files, units, choices, kept, approved, learner, features, model, null);
+    }
+
+    /**
+     * As above; settled: files an earlier clean-up is done with. They are kept, whatever is suggested for them, until you
+     * choose something for one again (choices only: the older decisions in kept and approved came before).
+     */
+    public static List<Entry> build(Collection<FileItem> files, Map<String, Unit> units, Map<String, String> choices,
+                                    Set<String> kept, Map<String, String> approved, Learner learner, Learner.Features features,
+                                    Map<String, TasteModel.Says> model, Settled settled) {
         boolean learn = learner != null && features != null && learner.corrections() >= Learner.MIN_CORRECTIONS;
         List<Entry> out = new ArrayList<Entry>();
         for (FileItem f : files) {
             if ("trash".equals(f.area)) continue;
             Entry e = new Entry(f, units.get(f.rel));
             String c = choices == null ? null : choices.get(f.rel);
+            if (c == null && settled != null && settled.has(f)) {
+                e.settled = true;
+                set(e, KEEP);
+                e.model = model == null ? null : model.get(f.rel);
+                out.add(e);
+                continue;
+            }
             if (c == null && kept != null && kept.contains(f.rel)) c = KEEP;
             if (c == null && approved != null && approved.containsKey(f.rel) && e.unit != null) {
                 Option o = Review.optionFor(e.unit, approved.get(f.rel));
@@ -225,6 +243,7 @@ public final class FinalPlan {
     /** The group an entry is shown under in a tab: its reason, or for keep where it comes from. */
     public static String group(Entry e, String action) {
         if (KEEP.equals(action)) {
+            if (e.settled) return "Nothing to do";
             if (e.learned != null && !e.chosen) return LEARNED_KEEP;
             if (e.byModel && !e.chosen) return MODEL_KEEP;
             if (!KEEP.equals(e.suggestedAction)) return "You chose to keep";       // only a choice keeps what the rules would change

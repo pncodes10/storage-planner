@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * Your decisions on pictures in the plan, kept as training data for the trained model (TasteModel and TasteTrainer):
  * - "you": you set a picture's action yourself (weight YOU);
- * - "seen": when you finalize, a picture you looked at (on screen about a second in the gallery, or its card shown) and
+ * - "seen": after a clean-up, a picture you looked at (its tile on screen for a moment, or its card shown) and
  *   left as it was. Weight SEEN where the trained model was unsure or said otherwise (you settled it), SEEN_SURE where it
  *   already said the same and was sure (that says little new). Pictures the model or the learner changed are not kept
  *   unless you change them: leaving them would teach the model its own answers.

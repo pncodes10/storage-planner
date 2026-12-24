@@ -59,7 +59,7 @@ public final class AnalysisOrderTest {
     }
 
     /** Records the order of the batches and pauses before batch number pauseAt (0 = never). */
-    static final class Watch implements Scanner.Progress, Scanner.Live {
+    static class Watch implements Scanner.Progress, Scanner.Live {
         final List<String> looked = new ArrayList<String>();
         final int pauseAt;
         int checkpoints; long lastDone = -1, lastTotal = -1; boolean sane = true;
@@ -67,6 +67,8 @@ public final class AnalysisOrderTest {
         public void update(String s, int d, int t) {}
         public boolean cancelled() { return pauseAt > 0 && looked.size() >= pauseAt; }
         public void looking(FileItem f) { looked.add(f.rel); }
+        boolean ask; Scanner.Result soFar; int asked, atAsk;
+        public boolean wanted() { return ask; }
         public void checkpoint(Scanner.Result r, int filesDone, int filesTotal, long bytesDone, long bytesTotal) {
             checkpoints++;
             int pending = 0; long pendingBytes = 0;
@@ -77,6 +79,7 @@ public final class AnalysisOrderTest {
                     + " bytes; pending " + pending + " files, " + pendingBytes + " bytes, " + r.files.size() + " listed");
             sane &= ok;
             lastDone = filesDone; lastTotal = filesTotal;
+            if (ask) { ask = false; asked++; atAsk = looked.size(); soFar = r.copy(); }
         }
     }
 
@@ -136,6 +139,20 @@ public final class AnalysisOrderTest {
         boolean judged = true;
         for (FileItem f : full.files) if (f.rel.startsWith("DCIM/Camera/IMG_A") || f.rel.equals(B)) judged &= f.quality != null;
         check("the shots of the group were compared (eyes, faces, light)", judged);
+
+        // ---------------------------------------------------------------- the plan so far, asked for while it runs
+        Watch look = new Watch(0) { public void looking(FileItem f) { super.looking(f); if (looked.size() == 2) ask = true; } };
+        Scanner.Options lo = options(look, null);
+        lo.checkpointMs = 3600000;                                          // no checkpoint by time
+        Scanner.Result going = Scanner.scan(pf, look, lo);
+        Map<String, FileItem> so = byRel(look.soFar == null ? new ArrayList<FileItem>() : look.soFar.files), end = byRel(going.files);
+        check("asked for: it comes after the batch being looked at, once (" + look.atAsk + ")", look.asked == 1 && look.atAsk == 2);
+        check("it holds every file, the ones not looked at yet pending", so.size() == full.files.size() && !so.get(A).pending && so.get(C).pending && !end.get(C).pending);
+        UnitBuilder ubSo = new UnitBuilder(look.soFar, new Estimates(), 34);
+        check("a file not looked at gets no suggestion in it", !unit(ubSo, C));
+        boolean apart = true;
+        for (FileItem f : going.files) apart &= so.get(f.rel) != f;
+        check("the analysis goes on without changing it", apart && so.get(C).phash == 0 && !so.get(C).hasPhash && end.get(C).hasPhash);
 
         // ---------------------------------------------------------------- paused after two files
         Watch two = new Watch(3);

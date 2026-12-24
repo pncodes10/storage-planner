@@ -1,5 +1,7 @@
 package com.storageplanner.tools;
 
+import com.storageplanner.core.Lasting;
+
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapRegionDecoder;
@@ -95,6 +97,7 @@ public final class ImageCompressor {
         /** Lab: bytes of the picture itself (up to the JPEG's end), when the file holds more after it; else -1. */
         public long pictureBytes = -1;
         public String skipped;       // why nothing was written (ok == false)
+        public Lasting lasting;      // set when that will not be different next time
         /** Lab only: the copy was kept for comparison, but a real run would have thrown it away for this reason. */
         public String wouldSkip;
         /** Every quality tried and its scores. */
@@ -103,6 +106,7 @@ public final class ImageCompressor {
         public final List<Attempt> attempts = new ArrayList<Attempt>();
 
         Outcome fail(String why) { ok = false; skipped = why; return this; }
+        Outcome fail(String why, Lasting l) { lasting = l; return fail(why); }
     }
 
     /** Scores of one comparison (or the worst of several). */
@@ -161,11 +165,12 @@ public final class ImageCompressor {
         if (why != null) return new Outcome().fail(why);
         for (String ext : kind.extensions) {
             File out = new File(base + "." + ext);
-            if (out.getPath().equals(src.getPath())) return new Outcome().fail("it is already a " + ext.toUpperCase(Locale.US) + " file");
+            if (out.getPath().equals(src.getPath())) return new Outcome().fail("it is already a " + ext.toUpperCase(Locale.US) + " file", Lasting.SMALL);
             if (out.exists()) return new Outcome().fail("a compressed copy (" + out.getName() + ") already exists");
         }
-        why = wouldLose(src).lost;
-        if (why != null) return new Outcome().fail(why);
+        Extras.Result ex = wouldLose(src);
+        if (ex == null) return new Outcome().fail("it could not be checked for Motion Photo or depth data");
+        if (ex.lost != null) return new Outcome().fail(ex.lost, Lasting.EXTRAS);
         Outcome o = write(src, kind, base, hints, work, false);
         if (o.ok && o.key != null) {
             if (o.quality >= 0) hints.put(o.key, o.quality);
@@ -184,6 +189,7 @@ public final class ImageCompressor {
         String why = cannotOpen(src);
         if (why != null) return new Outcome().fail(why);
         Extras.Result ex = wouldLose(src);
+        if (ex == null) { ex = new Extras.Result(); ex.lost = "it could not be checked for Motion Photo or depth data"; }
         Outcome o = write(src, kind, base, new HashMap<String, Integer>(), work, true);
         if (ex.lost != null) {                                // Lab: compressed anyway, to compare
             o.trace.add(0, "a real run would not compress this picture: " + ex.lost);
@@ -206,17 +212,13 @@ public final class ImageCompressor {
 
     /**
      * Why a copy would not keep all of this picture, or null: a Motion Photo, gain map or depth map (see
-     * {@link Extras}, which streams the file, so any size is checked). A file that cannot be checked is refused.
+     * {@link Extras}, which streams the file, so any size is checked). Null when it cannot be checked: then it is refused.
      */
     private static Extras.Result wouldLose(File src) {
         try {
             FileInputStream in = new FileInputStream(src);
             try { return Extras.check(in); } finally { in.close(); }
-        } catch (Throwable t) {
-            Extras.Result r = new Extras.Result();
-            r.lost = "it could not be checked for Motion Photo or depth data (" + t.getClass().getSimpleName() + ")";
-            return r;
-        }
+        } catch (Throwable t) { return null; }
     }
 
     /** The picture's colour space if it is not sRGB (e.g. Display P3), else null. */
@@ -324,6 +326,7 @@ public final class ImageCompressor {
         int orientation = exif != null ? Exif.orientation(exif) : 1;
         ColorSpace wide = wideColour(src);
         List<Cand> cands = new ArrayList<Cand>();
+        boolean all = true;                                      // every way that works here is tried (else a failure may not last)
         for (Method m : methods) {
             if (!m.works) continue;
             String why = exif != null && !m.exifOk ? "it would lose the photo's details (EXIF)"
@@ -333,6 +336,7 @@ public final class ImageCompressor {
             int files = count(hints, FILES);
             if (!keep && files >= DROP_AFTER && count(hints, WINS + m.key) == 0) {
                 o.trace.add(m.label + ": skipped, it made none of the " + files + " copies kept so far in this run");
+                all = false;
                 continue;
             }
             cands.add(new Cand(m, why));
@@ -358,7 +362,7 @@ public final class ImageCompressor {
                 if (cd.best >= 0) ranked.add(cd);
                 else o.trace.add(cd.m.label + ": no quality looked identical");
             }
-            if (ranked.isEmpty()) { o.fail("no quality setting looked identical"); return; }
+            if (ranked.isEmpty()) { o.fail("no quality setting looked identical", all ? Lasting.LOOKS : null); return; }
             Collections.sort(ranked, new Comparator<Cand>() { public int compare(Cand x, Cand y) { return Double.compare(weight(x.m, x.mosaicBytes), weight(y.m, y.mosaicBytes)); } });
 
             // 2) full size, smallest first; a real run keeps the first that passes and saves enough
@@ -414,7 +418,7 @@ public final class ImageCompressor {
                 for (Attempt a : o.attempts) if (a.note != null && a.note.startsWith("saves")) why = "would save less than " + Math.round(MIN_SAVING * 100) + "%";
                 for (Attempt a : o.attempts) if (REGION_WRONG.equals(a.note)) why = REGION_WRONG;
                 for (Attempt a : o.attempts) if (a.note != null && a.note.startsWith("it would not keep")) why = a.note;
-                if (!keep || best == null) { o.fail(why); return; }
+                if (!keep || best == null) { o.fail(why, !all ? null : why.startsWith("would save") ? Lasting.SMALL : Lasting.LOOKS); return; }
                 o.wouldSkip = best.note;                           // Lab: show the smallest anyway
                 chosen = best;
             }
@@ -796,19 +800,19 @@ public final class ImageCompressor {
             byte[] d = bos.toByteArray();
             if (exif != null) d = WebpMeta.withExif(d, exif, bm.getWidth(), bm.getHeight());
             boolean small = d.length <= src.length() * (1 - MIN_SAVING);
-            if (!small && !keep) { o.fail("would save less than " + Math.round(MIN_SAVING * 100) + "%"); return; }
+            if (!small && !keep) { o.fail("would save less than " + Math.round(MIN_SAVING * 100) + "%", Lasting.SMALL); return; }
             back = BitmapFactory.decodeByteArray(d, 0, d.length, argb());
             ColorSpace want = bm.getColorSpace();
             if (back != null && want != null && !want.isSrgb() && !want.equals(back.getColorSpace())) {
                 String why = "it would not keep the picture's " + want.getName() + " colours";
-                if (!keep) { o.fail(why); return; }
+                if (!keep) { o.fail(why, Lasting.LOOKS); return; }
                 o.wouldSkip = why;
             }
             o.identicalPixels = back != null && back.sameAs(bm);
             o.trace.add(String.format(Locale.US, "%d x %d px, orientation %d, EXIF %s, lossless WebP %s, pixel-identical: %s", bm.getWidth(), bm.getHeight(),
                     orientation, exif != null ? "copied" : "none", size(d.length), o.identicalPixels ? "yes" : "NO"));
             if (!o.identicalPixels) {
-                if (!keep) { o.fail("the copy was not pixel-identical"); return; }
+                if (!keep) { o.fail("the copy was not pixel-identical", Lasting.LOOKS); return; }
                 o.wouldSkip = "not pixel-identical";
             } else if (!small) o.wouldSkip = "saves less than " + Math.round(MIN_SAVING * 100) + "%";
             if (o.identicalPixels) { o.ssim = 1; o.psnr = 99; o.shift = 0; }

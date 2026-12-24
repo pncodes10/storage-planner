@@ -142,6 +142,37 @@ public final class ReviewPlanTest {
         check("finalizing does not change any file's action or choice", untouched);
         check("summary counts reviewed of planned", fz.summary().equals("Finalize " + half.size() + " reviewed of " + plannedL.size()));
         check("mixed can be finalized", fz.canFinalize());
+        long frees = 0;
+        for (FinalPlan.Entry e : fz.acting) frees += e.saved();
+        FinalPlan.Totals rt = ReviewPlan.reviewedTotals(l, null, half);
+        check("what a clean-up does now: the reviewed ones only", rt.files == fz.acting.size() && rt.freed() == frees && frees > 0 && frees < ReviewPlan.plannedTotals(l, null).freed());
+        long bySection = 0;
+        for (String type : FinalPlan.TYPES) for (ReviewPlan.Section s : ReviewPlan.sections(l, type)) {
+            long b = s.freed(half);
+            check("a section frees no more than its files: " + s.id, b <= s.saved() && (b > 0 || s.progress(half).reviewed == 0));
+            bySection += b;
+        }
+        check("the sections' frees add up to it", bySection == frees);
+        // a suggested file you keep is reviewed work too: nothing is done to it, and it leaves the plan
+        Set<String> keptOnly = new HashSet<String>(Arrays.asList(meme.rel, doc.rel));
+        ReviewPlan.Finalization kf = ReviewPlan.finalization(l2, keptOnly);
+        check("a reviewed keep: finalized, not acted on; a file with nothing planned is not part of it",
+                kf.kept.size() == 1 && kf.kept.get(0) == eMeme2 && kf.acting.isEmpty() && kf.canFinalize() && ReviewPlan.freed(kf.reviewed, keptOnly) == 0);
+        eMeme2.settled = true;
+        check("settled: out of the plan, its counts and its sections", !ReviewPlan.planned(eMeme2) && ReviewPlan.progress(l2, null, all).planned == planned - 1
+                && !ReviewPlan.section(l2, Tags.IMAGE, "forwards").contains(eMeme2) && ReviewPlan.rest(l2, eMeme2.type).contains(eMeme2));
+
+        // the best copy, set to delete, is counted with its group and nowhere else
+        final ReviewPlan.Keyer pairKey = new ReviewPlan.Keyer() { public String of(FinalPlan.Entry e) { return key.get(e.file.rel); } };
+        Map<String, String> swap = new HashMap<String, String>();
+        swap.put(p1.rel, FinalPlan.DELETE); swap.put(p1b.rel, FinalPlan.KEEP);
+        List<FinalPlan.Entry> l3 = plan(files, swap);
+        FinalPlan.Entry best = find(l3, p1), extra = find(l3, p1b);
+        List<FinalPlan.Entry> in = ReviewPlan.section(l3, Tags.IMAGE, "copies", pairKey);
+        int times = 0;
+        for (ReviewPlan.Section s : ReviewPlan.sections(l3, Tags.IMAGE, pairKey)) if (s.files.contains(best)) times++;
+        check("the best copy you delete instead is in its group's section, once", in.contains(best) && in.contains(extra) && times == 1);
+        check("without its group it is a file like any other", !ReviewPlan.section(l3, Tags.IMAGE, "copies").contains(best));
         // after reviewing the rest, they are finalized later
         Set<String> rest = new HashSet<String>();
         for (FinalPlan.Entry e : plannedL) rest.add(e.file.rel);

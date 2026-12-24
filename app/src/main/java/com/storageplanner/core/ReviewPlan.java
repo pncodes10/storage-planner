@@ -13,7 +13,7 @@ import java.util.Set;
  * The review flow's view of the plan (pure Java, no plan logic): which files are "planned" (the plan changes them: delete
  * or compress, plus the ones the plan suggested acting on that you moved to keep), how far you are in reviewing them, and
  * the sections of a file type (exact copies, shots of the same moment, blurry...), by the reasons the rules gave. Reviewed
- * is a set of paths the app fills (looked at, or decided on).
+ * is a set of paths the app fills: the planned files you looked at with the action they have now (ReviewMarks).
  */
 public final class ReviewPlan {
     private ReviewPlan() {}
@@ -21,8 +21,9 @@ public final class ReviewPlan {
     /** Id of the section of the files nothing is planned for ("Everything else, kept"). */
     public static final String REST = "rest";
 
-    /** A file the plan acts on, or acted on before you moved it to keep. */
+    /** A file the plan acts on, or acted on before you moved it to keep; not one an earlier clean-up is done with. */
     public static boolean planned(FinalPlan.Entry e) {
+        if (e.settled && FinalPlan.KEEP.equals(e.action)) return false;
         return !FinalPlan.KEEP.equals(e.action) || !FinalPlan.KEEP.equals(e.suggestedAction);
     }
 
@@ -46,12 +47,14 @@ public final class ReviewPlan {
     }
 
     /**
-     * What finalizing the plan covers: only the planned files you have reviewed. Unreviewed files are left exactly as
-     * they are (not removed, not made smaller, not counted) and stay open to review and finalize later.
+     * What finalizing the plan covers: only the planned files you have reviewed. They leave the plan: deleted, made
+     * smaller, or kept for good. Unreviewed files are left exactly as they are (not removed, not made smaller, not
+     * counted) and stay open to review and finalize later.
      */
     public static final class Finalization {
         public final List<FinalPlan.Entry> reviewed = new ArrayList<FinalPlan.Entry>();    // planned and reviewed
         public final List<FinalPlan.Entry> acting = new ArrayList<FinalPlan.Entry>();      // of those: to delete or compress
+        public final List<FinalPlan.Entry> kept = new ArrayList<FinalPlan.Entry>();        // of those: planned, and you keep them
         public final List<FinalPlan.Entry> unreviewed = new ArrayList<FinalPlan.Entry>();  // planned, not reviewed: untouched
         public int planned() { return reviewed.size() + unreviewed.size(); }
         /** Nothing reviewed: there is nothing to finalize. */
@@ -70,10 +73,22 @@ public final class ReviewPlan {
             if (!planned(e)) continue;
             if (reviewed.contains(e.file.rel)) {
                 f.reviewed.add(e);
-                if (!FinalPlan.KEEP.equals(e.action)) f.acting.add(e);
+                (FinalPlan.KEEP.equals(e.action) ? f.kept : f.acting).add(e);
             } else f.unreviewed.add(e);
         }
         return f;
+    }
+
+    /** What the reviewed ones of these files free. */
+    public static long freed(List<FinalPlan.Entry> l, Set<String> reviewed) {
+        long b = 0;
+        for (FinalPlan.Entry e : l) if (reviewed.contains(e.file.rel)) b += e.saved();
+        return b;
+    }
+
+    /** Totals of the reviewed files the plan acts on (null: all types): what a clean-up does now. */
+    public static FinalPlan.Totals reviewedTotals(List<FinalPlan.Entry> all, String type, Set<String> reviewed) {
+        return FinalPlan.totals(finalization(all, reviewed).acting, type);
     }
 
     /** Totals of the planned files of a type (null: all): counts and bytes by their final action, and what they free. */
@@ -100,6 +115,9 @@ public final class ReviewPlan {
             if (d == 0 && c == 0) return files.isEmpty() ? FinalPlan.KEEP : files.get(0).action;
             return c > d ? FinalPlan.COMPRESS : FinalPlan.DELETE;
         }
+
+        /** What the reviewed files of this section free. */
+        public long freed(Set<String> reviewed) { return ReviewPlan.freed(files, reviewed); }
 
         public Progress progress(Set<String> reviewed) {
             Progress p = new Progress();
@@ -172,12 +190,27 @@ public final class ReviewPlan {
     /** Whether a section's files are copies of each other (one card per group). */
     public static boolean copySection(String id) { return "copies".equals(id) || "bursts".equals(id) || "sent".equals(id); }
 
-    /** The sections of a type (planned files only), biggest first; empty ones left out. */
-    public static List<Section> sections(List<FinalPlan.Entry> all, String type) {
+    public static List<Section> sections(List<FinalPlan.Entry> all, String type) { return sections(all, type, null); }
+
+    /**
+     * The sections of a type (planned files only), biggest first; empty ones left out. keyer: which files are copies of
+     * each other; the best copy of a group, once you set it to delete, is shown with its group and nowhere else.
+     */
+    public static List<Section> sections(List<FinalPlan.Entry> all, String type, Keyer keyer) {
         Map<String, Section> m = new LinkedHashMap<String, Section>();
+        Map<String, String> groupIn = new java.util.HashMap<String, String>();        // group -> the copy section it is in
+        if (keyer != null) for (FinalPlan.Entry e : all) {
+            if (!type.equals(e.type) || !planned(e) || !copySection(sectionOf(e))) continue;
+            String k = keyer.of(e);
+            if (k != null && !groupIn.containsKey(k)) groupIn.put(k, sectionOf(e));
+        }
         for (FinalPlan.Entry e : all) {
             if (!type.equals(e.type) || !planned(e)) continue;
             String id = sectionOf(e);
+            if (!groupIn.isEmpty() && FinalPlan.DELETE.equals(e.action) && !FinalPlan.DELETE.equals(e.suggestedAction)) {
+                String k = keyer.of(e), in = k == null ? null : groupIn.get(k);
+                if (in != null) id = in;
+            }
             Section s = m.get(id);
             if (s == null) { s = new Section(id, sectionTitle(id)); m.put(id, s); }
             s.files.add(e);
@@ -204,23 +237,27 @@ public final class ReviewPlan {
     }
 
     /** The planned files of one section of a type (the REST id gives {@link #rest}). */
-    public static List<FinalPlan.Entry> section(List<FinalPlan.Entry> all, String type, String id) {
+    public static List<FinalPlan.Entry> section(List<FinalPlan.Entry> all, String type, String id) { return section(all, type, id, null); }
+
+    public static List<FinalPlan.Entry> section(List<FinalPlan.Entry> all, String type, String id, Keyer keyer) {
         if (REST.equals(id)) return rest(all, type);
-        for (Section s : sections(all, type)) if (s.id.equals(id)) return s.files;
+        for (Section s : sections(all, type, keyer)) if (s.id.equals(id)) return s.files;
         return new ArrayList<FinalPlan.Entry>();
     }
 
     /** The first type and section (by the order shown) with a planned file not reviewed: {type, section id}; null when all are reviewed. */
-    public static String[] firstOpen(List<FinalPlan.Entry> all, Set<String> reviewed) {
+    public static String[] firstOpen(List<FinalPlan.Entry> all, Set<String> reviewed) { return firstOpen(all, reviewed, null); }
+
+    public static String[] firstOpen(List<FinalPlan.Entry> all, Set<String> reviewed, Keyer keyer) {
         for (String type : FinalPlan.TYPES) {
-            for (Section s : sections(all, type)) if (!s.progress(reviewed).done()) return new String[]{type, s.id};
+            for (Section s : sections(all, type, keyer)) if (!s.progress(reviewed).done()) return new String[]{type, s.id};
         }
         return null;
     }
 
     /** The first section of this type not fully reviewed, or null. */
-    public static String firstOpenSection(List<FinalPlan.Entry> all, String type, Set<String> reviewed) {
-        for (Section s : sections(all, type)) if (!s.progress(reviewed).done()) return s.id;
+    public static String firstOpenSection(List<FinalPlan.Entry> all, String type, Set<String> reviewed, Keyer keyer) {
+        for (Section s : sections(all, type, keyer)) if (!s.progress(reviewed).done()) return s.id;
         return null;
     }
 

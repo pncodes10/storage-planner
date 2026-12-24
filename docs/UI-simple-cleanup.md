@@ -50,6 +50,8 @@ It runs in CI alongside `FinalPlanTest`.
 
 ## Reviewing a pile (2.1)
 
+*4.6 replaced this: see "One way in to review your plan" in the README. What follows is how 2.1 to 4.6.1 worked.*
+
 - **Order:** a pile's page shows the biggest saving first. Sets of copies are ordered by what the whole set frees, and
   files inside each block are ordered biggest first. A kept file counts by what it would free.
 - **Reviewed:**

@@ -33,13 +33,27 @@ public final class AppPlan {
         return !kept.contains(u.id) && Review.optionFor(u, approved.get(u.id)) != null;
     }
 
+    /** Whether the plan has anything for this app or cache, or had before you kept it: these are the ones to review. */
+    public static boolean planned(Unit u) { return !u.options.isEmpty(); }
+
+    /**
+     * Whether you reviewed this app or cache: you kept it or approved its suggestion (both name what you decided, also
+     * when 4.6.1 saved them), or you saw it with the suggestion it has now.
+     */
+    public static boolean reviewed(Unit u, Set<String> kept, Map<String, String> approved, ReviewMarks marks) {
+        return kept.contains(u.id) || approved(u, kept, approved) || marks.counts(u, option(u, kept, approved));
+    }
+
     /** {count, bytes} of the installed apps the plan uninstalls or archives (not their caches); kept apps are left out. */
-    public static long[] unused(List<Unit> units, Set<String> kept, Map<String, String> approved) {
+    public static long[] unused(List<Unit> units, Set<String> kept, Map<String, String> approved) { return unused(units, kept, approved, null); }
+
+    /** The same, only the ones you reviewed (marks null: all). */
+    public static long[] unused(List<Unit> units, Set<String> kept, Map<String, String> approved, ReviewMarks marks) {
         long n = 0, b = 0;
         for (Unit u : units) {
             if (!"app".equals(u.kind)) continue;
             Option o = option(u, kept, approved);
-            if (o != null && o.saved > 0) { n++; b += o.saved; }
+            if (o != null && o.saved > 0 && (marks == null || reviewed(u, kept, approved, marks))) { n++; b += o.saved; }
         }
         return new long[]{n, b};
     }

@@ -68,6 +68,7 @@ final class AnalysisRunner {
             final boolean partSaves = !sample;
             opt.live = new Scanner.Live() {
                 long lastSave = System.currentTimeMillis();
+                public boolean wanted() { return AnalysisState.wantPlan; }
                 public void looking(FileItem f) { AnalysisState.looking = describe(f); }
                 public void checkpoint(Scanner.Result r, int fd, int ft, long bd, long bt) {
                     AnalysisState.filesDone = fd; AnalysisState.filesTotal = ft; AnalysisState.bytesDone = bd; AnalysisState.bytesTotal = bt;
@@ -77,6 +78,11 @@ final class AnalysisRunner {
                                 fd + r.resumed, ft) + (r.gone > 0 ? ", and " + Piles.count(r.gone, "file") + " no longer on the phone "
                                 + (r.gone == 1 ? "is" : "are") + " gone from the list." : ".");
                     try { snapshot(app, r, sdk); } catch (Throwable ignored) {}
+                    if (AnalysisState.wantPlan) {
+                        AnalysisState.wantPlan = false;
+                        try { showSoFar(app, r, pf.appStatsAvailable, sdk); }
+                        catch (Throwable t) { AnalysisState.UI.post(new Runnable() { public void run() { MainActivity.soFarReady(false); } }); }
+                    }
                     AnalysisState.live();
                     // what is done is saved now and then, so a crash or a killed app loses little: it opens as a paused plan
                     if (partSaves && System.currentTimeMillis() - lastSave > SAVE_EVERY_MS) {
@@ -170,6 +176,27 @@ final class AnalysisRunner {
         return what + " · " + Report.size(f.size) + len;
     }
 
+    /**
+     * A fixed copy of what is done so far becomes the plan on screen, while the analysis goes on with its own files. Your
+     * marks and choices hold paths and actions, so they carry over to the next copy and to the finished plan. Analysis thread.
+     */
+    private static void showSoFar(final Context app, Scanner.Result r, final boolean stats, final int sdk) {
+        final Scanner.Result copy = r.copy();
+        final Estimates est = new Estimates();
+        final int rules = RulesStore.version();
+        final UnitBuilder ub = new UnitBuilder(copy, est, sdk, RulesStore.get(app));
+        AnalysisState.UI.post(new Runnable() {
+            public void run() {
+                if (!AnalysisState.running) return;                       // it ended meanwhile: its own results are newer
+                Session.set(copy, ub, est, stats, sdk);
+                PlanStore.invalidate();
+                AnalysisState.planAt = System.currentTimeMillis();
+                if (RulesStore.version() != rules) Session.rebuild(app, null);
+                MainActivity.soFarReady(true);
+            }
+        });
+    }
+
     /** What the files done so far would free, and the piles they make (for the progress screen). Analysis thread. */
     static void snapshot(Context app, Scanner.Result r, int sdk) {
         UnitBuilder ub = new UnitBuilder(r, new Estimates(), sdk, RulesStore.get(app));
@@ -178,7 +205,7 @@ final class AnalysisRunner {
         Set<String> kept; Map<String, String> accepted;
         try { kept = new HashSet<String>(Session.kept); accepted = new HashMap<String, String>(Session.accepted); }
         catch (RuntimeException e) { kept = new HashSet<String>(); accepted = new HashMap<String, String>(); }   // changed meanwhile
-        List<FinalPlan.Entry> entries = FinalPlan.build(r.files, units, PlanStore.choices(app), kept, accepted);
+        List<FinalPlan.Entry> entries = FinalPlan.build(r.files, units, PlanStore.choicesCopy(), kept, accepted, null, null, null, PlanStore.settledCopy());
         List<Object[]> ready = new ArrayList<Object[]>();
         for (Piles.Pile p : Piles.build(entries)) if (p.freed() > 0) ready.add(new Object[]{p.title(), p.freed()});
         AnalysisState.ready = ready;
