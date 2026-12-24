@@ -13,7 +13,7 @@ public final class OAuthActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Uri u = getIntent() != null ? getIntent().getData() : null;
-        if (u != null && "/oauth2redirect".equals(u.getPath())) GoogleAccount.onRedirect(this, u);
+        if (Dev.TOOLS && u != null && "/oauth2redirect".equals(u.getPath())) GoogleAccount.onRedirect(this, u);
         Intent i = new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         try { startActivity(i); } catch (Throwable ignored) {}

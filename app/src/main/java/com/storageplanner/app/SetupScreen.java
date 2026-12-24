@@ -21,7 +21,8 @@ import com.storageplanner.core.ReviewPlan;
 
 /**
  * Home: your storage at a glance, your plan (once there is one), and one button to analyse. Permissions show only
- * while missing. Settings hold the target and the other options; developer mode adds the Algorithm Lab here.
+ * while missing. Settings hold the rules and the other options;
+ * a debug build (Dev) adds Google Photos and the Algorithm Lab here.
  */
 public final class SetupScreen extends Screen {
     private TextView updateLine;
@@ -115,7 +116,7 @@ public final class SetupScreen extends Screen {
         LinearLayout upd = Ui.card(a);
         upd.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_download, Ui.accent, "App updates", 18, Ui.text, null, null));
         Ui.add(upd, Ui.text(a, "Version " + Updater.installedVersion(a) + ". Over the internet this app only asks GitHub for the latest release "
-                + "(nothing about your phone or files is sent) and, if you sign in with Google on the Google Photos screen, talks to Google. Updates are checked against a published "
+                + "(nothing about your phone or files is sent)" + (Dev.TOOLS ? " and, if you sign in with Google on the Google Photos screen, talks to Google" : "") + ". Updates are checked against a published "
                 + "checksum, and Android asks you before installing.", 14, Ui.text2, false), 10);
         updateLine = Ui.add(upd, Ui.text(a, "", 15, Ui.text, false), 8);
         updateLine.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -190,13 +191,13 @@ public final class SetupScreen extends Screen {
         LinearLayout train = Ui.listRow(a, com.storageplanner.R.drawable.ic_sparkle, Ui.purple, "Train the model",
                 "Label 1,000 of your pictures keep, compress, extra compress or delete", null,
                 new View.OnClickListener() { public void onClick(View v) { a.push(new TrainScreen(a)); } });
-        LinearLayout gp = Ui.listRow(a, com.storageplanner.R.drawable.ic_photo, Ui.amber, "Google Photos",
+        LinearLayout gp = !Dev.TOOLS ? null : Ui.listRow(a, com.storageplanner.R.drawable.ic_photo, Ui.amber, "Google Photos",
                 gphotosLine(), null,
                 new View.OnClickListener() { public void onClick(View v) { a.push(new GooglePhotosScreen(a)); } });
-        devBox.addView(gp);
-        Ui.addView(devBox, train, 10);
+        if (gp != null) devBox.addView(gp);
+        Ui.addView(devBox, train, gp == null ? 0 : 10);
         Ui.addView(devBox, settings, 10);
-        if (PlanStore.developer(a)) {
+        if (Dev.on(a)) {
             LinearLayout lab = Ui.listRow(a, com.storageplanner.R.drawable.ic_lab, Ui.purple, "Algorithm Lab", "Developer tools", null,
                     new View.OnClickListener() { public void onClick(View v) { a.push(new LabScreen(a)); } });
             lab.setContentDescription("Algorithm Lab: debug tools for developers. Double tap to open.");

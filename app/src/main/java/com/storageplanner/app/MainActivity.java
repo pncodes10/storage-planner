@@ -187,6 +187,7 @@ public final class MainActivity extends Activity {
 
     private Screen fromDescriptor(String d) {
         if (d == null) return null;
+        if (Dev.screen(d) && !Dev.TOOLS) return null;     // saved by a build with the developer tools
         if (d.equals("overview")) return new OverviewScreen(this);
         if (d.equals("plan")) return new PlanScreen(this);
         if (d.equals("cleanup")) return new PlanScreen(this);

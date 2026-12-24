@@ -16,7 +16,7 @@ import java.nio.charset.Charset;
  * One picture at a time: the engine is not shared between threads.
  */
 final class MirageEngine {
-    static final String NOT_DOWNLOADED = "the Mirage model is not downloaded yet (22 MB, one time): the next analysis downloads it, or use the button at the top of the Algorithm Lab";
+    static final String NOT_DOWNLOADED = "the Mirage model is not downloaded yet (22 MB, one time): the next analysis downloads it, or tap Download Mirage in Search";
 
     private static boolean tried, loaded;
     private static String note;

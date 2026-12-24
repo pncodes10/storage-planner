@@ -256,43 +256,48 @@ public final class SettingsScreen extends Screen {
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(12);
         ru.addView(rules, rl);
 
-        // ---- developer
-        LinearLayout dev = section("Developer", com.storageplanner.R.drawable.ic_lab, Ui.amber);
-        LinearLayout row = Ui.row(a);
-        LinearLayout col = new LinearLayout(a);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(Ui.text(a, "Developer mode", 16, Ui.text, true));
-        col.addView(Ui.text(a, "Shows the Algorithm Lab: debug tools, model tests, v2 vs v3, the classic plan view.", 13, Ui.text2, false));
-        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        Switch sw = new Switch(a);
-        sw.setChecked(PlanStore.developer(a));
-        sw.setContentDescription("Developer mode");
-        int[][] st = {{android.R.attr.state_checked}, {}};
-        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
-        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
-        sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setDeveloper(a, on); refresh(); }
-        });
-        row.addView(sw);
-        LinearLayout.LayoutParams rwl = new LinearLayout.LayoutParams(-1, -2); rwl.topMargin = dp(8);
-        dev.addView(row, rwl);
-        if (PlanStore.developer(a)) {
-            LinearLayout lab = Ui.pill(a, "Open Algorithm Lab", com.storageplanner.R.drawable.ic_lab, false);
-            lab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new LabScreen(a)); } });
-            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2); ll.topMargin = dp(12);
-            dev.addView(lab, ll);
-        }
+        // ---- developer (debug builds only)
+        if (Dev.TOOLS) developer();
 
         // ---- about
         LinearLayout ab = section("About", com.storageplanner.R.drawable.ic_info, Ui.green);
         String version = "";
         try { version = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Throwable ignored) {}
         Ui.add(ab, Ui.text(a, "Storage Planner " + version, 16, Ui.text, true), 4);
-        Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only to check for updates, to download the Mirage model if you use it, "
-                + "and, if you sign in with Google on the Google Photos screen, to talk to Google. It never deletes a file by itself: files you choose to "
+        Ui.add(ab, Ui.text(a, "Everything runs on your phone. The app goes online only to check for updates and for a newer trained model, and to download the Mirage model if you use it"
+                + (Dev.TOOLS ? ", and, if you sign in with Google on the Google Photos screen, to talk to Google" : "") + ". It never deletes a file by itself: files you choose to "
                 + "delete go to your phone's Recycle bin, after you and Android confirm, and stay there for 30 days.", 13, Ui.text2, false), 4);
         Ui.add(ab, Ui.text(a, "Free and open source, under the MIT licence.", 13, Ui.text2, false), 8);
         Ui.add(ab, Ui.link(a, "Open-source licences", new View.OnClickListener() { public void onClick(View v) { a.push(new LicencesScreen(a)); } }), 0);
+    }
+
+    /** Debug builds: the Developer mode switch and the way into the Algorithm Lab. */
+    private void developer() {
+        LinearLayout dev = section("Developer", com.storageplanner.R.drawable.ic_lab, Ui.amber);
+        LinearLayout row = Ui.row(a);
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(Ui.text(a, "Developer mode", 16, Ui.text, true));
+        col.addView(Ui.text(a, "Shows the Algorithm Lab: debug tools and model tests.", 13, Ui.text2, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch sw = new Switch(a);
+        sw.setChecked(Dev.on(a));
+        sw.setContentDescription("Developer mode");
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{Ui.accent, Ui.text2}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{Ui.alpha(Ui.accent, 0x77), Ui.alpha(Ui.text2, 0x44)}));
+        sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b, boolean on) { Dev.setOn(a, on); refresh(); }
+        });
+        row.addView(sw);
+        LinearLayout.LayoutParams rwl = new LinearLayout.LayoutParams(-1, -2); rwl.topMargin = dp(8);
+        dev.addView(row, rwl);
+        if (Dev.on(a)) {
+            LinearLayout lab = Ui.pill(a, "Open Algorithm Lab", com.storageplanner.R.drawable.ic_lab, false);
+            lab.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new LabScreen(a)); } });
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2); ll.topMargin = dp(12);
+            dev.addView(lab, ll);
+        }
     }
 
     private LinearLayout section(String title, int icon, int tint) {

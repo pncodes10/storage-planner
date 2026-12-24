@@ -450,11 +450,7 @@ final class PlanStore {
         else prefs(c).edit().remove("finalized").apply();
     }
 
-    // ---- developer mode and analysis settings (shown on the Settings page)
-    static boolean developer(Context c) { return prefs(c).getBoolean("developer", false); }
-
-    static void setDeveloper(Context c, boolean on) { prefs(c).edit().putBoolean("developer", on).apply(); }
-
+    // ---- analysis settings (shown on the Settings page)
     /** Used space to reach, in GB; default the 70-of-128 GB ratio of the phone. */
     static double targetGb(Context c) {
         float v = prefs(c).getFloat("target_gb", -1);
