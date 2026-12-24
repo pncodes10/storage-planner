@@ -235,6 +235,28 @@ public final class Ui {
         return pressable(f);
     }
 
+    /** The info icon next to a title: a tap opens a popup with how it works. What matters for deleting never goes in here. */
+    public static FrameLayout info(final Context c, final String title, final CharSequence text) {
+        FrameLayout f = new FrameLayout(c);
+        f.setBackground(round(0, dp(c, 24)));
+        f.addView(icon(c, com.storageplanner.R.drawable.ic_info, text2, 20), new FrameLayout.LayoutParams(dp(c, 20), dp(c, 20), Gravity.CENTER));
+        f.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
+        f.setContentDescription("More about " + title);
+        f.setTooltipText("More about " + title);
+        f.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            new android.app.AlertDialog.Builder(c).setTitle(title).setMessage(text).setPositiveButton("OK", null).show();
+        } });
+        return pressable(f);
+    }
+
+    /** {@code head} (a title or a line) with its info icon at the right. */
+    public static LinearLayout titled(View head, View info) {
+        LinearLayout r = row(head.getContext());
+        r.addView(head, new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(info);
+        return r;
+    }
+
     // ------------------------------------------------------------------ containers
     /** The standard dark bordered card (vertical, 16dp padding, 20dp corners). */
     public static LinearLayout card(Context c) {

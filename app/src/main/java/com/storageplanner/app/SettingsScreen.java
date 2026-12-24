@@ -79,6 +79,7 @@ public final class SettingsScreen extends Screen {
         // ---- rules
         LinearLayout ru = section("Rules", com.storageplanner.R.drawable.ic_rules, Ui.purple);
         Ui.add(ru, Ui.text(a, "Why files are suggested. Switch a rule off, change its numbers, or write your own.", 13, Ui.text2, false), 6);
+        if (Advice.of(a, Advice.changes(a)) != null) Ui.add(ru, Ui.text(a, "One rule has suggestions you changed.", 14, Ui.lightBlue, true), 8);
         LinearLayout rules = Ui.pill(a, "Your rules", com.storageplanner.R.drawable.ic_rules, false);
         rules.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new RulesScreen(a)); } });
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2); rl.topMargin = dp(12);
@@ -256,14 +257,17 @@ public final class SettingsScreen extends Screen {
             public void onClick(View v) { String why = TestFiles.busy ? "The test files are still being made." : TestMode.set(a, !TestMode.on()); if (why != null) a.toast(why); }
         });
         if (!TestMode.on()) return;
-        for (final boolean many : new boolean[] {false, true})
-            action(dev, TestFiles.busy ? "Making test files…" : many ? "Make many test files (500 photos)" : "Make test files", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
+        final String[] sets = {"Make test files", "Make many test files (500 photos)", "Make files for rule advice"};
+        for (int i = 0; i < sets.length; i++) {
+            final int set = i;
+            action(dev, TestFiles.busy ? "Making test files…" : sets[i], com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
                 public void onClick(View v) {
                     if (!AndroidPlatform.hasFilesAccess(a)) { a.toast("Allow access to files first."); return; }
-                    TestFiles.make(a, many, new TestFiles.Done() { public void done(String m) { a.toast(m); if (MainActivity.current == a) refresh(); } });
+                    TestFiles.make(a, set, new TestFiles.Done() { public void done(String m) { a.toast(m); if (MainActivity.current == a) refresh(); } });
                     refresh();
                 }
             });
+        }
         action(dev, "Change a test file", com.storageplanner.R.drawable.ic_rules, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.changeFile()); } });
         action(dev, "Remove a kept copy", com.storageplanner.R.drawable.ic_trash, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.removeKeptCopy()); } });
         if (NoticeStore.supported()) TestNotices.buttons(a, dev);

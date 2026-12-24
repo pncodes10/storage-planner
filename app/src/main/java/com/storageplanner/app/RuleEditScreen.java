@@ -98,6 +98,16 @@ public final class RuleEditScreen extends Screen {
         }
     }
 
+    /** With another number filled in (core/RuleAdvice), to look at and save or not. */
+    RuleEditScreen(MainActivity a, String ruleId, com.storageplanner.core.RuleAdvice.Value v) {
+        this(a, ruleId);
+        if (v.condition >= conds.size() || !conds.get(v.condition).tag.equals(v.tag)) return;        // the rule was changed meanwhile
+        conds.get(v.condition).value = v.value;
+        filled = "Filled in from your changes: " + v.words() + " instead of " + v.wasWords() + ". Nothing changes until you save.";
+    }
+
+    private String filled;                   // said on top when a number was filled in
+
     public String title() { return base == null ? "New rule" : builtIn ? "Built-in rule" : "Edit rule"; }
 
     protected View build() {
@@ -202,6 +212,12 @@ public final class RuleEditScreen extends Screen {
     // ------------------------------------------------------------------ form
     private void render() {
         content.removeAllViews();
+        if (filled != null) {
+            TextView f = Ui.text(a, filled, 15, Ui.lightBlue, true);
+            f.setBackground(Ui.bordered(a, Ui.keepTint, Ui.alpha(Ui.keepInk, 0x55), 16));
+            f.setPadding(dp(14), dp(10), dp(14), dp(10));
+            Ui.add(content, f, 0);
+        }
         if (builtIn) {
             LinearLayout hero = Ui.heroCard(a);
             LinearLayout hr = Ui.row(a);
@@ -211,7 +227,7 @@ public final class RuleEditScreen extends Screen {
             hero.addView(hr);
             Ui.add(hero, Ui.text(a, "A built-in rule. Its name, what it does and its conditions are fixed. You can change its numbers" + (base.action == Action.DELETE ? ", how sure it is" : "") + " and switch it on or off; "
                     + "“Reset to default” puts it back.", 14, Ui.text2, false), 10);
-            Ui.addView(content, hero, 0);
+            Ui.addView(content, hero, filled == null ? 0 : 12);
         } else {
             LinearLayout sec = section("Name", com.storageplanner.R.drawable.ic_rules, Ui.lightBlue, 0);
             final EditText nameBox = new EditText(a);
@@ -363,6 +379,7 @@ public final class RuleEditScreen extends Screen {
                             conds.clear();
                             for (Condition c : d.when) conds.add(fromCondition(c));
                             enabled = d.enabled;
+                            filled = null;
                         }
                     edited(); render();
                     v.announceForAccessibility("Back to the default numbers. Tap Save to keep this.");

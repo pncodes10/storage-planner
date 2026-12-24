@@ -39,7 +39,9 @@ final class RulesStore {
     /** Stores the rules and makes them the ones in use (what is in use is what was written, read back, so warnings show up at once). Returns false if the write failed. */
     static synchronized boolean save(Context c, RuleSet rules) {
         String text = rules.toText();
+        RuleSet before = get(c);
         current = RuleSet.fromText(text);
+        Advice.rulesSaved(c, before, current);
         version++;
         AtomicFile af = file(c);
         FileOutputStream fos = null;

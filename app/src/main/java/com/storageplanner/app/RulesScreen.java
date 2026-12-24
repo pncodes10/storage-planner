@@ -34,6 +34,11 @@ public final class RulesScreen extends Screen {
     private Object tallyResult, tallyRules;
     private boolean counting;
 
+    // your changes per rule, and the number to try for the one with the most (core/RuleAdvice)
+    private Map<String, com.storageplanner.core.RuleAdvice.Changes> changes = new java.util.HashMap<String, com.storageplanner.core.RuleAdvice.Changes>();
+    private LinearLayout advice;
+    private int adviceGen;
+
     public RulesScreen(MainActivity a) { super(a); }
 
     public String title() { return "Your rules"; }
@@ -55,6 +60,7 @@ public final class RulesScreen extends Screen {
         content.removeAllViews();
         RuleSet rs = RulesStore.get(a);
         startCounting(rs);
+        changes = Advice.changes(a);
 
         LinearLayout intro = Ui.heroCard(a);
         LinearLayout ih = Ui.row(a);
@@ -74,6 +80,7 @@ public final class RulesScreen extends Screen {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         Ui.add(content, status, 12);
         showStatus();
+        advice(Advice.of(a, changes));
 
         if (!rs.warnings.isEmpty()) {
             LinearLayout wc = Ui.card(a);
@@ -109,6 +116,54 @@ public final class RulesScreen extends Screen {
         group(rs, "Make smaller", "Nothing is deleted", smaller);
         group(rs, "Keep", "No suggestion at all", keep);
         group(rs, "Never delete", "May still be made smaller", never);
+    }
+
+    // ------------------------------------------------------------------ advice
+    /** The card on top: the rule whose suggestions you changed most, and a number to try. Trying opens the rule; only you save it. */
+    private void advice(final com.storageplanner.core.RuleAdvice.Changes c) {
+        final int gen = ++adviceGen;
+        advice = null;
+        if (c == null) return;
+        advice = Ui.card(a);
+        Ui.addView(content, advice, 14);
+        final List<com.storageplanner.core.RuleAdvice.Value> values = com.storageplanner.core.RuleAdvice.values(c);
+        if (values.isEmpty() || !Session.hasResults()) { fillAdvice(c, com.storageplanner.core.RuleAdvice.best(values, null), null, -1); return; }
+        fillAdvice(c, null, "Looking for a better number…", -1);
+        final com.storageplanner.core.Scanner.Result res = Session.result;
+        final com.storageplanner.core.Tags.Context ctx = Session.tags();
+        final com.storageplanner.core.Estimates est = Session.est;
+        final RuleSet variants = com.storageplanner.core.RuleAdvice.variants(c.rule, values);
+        new Thread(new Runnable() { public void run() {
+            Map<String, RuleSet.Matches> t = null;
+            try { t = variants.tally(res, ctx, est, res.now); } catch (Throwable e) { android.util.Log.w("StoragePlanner", "Advice: could not count", e); }
+            final Map<String, RuleSet.Matches> ft = t;
+            AnalysisState.UI.post(new Runnable() { public void run() {
+                if (gen != adviceGen || advice == null) return;                  // drawn again meanwhile
+                com.storageplanner.core.RuleAdvice.Value v = com.storageplanner.core.RuleAdvice.best(values, ft);
+                int now = ft == null ? 0 : ft.get(com.storageplanner.core.RuleAdvice.NOW).count;
+                fillAdvice(c, v, null, v == null || now == 0 ? -1 : now, now == 0 || v == null ? -1 : ft.get(String.valueOf(values.indexOf(v))).count);
+            } });
+        } }, "rule-advice").start();
+    }
+
+    private void fillAdvice(com.storageplanner.core.RuleAdvice.Changes c, com.storageplanner.core.RuleAdvice.Value v, String wait, int now) { fillAdvice(c, v, wait, now, -1); }
+
+    private void fillAdvice(final com.storageplanner.core.RuleAdvice.Changes c, final com.storageplanner.core.RuleAdvice.Value v, String wait, int now, int then) {
+        advice.removeAllViews();
+        LinearLayout head = Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_bulb, Ui.amber, com.storageplanner.core.RuleAdvice.title(c), 17, Ui.text, null, null);
+        head.addView(Ui.info(a, "advice on your rules", Advice.HOW));
+        advice.addView(head);
+        Ui.add(advice, Ui.text(a, c.rule.name, 16, Ui.lightBlue, true), 2);
+        TextView t = Ui.add(advice, Ui.text(a, wait != null ? wait : com.storageplanner.core.RuleAdvice.words(c, v, now, then), 14, Ui.text, false), 6);
+        t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout tryIt = Ui.pill(a, v == null ? "Look at the rule" : "Try " + v.words(), 0, true), leave = Ui.pill(a, "Leave it as it is", 0, false);
+        tryIt.setOnClickListener(new View.OnClickListener() { public void onClick(View b) {
+            confirmDelete = null;
+            a.push(v == null ? new RuleEditScreen(a, c.rule.id) : new RuleEditScreen(a, c.rule.id, v));
+        } });
+        leave.setOnClickListener(new View.OnClickListener() { public void onClick(View b) { Advice.leave(a, c); refresh(); } });
+        if (wait == null) Ui.addView(advice, tryIt, 12);
+        Ui.addView(advice, leave, wait == null ? 8 : 12);
     }
 
     /** A heading and its rules; nothing without rules. */
@@ -201,13 +256,16 @@ public final class RulesScreen extends Screen {
             matchText = m == null ? "Counting matches…" : matchLine(r, m);
             Ui.add(text, Ui.text(a, matchText, 14, Ui.lightBlue, false), 4);
         }
+        com.storageplanner.core.RuleAdvice.Changes ch = changes.get(r.id);
+        String changed = ch == null ? null : "You changed " + ch.total() + " of its suggestions: " + ch.kinds();
+        if (changed != null) Ui.add(text, Ui.text(a, changed, 14, Ui.text2, false), 4);
         final boolean favourites = r.builtIn && "keep_favourites".equals(r.id);
         if (favourites) Ui.add(text, Ui.text(a, "Never deleted, also when this is off: the switch only decides whether they may be made smaller.", 14, Ui.text2, false), 4);
         if (r.fixed) Ui.add(text, Ui.text(a, "Always on: this is built into the app and can't be changed.", 14, Ui.text2, false), 4);
         if (problem != null) Ui.add(text, Ui.text(a, "Cannot run: " + problem + ". Tap to fix it.", 14, Ui.pink, true), 4);
         text.setClickable(!r.fixed); text.setFocusable(true);
         text.setContentDescription(r.name + (r.fixed ? ", always on" : on ? ", on" : ", off") + ". " + RuleText.appliesTo(r) + ". " + RuleText.conditions(r) + ". " + RuleText.action(r) + ". "
-                + (risk >= 0 ? Ui.TIER_SPOKEN[risk] + ". " : "No risk. ") + (matchText != null ? matchText + ". " : "")
+                + (risk >= 0 ? Ui.TIER_SPOKEN[risk] + ". " : "No risk. ") + (matchText != null ? matchText + ". " : "") + (changed != null ? changed + ". " : "")
                 + (problem != null ? "Cannot run: " + problem + ". " : "") + (r.action == Rule.Action.DELETE ? Sureness.label(r.group) + ". " : "") + (r.fixed ? "" : "Double tap to change."));
         if (!r.fixed) text.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { confirmDelete = null; a.push(new RuleEditScreen(a, r.id)); } });
         head.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
