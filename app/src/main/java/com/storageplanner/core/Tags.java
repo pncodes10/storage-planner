@@ -255,7 +255,7 @@ public final class Tags {
             l.add(flag(FORWARD_VIDEO, "Looks like a forwarded video", forwardVideo, null));
             l.add(flag(VIDEO_SILENT, "Video silent or without sound", videoSilent, null));
             l.add(num(VIDEO_JUNK, "Video junk score", videoJunk, String.format(Locale.US, "%.0f of 100", videoJunk)));
-            l.add(flag(PDF_LARGE, "Large PDF (Settings)", pdfLarge, null));
+            l.add(flag(PDF_LARGE, "Large PDF", pdfLarge, null));
             l.add(flag(PDF_SCANNED, "Scanned PDF (pages are pictures)", pdfScanned, null));
             l.add(flag(PDF_PICTURES, "PDF mostly pictures (95% or more)", pdfPictures, null));
             l.add(num(PDF_PAGES, "PDF pages", pdfPages, String.format(Locale.US, "%.0f", pdfPages)));

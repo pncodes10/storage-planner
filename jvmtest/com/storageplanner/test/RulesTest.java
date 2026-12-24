@@ -88,6 +88,20 @@ public final class RulesTest {
         check("tag names that start like an operator word are not mixed up", Condition.parse("installer_already_installed is yes").tag.equals("installer_already_installed")
                 && Condition.parse("area in a,b").op == Op.IN && Condition.parse("area = interior").op == Op.EQ && Condition.parse("area = interior").value.equals("interior"));
 
+        // ---- the shown name of a condition is only words: a saved rule holds the tag's id, so it reads and matches as before
+        {
+            RuleSet rs = new RuleSet();
+            rs.addUser("Big papers", Action.DELETE).when(Tags.PDF_LARGE, Op.IS_YES, "");
+            String saved = rs.toText();
+            Rule back = null;
+            for (Rule r : RuleSet.fromText(saved).rules) if (r.name.equals("Big papers")) back = r;
+            Tags.T big = new Tags.T(), small = new Tags.T();
+            big.pdfLarge = true; small.pdfLarge = false;
+            check("a large PDF: named without a setting, saved by its id", Tags.info("large_pdf").label.equals("Large PDF") && saved.contains("large_pdf is yes") && !saved.contains("Large PDF"));
+            check("a rule saved with it still works", back != null && back.when.size() == 1 && back.when.get(0).problem() == null
+                    && back.when.get(0).matches(big) && !back.when.get(0).matches(small));
+        }
+
         // ---------------------------------------------------------------- the four example rules
         {
             RuleSet rs = new RuleSet();

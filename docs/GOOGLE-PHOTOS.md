@@ -1,5 +1,8 @@
 # Google Photos
 
+**Debug builds only.** A published (release) APK doesn't have this screen. If you signed in with an earlier version, Settings
+still lets you sign out.
+
 Storage Planner's **Google Photos** screen (Home > Google Photos) has three parts:
 
 | Part | Needs | What it does | What is sent |

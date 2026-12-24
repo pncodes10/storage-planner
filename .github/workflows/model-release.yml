@@ -1,10 +1,11 @@
 name: Model release
 
 # Publishes the trained model (models/taste-model.tsv, made by tools/learner-lab/train_model.py) as a pre-release
-# tagged model-N, N being the file's "version" line. Installed apps (3.5.0 and later) list the releases, take the
-# highest model-N newer than theirs, download taste-model.tsv and check it against taste-model.tsv.sha256 and against
-# the file's own check lines (see Updater.checkModel and core/TasteModel). Pre-releases are never offered as app
-# updates: releases/latest skips them.
+# tagged model-N, N being the file's "version" line. Installed apps list the releases, take the highest model-N newer
+# than theirs, download taste-model.tsv and check it against taste-model.tsv.sha256 and against the file's own check
+# lines (see Updater.checkModel and core/TasteModel). From model 5 on the file is in format 4, which only apps newer than
+# 4.6.1 read: older ones refuse it and keep model 4. Pre-releases are never offered as app updates: releases/latest
+# skips them.
 #
 # Start it by hand (Actions > Model release > Run workflow) on the branch holding the new model file.
 
@@ -49,4 +50,4 @@ jobs:
           (cd out && sha256sum taste-model.tsv > taste-model.tsv.sha256)
           gh release create "model-$V" --target "$GITHUB_SHA" --prerelease \
             out/taste-model.tsv out/taste-model.tsv.sha256 \
-            --title "Trained model $V" --notes "Trained model version $V, from $N labelled pictures (Train the model). Apps from 3.5.0 download it by themselves (Settings > Trained model)."
+            --title "Trained model $V" --notes "Trained model version $V, from $N labelled pictures (Train the model). Apps newer than 4.6.1 download it by themselves (Settings > Trained model); older ones keep model 4."
