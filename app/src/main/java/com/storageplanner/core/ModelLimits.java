@@ -12,22 +12,40 @@ public final class ModelLimits {
     /** Never spare a copy the rules delete (exact duplicate, extra burst shot, sent copy): its original stays. */
     public final boolean noSparedCopy;
 
-    public ModelLimits(boolean noAddedDelete, boolean noProtectedDelete, boolean noSparedCopy) {
-        this.noAddedDelete = noAddedDelete; this.noProtectedDelete = noProtectedDelete; this.noSparedCopy = noSparedCopy;
+    /** How sure it must be of a delete the rules do not suggest (matters only when noAddedDelete is off); sparing a file always asks for TasteModel.SURE. */
+    public final double addOver;
+
+    /** The strengths of its delete suggestions, as the owner chose them: over 95, 90 and 85 % sure. */
+    public static final String[] STRENGTHS = {"Soft", "Mild", "Aggressive"};
+    public static final double[] ADD_OVER = {0.95, 0.90, 0.85};
+
+    public ModelLimits(boolean noAddedDelete, boolean noProtectedDelete, boolean noSparedCopy, double addOver) {
+        this.noAddedDelete = noAddedDelete; this.noProtectedDelete = noProtectedDelete; this.noSparedCopy = noSparedCopy; this.addOver = addOver;
     }
+
+    public ModelLimits(boolean noAddedDelete, boolean noProtectedDelete, boolean noSparedCopy) { this(noAddedDelete, noProtectedDelete, noSparedCopy, TasteModel.SURE); }
 
     public static final ModelLimits ALL = new ModelLimits(true, true, true);
 
     /**
-     * The action the model gives this entry, or null to leave the suggestion: only when it is over TasteModel.SURE sure.
-     * A delete it is sure is not one is made smaller when it can be, else kept. It never changes keep into make smaller or
-     * back: its answers do not tell those apart.
+     * The action the model gives this entry, or null to leave the suggestion. A delete it is over TasteModel.SURE sure is not
+     * one is made smaller when it can be, else kept; a delete of its own is {@link #adds}, when it may add any. It never
+     * changes keep into make smaller or back: its answers do not tell those apart.
      */
     public String action(FinalPlan.Entry e, TasteModel.Says s) {
-        if (s == null || !s.sure()) return null;
-        boolean suggested = FinalPlan.DELETE.equals(e.suggestedAction);
-        if (s.delete() == suggested) return null;
-        if (suggested) return noSparedCopy && s.copy ? null : FinalPlan.smaller(e.unit) != null ? FinalPlan.COMPRESS : FinalPlan.KEEP;
-        return noAddedDelete || noProtectedDelete && Protection.of(e.file) != Protection.NONE ? null : FinalPlan.DELETE;
+        if (s == null) return null;
+        if (!FinalPlan.DELETE.equals(e.suggestedAction)) return !noAddedDelete && adds(e, s) ? FinalPlan.DELETE : null;
+        if (s.delete() || !s.sure()) return null;
+        return noSparedCopy && s.copy ? null : FinalPlan.smaller(e.unit) != null ? FinalPlan.COMPRESS : FinalPlan.KEEP;
+    }
+
+    /**
+     * Whether the model is sure enough of a delete the rules do not suggest, whether or not it may add one now. No strength
+     * reaches people, favourites and ID documents: with their own limit off it still has to be over TasteModel.SURE sure.
+     */
+    public boolean adds(FinalPlan.Entry e, TasteModel.Says s) {
+        if (s == null || FinalPlan.DELETE.equals(e.suggestedAction)) return false;
+        if (Protection.of(e.file) != Protection.NONE) return !noProtectedDelete && s.pDelete > Math.max(addOver, TasteModel.SURE);
+        return s.pDelete > addOver;
     }
 }
