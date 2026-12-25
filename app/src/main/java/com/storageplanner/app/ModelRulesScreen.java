@@ -119,13 +119,14 @@ final class ModelRulesScreen extends Screen {
         boolean adds = !Dev.limit(a, Dev.LIMITS[0]);
         String line;
         if (empty) line = "No analysis yet.";
-        else if (!TrainedModel.use(a) || TrainedModel.get(a) == null) line = "The trained model isn't used in your plan now (Settings > Trained model), so there is nothing to compare.";
+        else if (TrainedModel.get(a) == null) line = "There is no trained model on this phone yet, so there is nothing to compare. You can load one under Settings > Developer > Model file.";
+        else if (!TrainedModel.use(a)) line = "The trained model isn't used in your plan now (Settings > Trained model), so there is nothing to compare.";
         else if (says == null) line = "Working out what the model says…";
         else line = "At " + ModelLimits.STRENGTHS[now] + " it would delete " + (d.now.isEmpty() ? "no picture" : Piles.count(d.now.size(), "picture") + ", " + Report.size(Disagree.bytes(d.now)) + ",")
                     + " that the rules leave. " + (d.now.isEmpty() ? "" : adds ? (d.now.size() == 1 ? "It is" : "They are") + " in your plan now, not reviewed: nothing goes before you reviewed it and said yes." : (d.now.size() == 1 ? "It is" : "They are") + " not in your plan.");
         TextView t = Ui.add(head, Ui.text(a, line, 15, Ui.text, false), 12);
         t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        if (now == 0) Ui.add(head, Ui.text(a, "Over " + pct(ModelLimits.ADD_OVER[0]) + " the model adds almost nothing, so an empty list is no fault.", 13, Ui.text2, false), 4);
+        if (now == 0 && says != null && !empty) Ui.add(head, Ui.text(a, "Over " + pct(ModelLimits.ADD_OVER[0]) + " the model adds almost nothing, so an empty list is no fault.", 13, Ui.text2, false), 4);
         never(!adds);
         if (says == null || empty) return;
         LinearLayout views = new LinearLayout(a);
@@ -157,7 +158,7 @@ final class ModelRulesScreen extends Screen {
         LinearLayout row = Ui.row(a), col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(Ui.text(a, "Never add a delete", 15, Ui.text, true));
-        col.addView(Ui.text(a, on ? "On: the strength changes only this page." : "Off: the strength changes " + (TestMode.on() ? "the test plan." : "your real plan."), 13, Ui.text2, false));
+        col.addView(Ui.text(a, on ? "On: the strength changes only this page. Switched off, these deletes go into " + (TestMode.on() ? "the test plan" : "your real plan") + ", not reviewed." : "Off: the strength changes " + (TestMode.on() ? "the test plan." : "your real plan."), 13, Ui.text2, false));
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         Switch sw = new Switch(a);
         sw.setChecked(on);
