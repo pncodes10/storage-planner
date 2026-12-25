@@ -27,10 +27,10 @@ one line on the last clean-up until you close it.
 | While files moved | What is in the bin gets its line in History and leaves the plan. What is still in its place goes back to the question. A file that is in neither place is "no longer where it was"; the app doesn't claim to have moved it. |
 
 - **Nothing goes on by itself,** and your yes isn't kept: after a restart no file moves before the question is asked again.
-- **What waits holds nothing back.** The plan can change, a paused analysis can go on, notifications come. Only while copies are made
+- **What waits holds nothing back.** The plan can change, an analysis can start or go on, notifications come. Only while copies are made
   or files move are the plan, the analysis and the daily check held back. Files you review meanwhile come in the next clean-up.
-- **What ends it:** the question (yes or no), a new analysis from the start, or *Start over*. The last two say so first, and leave
-  every file and copy where it is.
+- **What ends it:** the question (yes or no), or *Start over*, which says so first and leaves every file and copy where it is. After a
+  new analysis its question is made again: files that are the same and planned as you reviewed them still go, the others stay.
 - **Files:** `cleanup.tsv` is the whole of it, written at each step and before the first file moves. `cleanup-steps.tsv` has a line for each copy begun and
   done since; each line carries the number of the whole text it belongs to, so an older one counts for nothing. A notification's
   clean-up has two files of its own, from its yes on.

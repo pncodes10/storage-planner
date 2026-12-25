@@ -19,8 +19,9 @@ import java.util.Set;
 /**
  * "Reviewed" in the review flow (core/ReviewMarks): a file counts as reviewed when you looked at it (its tile stayed on
  * screen, its card was shown) or chose its action yourself, and only for the action it had then. Installed apps have
- * marks of their own, by unit id. Finalizing acts on reviewed items only. Kept in files/marks.tsv until a new analysis
- * starts (not when a paused one carries on). Main thread; written a moment after the last change on the writer thread.
+ * marks of their own, by unit id. Finalizing acts on reviewed items only. Kept in files/marks.tsv, also over a
+ * new analysis: a mark stops counting by itself when the file or what is planned for it is another one. Main thread;
+ * written a moment after the last change on the writer thread.
  */
 final class Reviews {
     private Reviews() {}
@@ -81,7 +82,14 @@ final class Reviews {
 
     static void restore(Context c, Collection<String> rels, ReviewMarks before) { marks(c).restore(rels, before); save(c); }
 
-    /** A new analysis starts: nothing is reviewed any more. */
+    /** A new analysis starts: the marks of 4.6.1 are taken over now or never, as they say nothing about a later plan. The others stay. */
+    static void takeOver(Context c) {
+        if (ResultFiles.loading || marks(c).oldTaken) return;
+        stored(c).oldTaken = true;                                        // there was no plan to read them against
+        save(c);
+    }
+
+    /** Start over: nothing is reviewed any more. */
     static void clear(Context c) { stored(c).clear(); save(c); }
 
     /** Copies of one photo or moment belong together: the path of the copy the plan keeps (null: a file on its own). */

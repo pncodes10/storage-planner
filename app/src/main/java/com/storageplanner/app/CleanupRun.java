@@ -648,7 +648,7 @@ final class CleanupRun {
         end(c);
     }
 
-    /** Something else ends the plan's clean-up that waits (a new analysis, Start over): as with a no. */
+    /** Something else ends the plan's clean-up that waits (Start over): as with a no. */
     static void endOpen(Context c) {
         if (!open() || running()) return;
         plan.d.declined = true;

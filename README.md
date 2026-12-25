@@ -183,8 +183,9 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
 - **Planned files** are those the plan deletes or compresses plus the ones it suggested acting on that you moved to keep;
   "Reviewed X of Y" counts over them. A file is reviewed when you looked at it or decided on it (`core/ReviewMarks`,
   `files/marks.tsv`), and **only for what was shown**: the mark holds the action, for a delete also the pile, and the file's
-  size and date. When any of them changes, the file needs a new look. The marks are cleared when a new analysis starts (not
-  when you resume a paused one). An app is reviewed when you saw it in the Installed apps list or decided on it.
+  size and date. When any of them changes, the file needs a new look. So the marks stay over a new analysis, and go
+  only with *Start over* or when a clean-up is done with the file. An app is reviewed when you saw it in the Installed apps
+  list or decided on it.
 - **After the update from 4.6.1** its marks are taken over once: for files made smaller and files you chose to keep. They said
   nothing about the action, so none counts for a delete; a note says how many files need a new look. Your choices stay, and
   the old mark files (`seen.txt`, `reviewed.txt`) are left as they are.

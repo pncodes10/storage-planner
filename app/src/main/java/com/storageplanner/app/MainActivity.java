@@ -590,23 +590,11 @@ public final class MainActivity extends Activity {
         if (!CleanupRun.known()) { CleanupRun.whenKnown(this, new Runnable() { public void run() { startAnalysis(measure, sample); } }); return; }
         if (CleanupRun.running()) { toast("A clean-up is running. Analyse again when it is done."); return; }
         if (AnalysisState.running) { showProgress(); return; }
-        if (!sample && AnalysisRunner.paused(this) == null) {                        // from the start: every mark goes, and with them what a waiting clean-up was allowed to do
-            if (CleanupRun.later(this)) return;
-            if (CleanupRun.open()) {
-                new android.app.AlertDialog.Builder(this).setTitle("Start a new analysis?").setMessage(CleanupRun.plan.d.ends())
-                        .setNegativeButton("Not now", null)
-                        .setNeutralButton("See the clean-up", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) { CleanupRun.show(MainActivity.this, false); } })
-                        .setPositiveButton("Start", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
-                            CleanupRun.endOpen(MainActivity.this);
-                            startAnalysis(measure, false);
-                        } }).show();
-                return;
-            }
-        }
+        if (!sample && CleanupRun.later(this)) return;
+        if (!sample && AnalysisRunner.paused(this) == null) Reviews.takeOver(this);  // while the plan they were made on is still here
         if (!AnalysisState.begin()) { showProgress(); return; }
         DailyCheck.stop();
         PlanStore.share(this);
-        if (!sample && AnalysisRunner.paused(this) == null) Reviews.clear(this);     // a new analysis: nothing is reviewed yet
         if (!sample) { if (showing(PlanScreen.class)) { setup.refresh(); top().refresh(); } else showProgress(); }
         // the scan runs whether or not this is granted; it only decides whether the notification shows
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
