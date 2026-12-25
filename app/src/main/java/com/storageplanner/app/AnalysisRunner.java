@@ -61,6 +61,14 @@ final class AnalysisRunner {
             }
             // a limited run on Try on my pictures starts from scratch: timing it against saved results would measure nothing
             ResultStore.Saved prev = sample ? null : ResultFiles.load(app);               // unchanged pictures are not measured or read again
+            if (prev == null && !sample && ResultFiles.exists(app)) {                    // there, but not readable now (too little memory?)
+                prev = shown();
+                if (prev == null && !ResultFiles.refused(app)) {                         // a save would replace them: only when you start once more
+                    pf.close();
+                    o.message = "Your last results could not be read just now. Nothing was changed. If you start again, the analysis begins from the beginning and replaces them.";
+                    return o;
+                }
+            }
             if (prev != null) {
                 opt.previous = new java.util.HashMap<String, com.storageplanner.core.FileItem>();
                 for (com.storageplanner.core.FileItem f : prev.result.files) opt.previous.put(f.rel, f);
@@ -90,7 +98,7 @@ final class AnalysisRunner {
                     if (first && toMeasure) {
                         AnalysisState.live();
                         AnalysisState.measuring = true;
-                        try { Calibrator.run(app, r.files, est, steps); }
+                        try { Calibrator.run(app, r.files, est, before, steps); }
                         catch (Throwable t) { android.util.Log.w("StoragePlanner", "Savings: could not be measured", t); }
                         finally { AnalysisState.measuring = false; }
                     }
@@ -247,6 +255,18 @@ final class AnalysisRunner {
         for (Piles.Pile p : Piles.build(entries)) if (p.freed() > 0) ready.add(new Object[]{p.title(), p.freed()});
         AnalysisState.ready = ready;
         AnalysisState.freed = FinalPlan.totals(entries, null).freed();
+    }
+
+    /** The results the app is showing, as they are now; null when it shows none. Not on the main thread. */
+    private static ResultStore.Saved shown() throws InterruptedException {
+        final CountDownLatch got = new CountDownLatch(1);
+        final ResultStore.Saved[] s = {null};
+        AnalysisState.UI.post(new Runnable() { public void run() {
+            try { if (Session.hasResults()) { ResultStore.Saved x = ResultFiles.snapshot(); x.result = x.result.copy(); s[0] = x; } }
+            catch (Throwable t) { android.util.Log.w("StoragePlanner", "The results on screen could not be taken over", t); }
+            finally { got.countDown(); }
+        } });
+        return got.await(60, TimeUnit.SECONDS) ? s[0] : null;
     }
 
     private static int pending(Scanner.Result r) {

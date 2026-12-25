@@ -31,12 +31,16 @@ final class Calibrator {
     /** What the last run measured and how long each kind took, a line each, for the timing. */
     static String report = "";
 
-    /** Fills in what est has no measured value for. After a run that ended the app it is skipped once: the fixed values are used. */
-    static void run(Context c, List<FileItem> files, Estimates est, Scanner.Progress pr) {
+    /**
+     * Fills in what est has no measured value for. After a run that ended the app it is skipped once: what the last analysis
+     * measured this way is used (last, may be null), else the fixed values.
+     */
+    static void run(Context c, List<FileItem> files, Estimates est, Estimates last, Scanner.Progress pr) {
         report = "";
         SharedPreferences p = c.getSharedPreferences("analysis", Context.MODE_PRIVATE);
         if (p.getBoolean(MEASURING, false)) {
             p.edit().remove(MEASURING).commit();
+            est.take(last);
             report = "\nMeasuring pictures: skipped, the app was closed while it did that last time";
             return;
         }

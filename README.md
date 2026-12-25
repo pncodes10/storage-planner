@@ -995,7 +995,8 @@ The plan suggests, for every file, its delete option if a rule gives one, else m
   that one number, also when it is paused and resumed. A kind that was cut off by a pause is measured when you resume.
 - **Under 10 %** a kind of picture isn't suggested for making smaller, because a clean-up doesn't keep such copies. Review plan
   says so, and you can still choose it for a file. Your own rules follow the same limit.
-- **If the app is closed while it measures,** the next analysis skips it once and uses the fixed values (45, 25 and 25 %).
+- **If the app is closed while it measures,** the next analysis skips it once and uses what the last one measured,
+  or else the fixed values (45, 25 and 25 %).
 - **Video:** a conservative 45% for high-bitrate H.264.
 
 ## Rules (new)

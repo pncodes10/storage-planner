@@ -68,9 +68,19 @@ final class ResultFiles {
     static ResultStore.Saved load(Context c) {
         synchronized (LOCK) {
             ResultStore.Saved s = read(file(c));
-            if (s != null) current = s.result;
+            if (s != null) { current = s.result; prefs(c).edit().remove(REFUSED).apply(); }
             return s;
         }
+    }
+
+    /** A new analysis ended at once because the results are there but can't be read; the next one may replace them. */
+    private static final String REFUSED = "unreadable";
+
+    /** Whether an analysis was refused for that before; if not, the next time it was. Kept until the results can be read again. */
+    static boolean refused(Context c) {
+        if (prefs(c).getBoolean(REFUSED, false)) return true;
+        prefs(c).edit().putBoolean(REFUSED, true).commit();
+        return false;
     }
 
     static ResultStore.Saved read(AtomicFile af) {
@@ -124,6 +134,7 @@ final class ResultFiles {
         synchronized (LOCK) {
             current = null;
             file(c).delete();
+            prefs(c).edit().remove(REFUSED).apply();
         }
     }
 
