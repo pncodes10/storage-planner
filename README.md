@@ -166,7 +166,7 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   not while the list flies past; one you looked at still counts when a flick carries it off the top). Opening a section marks
   nothing, and neither does the app when it builds the list again: only your scrolling after that. The tiles at the end of a
   list can't pass the centre: they count when they were wholly on screen for two seconds with the list still. A section too
-  short to scroll is at its end as soon as it opens, so there the two seconds are enough (`core/Dwell`, `app/DwellWatch`).
+  short to scroll is at its end as soon as it opens, and so is one you left at its end (`core/Dwell`, `app/DwellWatch`).
   "Mark the rest of this section reviewed" does the whole section at once. Installed apps work the same way.
 - **A section opens where you left it** (`core/Place`, `app/Places`): the grid at the same file, the cards at the same card,
   also after the app was closed, without a time limit. When the file is gone, at the next one in the order; under another

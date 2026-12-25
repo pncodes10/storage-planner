@@ -105,8 +105,7 @@ abstract class DwellWatch {
                 return row < first || v != null && (v.getTop() + v.getBottom()) / 2 < centre;
             }
         });
-        boolean end = !list.canScrollList(1);
-        up.addAll(dwell.end(now, end && speed == 0 ? full : null, end && !list.canScrollList(-1)));
+        up.addAll(dwell.end(now, !list.canScrollList(1) && speed == 0 ? full : null));
         if (dwell.waiting() || Math.abs(speed) > Dwell.FAST) start();
         if (!up.isEmpty()) seen(up);
     }

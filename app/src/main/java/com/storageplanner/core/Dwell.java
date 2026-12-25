@@ -20,8 +20,7 @@ import java.util.Set;
  * - its place: above the centre of the screen. A row that has its time waits for that, also through a flick; when it leaves
  *   at the top on the way it was above the centre too, when it leaves at the bottom it starts again.
  * The rows at the end of a list never get above the centre. They count when the list has been at its end, still, for
- * {@link #END_MS} ({@link #end}); a list with nothing to scroll is at its end as soon as it opens, and only there no move
- * of yours is needed.
+ * {@link #END_MS} ({@link #end}), whoever brought it there: a list with nothing to scroll is at its end as soon as it opens.
  * Pure Java; the screens tell it what is visible and what is above (app/DwellWatch; app/CardDeck, where a card is always in
  * place and your first touch is the move).
  */
@@ -74,13 +73,13 @@ public final class Dwell<K> {
     }
 
     /**
-     * The rows wholly on screen while the list is at its end (null: it is not, or it moves); whole: all of the list is on
-     * screen, nothing can be scrolled. Returns those that count now, after two seconds in one go; each is returned once.
+     * The rows wholly on screen while the list is at its end (null: it is not, or it moves). Returns those that count now,
+     * after two seconds in one go; each is returned once.
      */
-    public List<K> end(long now, Collection<K> full, boolean whole) {
+    public List<K> end(long now, Collection<K> full) {
         List<K> out = new ArrayList<K>();
         ending = false;
-        if (full == null || !whole && !moved) { endLast = -1; return out; }
+        if (full == null) { endLast = -1; return out; }
         endSum = endLast < 0 ? 0 : endSum + Math.max(0, Math.min(STEP_MS, now - endLast));
         endLast = now;
         for (K k : full) if (!done.contains(k)) {
