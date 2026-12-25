@@ -130,12 +130,12 @@ final class PlanStore {
         save(c);
     }
 
-    /** The plan cannot be changed while a clean-up carries it out; shown when a change is asked for then. */
-    static boolean locked() { return CleanupRun.busy(); }
-    static String lockedText() {
-        return CleanupRun.waiting() ? "Finish your clean-up on Home first, then change the plan."
-                : "A clean-up is running. You can change the plan when it is done.";
-    }
+    /** The plan cannot be changed while a clean-up makes copies or moves files; one that waits looks at the plan again before its question. */
+    static boolean locked() { return CleanupRun.running(); }
+    static String lockedText() { return "A clean-up is running. You can change the plan when it is done."; }
+
+    /** Counts everything that can change what a clean-up may do: choices, reviewed marks, settled files, the model's answers. */
+    static int changes;
 
     /** A file goes back to the plan's own suggestion: forgets your choice, and a keep or approval from an earlier version. */
     static void clearChoice(Context c, String rel) {
@@ -203,6 +203,7 @@ final class PlanStore {
     static Settled settledCopy() { Settled s = settledNow; return s == null ? new Settled() : s; }
 
     private static void saveSettled(Context c) {
+        changes++;
         final Settled copy = settled(c).copy();
         settledNow = copy;
         final File f = new File(c.getFilesDir(), SETTLED_FILE);
@@ -285,7 +286,7 @@ final class PlanStore {
     /** Does what {@link #backLabel} says. */
     static void back(Context c, FinalPlan.Entry e) { if (e.settled) unsettle(c, e.file.rel); else clearChoice(c, e.file.rel); }
 
-    static void invalidate() { entries = null; byRel = null; }
+    static void invalidate() { entries = null; byRel = null; changes++; }
 
     // ---- learning from your choices (core/Dataset, kept by DatasetStore; the trained model learns from them, TrainedModel)
 
@@ -440,16 +441,18 @@ final class PlanStore {
     // ---- saving: on the app's one writer thread (Saver), one save a moment after the changes stop, written to a temp file and renamed
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 
-    /** AtomicFile, as the other stores: a crash mid-write leaves the previous file intact. */
-    static void writeAtomic(File f, String text) {
+    /** AtomicFile, as the other stores: a crash mid-write leaves the previous file intact. False when it could not be written. */
+    static boolean writeAtomic(File f, String text) {
         android.util.AtomicFile af = new android.util.AtomicFile(f);
         FileOutputStream o = null;
         try {
             o = af.startWrite();
             o.write(text.getBytes(UTF8));
             af.finishWrite(o);
+            return true;
         } catch (Throwable t) {
             if (o != null) af.failWrite(o);
+            return false;
         }
     }
 
@@ -482,6 +485,7 @@ final class PlanStore {
     // ---- files
     private static void save(Context c) {
         final File f = new File(c.getFilesDir(), FILE);
+        changes++;
         final Map<String, String> copy = new LinkedHashMap<String, String>(choices(c));
         choicesNow = copy;
         Saver.run(new Runnable() { public void run() { writeAtomic(f, FinalPlan.toText(copy)); } });

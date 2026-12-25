@@ -87,7 +87,8 @@ final class TestMode {
     /** Why the app cannot restart now, or null: work is running that a restart would cut off. */
     private static String busy() {
         if (AnalysisState.running) return "An analysis is running. Pause it first.";
-        if (CleanupRun.busy()) return CleanupRun.waiting() ? "Finish your clean-up on Home first." : "A clean-up is running. Let it finish first.";
+        if (CleanupRun.running()) return "A clean-up is running. Let it finish first.";
+        if (!CleanupRun.known()) return "Your last clean-up is still being read. Try again in a moment.";
         if (TrainRun.running) return "Train the model is analysing its pictures. Pause it there first.";
         if (TrainedModel.training()) return "The model is being trained. Try again in a moment.";
         if (GPhotosRun.running) return "A Google Photos check is running. Stop it first.";
@@ -189,6 +190,38 @@ final class TestMode {
 
     private static void restart(MainActivity a) {
         a.startActivity(Intent.makeRestartActivityTask(new android.content.ComponentName(a, MainActivity.class)));
-        Runtime.getRuntime().exit(0);
+        if (Dev.TOOLS) { Runtime.getRuntime().exit(0); }              // in a block, so that a release build has no way to end the app
     }
+
+    // ------------------------------------------------------------------ ending the app in the middle of a clean-up
+    /** What the button in Settings > Developer asked for; kept in memory only, so it can happen once and not at every start. */
+    private static final int NOTHING = 0, NEXT_COPY = 1, FIRST_MOVED = 2;
+    private static volatile int end;
+
+    /** Test mode only: the app ends itself during the next smaller copy, or after the first files went to the bin. */
+    static String endLater(boolean copy) {
+        if (!on()) return "Only in test mode.";
+        end = copy ? NEXT_COPY : FIRST_MOVED;
+        return copy ? "The app will end while the next smaller copy is made." : "The app will end after the next files that move to the Recycle bin.";
+    }
+
+    /** From the clean-up, as a smaller copy begins. */
+    static void copying() {
+        if (Dev.TOOLS) {
+            if (!on || end != NEXT_COPY) return;
+            end = NOTHING;
+            new Thread(new Runnable() { public void run() { try { Thread.sleep(700); } catch (InterruptedException e) { return; } endNow(); } }, "test-end").start();
+        }
+    }
+
+    /** From the clean-up, right after files went to the bin and before it has noted that. */
+    static void moved() {
+        if (Dev.TOOLS) {
+            if (!on || end != FIRST_MOVED) return;
+            end = NOTHING;
+            endNow();
+        }
+    }
+
+    private static void endNow() { if (Dev.TOOLS) { Runtime.getRuntime().halt(0); } }
 }

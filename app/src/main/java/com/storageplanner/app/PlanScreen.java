@@ -136,9 +136,9 @@ public final class PlanScreen extends Screen {
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, -2); bl.topMargin = dp(24);
         content.addView(box, bl);
         LinearLayout go;
-        if (CleanupRun.busy()) {
+        if (CleanupRun.open()) {
             go = Ui.pill(a, "See the clean-up", com.storageplanner.R.drawable.ic_broom, true);
-            go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new CleaningScreen(a)); } });
+            go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { CleanupRun.show(a, false); } });
         } else {
             boolean wait = AnalysisState.running;
             go = Ui.pill(a, wait ? "Finalize when the analysis is done or paused" : "Finalize and clean up · " + Report.size(rt.freed()), com.storageplanner.R.drawable.ic_broom, !wait);
@@ -151,9 +151,16 @@ public final class PlanScreen extends Screen {
         LinearLayout reset = Ui.pill(a, "Start over (back to the suggestions)", com.storageplanner.R.drawable.ic_history, false);
         reset.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                new AlertDialog.Builder(a).setTitle("Start over?").setMessage("Every file goes back to what the analysis suggests, and nothing counts as reviewed. Files you kept in earlier clean-ups are suggested again, and the dates for Delete later are forgotten. No file is changed.")
+                if (!CleanupRun.known()) return;                              // read in a moment
+                final boolean ends = CleanupRun.open() && !CleanupRun.running();
+                new AlertDialog.Builder(a).setTitle("Start over?").setMessage((ends ? CleanupRun.plan.d.ends() + "\n\n" : "") + "Every file goes back to what the analysis suggests, and nothing counts as reviewed. Files you kept in earlier clean-ups are suggested again, and the dates for Delete later are forgotten. No file is changed.")
                         .setPositiveButton("Start over", new DialogInterface.OnClickListener() {
-                            public void onClick(DialogInterface d, int w) { if (PlanStore.locked()) a.toast(PlanStore.lockedText()); else PlanStore.reset(a); refresh(); }
+                            public void onClick(DialogInterface d, int w) {
+                                if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
+                                CleanupRun.endOpen(a);
+                                PlanStore.reset(a);
+                                refresh();
+                            }
                         }).setNegativeButton("Cancel", null).show();
             }
         });

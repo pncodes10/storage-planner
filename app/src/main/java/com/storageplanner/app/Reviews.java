@@ -143,6 +143,7 @@ final class Reviews {
 
     // ------------------------------------------------------------------ file
     private static void save(final Context ctx) {
+        PlanStore.changes++;
         if (pending != null) return;                    // a save is coming and takes these marks along
         final File f = new File(ctx.getFilesDir(), FILE);
         pending = new Runnable() {
