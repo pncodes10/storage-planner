@@ -43,7 +43,8 @@ public final class Explain {
             Section o = new Section("Options the rules offered");
             for (Option op : e.unit.options)
                 o.add(actionWord(op.action) + " · " + op.technique, (op.exact ? "" : "about ") + Report.size(op.saved) + " · " + (op.risk >= 0 && op.risk < RISK.length ? RISK[op.risk] : "")
-                        + (op.why == null || op.why.isEmpty() ? "" : " · " + op.why));
+                        + (op.why == null || op.why.isEmpty() ? "" : " · " + op.why)
+                        + (op.suggest ? "" : " · not suggested, because it saves less than " + Math.round(100 * Estimates.MIN_SAVING) + "%"));
             out.add(o);
         }
 

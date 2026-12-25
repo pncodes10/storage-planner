@@ -98,7 +98,7 @@ public final class SettingsScreen extends Screen {
             public void set(int v) { PlanStore.setMinPictureKb(a, v); }
         });
         Ui.add(an, Ui.text(a, "These apply the next time you analyse.", 13, Ui.text2, false), 6);
-        an.addView(check("Measure compression on a few of your photos (about a minute more, more accurate)", PlanStore.measure(a),
+        an.addView(check("Measure compression on a few of your photos (up to about a minute and a half at the start, more accurate)", PlanStore.measure(a),
                 new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setMeasure(a, on); } }));
 
         // ---- PDFs

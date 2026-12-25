@@ -60,7 +60,7 @@ public final class ImageCompressor {
     /** Bigger images may not fit in memory twice. */
     public static final long MAX_PIXELS = 25_000_000L;
     /** A copy that saves less than this is not worth replacing the original with. */
-    public static final double MIN_SAVING = 0.10;
+    public static final double MIN_SAVING = com.storageplanner.core.Estimates.MIN_SAVING;
     static final int Q_LOW = 30, Q_HIGH = 95, WEBP_LOW = 50, WEBP_HIGH = 99;
     /** WebP passed at 89-93 on every camera photo tried, so its search starts here rather than mid-range. */
     static final int WEBP_START = 90;
@@ -171,13 +171,39 @@ public final class ImageCompressor {
         Extras.Result ex = wouldLose(src);
         if (ex == null) return new Outcome().fail("it could not be checked for Motion Photo or depth data");
         if (ex.lost != null) return new Outcome().fail(ex.lost, Lasting.EXTRAS);
-        Outcome o = write(src, kind, base, hints, work, false);
+        Outcome o = write(src, kind, base, hints, work, false, false);
         if (o.ok && o.key != null) {
             if (o.quality >= 0) hints.put(o.key, o.quality);
             hints.put(WINS + o.key, count(hints, WINS + o.key) + 1);
             hints.put(FILES, count(hints, FILES) + 1);
         }
         return o;
+    }
+
+    /**
+     * How many bytes {@link #compress} would leave of this picture, with the same search, checks and limits but only
+     * Android's WebP encoder (the quickest way, and the only one for wide-colour photos): the copy goes to the work folder
+     * and is deleted at once. The picture's own size when a clean-up would leave it as it is, and -1 when that can't be said
+     * (not a picture Android can open, no memory for it, an error). hints: as for compress.
+     */
+    public static long measure(File src, Kind kind, Map<String, Integer> hints, File work) {
+        BitmapFactory.Options b = new BitmapFactory.Options();
+        b.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(src.getPath(), b);
+        if (b.outWidth <= 0 || b.outHeight <= 0) return -1;
+        if (cannotOpen(src) != null) return src.length();                 // too large
+        Extras.Result ex = wouldLose(src);
+        if (ex == null || ex.lost != null) return src.length();
+        work.mkdirs();
+        File out = new File(work, "measured.webp");
+        out.delete();
+        try {
+            Outcome o = write(src, kind, CopyPaths.base(out.getPath()), hints, work, false, true);
+            if (o.ok && o.key != null && o.quality >= 0) hints.put(o.key, o.quality);
+            return o.ok ? out.length() : o.lasting != null ? src.length() : -1;
+        } finally {
+            out.delete();
+        }
     }
 
     /**
@@ -190,7 +216,7 @@ public final class ImageCompressor {
         if (why != null) return new Outcome().fail(why);
         Extras.Result ex = wouldLose(src);
         if (ex == null) { ex = new Extras.Result(); ex.lost = "it could not be checked for Motion Photo or depth data"; }
-        Outcome o = write(src, kind, base, new HashMap<String, Integer>(), work, true);
+        Outcome o = write(src, kind, base, new HashMap<String, Integer>(), work, true, false);
         if (ex.lost != null) {                                // Lab: compressed anyway, to compare
             o.trace.add(0, "a real run would not compress this picture: " + ex.lost);
             if (o.ok) o.wouldSkip = ex.lost;
@@ -251,7 +277,7 @@ public final class ImageCompressor {
 
     private static int count(Map<String, Integer> m, String k) { Integer v = m.get(k); return v == null ? 0 : v; }
 
-    private static Outcome write(File src, Kind kind, String base, Map<String, Integer> hints, File work, boolean keep) {
+    private static Outcome write(File src, Kind kind, String base, Map<String, Integer> hints, File work, boolean keep, boolean webpOnly) {
         long t0 = System.nanoTime();
         Outcome o = new Outcome();
         List<File> temps = new ArrayList<File>();
@@ -264,7 +290,7 @@ public final class ImageCompressor {
                 if (!tmp.renameTo(new File(out))) return o.fail("could not write the copy (" + new File(out).getParent() + ")");
                 o.output = out; o.key = "lossless"; o.format = "lossless WebP";
             } else {
-                lossy(src, base, hints, work, keep, o, temps);
+                lossy(src, base, hints, work, keep, webpOnly, o, temps);
                 if (!o.ok) return o;
             }
             new File(o.output).setLastModified(src.lastModified());   // keeps its place in date-sorted views
@@ -319,9 +345,9 @@ public final class ImageCompressor {
         Cand(Method m, String notInRealRun) { this.m = m; this.notInRealRun = notInRealRun; }
     }
 
-    private static void lossy(File src, String base, Map<String, Integer> hints, File work, boolean keep, Outcome o, List<File> temps) throws IOException {
-        List<Method> methods = methods(work);
-        o.trace.add("ways of saving: " + checked);
+    private static void lossy(File src, String base, Map<String, Integer> hints, File work, boolean keep, boolean webpOnly, Outcome o, List<File> temps) throws IOException {
+        List<Method> methods = webpOnly ? webp(work) : methods(work);
+        o.trace.add("ways of saving: " + (webpOnly ? "WebP only" : checked));
         byte[] exif = Exif.fromJpeg(head(src, 256 * 1024));
         int orientation = exif != null ? Exif.orientation(exif) : 1;
         ColorSpace wide = wideColour(src);
@@ -634,6 +660,26 @@ public final class ImageCompressor {
     private static List<Method> methods;
     private static String checked;
 
+    private static List<Method> onlyWebp;
+
+    /** Android's WebP encoder, tested like the others but without them: they take seconds, and measuring needs only this one. */
+    private static synchronized List<Method> webp(File work) {
+        if (onlyWebp != null) return onlyWebp;
+        List<Method> l = new ArrayList<Method>();
+        if (methods != null) { for (Method m : methods) if (m.way == null) l.add(m); }
+        else if (Build.VERSION.SDK_INT >= 28) {
+            Method m = webpMethod();
+            work.mkdirs();
+            Bitmap t = testPattern(1100, 700);
+            File f = new File(work, "check." + m.ext);
+            try { check(m, t, Exif.withSize(Exif.minimal(CHECK_MAKE), t.getWidth(), t.getHeight()), f); } finally { f.delete(); t.recycle(); }
+            l.add(m);
+        }
+        return onlyWebp = l;
+    }
+
+    private static Method webpMethod() { return new Method("webp", "WebP (Android's encoder)", "webp", null, WEBP_LOW, WEBP_HIGH, WEBP_START); }
+
     /** The ways of saving, tested once per run (see {@link #encoderCheck}). */
     static synchronized List<Method> methods(File work) { encoderCheck(work); return methods; }
 
@@ -648,7 +694,7 @@ public final class ImageCompressor {
         methods = new ArrayList<Method>();
         if (Build.VERSION.SDK_INT >= 28) {
             for (HeifEncoder.Way w : HeifEncoder.ways()) methods.add(new Method(w.key, w.label(), "heic", w, Q_LOW, Q_HIGH, (Q_LOW + Q_HIGH) / 2));
-            methods.add(new Method("webp", "WebP (Android's encoder)", "webp", null, WEBP_LOW, WEBP_HIGH, WEBP_START));
+            methods.add(webpMethod());
         }
         work.mkdirs();
         Bitmap t = testPattern(1100, 700);
@@ -736,7 +782,7 @@ public final class ImageCompressor {
         return Build.VERSION.SDK_INT >= 31 ? BitmapRegionDecoder.newInstance(path) : BitmapRegionDecoder.newInstance(path, false);
     }
 
-    /** The study's guard on brightness (same thresholds as the calibrator), plus: no colour channel moved on average. */
+    /** The study's guard on brightness (same thresholds as the prototype), plus: no colour channel moved on average. */
     public static Score score(Bitmap a, Bitmap b) {
         if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight()) return Score.failed();
         int w = a.getWidth(), h = a.getHeight();

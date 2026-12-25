@@ -188,7 +188,7 @@ public final class PlanScreen extends Screen {
         big.setMaxLines(1);
         big.setAutoSizeTextTypeUniformWithConfiguration(24, 40, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         c.addView(big, new LinearLayout.LayoutParams(-1, -2));
-        Ui.add(c, Ui.text(a, "Compressing is an estimate.", 13, Ui.text2, false), 2);
+        Ui.add(c, Ui.text(a, Session.est == null ? "Compressing is an estimate." : Session.est.says(), 13, Ui.text2, false), 2);
 
         LinearLayout legend = Ui.row(a);
         legend.setGravity(android.view.Gravity.TOP);

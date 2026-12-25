@@ -987,8 +987,15 @@ The app also contains one private, read-only file provider. It isn't exported, a
 The plan suggests, for every file, its delete option if a rule gives one, else making it smaller, else keeping it (`core/FinalPlan`). For an installed app it suggests the option with the lowest risk, so archiving before uninstalling (`core/AppPlan`). There is no storage target.
 
 **Exact vs estimated.** Deletions, caches and app sizes are exact. Re-encoding savings are estimates:
-- **Photos and chat images:** if "Measure compression" is on, these are **measured on a sample of your own files**. The app re-encodes each sampled photo to WebP at the lowest quality that still passes the study's guard (SSIM ≥ 0.98 and PSNR ≥ 38 dB) and records the real size. HEIC usually saves more, so this is conservative.
-- **Screenshots:** measured with lossless WebP.
+- **Photos, chat images and screenshots:** if "Measure compression" is on, these are **measured on some of your own files at the
+  start of an analysis**, before the first number is shown (`core/Savings`, `app/Calibrator`): up to 24 photos, 24 chat images and
+  12 screenshots, spread evenly over the years and sizes, for at most about 90 seconds (at least 8 of a kind, however long they
+  take). The clean-up's own tool makes each copy, with Android's WebP encoder only; HEIC can save more. What counts is the
+  share of all their bytes, and a picture a clean-up would leave as it is counts as nothing saved. The whole analysis uses
+  that one number, also when it is paused and resumed. A kind that was cut off by a pause is measured when you resume.
+- **Under 10 %** a kind of picture isn't suggested for making smaller, because a clean-up doesn't keep such copies. Review plan
+  says so, and you can still choose it for a file. Your own rules follow the same limit.
+- **If the app is closed while it measures,** the next analysis skips it once and uses the fixed values (45, 25 and 25 %).
 - **Video:** a conservative 45% for high-bitrate H.264.
 
 ## Rules (new)
@@ -1154,8 +1161,7 @@ includes them.
   - **CleanupRun / CleanupStore / TrashAction / HistoryStore:** carries out a clean-up, keeps its progress, moves files to the Recycle bin, keeps the history. CleanupSteps is its three steps on Home.
   - **Dev / TestMode / TestFiles / TestNotices / App:** the developer tools' gate, test mode and its files (debug builds).
   - **AndroidPlatform:** reads files and system stats.
-  - **Calibrator:** on-device measurement.
-  - **Ssim:** matches scikit-image to 1e-14.
+  - **Calibrator:** measures how much smaller pictures get, with `core/Savings` (which pictures, the sum, the time) and the clean-up's own tool.
   - **MainActivity:** the UI, back stack and its restore after process death.
   - **Updater:** the update check, checked download and hand-off to the installer (the only network code); `core/Version` compares versions (UpdateTest).
   - **AnalysisService / AnalysisRunner / AnalysisState:** the foreground service, the pipeline and the live progress the screen observes.

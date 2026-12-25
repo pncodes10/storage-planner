@@ -4,9 +4,6 @@ package com.storageplanner.tools;
  * SSIM matching scikit-image's structural_similarity defaults (7x7 uniform window, sample
  * covariance, K1=0.01, K2=0.03, data_range=255, mean over the region not touched by padding),
  * which is the guard the research prototype used. Integral images keep it O(pixels).
- *
- * A copy of the app's com.storageplanner.app.Ssim (used by its Calibrator), so the tools depend on nothing
- * in the app. jvmtest CompressionTest checks that the two give the same result: change both or neither.
  */
 public final class Ssim {
     private Ssim() {}

@@ -201,7 +201,9 @@ public final class DetailScreen extends Screen {
         }
         if (!row.flagged()) {
             Ui.add(content, Ui.text(a, "Not flagged. No rule suggests anything for this item.", 15, Ui.text2, false), 8);
-            return;
+            boolean some = false;                                            // an option that is there to choose, but not worth suggesting
+            for (Unit u : row.units) some |= !u.options.isEmpty();
+            if (!some) return;
         }
         for (Unit u : row.units) {
             Option chosen = row.file != null ? (e == null ? null : e.option) : PlanStore.appOption(u);
@@ -221,6 +223,7 @@ public final class DetailScreen extends Screen {
                     col = yours ? Ui.green : Ui.lightBlue;
                 } else if (row.file != null && e == null) st = "Not in the plan: the file is already in the phone's trash.";
                 else if (row.file == null && row.appKept()) st = "You keep this app: nothing is suggested for it.";
+                else if (!o.suggest) st = "Not suggested: pictures like this one get less than " + Math.round(100 * com.storageplanner.core.Estimates.MIN_SAVING) + "% smaller. You can still choose it.";
                 else if (chosen == null) st = "Not in the plan: the file is kept.";
                 else st = "Not chosen: \u201c" + chosen.technique + "\u201d is in the plan instead.";
                 Ui.add(c, Ui.text(a, st, 15, col, true), 8);

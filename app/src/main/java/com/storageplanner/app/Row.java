@@ -52,8 +52,9 @@ public final class Row {
 
     public String title() { return file != null ? file.name() : app.label; }
 
+    /** Whether anything is suggested for it. */
     public boolean flagged() {
-        for (Unit u : units) if (!u.options.isEmpty()) return true;
+        for (Unit u : units) for (Option o : u.options) if (o.suggest) return true;
         return false;
     }
 

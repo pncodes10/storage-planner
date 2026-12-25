@@ -428,6 +428,7 @@ public final class SetupScreen extends Screen {
         String l = AnalysisState.looking;
         String line = ft > 0 ? num(fd) + " of " + num(ft) + " files · " + Report.gb(bd) + " of " + Report.gb(bt) : "Listing your files";
         if (!stopping && l != null) line += " · " + l;
+        if (AnalysisState.measuring && !stopping) line = AnalysisState.stage + (AnalysisState.total > 0 ? ", " + AnalysisState.done + " of " + AnalysisState.total : "");
         runLine.setText(line);
         runBar.set(ft > 0 ? Math.max(0.02f, fr) : 0.08f, Ui.gradBlue);
         runFound.removeAllViews();

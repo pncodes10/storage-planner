@@ -27,7 +27,7 @@ public final class ModelLimits {
         if (s == null || !s.sure()) return null;
         boolean suggested = FinalPlan.DELETE.equals(e.suggestedAction);
         if (s.delete() == suggested) return null;
-        if (suggested) return noSparedCopy && s.copy ? null : FinalPlan.possible(e, FinalPlan.COMPRESS) ? FinalPlan.COMPRESS : FinalPlan.KEEP;
+        if (suggested) return noSparedCopy && s.copy ? null : FinalPlan.smaller(e.unit) != null ? FinalPlan.COMPRESS : FinalPlan.KEEP;
         return noAddedDelete || noProtectedDelete && Protection.of(e.file) != Protection.NONE ? null : FinalPlan.DELETE;
     }
 }
