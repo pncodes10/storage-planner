@@ -180,6 +180,34 @@ public final class BinCheckTest {
         sp.delete();
         check("unless the smaller one is missing", BinCheck.NO_COPY.equals(new BinCheck(both, DISK).refuse(bigCopy.abs)));
 
+        // ---- a photo and its smaller copy from an earlier clean-up: the copy looks like another shot of the same moment
+        FileItem img = file("DCIM/Camera/IMG_1.jpg", "camera", 9500, 40), small = file("DCIM/Camera/IMG_1_sp.webp", "camera", 3000, 40);
+        shot(img, 0x33CC33CC33CC33CCL, 900); shot(small, 0x33CC33CC33CC33CDL, 700); small.type = "webp";
+        for (int turn = 0; turn < 2; turn++) {                 // as the plan has it, then with the copy set to delete by the person
+            Map<String, String> del = new HashMap<String, String>();
+            if (turn == 1) del.put(small.rel, FinalPlan.DELETE);
+            p = new Plan(del, img, small);
+            String what = turn == 0 ? "" : ", also when you set the copy to delete";
+            check("the smaller copy is planned as a worse shot" + what, p.deletes(small, turn == 0 ? Techniques.BURSTS : null) && !p.deletes(img, null));
+            cs = new BinCheck.Copies(p.ub.det, p.files);
+            BinCheck.Item o = new BinCheck.Item(img, small.abs, 3000), k = BinCheck.Item.of(p.e.get(small.rel), cs);
+            for (List<BinCheck.Item> order : Arrays.asList(Arrays.asList(o, k), Arrays.asList(k, o))) {
+                c = new BinCheck(order, DISK);
+                check("the original goes, its smaller copy stays" + what, c.refuse(img.abs) == null && BinCheck.IS_SMALLER.equals(c.refuse(small.abs)));
+                write(new File(img.abs), 9501, img.mtime);
+                check("the original changed: both stay" + what, BinCheck.CHANGED.equals(c.refuse(img.abs)) && BinCheck.IS_SMALLER.equals(c.refuse(small.abs)));
+                write(new File(img.abs), 9500, img.mtime);
+                write(new File(small.abs), 2999, small.mtime);
+                c = new BinCheck(order, DISK);
+                check("the copy is not whole: both stay" + what, BinCheck.NO_SMALLER.equals(c.refuse(img.abs)) && c.refuse(small.abs) != null);
+                write(new File(small.abs), 3000, small.mtime);
+            }
+            check("in a clean-up without the original the copy may go" + what, new BinCheck(Collections.singletonList(k), DISK).refuse(small.abs) == null);
+        }
+        FileItem third = file("DCIM/Camera/IMG_2.jpg", "camera", 5000, 40);
+        c = new BinCheck(Arrays.asList(new BinCheck.Item(third, Collections.singletonList(small)), new BinCheck.Item(img, small.abs, 3000), new BinCheck.Item(small, Collections.singletonList(img))), DISK);
+        check("another shot may go: the smaller copy is there afterwards", c.refuse(third.abs) == null && c.refuse(img.abs) == null && c.refuse(small.abs) != null);
+
         // ---- installers of an app that is on the phone: all go, as long as it still is
         PHONE_APPS.add("com.here");
         FileItem h1 = apk("Download/h1.apk", "com.here", 1), h2 = apk("Download/h2.apk", "com.here", 9), h3 = apk("Documents/h2.apk", "com.here", 9);

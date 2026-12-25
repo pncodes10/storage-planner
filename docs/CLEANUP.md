@@ -67,7 +67,8 @@ each request to Android and each file moved without one.
   delete yourself needs any other copy of the group. A file that goes for a reason of its own (an old meme) needs none.
 - **Installers:** one that goes because the app is installed stays if the app was removed meanwhile. An extra installer of an
   app you don't have needs the one that stays, on the phone and unchanged.
-- **Made smaller:** the new copy is there, whole.
+- **Made smaller:** the new copy is there, whole. That copy never goes in the same clean-up, even when the plan has it as a worse shot of
+  the same moment or you set it to delete: it takes the original's place.
 
 A file also needs to be reviewed still: when a rule edited meanwhile gives it another action or another reason, it stays.
 
