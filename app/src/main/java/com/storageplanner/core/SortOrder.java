@@ -54,6 +54,7 @@ public final class SortOrder {
         final String name;
         /** The group it is listed under when sorted by {@link #SURE}; null: made smaller, or kept. */
         public final String group;
+        /** What the files are listed by, given one by one (a kept {@link Place}). */
         Key(long worth, long date, String group, String name) { this.worth = worth; this.date = date; this.group = group; this.sure = Sureness.order(group); this.name = name; }
     }
 
