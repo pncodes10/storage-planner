@@ -58,6 +58,18 @@ public final class ReviewPlan {
         public final List<FinalPlan.Entry> kept = new ArrayList<FinalPlan.Entry>();        // of those: planned, and you keep them
         public final List<FinalPlan.Entry> unreviewed = new ArrayList<FinalPlan.Entry>();  // planned, not reviewed: untouched
         public int planned() { return reviewed.size() + unreviewed.size(); }
+        /** Of the files acted on, those with this action: what the page counts, its list shows and the clean-up takes. */
+        public List<FinalPlan.Entry> acting(String action) {
+            List<FinalPlan.Entry> l = new ArrayList<FinalPlan.Entry>();
+            for (FinalPlan.Entry e : acting) if (action.equals(e.action)) l.add(e);
+            return l;
+        }
+        /** Every file with what happens to it, as text: another one means that the page shows an older plan. */
+        public String files() {
+            StringBuilder b = new StringBuilder();
+            for (FinalPlan.Entry e : reviewed) b.append(e.action).append('\t').append(e.file.rel).append('\n');
+            return b.toString();
+        }
         /** Nothing reviewed: there is nothing to finalize. */
         public boolean canFinalize() { return !reviewed.isEmpty(); }
         /** "Finalize 1,000 reviewed of 2,000". */

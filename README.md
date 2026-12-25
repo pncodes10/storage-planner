@@ -221,6 +221,11 @@ How the plan is made (the screens are described above):
   suggested again (`core/Settled`, `files/settled.tsv`) unless the file changes or you choose **Suggest it again**: long-press
   it under *Everything else, kept*, or tap **In your plan** in the viewer or in History. What you said no to, and what the last
   check held back, stays in the plan. **Start over** puts every file back to its suggestion, those of earlier clean-ups too, and forgets the dates for *Delete later*.
+- **Which files** (`app/ActingScreen`): a tap on what is deleted or made smaller on *Clean up* lists exactly those files, by type
+  and the biggest saving first, photos and videos as pictures. The numbers, the list and the clean-up use the same files
+  (`ReviewPlan.Finalization`), and *Clean up now* looks once more: when the plan has changed it shows the new numbers and starts
+  nothing. A tap opens a file; **Keep** takes it out of the clean-up, with Undo. Looking marks nothing and starts nothing. The
+  question before the Recycle bin has the same lists, and one of the files that stay, with the reason.
 - **Clean up** asks once before anything moves, for all files together, after the smaller copies are made. Files to delete
   move to the phone's Recycle bin (Android's trash, Android 11+), where they stay 30 days and can be put back; files to make smaller get a checked copy first and the original goes to the bin. Home shows its three steps
   (smaller copies, your answer, Recycle bin) and what each has done, also after the app was closed; then nothing goes on before you say so. Details:
@@ -1165,7 +1170,7 @@ includes them.
   - **TestFolder:** test mode's folder, and what counts as inside it.
   - **Report:** sizes and dates in words.
   - **ResultStore:** versioned binary format for saved results (with checksum).
-- `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen (Home), PlanScreen, TypeScreen and SectionScreen (Review plan), ConfirmScreen, CleaningScreen and ChangesScreen (clean-up and history), ListScreen (installed apps), DetailScreen, CompareScreen, ViewerScreen, SearchScreen, SettingsScreen, RulesScreen and TrainScreen; Group holds the copies of one photo; Tick is the delete box; LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds the results; PlanStore the plan and your choices; Saver is the one thread that writes the app's files; Thumbs, MeterView, MediaOpen.
+- `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen (Home), PlanScreen, TypeScreen and SectionScreen (Review plan), ConfirmScreen, ActingScreen, CleaningScreen and ChangesScreen (clean-up and history), ListScreen (installed apps), DetailScreen, CompareScreen, ViewerScreen, SearchScreen, SettingsScreen, RulesScreen and TrainScreen; Group holds the copies of one photo; Tick is the delete box; LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds the results; PlanStore the plan and your choices; Saver is the one thread that writes the app's files; Thumbs, MeterView, MediaOpen.
   - **DailyJob / DailyCheck / NewShots / NoticeStore / NoticeTap / NoticeViews:** the daily notifications; **LaterPicker / LaterScreen:** delete later.
   - **CleanupRun / CleanupStore / TrashAction / HistoryStore:** carries out a clean-up, keeps its progress, moves files to the Recycle bin, keeps the history. CleanupSteps is its three steps on Home.
   - **Dev / TestMode / TestFiles / TestNotices / App:** the developer tools' gate, test mode and its files (debug builds).

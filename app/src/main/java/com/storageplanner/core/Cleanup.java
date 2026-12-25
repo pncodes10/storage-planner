@@ -48,7 +48,7 @@ public final class Cleanup {
     /** Why a file stayed or was not made smaller, where the app says it in more than one place. */
     public static final String NO = "you said no", ANDROID_NO = "you said no to Android's own question", NOT_LISTED = "Android could not find it in its file list, even after looking again",
             REFUSED = "Android could not move it", STOPPED = "you stopped before its turn", ENDED = "you ended the clean-up before its turn",
-            CLOSED = "the app was closed before its turn", BACK = "you put it back", OTHER_PLAN = "your plan has another action for it now", NOT_REVIEWED = "not reviewed as it is in your plan now",
+            CLOSED = "the app was closed before its turn", BACK = "you put it back", OTHER_PLAN = "your plan has another action for it now", YOU_KEEP = "you keep it", NOT_REVIEWED = "not reviewed as it is in your plan now",
             NO_PLAN = "there is no plan to check it against: analyse again";
 
     /** One file of the clean-up. */
