@@ -188,6 +188,23 @@ final class TestMode {
         return ok ? f.getName() + " is gone." : "Could not remove it.";
     }
 
+    /**
+     * Test mode only, for a set of test files made again: removes what is left of earlier rounds from the test folder's
+     * Download (files named PREFIX-ROUND-..., their smaller copies too; what is in the bin stays), and gives a round number no name has yet.
+     */
+    static int nextRound(String[] prefixes) {
+        int last = 0;
+        File d = new File(folder(), "Download");
+        File[] l = d.listFiles();
+        if (Dev.TOOLS) { if (on && l != null) for (File f : l) for (String p : prefixes) {
+            int at = f.getName().indexOf(p), end = at < 0 ? -1 : f.getName().indexOf('-', at + p.length());
+            if (end < 0) continue;
+            try { last = Math.max(last, Integer.parseInt(f.getName().substring(at + p.length(), end))); } catch (NumberFormatException e) { continue; }
+            if (at == 0 && f.isFile() && allows(f.getPath())) f.delete();
+        } }
+        return last + 1;
+    }
+
     private static void restart(MainActivity a) {
         a.startActivity(Intent.makeRestartActivityTask(new android.content.ComponentName(a, MainActivity.class)));
         if (Dev.TOOLS) { Runtime.getRuntime().exit(0); }              // in a block, so that a release build has no way to end the app

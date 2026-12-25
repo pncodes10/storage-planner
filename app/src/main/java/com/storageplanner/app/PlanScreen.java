@@ -157,6 +157,7 @@ public final class PlanScreen extends Screen {
                         .setPositiveButton("Start over", new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
                                 if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
+                                if (CleanupRun.later(a)) return;
                                 CleanupRun.endOpen(a);
                                 PlanStore.reset(a);
                                 refresh();

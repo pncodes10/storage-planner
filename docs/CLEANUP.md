@@ -48,7 +48,8 @@ never suggest again*.
 - What the notification showed counts as the review of its files, in this clean-up only. No mark, choice or day changes before a
   file is in the bin: after a no (here or to Android's own question), when a file can't be moved, or when the app is closed
   while the question waits, it is in the plan exactly as before. After a no those files come in no notification for a week.
-- It goes beside a clean-up of the plan that waits, and doesn't change it. A file of both that this one moved is taken out of the other.
+- It goes beside a clean-up of the plan that waits, and doesn't change it. While that one makes copies, the notification's question waits
+  until they are done or stopped, and says so. A file of both that this one moved is taken out of the other.
 - Closed in the middle of its move, it is over: what is in the bin is noted, the rest is in the plan as before, and no question comes back.
 - While an analysis runs nothing can move: the app offers to pause it, and asks its question once it has stopped.
 - Before the question each file is looked at again (`NoticeTap`): still the same file, still suggested for the same reason,

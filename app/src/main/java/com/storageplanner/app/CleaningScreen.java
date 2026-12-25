@@ -94,7 +94,7 @@ public final class CleaningScreen extends Screen {
     /** From MainActivity, while copies are made or files move: the same views with new numbers, so a tap is not dropped. */
     void progress() {
         if (content == null || run == null) return;
-        if (!copying) { refresh(); return; }
+        if (!copying) { if (run.moving()) refresh(); return; }                 // another one's progress is no reason to build this one again under a finger
         Cleanup d = run.d;
         int n = d.tried(), t = d.copies(), pct = t <= 0 ? 0 : Math.round(100f * Math.min(n, t) / t);
         float part = t <= 0 ? 0f : Math.min(1f, n / (float) t);
@@ -209,17 +209,26 @@ public final class CleaningScreen extends Screen {
             } });
             return;
         }
+        if (waiting && CleanupRun.running()) {                                  // the other clean-up is at work; this question comes back when it is done
+            LinearLayout hero = Ui.heroCard(a);
+            hero.addView(Ui.heading(a, "This can wait", 22));
+            Ui.add(hero, Ui.text(a, notice ? "Your clean-up is making smaller copies. You can answer this question when they are done, or after you stop it. Nothing moves before that."
+                    : "Files from your notification are moving to the Recycle bin. The question comes right after that.", 15, Ui.text, false), 10);
+            Ui.addView(content, hero, notice ? 0 : 14);
+            if (notice) { asked(); button("See the clean-up", R.drawable.ic_broom, true, 20, new View.OnClickListener() { public void onClick(View v) { CleanupRun.show(a, false); } }); }
+            return;
+        }
         run.prepareAsk(a);
         final CleanupRun.Ask q = run.question();
         LinearLayout hero = Ui.heroCard(a);
         LinearLayout hr = Ui.row(a);
         hr.addView(Ui.statusDisc(a, R.drawable.ic_trash, Ui.amber, 52));
         int n = q == null ? 0 : q.go.size();
-        TextView hh = Ui.heading(a, !waiting ? "Moving to the Recycle bin…" : q == null ? "Checking the files…" : n == 0 ? left > 0 && q.held.isEmpty() ? "Nothing to move yet" : "Nothing can move" : "Move " + Piles.count(n, "file") + " to the Recycle bin?", 22);
+        TextView hh = Ui.heading(a, !waiting ? run.moving() ? "Moving to the Recycle bin…" : "All files have moved" : q == null ? "Checking the files…" : n == 0 ? left > 0 && q.held.isEmpty() ? "Nothing to move yet" : "Nothing can move" : "Move " + Piles.count(n, "file") + " to the Recycle bin?", 22);
         LinearLayout.LayoutParams hhl = new LinearLayout.LayoutParams(0, -2, 1); hhl.leftMargin = dp(14);
         hr.addView(hh, hhl);
         hero.addView(hr);
-        if (!waiting) Ui.add(hero, Ui.text(a, "You can put them back for 30 days.", 15, Ui.text, false), 14);
+        if (!waiting) Ui.add(hero, Ui.text(a, run.moving() ? "You can put them back for 30 days." : "The app was closed right after that. The rest is done as soon as the plan is loaded and no analysis runs.", 15, Ui.text, false), 14);
         else if (q == null) Ui.add(hero, Ui.text(a, "One last look on the phone: every file is as it was analysed, and a copy leaves a copy.", 15, Ui.text, false), 14);
         else {
             if (n > 0) Ui.add(hero, Ui.text(a, Report.size(q.bytes) + ": " + (q.remove > 0 ? Piles.count(q.remove, "file") + " to remove" : "")

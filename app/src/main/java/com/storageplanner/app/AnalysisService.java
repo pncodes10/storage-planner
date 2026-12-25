@@ -148,8 +148,10 @@ public final class AnalysisService extends Service {
                 wl.setReferenceCounted(false);
                 wl.acquire(WAKE_TIMEOUT_MS);
             }
+            final PowerManager.WakeLock lock = wl;
             CleanupRun.copies(getApplicationContext(), new CleanupRun.Progress() {
                 public void update() {
+                    try { if (lock != null) lock.acquire(WAKE_TIMEOUT_MS); } catch (Throwable ignored) {}      // its hour begins again with each file: there can be thousands
                     long now = SystemClock.uptimeMillis();
                     if (now - lastNotify >= 500) {
                         lastNotify = now;

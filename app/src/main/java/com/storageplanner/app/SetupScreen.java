@@ -210,8 +210,9 @@ public final class SetupScreen extends Screen {
 
     private void renderState(boolean running, boolean loading, boolean results) {
         String sig = running ? "running" : loading ? "loading" : results ? "done" : "idle";
-        if (running && sig.equals(shownState)) { updateRunning(); return; }     // in place: a rebuild would drop a tap
-        shownState = sig;
+        String cs = cleanupState();
+        if (running && sig.equals(shownState) && cs.equals(shownCleanup)) { updateRunning(); return; }     // in place: a rebuild would drop a tap
+        shownState = sig; shownCleanup = cs;
         stateBox.removeAllViews();
         runTitle = null; runLine = null; runPct = null; runBar = null; runFound = null; runReview = null; runPause = null;
         cleanupSteps = null;
@@ -232,13 +233,21 @@ public final class SetupScreen extends Screen {
 
     // ------------------------------------------------------------------ your clean-up
     private CleanupSteps cleanupSteps;
+    /** What the clean-up cards show, apart from their numbers. */
+    private String shownCleanup = "";
+
+    private static String cleanupState() {
+        CleanupRun p = CleanupRun.plan, n = CleanupRun.note;
+        return (n == null || !n.d.open() ? "" : n.d.step + (CleanupRun.running() ? " later" : "")) + "|" + (p == null ? "" : p.d.id + p.d.step + p.making() + p.waiting() + p.d.closed + p.d.last());
+    }
+
 
     /** The clean-up that runs or waits, with its three steps and the way on; then the last one, until its x. The same after the app was closed. */
     private void cleanup() {
         if (CleanupRun.note != null && CleanupRun.note.d.open()) {              // a notification's question you left
             LinearLayout c = Ui.card(a);
-            c.addView(Ui.text(a, CleanupRun.noteWaits() ? "The question from your notification waits for your answer" : "Moving files to the Recycle bin", 15, Ui.text, true));
-            cleanupButton(c, CleanupRun.noteWaits() ? "Answer" : "See the clean-up", new View.OnClickListener() { public void onClick(View v) { CleanupRun.show(a, true); } });
+            c.addView(Ui.text(a, CleanupRun.noteWaits() ? CleanupRun.running() ? "The question from your notification can be answered when your clean-up is done or stopped" : "The question from your notification waits for your answer" : "Moving files to the Recycle bin", 15, Ui.text, true));
+            cleanupButton(c, CleanupRun.noteWaits() ? CleanupRun.running() ? "See the question" : "Answer" : "See the clean-up", new View.OnClickListener() { public void onClick(View v) { CleanupRun.show(a, true); } });
             put(stateBox, c, 0);
             put(stateBox, new View(a), 16);
         }
@@ -261,7 +270,7 @@ public final class SetupScreen extends Screen {
             x.setBackground(Ui.round(0, dp(22)));
             x.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_close, Ui.text2, 18), new FrameLayout.LayoutParams(dp(18), dp(18), android.view.Gravity.CENTER));
             x.setContentDescription("Close the note on your last clean-up");
-            x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.close(a); shownState = null; refresh(); } });
+            x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.close(a); refresh(); } });
             Ui.pressable(x);
             h.addView(x, new LinearLayout.LayoutParams(dp(48), dp(48)));
             c.addView(h);

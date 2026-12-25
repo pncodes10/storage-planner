@@ -126,26 +126,26 @@ public class CleanupTest {
         v.state = State.MAKING; v.may.add("/s/v_sp.mp4");
         Cleanup c = of(Step.COPIES, v, small("w.mp4", 900), del("x.zip", 5));
         p.there(c);
-        List<Item> cut = c.reconcile(p);
+        List<Item> cut = c.reconcile(p, new ArrayList<Item>());
         ok("nothing came of it", v.state == State.WAITING && cut.equals(Collections.singletonList(v)) && c.step == Step.COPIES && c.left() == 2 && v.may.isEmpty());
         v.state = State.MAKING; v.may.add("/s/v_sp.heic"); v.may.add("/s/v_sp.webp");
         p.at("/s/v_sp.webp", 400);
-        ok("it was finished", c.reconcile(p).isEmpty() && v.state == State.READY && v.copy.equals("/s/v_sp.webp") && v.copySize == 400 && !v.reused && c.left() == 1);
+        ok("it was finished", c.reconcile(p, new ArrayList<Item>()).isEmpty() && v.state == State.READY && v.copy.equals("/s/v_sp.webp") && v.copySize == 400 && !v.reused && c.left() == 1);
         String once = all(c);
-        ok("twice the same", c.reconcile(p).isEmpty() && all(c).equals(once));
+        ok("twice the same", c.reconcile(p, new ArrayList<Item>()).isEmpty() && all(c).equals(once));
         Item u = small("u.mp4", 7); u.state = State.MAKING;                                      // u_sp.mp4 was there before: it is not in "may"
         Cleanup before = of(Step.COPIES, u); p.there(before); p.at("/s/u_sp.mp4", 3);
-        ok("a file that was there before is not the copy", before.reconcile(p).size() == 1 && u.state == State.WAITING && !u.hasCopy());
+        ok("a file that was there before is not the copy", before.reconcile(p, new ArrayList<Item>()).size() == 1 && u.state == State.WAITING && !u.hasCopy());
         Item e = small("e.mp4", 7); e.state = State.MAKING; e.may.add("/s/e_sp.mp4"); Cleanup empty = of(Step.COPIES, e); p.there(empty); p.at("/s/e_sp.mp4", 0);
-        ok("an empty file is not a copy", empty.reconcile(p).size() == 1 && e.state == State.WAITING);
+        ok("an empty file is not a copy", empty.reconcile(p, new ArrayList<Item>()).size() == 1 && e.state == State.WAITING);
         // copies done or stopped: the question comes next
         c.items.get(1).ready("/s/w_sp.mp4", 5, false); p.at("/s/w_sp.mp4", 5);
-        c.reconcile(p); eq("all are made", c.step, Step.ASK);
-        Cleanup st = of(Step.COPIES, small("v.mp4", 1000)); st.stopped = true; st.reconcile(p); ok("your stop: the question", st.step == Step.ASK && st.left() == 1);
+        c.reconcile(p, new ArrayList<Item>()); eq("all are made", c.step, Step.ASK);
+        Cleanup st = of(Step.COPIES, small("v.mp4", 1000)); st.stopped = true; st.reconcile(p, new ArrayList<Item>()); ok("your stop: the question", st.step == Step.ASK && st.left() == 1);
         // the copy is gone or another one
-        p.remove("/s/w_sp.mp4"); c.reconcile(p);
+        p.remove("/s/w_sp.mp4"); c.reconcile(p, new ArrayList<Item>());
         ok("a copy you removed can be made again", c.items.get(1).state == State.WAITING && !c.items.get(1).hasCopy() && c.left() == 1 && c.step == Step.ASK);
-        p.at("/s/v_sp.webp", 1); c.reconcile(p); ok("a copy that changed is left to the last check", v.state == State.READY && v.copySize == 400);
+        p.at("/s/v_sp.webp", 1); c.reconcile(p, new ArrayList<Item>()); ok("a copy that changed is left to the last check", v.state == State.READY && v.copySize == 400);
 
         // the move was cut
         Item bin = del("d/bin.zip", 10), gone = del("d/gone.zip", 11), still = del("d/still.zip", 12), later = small("d/m.mp4", 100), not = del("d/not.zip", 13), old = del("d/old.zip", 14), noted = del("d/noted.zip", 15);
@@ -157,7 +157,7 @@ public class CleanupTest {
         p.bin(bin, 1712345678L); p.bin(later, 1712345679L); p.remove(gone.abs); p.remove(not.abs); p.bin(noted, 5);
         p.remove(old.abs); p.put("/s/d/.trashed-1600000000-old.zip", new long[]{14, DAY - 86400000L});              // an older file of that name
         m = Cleanup.read(m.toText(), "");
-        m.reconcile(p);
+        m.reconcile(p, new ArrayList<Item>());
         List<Item> l = m.items;
         ok("in the bin", l.get(0).state == State.BIN && l.get(0).note.equals("/s/d/.trashed-1712345678-bin.zip"));
         ok("gone, and not claimed", l.get(1).state == State.GONE);
@@ -168,17 +168,27 @@ public class CleanupTest {
         ok("its place in the bin is found later", l.get(6).state == State.BIN && l.get(6).note.equals("/s/d/.trashed-5-noted.zip"));
         ok("what you keep", l.get(7).state == State.WAITING);
         eq("freed", m.freed(), 10L + 60 + 15); eq("to move", m.toMove(), 2);
-        once = all(m); m.reconcile(p); eq("again", all(m), once);
-        m = Cleanup.read(m.toText(), ""); m.reconcile(p); eq("after another restart", all(m), once);
+        once = all(m); m.reconcile(p, new ArrayList<Item>()); eq("again", all(m), once);
+        m = Cleanup.read(m.toText(), ""); m.reconcile(p, new ArrayList<Item>()); eq("after another restart", all(m), once);
+        // cut after the last file had moved: nothing to ask, but not over either: the files you keep have to get their end
+        Item lastOne = del("f/x.zip", 3), k1 = keep("f/k.jpg"); Cleanup z = of(Step.MOVING, lastOne, k1); z.owed = true; lastOne.state = State.HANDED; lastOne.handed = true;
+        Phone zp = new Phone(); zp.there(z); zp.bin(lastOne, 9);
+        z = Cleanup.read(z.toText(), ""); z.reconcile(zp, new ArrayList<Item>());
+        ok("all have moved", z.open() && z.allMoved() && z.current() == 3 && z.says(2, false).equals("you said yes") && z.items.get(1).state == State.WAITING);
+        z = Cleanup.read(z.toText(), ""); z.reconcile(zp, new ArrayList<Item>()); ok("still after another restart", z.allMoved());
+        ok("not while one is in its place", !m.allMoved()); Cleanup asks = of(Step.ASK, keep("k")); ok("not a clean-up that never moved", !asks.allMoved());
+        // which copies were finished as the app closed
+        Item f1 = small("g/1.mp4", 9), f2 = small("g/2.mp4", 9); f1.ready("/s/g/1_sp.mp4", 3, false); f2.state = State.MAKING; f2.may.add("/s/g/2_sp.mp4"); Cleanup g = of(Step.COPIES, f1, f2);
+        Phone gp = new Phone(); gp.there(g); gp.at("/s/g/1_sp.mp4", 3); gp.at("/s/g/2_sp.mp4", 3); List<Item> fin = new ArrayList<Item>(); g.reconcile(gp, fin); eq("only the one that was being made", fin, Collections.singletonList(f2));
         // names that look alike
         Phone q = new Phone(); Item s1 = del("e/1-b.zip", 3), s2 = del("e/b.zip", 3); s1.state = s2.state = State.HANDED; s1.handed = s2.handed = true;
         q.at("/s/e/.trashed-77-1-b.zip", 3);
-        Cleanup k = of(Step.MOVING, s1, s2); k.reconcile(q);
+        Cleanup k = of(Step.MOVING, s1, s2); k.reconcile(q, new ArrayList<Item>());
         ok("1-b.zip is not b.zip", s1.state == State.BIN && s2.state == State.GONE);
         q.at("/s/e/.trashed-99-b.zip", 3); q.at("/s/e/.trashed-1712345678-b.zip", 3);
-        s2.state = State.HANDED; k.reconcile(q); eq("the newest of two", s2.note, "/s/e/.trashed-1712345678-b.zip");
+        s2.state = State.HANDED; k.reconcile(q, new ArrayList<Item>()); eq("the newest of two", s2.note, "/s/e/.trashed-1712345678-b.zip");
         // put back from History after it: no longer looked at
-        s1.stay(Cleanup.BACK); q.at(s1.abs, 3); k.reconcile(q); ok("put back", s1.state == State.STAYED);
+        s1.stay(Cleanup.BACK); q.at(s1.abs, 3); k.reconcile(q, new ArrayList<Item>()); ok("put back", s1.state == State.STAYED);
     }
 
     static void counts() {
@@ -223,7 +233,7 @@ public class CleanupTest {
         for (int i = 0; i < 10000; i++) { Item d = del("DCIM/Camera/IMG_" + i + ".jpg", i + 1); d.state = State.HANDED; d.handed = true; c.items.add(d); if (i % 2 == 0) p.at(d.abs, d.size); else p.bin(d, 1712345678L); }
         long t = System.currentTimeMillis();
         Cleanup r = Cleanup.read(c.toText(), c.lines(c.items));
-        r.reconcile(p);
+        r.reconcile(p, new ArrayList<Item>());
         t = System.currentTimeMillis() - t;
         ok("halves", r.moved() == 5000 && r.toMove() == 5000);
         ok("10,000 files in " + t + " ms", t < 3000);

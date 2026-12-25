@@ -131,7 +131,7 @@ final class DailyCheck {
                     MirageGroupsAssets.ensure(c);
                     ResultFiles.open(c);
                 }
-                state[1] = has && !Session.rebuilding() && PlanStore.ready(c);
+                state[1] = has && !Session.rebuilding() && PlanStore.ready(c) && CleanupRun.known() && (!CleanupRun.settles() || AnalysisState.running);   // not while files of a cut clean-up leave the results
                 if (state[1]) NoticeStore.learnOwed(c);
             } });
             if (!state[0]) return false;

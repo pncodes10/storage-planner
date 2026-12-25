@@ -162,11 +162,13 @@ final class TestFiles {
 
     /**
      * For a clean-up long enough to stop, leave or cut: six scanned papers of six pages to make smaller (a few seconds each),
-     * and six old downloads to remove.
+     * and six old downloads to remove. Each time under names of their own: a smaller copy of the time before would stand in
+     * the way of a new one. What is left of the times before goes first, so a round has only its own files.
      */
     private static void cleanup(File root, List<String> made) throws Exception {
         SimpleDateFormat t = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
         long now = System.currentTimeMillis();
+        int round = TestMode.nextRound(new String[]{"scanned-notes-", "old-things-"});
         int w = 2480, h = 3508;                                               // A4 at 300 dpi, with the grain of paper
         int[] grain = new int[w * 64];
         Random r = new Random(27);
@@ -177,7 +179,7 @@ final class TestFiles {
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setColor(Color.rgb(40, 40, 60));
             for (int f = 1; f <= 6; f++) {
-                String rel = "Download/scanned-notes-" + f + ".pdf";
+                String rel = "Download/scanned-notes-" + round + "-" + f + ".pdf";
                 File out = target(root, rel);
                 com.storageplanner.tools.PdfWriter pdf = new com.storageplanner.tools.PdfWriter(new FileOutputStream(out));
                 try {
@@ -194,7 +196,7 @@ final class TestFiles {
                 finish(out, t.format(new java.util.Date(now - (20 + f) * 86400000L)), made);
             }
         } finally { b.recycle(); }
-        for (int i = 1; i <= 6; i++) bytes(root, "Download/old-things-" + i + ".zip", 3 << 20, new byte[]{'P', 'K', 3, 4}, t.format(new java.util.Date(now - (400 + i) * 86400000L)), made);
+        for (int i = 1; i <= 6; i++) bytes(root, "Download/old-things-" + round + "-" + i + ".zip", 3 << 20, new byte[]{'P', 'K', 3, 4}, t.format(new java.util.Date(now - (400 + i) * 86400000L)), made);
     }
 
     // ------------------------------------------------------------------ writing

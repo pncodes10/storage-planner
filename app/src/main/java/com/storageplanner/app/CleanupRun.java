@@ -87,7 +87,7 @@ final class CleanupRun {
     boolean making() { return making; }
     boolean moving() { return d.step == Cleanup.Step.MOVING; }
     /** The question before the Recycle bin is not answered yet. */
-    boolean waiting() { return d.step == Cleanup.Step.ASK; }
+    boolean waiting() { return d.step == Cleanup.Step.ASK && !d.allMoved(); }
     /** Its copies were cut off (the app was closed): it goes on when you say so. */
     boolean cut() { return d.step == Cleanup.Step.COPIES && !making; }
 
@@ -151,15 +151,15 @@ final class CleanupRun {
                 d[0] = CleanupStore.PLAN.read(c);
                 d[1] = CleanupStore.NOTICE.read(c);
                 Cleanup.Phone phone = phone();
-                List<Cleanup.Item> copies = new ArrayList<Cleanup.Item>();
+                List<Cleanup.Item> copies = new ArrayList<Cleanup.Item>(), finished = new ArrayList<Cleanup.Item>();
                 for (int i = 0; i < 2; i++) if (d[i] != null && d[i].open()) {
                     cut[i] = d[i].step == Cleanup.Step.MOVING;
-                    copies.addAll(d[i].reconcile(phone));
+                    copies.addAll(d[i].reconcile(phone, finished));
                 }
                 for (Cleanup.Item it : copies) if (TestMode.allows(it.abs)) Leftovers.ofCopy(it.abs);
                 if (!copies.isEmpty()) Leftovers.work(c.getNoBackupFilesDir());
-                if (d[0] != null) for (Cleanup.Item it : d[0].items)            // one that was finished as the app closed: with the original's date
-                    if (it.state == Cleanup.State.READY && !it.reused && TestMode.allows(it.copy) && new File(it.copy).lastModified() != it.mtime) new File(it.copy).setLastModified(it.mtime);
+                for (Cleanup.Item it : finished)                                // as the app closed: it may not have the original's date yet
+                    if (it.hasCopy() && TestMode.allows(it.copy)) new File(it.copy).setLastModified(it.mtime);
             } catch (Throwable t) { android.util.Log.e("StoragePlanner", "Clean up: the kept progress could not be read", t); }
             AnalysisState.UI.post(new Runnable() { public void run() { readBack(c, d, cut); } });
         } }, "clean-up-read").start();
@@ -173,12 +173,10 @@ final class CleanupRun {
             if (note.d.open()) note.d.close(Cleanup.CLOSED, Cleanup.CLOSED);
             if (cut[1]) note.d.owed = true;
         }
-        if (plan != null) {
-            if (plan.d.open()) {
-                if (cut[0] && plan.d.toMove() == 0) plan.d.close(Cleanup.STOPPED, Cleanup.STOPPED);          // everything had its turn
-                plan.history(c);
-                plan.store.save(c, plan.d);
-            }
+        if (plan != null && plan.d.open()) {
+            if (cut[0]) plan.d.owed = true;                                    // goOn does what follows from what moved; the end too, if nothing is left to ask
+            plan.history(c);
+            plan.store.save(c, plan.d);
         }
         if (note != null) { note.history(c); note.store.save(c, note.d); note.takeFromPlan(c); }
         List<Runnable> l = new ArrayList<Runnable>(waiters);
@@ -203,7 +201,7 @@ final class CleanupRun {
         }
         tries = 0;
         CleanupRun r = owes(note) ? note : plan;
-        r.settleUp(c);
+        if (r.d.allMoved()) r.end(c); else r.settleUp(c);
         if (owes(plan) || owes(note)) goOn(c);
     }
 

@@ -174,8 +174,11 @@ public final class Cleanup {
     // ------------------------------------------------------------------ in words
     private static String n(int v) { return String.format(java.util.Locale.US, "%,d", v); }
 
+    /** The app was closed as (or just after) the last file moved: there is nothing left to ask, only the end is still to be written. */
+    public boolean allMoved() { return step == Step.ASK && owed && toMove() == 0; }
+
     /** The step that is on: 1 smaller copies, 2 your answer, 3 the Recycle bin; 0 when it is over. */
-    public int current() { return step == Step.COPIES ? 1 : step == Step.ASK ? 2 : step == Step.MOVING ? 3 : 0; }
+    public int current() { return step == Step.COPIES ? 1 : allMoved() ? 3 : step == Step.ASK ? 2 : step == Step.MOVING ? 3 : 0; }
 
     /** What to say of step 1, 2 or 3 after its name; making: copies are being made at this moment. */
     public String says(int k, boolean making) {
@@ -185,7 +188,7 @@ public final class Cleanup {
             String s = n(made) + " of " + n(all) + " made" + (made > 0 ? ", " + Report.size(saves()) + " can be saved" : "");
             return left > 0 && !making ? s + (step == Step.COPIES ? ", interrupted, " : ", ") + n(left) + " left" : s;
         }
-        if (k == 2) return step == Step.COPIES ? "comes next" : step == Step.ASK ? "waiting for you" : "you said yes";
+        if (k == 2) return step == Step.COPIES ? "comes next" : step == Step.ASK && !allMoved() ? "waiting for you" : "you said yes";
         int moved = moved(), rest = toMove();
         if (step == Step.MOVING) return n(moved) + " of " + n(moved + count(State.HANDED)) + " moved";
         return moved == 0 ? "nothing moved yet" : n(moved) + " moved" + (rest > 0 ? ", " + n(rest) + " still in their place" : "");
@@ -294,16 +297,17 @@ public final class Cleanup {
     /**
      * Compares with the phone: a copy that was being made is there or not, and a file given to Android is in the bin, still
      * in its place (then the question has to come again: Android may even be moving it now), or gone. Changes nothing on the
-     * phone. Returns the files whose copy was being made and is not there: what the tool left of it can go.
+     * phone. Returns the files whose copy was being made and is not there: what the tool left of it can go. finished: gets
+     * those whose copy was being made and is there.
      */
-    public List<Item> reconcile(Phone p) {
+    public List<Item> reconcile(Phone p, List<Item> finished) {
         List<Item> cut = new ArrayList<Item>();
         Bin bin = new Bin(p);
         for (Item i : items) {
             if (i.state == State.MAKING) {
                 String there = null; long bytes = 0;
                 for (String m : i.may) { long[] st = p.stat(m); if (st != null && st[0] > 0) { there = m; bytes = st[0]; break; } }
-                if (there != null) i.ready(there, bytes, false); else { cut.add(i); i.again(); }
+                if (there != null) { i.ready(there, bytes, false); finished.add(i); } else { cut.add(i); i.again(); }
             }
             if (i.handed && i.open()) look(i, p, bin);
             if (i.state == State.BIN && i.note.isEmpty()) i.note = nn(bin.find(i.abs, i.size, i.mtime));
