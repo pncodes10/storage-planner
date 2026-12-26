@@ -151,6 +151,22 @@ public final class ReviewMarksTest {
         Settled sb = Settled.fromText(s.toText());
         check("settled files saved and read", sb.size() == 1 && sb.has(meme) && Settled.fromText("").size() == 0 && Settled.fromText("x\ny\tz\t").size() == 0);
         Settled copy = s.copy();
+        // ---- decided on purpose
+        FinalPlan.Entry pe = find(plan(Collections.singletonList(meme), none, new Settled(), new HashSet<String>(), new HashMap<String, String>()), meme.rel);
+        ReviewMarks op = new ReviewMarks();
+        check("scrolled past: reviewed, not on purpose", op.mark(pe) && op.counts(pe) && !op.decided(pe));
+        ReviewMarks atFirst = op.some(Collections.singletonList(meme.rel));
+        check("then decided: on purpose, once", op.decide(pe) && op.decided(pe) && !op.decide(pe) && !op.mark(pe) && op.decided(pe));
+        ReviewMarks saved = ReviewMarks.fromText(op.toText());
+        check("saved and read", saved.decided(pe) && saved.toText().equals(op.toText()));
+        StringBuilder known = new StringBuilder();                          // what a build before 4.7 takes from it: lines with five fields, the first and the last not empty
+        for (String ln : op.toText().split("\n")) { String[] f = ln.split("\t", 5); if (ln.startsWith("marks") || f.length == 5 && !f[0].isEmpty() && !f[4].isEmpty()) known.append(ln).append('\n'); }
+        check("a build before it reads the mark all the same", ReviewMarks.fromText(known.toString()).counts(pe) && !ReviewMarks.fromText(known.toString()).decided(pe) && ReviewMarks.fromText(known.toString()).size() == 1);
+        op.restore(Collections.singletonList(meme.rel), atFirst);
+        check("undone: as it was before", op.counts(pe) && !op.decided(pe));
+        op.decide(pe); FinalPlan.Entry pk = FinalPlan.as(pe, FinalPlan.KEEP.equals(pe.action) ? FinalPlan.DELETE : FinalPlan.KEEP);
+        check("another action needs its own decision", !op.decided(pk) && op.mark(pk) && !op.decided(pk));
+
         s.remove(meme.rel);
         check("a copy does not change with it", !s.has(meme) && copy.has(meme));
 

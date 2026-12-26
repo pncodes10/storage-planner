@@ -114,7 +114,7 @@ final class PlanStore {
         }
         dropLater(c, done);
         save(c);
-        Reviews.mark(c, done);
+        Reviews.decide(c, done);
     }
 
     /**
@@ -311,7 +311,7 @@ final class PlanStore {
         Dataset.Row row(com.storageplanner.core.RuleSet rules, Tags.Context ctx, long now, long when) {
             FileItem f = e.file;
             Tags.T t = Tags.of(f, ctx, now);
-            String id = swapped || e.suggested == null || e.suggested.rule == null ? "" : e.suggested.rule;
+            String id = swapped || e.byModel && !e.chosen || e.suggested == null || e.suggested.rule == null ? "" : e.suggested.rule;
             com.storageplanner.core.Rule rule = rules.find(id);
             return new Dataset.Row(f.rel, f.area, f.type, f.size / 1000, action, source, e.suggestedAction, e.reason(), id, rule == null ? "" : rule.saw(t),
                     com.storageplanner.core.Features.of(t), when);
@@ -329,42 +329,47 @@ final class PlanStore {
         return com.storageplanner.core.CopyChoice.swapped(e.suggested == null ? null : e.suggested.rule, e.action, best.equals(e.file.rel), b == null ? null : b.action, copies);
     }
 
-    private static Dataset.State stateFor(FinalPlan.Entry e) {
-        return Dataset.stateFor(e.model, e.action, e.suggestedAction, DatasetStore.picture(e), e.chosen);
+    private static Dataset.State stateFor(FinalPlan.Entry e, boolean purpose) {
+        return Dataset.stateFor(e.model, e.action, e.suggestedAction, DatasetStore.picture(e), purpose, e.chosen);
     }
 
     /**
      * After a clean-up: every file it carried out (deleted, made smaller or kept, reviewed by you) is your decision, changed
-     * or not, and so are the pictures under "Everything else" you looked at and left. The ones the trained model can learn
-     * from go into the dataset (Dataset.stateFor), and it trains when there are enough. The only place where choices in the
+     * or not, and so are the pictures under "Everything else" you looked at and left. Every picture goes into the dataset, noted
+     * whether you decided on it on purpose or scrolled past; which ones the model learns from is up to Dataset.learns. It trains
+     * when there are enough. The only place where choices in the
      * plan become rows, so one you undo before the clean-up leaves nothing behind.
      */
-    static void learnFrom(Context c, Collection<FinalPlan.Entry> done) { learnFrom(c, done, false, null); }
+    static void learnFrom(Context c, Collection<FinalPlan.Entry> done) { learnFrom(c, done, false, false, null); }
 
     /**
-     * notice: these come from a notification: you decided on each of them yourself, and what you looked at in the plan stays
-     * for the next clean-up. then (main thread, usually a moment later): the rows are in the dataset and on their way to the
+     * notice: these come from a notification: you decided on each of them yourself. only: what you looked at in the plan stays
+     * for the next clean-up. only without notice: a clean-up of the plan is caught up on after the app was closed. Then a "keep" of yours whose
+     * mark is gone but that never became a row comes along, as no later clean-up would bring it. then (main thread, usually a moment later): the rows are in the dataset and on their way to the
      * phone's storage, so what is written after it can rely on them; it runs in any case, also when there is nothing to learn.
      */
-    static void learnFrom(Context c, Collection<FinalPlan.Entry> done, boolean notice, final Runnable then) {
+    static void learnFrom(Context c, Collection<FinalPlan.Entry> done, boolean notice, boolean only, final Runnable then) {
         List<String> rest = new ArrayList<String>();
         List<FinalPlan.Entry> left = new ArrayList<FinalPlan.Entry>(), kept = new ArrayList<FinalPlan.Entry>();
-        if (!notice) for (FinalPlan.Entry e : entries(c))
+        if (!only) for (FinalPlan.Entry e : entries(c)) {
             if (!com.storageplanner.core.ReviewPlan.planned(e) && !e.settled && Reviews.is(c, e)) {
                 rest.add(e.file.rel);
-                if (stateFor(e) == Dataset.State.NEW) (e.chosen ? kept : left).add(e);       // you said "keep" yourself, or only looked at it
+                if (DatasetStore.picture(e)) (Reviews.decided(c, e) ? kept : left).add(e);       // you said "keep" yourself, or only looked at it
             }
+        } else if (!notice) for (FinalPlan.Entry e : entries(c)) {
+            if (e.chosen && FinalPlan.KEEP.equals(e.action) && !e.settled && DatasetStore.picture(e) && !Reviews.is(c, e) && DatasetStore.get(c).get(e.file.rel) == null) kept.add(e);
+        }
         if (learning(c) && Session.tags() != null && Session.result != null) {
             List<Choice> own = new ArrayList<Choice>(), seen = new ArrayList<Choice>();
             int pictures = 0;
             for (FinalPlan.Entry e : done) {
                 if (DatasetStore.picture(e)) pictures++;
-                Dataset.State s = stateFor(e);
-                if (s != null) own.add(new Choice(c, e, Dataset.YOU, s));
+                boolean purpose = notice || Reviews.decided(c, e);
+                Dataset.State s = stateFor(e, purpose);
+                if (s != null) own.add(new Choice(c, e, purpose ? Dataset.YOU : Dataset.SEEN, s));
             }
-            for (FinalPlan.Entry e : kept) own.add(new Choice(c, e, Dataset.YOU, Dataset.State.NEW));
-            java.util.Collections.shuffle(left);                             // their tags are worked out only for as many as can count
-            for (FinalPlan.Entry e : left.subList(0, Math.min(pictures, left.size()))) seen.add(new Choice(c, e, Dataset.SEEN, Dataset.State.NEW));
+            for (FinalPlan.Entry e : kept) own.add(new Choice(c, e, Dataset.YOU, stateFor(e, true)));
+            for (FinalPlan.Entry e : left) seen.add(new Choice(c, e, Dataset.SEEN, stateFor(e, false)));
             TrainedModel.count(c, done);
             keep(c.getApplicationContext(), own, seen, pictures, rest.size(), then);
         } else if (then != null) then.run();

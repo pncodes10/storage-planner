@@ -16,7 +16,9 @@ import java.util.Set;
 public final class ReviewMarks {
     private static final class Mark {
         final String action, pile; final long size, mtime;
+        boolean open;                                    // you decided this file on purpose, not by scrolling past it
         Mark(String action, String pile, long size, long mtime) { this.action = action; this.pile = pile; this.size = size; this.mtime = mtime; }
+        Mark copy() { Mark m = new Mark(action, pile, size, mtime); m.open = open; return m; }
         boolean same(Mark o) { return o != null && action.equals(o.action) && pile.equals(o.pile) && size == o.size && mtime == o.mtime; }
     }
 
@@ -34,6 +36,17 @@ public final class ReviewMarks {
 
     /** You saw this file with its action (or set that action); true when that is new. */
     public boolean mark(FinalPlan.Entry e) { return put(e.file.rel, of(e)); }
+
+    /** You decided on this file on purpose (a swipe, a tap, a button), changed or not; true when that is new. */
+    public boolean decide(FinalPlan.Entry e) {
+        boolean added = mark(e);
+        Mark m = by.get(e.file.rel);
+        if (m == null || m.open || !of(e).same(m)) return added;
+        return m.open = true;
+    }
+
+    /** Whether you decided on this file on purpose, with the action it has now. */
+    public boolean decided(FinalPlan.Entry e) { return counts(e) && by.get(e.file.rel).open; }
 
     /** Whether you reviewed this file as it is planned now. */
     public boolean counts(FinalPlan.Entry e) { return of(e).same(by.get(e.file.rel)); }
@@ -61,7 +74,7 @@ public final class ReviewMarks {
     /** These ids' marks, to put back with {@link #restore}. */
     public ReviewMarks some(Collection<String> ids) {
         ReviewMarks out = new ReviewMarks();
-        for (String i : ids) if (by.containsKey(i)) out.by.put(i, by.get(i));
+        for (String i : ids) if (by.containsKey(i)) out.by.put(i, by.get(i).copy());
         return out;
     }
 
@@ -90,14 +103,16 @@ public final class ReviewMarks {
         return again;
     }
 
-    // ------------------------------------------------------------------ text: a first line, then "action pile size date id" a line
-    private static final String HEAD = "marks 1", OLD = " old-taken";
+    // ------------------------------------------------------------------ text: a first line, then "action pile size date id" a line, and for one decided on
+    // purpose a second with only the id (the other four empty or 0), which builds before 4.7 skip
+    private static final String HEAD = "marks 1", OLD = " old-taken", OPEN = "\t\t0\t0\t";
 
     public String toText() {
         StringBuilder b = new StringBuilder(HEAD).append(oldTaken ? OLD : "").append('\n');
         for (Map.Entry<String, Mark> e : by.entrySet()) {
             Mark m = e.getValue();
             b.append(m.action).append('\t').append(m.pile).append('\t').append(m.size).append('\t').append(m.mtime).append('\t').append(e.getKey()).append('\n');
+            if (m.open) b.append(OPEN).append(e.getKey()).append('\n');
         }
         return b.toString();
     }
@@ -110,6 +125,7 @@ public final class ReviewMarks {
         out.oldTaken = lines[0].equals(HEAD + OLD);
         for (int i = 1; i < lines.length; i++) {
             String[] p = lines[i].split("\t", 5);
+            if (lines[i].startsWith(OPEN)) { Mark m = out.by.get(lines[i].substring(OPEN.length())); if (m != null) m.open = true; continue; }
             if (p.length != 5 || p[0].isEmpty() || p[4].isEmpty()) continue;
             try { out.by.put(p[4], new Mark(p[0], p[1], Long.parseLong(p[2]), Long.parseLong(p[3]))); } catch (NumberFormatException ignored) {}
         }

@@ -28,14 +28,25 @@ public final class DatasetTest {
         final Dataset.State NEW = Dataset.State.NEW, LEARNED = Dataset.State.LEARNED, HELD = Dataset.State.HELD, ASIDE = Dataset.State.ASIDE;
 
         // ---- what a choice becomes
-        check("no answer of the model: learned from, changed or not", Dataset.stateFor(null, "keep", "keep", true, false) == NEW && Dataset.stateFor(null, "delete", "keep", true, true) == NEW);
-        check("up to 90% sure: learned from, also when it was right", Dataset.stateFor(says(0.90), "delete", "delete", true, false) == NEW && Dataset.stateFor(says(0.5), "keep", "keep", true, false) == NEW);
-        check("sure and wrong: learned from, also when nobody changed anything", Dataset.stateFor(says(0.95), "compress", "compress", true, false) == NEW && Dataset.stateFor(says(0.03), "delete", "delete", true, false) == NEW);
-        check("sure and right: nothing new to learn", Dataset.stateFor(says(0.95), "delete", "delete", true, false) == null && Dataset.stateFor(says(0.05), "keep", "keep", true, false) == null);
-        check("sure and right, but you changed what a rule said: kept aside for the rule", Dataset.stateFor(says(0.95), "delete", "compress", true, true) == ASIDE && Dataset.stateFor(says(0.05), "keep", "compress", true, true) == ASIDE);
-        check("the model changed it, not you: not held against the rule", Dataset.stateFor(says(0.05), "keep", "delete", true, false) == null);
-        check("not a picture: never learned from, kept aside when you changed it", Dataset.stateFor(null, "keep", "delete", false, true) == ASIDE && Dataset.stateFor(null, "delete", "delete", false, true) == null
-                && Dataset.stateFor(null, "delete", "keep", false, true) == null);
+        check("as shipped: what the model wasn't sure of or got wrong", Dataset.learns == Dataset.Learns.UNSURE);
+        for (boolean open : new boolean[]{true, false}) {
+            check("no answer of the model: learned from, changed or not", Dataset.stateFor(null, "keep", "keep", true, open, false) == NEW && Dataset.stateFor(null, "delete", "keep", true, open, true) == NEW);
+            check("up to 90% sure: learned from, also when it was right", Dataset.stateFor(says(0.90), "delete", "delete", true, open, false) == NEW && Dataset.stateFor(says(0.5), "keep", "keep", true, open, false) == NEW);
+            check("sure and wrong: learned from, also when nobody changed anything", Dataset.stateFor(says(0.95), "compress", "compress", true, open, false) == NEW && Dataset.stateFor(says(0.03), "delete", "delete", true, open, false) == NEW);
+            check("sure and right: recorded, nothing new to learn", Dataset.stateFor(says(0.95), "delete", "delete", true, open, false) == ASIDE && Dataset.stateFor(says(0.05), "keep", "keep", true, open, true) == ASIDE);
+        }
+        try {
+            Dataset.learns = Dataset.Learns.PURPOSE;
+            check("only on purpose: sure and right or not, changed or not", Dataset.stateFor(says(0.95), "delete", "delete", true, true, false) == NEW && Dataset.stateFor(null, "keep", "delete", true, true, true) == NEW);
+            check("scrolled past: recorded, not learned from, also when the model was wrong", Dataset.stateFor(says(0.95), "keep", "keep", true, false, false) == ASIDE && Dataset.stateFor(null, "delete", "delete", true, false, false) == ASIDE);
+            Dataset.learns = Dataset.Learns.ALL;
+            check("everything reviewed", Dataset.stateFor(says(0.95), "delete", "delete", true, false, false) == NEW && Dataset.stateFor(says(0.05), "keep", "keep", true, true, false) == NEW);
+            for (Dataset.Learns l : Dataset.Learns.values()) {
+                Dataset.learns = l;
+                check("not a picture: never learned from, kept aside when you changed it", Dataset.stateFor(null, "keep", "delete", false, true, true) == ASIDE && Dataset.stateFor(null, "delete", "delete", false, true, true) == null
+                        && Dataset.stateFor(null, "delete", "keep", false, true, true) == null && Dataset.stateFor(null, "delete", "delete", false, false, false) == null);
+            }
+        } finally { Dataset.learns = Dataset.Learns.UNSURE; }
 
         // ---- one row per picture; the working set
         Dataset d = new Dataset();
@@ -101,10 +112,63 @@ public final class DatasetTest {
         for (int i = 0; i < 500; i++) seen.put(row("seen" + i, "keep", Dataset.SEEN), NEW);
         int n = c.addCleanup(own, seen, 20, new Random(1));
         int s = 0; for (Dataset.Row r : c.rows()) if (!r.own()) s++;
-        check("looked at and left: at most as many as the clean-up's own", n == 35 && s == 20 && c.size() == 40 && c.count(ASIDE) == 5);
-        List<String> order = new ArrayList<String>(); for (Dataset.Row r : c.rows()) order.add(r.path);
-        List<String> first = order.subList(0, 20); int o = 0; for (String x : first) if (x.startsWith("own")) o++;
-        check("added in random order", o > 3 && o < 17);
+        int sNew = 0; for (Dataset.Row r : c.rows()) if (!r.own() && r.state() == NEW) sNew++;
+        check("looked at and left: all recorded, new at most as many as the clean-up's own", n == 35 && s == 500 && sNew == 20 && c.size() == 520 && c.count(ASIDE) == 485);
+        List<String> order = new ArrayList<String>(); for (Dataset.Row r : c.rows()) if (r.state() == NEW) order.add(r.path);
+        int o = 0; for (String x : order.subList(0, 18)) if (x.startsWith("own")) o++;
+        check("added in random order", o > 2 && o < 15);
+
+        // ---- the same answer again
+        c.learned(c.rows(NEW), Collections.<Dataset.Row>emptyList());
+        check("the same answers again: nothing new", c.addCleanup(own, seen, 20, new Random(2)) <= 20 && c.count(NEW) <= 20 && c.get("own1").state() == LEARNED && c.size() == 520);
+        check("of the new ones all were aside before", c.rows(NEW).isEmpty() || !c.rows(NEW).get(0).own());
+        Map<Dataset.Row, Dataset.State> one = new LinkedHashMap<Dataset.Row, Dataset.State>(), none = new LinkedHashMap<Dataset.Row, Dataset.State>();
+        one.put(row("own1", "keep", Dataset.YOU), NEW);
+        check("another answer is new", c.addCleanup(one, none, 1, new Random(1)) == 1 && c.get("own1").label.equals("keep") && c.get("own1").state() == NEW);
+        Dataset e = new Dataset(); e.put(row("x", "keep", Dataset.SEEN), LEARNED); e.put(row("y", "keep", Dataset.SEEN), ASIDE); e.put(row("z", "keep", Dataset.YOU), LEARNED);
+        Map<Dataset.Row, Dataset.State> three = new LinkedHashMap<Dataset.Row, Dataset.State>();
+        three.put(row("x", "keep", Dataset.YOU), NEW); three.put(row("y", "keep", Dataset.YOU), NEW); three.put(row("z", "keep", Dataset.SEEN), NEW);
+        check("the same, but on purpose now: noted; new only when it didn't count before", e.addCleanup(three, none, 3, new Random(1)) == 1 && e.get("x").own() && e.get("x").state() == LEARNED && e.get("y").own() && e.get("y").state() == NEW && e.get("z").own() && e.get("z").state() == LEARNED);
+        check("a label for a picture that was only recorded counts", e.put(row("q", "keep", Dataset.SEEN), ASIDE) && e.label(row("q", "keep", Dataset.LABEL)) && e.get("q").state() == NEW && !e.label(row("q", "keep", Dataset.LABEL)));
+
+        // ---- a round you start yourself
+        Dataset h = filled(49);
+        check("49: not yet", !h.byHand() && h.handLeft());
+        h.put(row("p49", "keep", Dataset.YOU), NEW);
+        check("50: you can, though it isn't due", h.byHand() && !h.due());
+        h.notBetterByHand();
+        check("not better: the rows stay, no second try by hand, the next is at 200", h.count(NEW) == 50 && !h.byHand() && !h.handLeft() && h.needed() == 200);
+        for (int i = 50; i < 199; i++) h.put(row("p" + i, "keep", Dataset.YOU), NEW);
+        check("also not at 100 or 199, nor after a restart", !h.byHand() && !Dataset.fromText(h.toText()).byHand() && !h.copy().byHand());
+        h.put(row("p199", "keep", Dataset.YOU), NEW);
+        check("200 starts by itself", h.due() && !h.byHand());
+        h.notBetter();
+        check("that one not better either: once more by hand before 400", h.needed() == 400 && h.byHand() && Dataset.fromText(h.toText()).byHand());
+        h.notBetterByHand(); h.learned(h.rows(NEW), Collections.<Dataset.Row>emptyList());
+        check("after one that is used it starts again from 0", h.handLeft() && !h.byHand() && h.count(NEW) == 0);
+        h.notBetterByHand(); h.matched(5); check("matched with the same model: still tried", !h.handLeft()); h.matched(0); check("another model: not tried", h.handLeft());
+
+        // ---- a dataset of a build before 4.7: four fields in the first line, and no note what was on purpose
+        String was = new Dataset().toText().split("\n")[0]; was = was.substring(0, was.lastIndexOf('\t')) + "\n";
+        check("the first four fields are where they were", was.equals("storage-planner-dataset\t1\t-\t0\n"));
+        Dataset q = new Dataset(); String pic = Tags.KIND + "=" + Tags.IMAGE;
+        q.put(new Dataset.Row("agreed", "camera", "jpeg", 1, "delete", Dataset.YOU, "delete", "", "", "", new String[]{pic}, 1), NEW);
+        q.put(new Dataset.Row("changed", "camera", "jpeg", 1, "keep", Dataset.YOU, "delete", "", "", "", new String[]{pic}, 1), NEW);
+        q.put(new Dataset.Row("learned", "camera", "jpeg", 1, "keep", Dataset.YOU, "keep", "", "", "", new String[]{pic}, 1), LEARNED);
+        q.put(new Dataset.Row("label", "camera", "jpeg", 1, "delete", Dataset.LABEL, "delete", "", "", "", new String[]{pic}, 1), LEARNED);
+        q.put(new Dataset.Row("zip", "download", "zip", 1, "keep", Dataset.YOU, "delete", "", "", "", new String[]{"kind=other"}, 1), ASIDE);
+        String old = was + q.toText().substring(q.toText().indexOf('\n') + 1);
+        Dataset then = Dataset.fromText(old);
+        check("read: nothing lost, what agrees with the rule isn't called on purpose, all count as before", then.size() == 5 && !then.get("agreed").own() && then.get("changed").own() && !then.get("learned").own()
+                && Dataset.LABEL.equals(then.get("label").source) && then.get("zip").own() && then.count(NEW) == 2 && then.count(LEARNED) == 2);
+        check("only once: a new one is taken as it is", Dataset.fromText(q.toText()).get("agreed").own());
+        try {
+            Dataset.learns = Dataset.Learns.PURPOSE;
+            then = Dataset.fromText(old);
+            check("only on purpose: the changed one stays new, the label learned, the rest is only recorded", then.size() == 5 && then.count(NEW) == 1 && then.get("changed").state() == NEW && then.count(LEARNED) == 1
+                    && then.get("agreed").state() == ASIDE && then.get("learned").state() == ASIDE);
+            check("and the same after saving", Dataset.fromText(then.toText()).toText().equals(then.toText()));
+        } finally { Dataset.learns = Dataset.Learns.UNSURE; }
         check("nothing carried out: nothing looked at counts either", new Dataset().addCleanup(new HashMap<Dataset.Row, Dataset.State>(), seen, 0, new Random(1)) == 0);
 
         // ---- saving

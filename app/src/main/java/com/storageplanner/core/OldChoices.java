@@ -77,6 +77,7 @@ public final class OldChoices {
         Collections.shuffle(seen, rnd);
         java.util.Set<Dataset.Row> in = new java.util.HashSet<Dataset.Row>(seen.subList(0, Math.min(seen.size(), own + label)));
         for (Dataset.Row r : by.values()) m.data.put(r, r.own() || in.contains(r) ? Dataset.State.LEARNED : Dataset.State.ASIDE);
+        m.data.fit(false);                                     // 4.6.1 noted which ones you set yourself
         m.log = "read " + n[2] + " plan decisions, " + n[0] + " changes (" + n[1] + " not pictures), " + n[3] + " labels (" + n[4] + " without tags); kept " + own + " you decided, "
                 + label + " you labelled, " + in.size() + " of " + (by.size() - own - label) + " you looked at: " + m.data.counts();
         return m;

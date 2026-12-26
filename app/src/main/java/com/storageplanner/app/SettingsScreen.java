@@ -119,7 +119,7 @@ public final class SettingsScreen extends Screen {
                 TrainedModel.use(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); refresh(); } });
         onOff(tm, "Learn from my choices", "Learns what you delete and what you leave. It stays on your phone.",
                 "It learns after a clean-up, and when you label pictures in Train the model.\n\n"
-                + "After " + com.storageplanner.core.Dataset.ROUND + " new choices it trains itself again. The new one is used if it did better on some of your choices that it hadn't seen. If not, it waits for "
+                + "After " + com.storageplanner.core.Dataset.ROUND + " new choices it trains itself again. From " + com.storageplanner.core.Dataset.HAND + " you can start it yourself, once in between. The new one is used if it did better on some of your choices that it hadn't seen. If not, it waits for "
                 + com.storageplanner.core.Dataset.LAST + " new choices, and is then used.\n\n"
                 + "The advice on your rules (Settings, Your rules) counts the same choices. With this off, neither gets new ones. What it has learned stays.",
                 PlanStore.learning(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); refresh(); } });
@@ -128,11 +128,16 @@ public final class SettingsScreen extends Screen {
         line(tm, TrainedModel.inUse(a), "the model in use", TrainedModel.details(a), 14);
         int fresh = data.count(com.storageplanner.core.Dataset.State.NEW);
         line(tm, TrainedModel.training() ? "Training now…" : model == null ? PlanScreen.count(fresh, "new choice") + ", kept until there is a model to train."
-                : String.format(java.util.Locale.US, "%,d of %d new choices", fresh, data.needed()) + (TrainedModel.use(a) && PlanStore.learning(a) ? " until it trains again." : ". It doesn't train while a switch above is off."), "your choices",
-                "The app keeps " + PlanScreen.count(data.size(), "choice") + " of yours in all. New are the ones it hasn't learned from yet. "
-                + "A choice counts as new when it can teach the model something: the model wasn't sure about that picture, or was wrong.", 6);
+                : String.format(java.util.Locale.US, "%,d of %d new choices", fresh, data.needed()) + (TrainedModel.use(a) && PlanStore.learning(a) ? " until it trains again." : ". It doesn't train while a switch above is off.")
+                + (TrainedModel.use(a) && PlanStore.learning(a) && data.handLeft() && fresh < com.storageplanner.core.Dataset.HAND ? " You can start it yourself from " + com.storageplanner.core.Dataset.HAND + "." : ""), "your choices",
+                "The app keeps " + PlanScreen.count(data.size(), "choice") + " of yours in all, also pictures you only scrolled past. New are the ones it hasn't learned from yet. " + newOnes(), 6);
         String last = TrainedModel.lastTraining(a), numbers = TrainedModel.lastNumbers(a);
         if (!last.isEmpty()) line(tm, "Last training: " + last, "the last training", numbers.isEmpty() ? null : numbers, 6);
+        if (model != null && !TrainedModel.training() && TrainedModel.use(a) && PlanStore.learning(a) && data.byHand())
+            action(tm, "Train it now", com.storageplanner.R.drawable.ic_sparkle, new View.OnClickListener() { public void onClick(View v) {
+                TrainedModel.byHand(a, new TrainedModel.Done() { public void done(String m) { if (MainActivity.current != null) refresh(); if (!m.isEmpty()) a.toast(m); } });
+                refresh();
+            } });
         final TextView tstatus = Ui.add(tm, Ui.text(a, TrainedModel.status, 13, Ui.text2, false), 6);
         tstatus.setVisibility(TrainedModel.status.isEmpty() ? View.GONE : View.VISIBLE);
         action(tm, "Check for a new model", com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
@@ -332,6 +337,15 @@ public final class SettingsScreen extends Screen {
     private void line(LinearLayout parent, String text, String title, String more, int top) {
         TextView t = Ui.text(a, text, 14, Ui.text, false);
         Ui.addView(parent, more == null ? t : Ui.titled(t, Ui.info(a, title, more)), more == null ? top : Math.max(0, top - 6));
+    }
+
+    /** Which choices count as new (Dataset.learns). */
+    private static String newOnes() {
+        switch (com.storageplanner.core.Dataset.learns) {
+            case PURPOSE: return "Only choices you made on purpose count: a swipe or a button on a card, a tap or a long press on a picture, Keep, your answer to a notification, and labels in Train the model.";
+            case ALL: return "Every picture you reviewed counts.";
+            default: return "A choice counts as new when it can teach the model something: the model wasn't sure about that picture, or was wrong.";
+        }
     }
 
     /** A switch with its name and what it does; more: behind its info icon, or null. */

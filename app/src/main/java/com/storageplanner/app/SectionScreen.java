@@ -496,7 +496,10 @@ public final class SectionScreen extends Screen {
         if (blocked) a.toast("At least one copy stays.");
         if (!ch.isEmpty()) PlanStore.set(a, ch, to);
         for (FinalPlan.Entry e : l) if (e.later != 0 && to.equals(e.action)) PlanStore.forgetLater(a, e.file.rel);       // the action it had anyway: now, not on that day
-        Reviews.mark(a, l);
+        List<FinalPlan.Entry> as = new ArrayList<FinalPlan.Entry>();
+        for (FinalPlan.Entry e : l) if (to.equals(e.action)) as.add(e);
+        Reviews.decide(a, as);                                       // on purpose, also where the plan said the same
+        Reviews.mark(a, l);                                          // a copy that had to stay, for one: only seen
         return true;
     }
 

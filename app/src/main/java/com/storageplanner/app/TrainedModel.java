@@ -205,7 +205,12 @@ final class TrainedModel {
      * Trains in the background when there is something to do: a base your choices were not matched with yet, or enough new
      * choices for a round (Dataset.due). manual (debug builds): a round on TRY_NOW or more new choices, now.
      */
-    static void train(Context ctx, final boolean manual, final Done done) {
+    static void train(Context ctx, boolean manual, Done done) { train(ctx, manual, false, done); }
+
+    /** "Train it now" in Settings: a round like the automatic one, but on fewer new choices (Dataset.byHand). */
+    static void byHand(Context c, Done done) { if (use(c) && PlanStore.learning(c) && DatasetStore.get(c).byHand()) train(c, false, true, done); }
+
+    private static void train(Context ctx, final boolean manual, final boolean hand, final Done done) {
         final Context c = ctx.getApplicationContext();
         if (training) { if (done != null) done.done("Already training."); return; }
         if (!manual && (!use(c) || !PlanStore.learning(c))) return;
@@ -214,7 +219,7 @@ final class TrainedModel {
         final Dataset d = DatasetStore.get(c);
         final boolean match = d.base() != b.version, phone = onPhone(c);
         final List<Dataset.Row> fresh = d.rows(Dataset.State.NEW), learned = d.rows(Dataset.State.LEARNED), held = d.rows(Dataset.State.HELD);
-        if (!match && !d.due() && !(manual && Dev.TOOLS && fresh.size() >= TRY_NOW)) {
+        if (!match && !d.due() && !hand && !(manual && Dev.TOOLS && fresh.size() >= TRY_NOW)) {
             if (done != null) done.done("Needs at least " + TRY_NOW + " new choices (has " + fresh.size() + ").");
             return;
         }
@@ -235,13 +240,13 @@ final class TrainedModel {
                 } catch (Throwable t) { err = t; }
                 final long ms = System.currentTimeMillis() - t0;
                 final TasteTrainer.Result fr = r; final Throwable fe = err;
-                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { trained(c, b, match, gen, fr, fe, ms, done); } });
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() { public void run() { trained(c, b, match, hand, gen, fr, fe, ms, done); } });
             }
         }, "model-train").start();
     }
 
     /** Main thread: takes over what a training came to. */
-    private static void trained(Context c, TasteModel b, boolean match, int gen, TasteTrainer.Result r, Throwable err, long ms, Done done) {
+    private static void trained(Context c, TasteModel b, boolean match, boolean hand, int gen, TasteTrainer.Result r, Throwable err, long ms, Done done) {
         training = false;
         if (gen != generation) {                                           // another base or a "forget" meanwhile: again, on what is there now
             if (done != null) done.done("Something changed while training: it was not used.");
@@ -261,14 +266,15 @@ final class TrainedModel {
                 model = r.model;
                 countAgain(c);
                 d.learned(r.learned, r.held);                              // after the model is saved: rows never count as learned without one
-            } else if (!match) d.notBetter();
+            } else if (hand) d.notBetterByHand();
+            else if (!match) d.notBetter();
             if (match) d.matched(b.version);
             DatasetStore.saveNow(c);                                       // right behind the model, so a cut can hardly come between them
             String words = r == null ? "" : TasteTrainer.words(r.last, match, used, d.needed());      // the same number as the line on new choices
             msg = r == null ? "" : words + " " + numbers(r);
             if (r != null) {
                 prefs(c).edit().putString("last_training", words).putString("last_training_numbers", numbers(r)).apply();
-                LabLog.line(c, "--- " + LabLog.now() + "  Trained model on this phone (" + ms + " ms, " + (match ? "new base version " + b.version : r.last ? "second round" : "round") + "): "
+                LabLog.line(c, "--- " + LabLog.now() + "  Trained model on this phone (" + ms + " ms, " + (match ? "new base version " + b.version : hand ? "started by hand" : r.last ? "second round" : "round") + "): "
                         + r.numbers() + " -> " + (used ? "in use" : "not used") + "; " + d.counts());
             }
             if (used) PlanStore.modelChanged(c);

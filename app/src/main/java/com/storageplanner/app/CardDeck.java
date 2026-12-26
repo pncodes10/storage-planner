@@ -171,8 +171,8 @@ final class CardDeck {
     private void went(SectionScreen.Unit u, Swipe.Way way) {
         Step s = step(u, true);
         if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); turn(); return; }
-        // copies, left: the card as it stands, taps included; that is a look, not a new choice, so each copy keeps its reason
-        if (u.g != null && way == Swipe.Way.LEFT) Reviews.mark(a, u.members);
+        // copies, left: the card as it stands, taps included; no new choice, so each copy keeps its reason, but decided on purpose
+        if (u.g != null && way == Swipe.Way.LEFT) Reviews.decide(a, u.members);
         else if (!host.change(u.members, action(u, way))) { turn(); return; }
         host.counted();
         next(s);

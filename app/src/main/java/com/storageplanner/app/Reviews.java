@@ -75,6 +75,17 @@ final class Reviews {
         if (added) save(c);
     }
 
+    /** You decided on these files on purpose, whether that changed anything or not (a swipe, a tap, a button): reviewed, and what the trained model may learn from (Dataset.learns). */
+    static void decide(Context c, Collection<FinalPlan.Entry> l) {
+        ReviewMarks m = marks(c);
+        boolean added = false;
+        for (FinalPlan.Entry e : l) added |= m.decide(e);
+        if (added) save(c);
+    }
+
+    /** Whether you decided on it on purpose: your own choice, or a swipe that agreed. */
+    static boolean decided(Context c, FinalPlan.Entry e) { return e.chosen || marks(c).decided(e); }
+
     /** Files whose marks did their work: an earlier look says nothing about them any more. */
     static void forget(Context c, Collection<String> rels) { marks(c).remove(rels); save(c); }
 

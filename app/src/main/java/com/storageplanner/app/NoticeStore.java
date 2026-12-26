@@ -356,6 +356,6 @@ final class NoticeStore {
             save(c);
         } };
         learning = true;
-        if (l.isEmpty()) then.run(); else PlanStore.learnFrom(c, l, true, then);
+        if (l.isEmpty()) then.run(); else PlanStore.learnFrom(c, l, true, true, then);
     }
 }

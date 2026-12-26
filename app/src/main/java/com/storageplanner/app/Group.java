@@ -186,7 +186,7 @@ final class Group {
             for (FinalPlan.Entry e : all) if (action.equals(set.get(e.file.rel))) l.add(e);
             if (!l.isEmpty()) PlanStore.set(c, l, action);
         }
-        Reviews.mark(c, all);
+        Reviews.decide(c, all);
     }
 
     /** Summary of a selection, for buttons and TalkBack. */

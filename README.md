@@ -252,19 +252,27 @@ learner of 3.2 and the trained model of 3.5 to 3.13.
   format 4, 10 KB of weights and nothing else; formats 1 to 3 are refused, and versions before 4.6 refuse format 4 and keep theirs.
 - **It learns from your choices, on the phone.** After a clean-up, every file it carried out counts as your decision, changed
   or not; so do pictures under *Everything else* you looked at and left, but at most as many as the clean-up's own, picked at
-  random. A picture becomes a row when the model had no answer, was not more than 90% sure, or was wrong; so does every *Train the
-  model* label. All rows are in one file, `files/dataset.tsv` (`core/Dataset`), one per picture, with the picture's tags, what the
-  rules suggested and what you really chose. Nothing leaves the phone.
+  random. Every one of these pictures becomes a row, and so does every *Train the model* label. All rows are in one file,
+  `files/dataset.tsv` (`core/Dataset`), one per picture, with the picture's tags, what the rules suggested, what you really chose,
+  and whether you decided on purpose (`you`: a swipe or a button on a card, a tap or a long press on a tile, Keep, a notification's
+  answer; `label`) or only scrolled past or marked a whole section (`seen`; `ReviewMarks.decide` and `mark`). The same answer
+  for the same picture again is no new row. Nothing leaves the phone.
+- **Which rows it learns from** is one setting, `Dataset.learns`: `UNSURE` (as shipped: the model had no answer, was not more than
+  90% sure, or was wrong), `PURPOSE` (only what you decided on purpose, whether the model knew it or not) or `ALL`. The rest is
+  recorded and stays `aside`. The words in Settings follow the setting. In a file from before 4.7 a picture that agrees with the
+  rule counts as only seen, because nobody can tell any more.
 - **When it trains** (`core/TasteTrainer`): at 200 new rows. A random fifth is held back; a new model starts from the base's
   weights, learns from the other new rows and everything learned before, every row counting the same, and is compared with
   the model in use on the held-back rows. More of them right: it is used (`files/model-phone.tsv`). If not, the rows wait, and at
   400 the new model is used whatever it scores. A new base starts again from its own weights with your rows, and as good as the
-  model in use is good enough. A place the base does not know joins at 30 rows.
+  model in use is good enough. A place the base does not know joins at 30 rows. From 50 new rows you can start a round yourself
+  (*Train it now*), once between two that start by themselves: every look at a few held-back rows can be won by chance (when
+  nothing can be better: 26.7% at 200 alone, 37.5% with one at 50 before it, 61% with 50, 100, 150 and 200).
   "Delete" means more likely a delete than everything else together (`Says.delete`), here, in the plan and in the
   trainer on the computer. Its settings are constants, chosen on a computer (`jvmtest/.../PhoneTrainingLab`): `PULL` 0.2 (how strongly it is held near the
   base's weights), `EPOCHS` 30, `RATE` 0.005, `MIN_COUNT` 5.
 - **Settings > Trained model:** *Use it in my plan*, *Learn from my choices*, what is in use, how many new choices there are until it
-  trains again, how the last training went, *Check for a new model*, *Forget what it learned*. The screen says it in plain words;
+  trains again, *Train it now*, how the last training went, *Check for a new model*, *Forget what it learned*. The screen says it in plain words;
   version, test numbers and how it learns are behind the info icons (`TrainedModel.inUse`, `details`, `numbers`; the sentence on the
   last training is `TasteTrainer.words`). Debug builds, under Developer: the limits, how often "over 90% sure" was right on what you cleaned up (`core/SureCount`, counted anew for
   each model), *Train now* (from 10 new choices), *Export my choices (CSV)*, and *Load a model file*. The export has IDs, sizes, choices

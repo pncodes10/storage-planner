@@ -731,8 +731,8 @@ final class CleanupRun {
      * now: the clean-up ended just now. Else it is caught up on after the app was closed (goOn): with one that was cut off in
      * the move and waits for its question again, or one closed in that moment. What it kept has left the plan then, or you
      * said something else since (undone, Start over), so only what is in the bin leaves it; and what each choice was stands in
-     * the clean-up itself. What isn't part of it (pictures you only looked at, or kept though nothing was planned) gives no row
-     * then, unless its mark is still there: it comes with the next one. A file has one row, however often this runs.
+     * the clean-up itself. Pictures you only looked at give no row then, unless their mark is still there: they come with the
+     * next one. One you kept yourself though nothing was planned has its row either way (PlanStore.learnFrom). A file has one row, however often this runs.
      */
     private void settleUp(final Context c, boolean now) {
         final boolean over = d.step == Cleanup.Step.DONE;
@@ -752,7 +752,11 @@ final class CleanupRun {
             FinalPlan.Entry e = asIs && !carried || !Session.hasResults() ? null : entry(c, it);     // null: an analysis since then does not have it any more
             if (e == null || !it.same(e.file)) continue;
             if (it.action.equals(e.action) && !e.settled) learn.add(e);
-            else if (!now) learn.add(FinalPlan.as(e, it.action));             // the plan has moved on
+            else if (!now) {                                                  // the plan has moved on
+                e = FinalPlan.as(e, it.action);
+                e.chosen = !it.action.equals(e.suggestedAction);              // where it agrees nobody can tell any more whether it was on purpose
+                learn.add(e);
+            }
         }
         settling = true;
         final int[] open = {2};                                              // the rows, and the plan without the moved files
@@ -770,7 +774,7 @@ final class CleanupRun {
             store.save(c, d);
             part.run();
         } };
-        if (!learn.isEmpty() || now && over && !d.declined && Session.hasResults()) PlanStore.learnFrom(c, learn, fromNotice() || !now, rows);
+        if (!learn.isEmpty() || now && over && !d.declined && Session.hasResults()) PlanStore.learnFrom(c, learn, fromNotice(), fromNotice() || !now, rows);
         else rows.run();
         PlanStore.settle(c, done);
         if (fromNotice() && over) {
