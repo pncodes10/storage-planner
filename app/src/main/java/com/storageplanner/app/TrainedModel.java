@@ -263,7 +263,7 @@ final class TrainedModel {
                 d.learned(r.learned, r.held);                              // after the model is saved: rows never count as learned without one
             } else if (!match) d.notBetter();
             if (match) d.matched(b.version);
-            DatasetStore.save(c);
+            DatasetStore.saveNow(c);                                       // right behind the model, so a cut can hardly come between them
             String words = r == null ? "" : TasteTrainer.words(r.last, match, used, d.needed());      // the same number as the line on new choices
             msg = r == null ? "" : words + " " + numbers(r);
             if (r != null) {

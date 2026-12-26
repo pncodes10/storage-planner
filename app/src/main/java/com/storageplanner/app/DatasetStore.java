@@ -82,6 +82,9 @@ final class DatasetStore {
         MAIN.postDelayed(pendingSave, 1500);
     }
 
+    /** Without the delay: what is written after this (Saver, one thread) can rely on it. */
+    static void saveNow(Context c) { save(c); flush(); }
+
     /** Hands what waits for its delay to the writer now. */
     static void flush() { if (pendingSave != null) { MAIN.removeCallbacks(pendingSave); pendingSave.run(); } }
 
@@ -105,8 +108,7 @@ final class DatasetStore {
         generation++;
         Advice.forget(c);
         get(c).clear();
-        save(c);
-        flush();
+        saveNow(c);
         TrainRun.forgetLabels(c);
         final File dir = c.getFilesDir();
         Saver.run(new Runnable() { public void run() {

@@ -572,7 +572,7 @@ final class CleanupRun {
     String heldBack(Cleanup.Item it) { Ask q = question(); return q == null ? null : q.held.get(it.abs); }
 
     /** The question to show; null while it is being made, or the plan under it is another one now. */
-    Ask question() { return waiting() && (Session.rebuilding() || !fresh()) ? null : ask; }
+    Ask question() { return waiting() && (settling || Session.rebuilding() || !fresh()) ? null : ask; }
 
     /** Your yes: the files in the question move, each checked again right before; one that stayed out of the question stays. */
     void yes(final MainActivity a) {
@@ -726,26 +726,44 @@ final class CleanupRun {
     /**
      * Everything that follows from what is done: the choices to learn from, the files that leave the plan, the results
      * without the ones in the bin. The same for a clean-up that ended and for one that was cut off in the move and waits for
-     * its question again; each part can run twice, only the learning is noted before it starts, so no choice counts twice.
+     * its question again; each part can run twice. The choices come first: until they are rows in the dataset nothing leaves
+     * the plan, so a cut on the way loses none (goOn starts this again), and a row counts once (one per file).
      */
     private void settleUp(final Context c) {
-        boolean over = d.step == Cleanup.Step.DONE;
+        final boolean over = d.step == Cleanup.Step.DONE, carried = !d.declined || d.moved() > 0;       // after a no nothing was decided, whatever leaves the plan
         List<FinalPlan.Entry> learn = new ArrayList<FinalPlan.Entry>();
-        List<FileItem> done = new ArrayList<FileItem>();
-        Set<String> gone = new HashSet<String>();
+        final List<Cleanup.Item> leave = new ArrayList<Cleanup.Item>();
         for (Cleanup.Item it : d.items) {
-            boolean bin = it.state == Cleanup.State.BIN, kept = it.state == Cleanup.State.KEPT;
-            boolean asIs = over && it.state == Cleanup.State.NOT_SMALLER && it.lastingReason() != null;     // no smaller copy to be had: it leaves the plan, and "make smaller" was your decision all the same
-            if (!bin && !kept && !asIs) continue;
-            done.add(it.file());
-            if (bin) { gone.add(it.abs); if (it.smaller()) done.add(copyItem(it)); }
-            if (it.learned) continue;
-            it.learned = true;
+            if (!leaves(it, over)) continue;
+            leave.add(it);
+            if (it.learned || it.state == Cleanup.State.NOT_SMALLER && !carried) continue;
             FinalPlan.Entry e = Session.hasResults() ? entry(c, it) : null;       // an analysis since then does not have it any more
             if (e != null && it.action.equals(e.action) && !e.settled) learn.add(e);
         }
-        store.save(c, d);
-        if (!learn.isEmpty() || over && !d.declined && Session.hasResults()) PlanStore.learnFrom(c, learn, fromNotice());
+        Runnable then = new Runnable() { public void run() {
+            settling = false;
+            for (Cleanup.Item it : leave) it.learned = true;
+            store.save(c, d);
+            if (!AnalysisState.running) follow(c, leave, over);                   // else goOn does it after the analysis
+        } };
+        settling = true;
+        if (!learn.isEmpty() || over && !d.declined && Session.hasResults()) PlanStore.learnFrom(c, learn, fromNotice(), then); else then.run();
+    }
+
+    /** Done with: in the bin, kept, or no smaller copy to be had ("make smaller" was your decision all the same). */
+    private static boolean leaves(Cleanup.Item it, boolean over) {
+        return it.state == Cleanup.State.BIN || it.state == Cleanup.State.KEPT || over && it.state == Cleanup.State.NOT_SMALLER && it.lastingReason() != null;
+    }
+
+    /** These are learned from: they leave the plan and the results. */
+    private void follow(final Context c, List<Cleanup.Item> leave, boolean over) {
+        List<FileItem> done = new ArrayList<FileItem>();
+        Set<String> gone = new HashSet<String>();
+        for (Cleanup.Item it : leave) {
+            if (!leaves(it, over)) continue;                                      // put back from the bin meanwhile
+            done.add(it.file());
+            if (it.state == Cleanup.State.BIN) { gone.add(it.abs); if (it.smaller()) done.add(copyItem(it)); }
+        }
         PlanStore.settle(c, done);
         if (fromNotice() && over) {
             if (d.declined && notice != null) { NoticeStore.get(c).sayNo(notice.items, DailyCheck.today()); NoticeStore.save(c); }      // not again for a week

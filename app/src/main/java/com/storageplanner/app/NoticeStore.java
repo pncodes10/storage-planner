@@ -335,20 +335,27 @@ final class NoticeStore {
         PlanStore.settle(c, files);
     }
 
-    /** The model learns from what was kept in a notification, once the plan is there to say what each file is. */
-    static void learnOwed(Context c) {
-        Notices n = get(c);
-        if (n.owed.isEmpty() || !Session.hasResults() || AnalysisState.running) return;
+    private static boolean learning;
+
+    /** The model learns from what was kept in a notification, once the plan is there to say what each file is. Owed until it is in the dataset. */
+    static void learnOwed(final Context c) {
+        final Notices n = get(c);
+        if (learning || n.owed.isEmpty() || !Session.hasResults() || AnalysisState.running) return;
         List<FinalPlan.Entry> l = new ArrayList<FinalPlan.Entry>();
-        int before = n.owed.size();
-        for (java.util.Iterator<Notices.Item> it = n.owed.iterator(); it.hasNext(); ) {
-            Notices.Item i = it.next();
+        final List<Notices.Item> paid = new ArrayList<Notices.Item>();
+        for (Notices.Item i : n.owed) {
             FinalPlan.Entry e = PlanStore.entry(c, i.rel);
             if (e == null) continue;                                       // a new shot: the next analysis brings it into the plan
             if (i.same(e.file)) l.add(FinalPlan.as(e, FinalPlan.KEEP));
-            it.remove();
+            paid.add(i);
         }
-        if (n.owed.size() != before) save(c);
-        if (!l.isEmpty()) PlanStore.learnFrom(c, l, true);
+        if (paid.isEmpty()) return;
+        Runnable then = new Runnable() { public void run() {
+            learning = false;
+            n.owed.removeAll(paid);
+            save(c);
+        } };
+        learning = true;
+        if (l.isEmpty()) then.run(); else PlanStore.learnFrom(c, l, true, then);
     }
 }
