@@ -185,6 +185,7 @@ final class PlanStore {
         settled(c).clear();
         later(c).clear();
         Reviews.clear(c);
+        Places.clear(c);
         entries = null; byRel = null;
         save(c); saveSettled(c); saveLater(c);
     }

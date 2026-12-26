@@ -161,9 +161,16 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   planned files are reviewed. "Everything else, kept" lists the files nothing is planned for.
 - **Section screen**: Grid or Cards. In the grid, pinch (or the - and + buttons) to zoom between small, medium and large
   tiles; copies stay together in a group with the best copy (star) first and a tick per group once seen; tap switches a file
-  between the suggestion and keep; long-press opens Keep / Compress / Delete. A tile that was on screen for a quarter
-  of a second (at least half visible, also while you scroll slowly, not while the list flies past) counts as reviewed and its
-  size strip turns green (`core/Dwell`, `app/DwellWatch`). "Mark the rest of this section reviewed" does the rest.
+  between the suggestion and keep; long-press opens Keep / Compress / Delete. A tile counts as reviewed, and its size strip
+  turns green, once you scrolled it above the centre of the screen after a quarter of a second in view (at least half of it,
+  not while the list flies past; one you looked at still counts when a flick carries it off the top). Opening a section marks
+  nothing, and neither does the app when it builds the list again: only your scrolling after that. The tiles at the end of a
+  list can't pass the centre: they count when they were wholly on screen for two seconds with the list still. A section too
+  short to scroll is at its end as soon as it opens, and so is one you left at its end (`core/Dwell`, `app/DwellWatch`).
+  "Mark the rest of this section reviewed" does the whole section at once. Installed apps work the same way.
+- **A section opens where you left it** (`core/Place`, `app/Places`): the grid at the same file, the cards at the same card,
+  also after the app was closed, without a time limit. When the file is gone, at the next one in the order; under another
+  order, at the top. "Start over" forgets the places. Installed apps do it too.
 - **Cards** (new in 4.6, `app/CardDeck`, `app/SwipeCard`): one file or one group of copies at a time, with the reason on the
   card. The card follows your finger and shows a word for what letting go will do; it counts from a quarter of its width or on a
   flick, else it springs back (`core/Swipe`). **One file:** left deletes, right keeps, up makes smaller (photos and videos with a
@@ -171,7 +178,8 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
   strip below; a tap on a copy switches it between keep and delete at once (one always stays), right keeps them all, left goes
   with the card as it stands. **Undo** steps back, choices and marks included. The buttons under the card do the same as the
   swipes, a long press (or More) opens Keep / Compress / Delete, and *Why?* shows everything behind the suggestion
-  (`core/Explain`). A card counts as reviewed for what it shows after a quarter of a second, like a tile.
+  (`core/Explain`). A card counts as reviewed for what it shows after a quarter of a second; the one the section opens on
+  also waits for your first touch.
   The picture takes the height that is left, and what the card does and its links stay in sight above the buttons. With very
   large letters the rest of the card scrolls; a swipe that starts on one file's picture is always a swipe.
 - **Order** (4.6): every section starts with the biggest saving, copies by what their whole group frees. *Sort* also offers
@@ -1169,7 +1177,7 @@ includes them.
   - **CompressCompareScreen:** the Lab's original vs compressed view: side by side, flip, and amplified difference.
 - `app/src/main/java/com/storageplanner/tools/`: **tools** for the future action taker, never called by the planner. Today: image compression (ImageCompressor, HeifEncoder, Guard, Ssim, Exif, WebpMeta, CopyPaths). See its [README](app/src/main/java/com/storageplanner/tools/README.md).
   - **ResultFiles:** saves and loads results in app-private storage (AtomicFile).
-- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), swipes on cards (SwipeTest), the daily notification and delete later (DailyTimeTest, NoticesTest, LaterTest), the last check before the Recycle bin on real files (BinCheckTest), the three groups and the fixed protection (SurenessTest), empty files, broken pictures and payment stands (NewRulesTest), installers and bundles (ApkBundleTest), the orders (SortOrderTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
+- `jvmtest/`: runs the unchanged core on a desktop against the virtual phone from the study, plus classifier, plan (FinalPlanTest, ReviewPlanTest, AppPlanTest, CopyChoiceTest), what counts as reviewed (ReviewMarksTest, DwellTest), where a list opens again (PlaceTest), swipes on cards (SwipeTest), the daily notification and delete later (DailyTimeTest, NoticesTest, LaterTest), the last check before the Recycle bin on real files (BinCheckTest), the three groups and the fixed protection (SurenessTest), empty files, broken pictures and payment stands (NewRulesTest), installers and bundles (ApkBundleTest), the orders (SortOrderTest), saved-results (ResultStoreTest), restored screens (ScreensTest), test mode's folder (TestFolderTest), file tags (TagsTest), rules (RulesTest, RuleMatchTest for matches, wording and checks, and RulesEquivalenceTest against a copy of the old hard-coded builder), eye-model (EyeStateTest), photo-quality (PhotoQualityTest), face detector against OpenCV (FaceNetTest), picture-category (CategoryTest, TextRulesTest, PageTest for pages of paper and re-sorting), reader-bridge (OcrBridgeTest), Algorithm Lab (LabTest on real pictures; LabFilesTest for picked-picture slots and decode failures, no pictures needed; SampleTest for Try on my pictures; PhotoMetaTest for favourites, date taken, screenshot app, Motion Photos and code type; SceneTest for scene, aesthetic score, smiles and looking at the camera) and image-compression rules (CompressionTest) tests.
 - `tools/eyemodel/`: how the eye model was trained and checked.
 - `tools/test_ocr_page.py`: runs the app's offline text-reader page in Chromium the way the app serves it.
 - `tools/ocr_assets.sha256`, `tools/face_assets.sha256`: pinned hashes of the text-reader and face-detector files (checked by the audit).
