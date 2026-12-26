@@ -348,11 +348,11 @@ final class PlanStore {
      */
     static void learnFrom(final Context c, Collection<FinalPlan.Entry> done, boolean notice, final Runnable then) {
         final List<String> rest = new ArrayList<String>();
-        List<FinalPlan.Entry> left = new ArrayList<FinalPlan.Entry>();
+        List<FinalPlan.Entry> left = new ArrayList<FinalPlan.Entry>(), kept = new ArrayList<FinalPlan.Entry>();
         if (!notice) for (FinalPlan.Entry e : entries(c))
             if (!com.storageplanner.core.ReviewPlan.planned(e) && !e.settled && Reviews.is(c, e)) {
                 rest.add(e.file.rel);
-                if (stateFor(e) == Dataset.State.NEW) left.add(e);
+                if (stateFor(e) == Dataset.State.NEW) (e.chosen ? kept : left).add(e);       // you said "keep" yourself, or only looked at it
             }
         if (learning(c) && Session.tags() != null && Session.result != null) {
             List<Choice> own = new ArrayList<Choice>(), seen = new ArrayList<Choice>();
@@ -362,6 +362,7 @@ final class PlanStore {
                 Dataset.State s = stateFor(e);
                 if (s != null) own.add(new Choice(c, e, Dataset.YOU, s));
             }
+            for (FinalPlan.Entry e : kept) own.add(new Choice(c, e, Dataset.YOU, Dataset.State.NEW));
             java.util.Collections.shuffle(left);                             // their tags are worked out only for as many as can count
             for (FinalPlan.Entry e : left.subList(0, Math.min(pictures, left.size()))) seen.add(new Choice(c, e, Dataset.SEEN, Dataset.State.NEW));
             TrainedModel.count(c, done);
