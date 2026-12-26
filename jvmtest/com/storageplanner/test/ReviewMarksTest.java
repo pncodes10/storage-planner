@@ -150,6 +150,16 @@ public final class ReviewMarksTest {
         check("a date stored in two-second steps is the same file", s.has(twoSeconds) && !s.has(new FileItem(meme.rel, meme.abs, meme.size, meme.mtime + 5000)));
         Settled sb = Settled.fromText(s.toText());
         check("settled files saved and read", sb.size() == 1 && sb.has(meme) && Settled.fromText("").size() == 0 && Settled.fromText("x\ny\tz\t").size() == 0);
+        ReviewMarks since = new ReviewMarks();
+        FinalPlan.Entry m1 = find(plan(Collections.singletonList(meme), none, new Settled(), new HashSet<String>(), new HashMap<String, String>()), meme.rel);
+        since.mark(m1);
+        ReviewMarks held = since.some(Collections.singletonList(meme.rel));
+        FinalPlan.Entry m2 = FinalPlan.as(m1, FinalPlan.KEEP.equals(m1.action) ? FinalPlan.DELETE : FinalPlan.KEEP);
+        since.mark(m2);
+        since.remove(held);
+        check("a mark made since stays", since.size() == 1 && since.counts(m2));
+        since.remove(since.some(Collections.singletonList(meme.rel)));
+        check("the same mark goes", since.size() == 0);
         Settled copy = s.copy();
         s.remove(meme.rel);
         check("a copy does not change with it", !s.has(meme) && copy.has(meme));

@@ -354,6 +354,7 @@ final class PlanStore {
                 rest.add(e.file.rel);
                 if (stateFor(e) == Dataset.State.NEW) (e.chosen ? kept : left).add(e);       // you said "keep" yourself, or only looked at it
             }
+        final com.storageplanner.core.ReviewMarks looked = Reviews.some(c, rest);          // as they are now: what you review while the tags are worked out stays
         if (learning(c) && Session.tags() != null && Session.result != null) {
             List<Choice> own = new ArrayList<Choice>(), seen = new ArrayList<Choice>();
             int pictures = 0;
@@ -366,12 +367,12 @@ final class PlanStore {
             java.util.Collections.shuffle(left);                             // their tags are worked out only for as many as can count
             for (FinalPlan.Entry e : left.subList(0, Math.min(pictures, left.size()))) seen.add(new Choice(c, e, Dataset.SEEN, Dataset.State.NEW));
             TrainedModel.count(c, done);
-            keep(c.getApplicationContext(), own, seen, pictures, rest.size(), new Runnable() { public void run() { learned(c, rest, then); } });
-        } else learned(c, rest, then);
+            keep(c.getApplicationContext(), own, seen, pictures, rest.size(), new Runnable() { public void run() { learned(c, looked, then); } });
+        } else learned(c, looked, then);
     }
 
-    private static void learned(Context c, List<String> rest, Runnable then) {
-        Reviews.forget(c, rest);                                     // they have said what they had to say
+    private static void learned(Context c, com.storageplanner.core.ReviewMarks looked, Runnable then) {
+        Reviews.forget(c, looked);                                     // they have said what they had to say
         if (then != null) then.run();
     }
 

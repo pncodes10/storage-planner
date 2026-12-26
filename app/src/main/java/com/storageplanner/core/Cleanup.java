@@ -112,6 +112,8 @@ public final class Cleanup {
     public boolean owed;
     /** You said no, to the app or to Android. */
     public boolean declined;
+    /** Start over ended it: the plan went back to the suggestions at that moment, so nothing it only kept is done with. */
+    public boolean reset;
     /** You closed the note about it on Home. */
     public boolean closed;
     /** What Android said when it refused something. */
@@ -369,7 +371,7 @@ public final class Cleanup {
         number++;
         StringBuilder b = new StringBuilder(200 + items.size() * 240);
         b.append(HEAD).append('\n').append(number).append('\t').append(esc(id)).append('\t').append(step.name()).append('\t')
-                .append(yes(stopped)).append(yes(owed)).append(yes(declined)).append(yes(closed)).append('\t').append(esc(error)).append('\t').append(esc(kind)).append('\t').append(noticeAt).append('\n');
+                .append(yes(stopped)).append(yes(owed)).append(reset ? "2" : yes(declined)).append(yes(closed)).append('\t').append(esc(error)).append('\t').append(esc(kind)).append('\t').append(noticeAt).append('\n');
         for (Item i : items) {
             b.append(i.size).append('\t').append(i.mtime).append('\t').append(esc(i.action)).append('\t').append(esc(i.rel)).append('\t').append(esc(i.abs)).append('\t')
                     .append(esc(i.technique)).append('\t').append(esc(i.why)).append('\t').append(esc(i.pile)).append('\t').append(esc(i.type)).append('\t');
@@ -408,7 +410,8 @@ public final class Cleanup {
             if (h.length != 7 || h[3].length() != 4) return null;
             Cleanup c = new Cleanup(unesc(h[1]), Step.valueOf(h[2]), unesc(h[5]), Long.parseLong(h[6]));
             c.number = Long.parseLong(h[0]);
-            c.stopped = h[3].charAt(0) == '1'; c.owed = h[3].charAt(1) == '1'; c.declined = h[3].charAt(2) == '1'; c.closed = h[3].charAt(3) == '1';
+            c.stopped = h[3].charAt(0) == '1'; c.owed = h[3].charAt(1) == '1'; c.declined = h[3].charAt(2) != '0'; c.closed = h[3].charAt(3) == '1';
+            c.reset = h[3].charAt(2) == '2';                              // builds before it read such a text too
             c.error = unesc(h[4]);
             for (int i = 0; i < n; i++) {
                 String[] p = l[i + 2].split("\t", -1);

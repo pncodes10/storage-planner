@@ -55,6 +55,9 @@ public final class ReviewMarks {
 
     public void remove(Collection<String> ids) { for (String i : ids) by.remove(i); }
 
+    /** Only the marks that are still the ones {@link #some} held: one made since stays. */
+    public void remove(ReviewMarks these) { for (Map.Entry<String, Mark> m : these.by.entrySet()) if (by.get(m.getKey()) == m.getValue()) by.remove(m.getKey()); }
+
     /** Start over: nothing is reviewed any more (also not what an older version marked). */
     public void clear() { by.clear(); oldTaken = true; }
 

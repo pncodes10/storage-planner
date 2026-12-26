@@ -660,13 +660,11 @@ final class CleanupRun {
         end(c);
     }
 
-    private Runnable after;
-
-    /** Something else ends the plan's clean-up that waits (Start over): as with a no. then: when all that follows from it is done, or at once if none waits. */
-    static void endOpen(Context c, Runnable then) {
-        if (!open() || running()) { then.run(); return; }
-        plan.after = then;
+    /** Start over ends the plan's clean-up that waits: as with a no. The plan is reset right after this, while what follows from the clean-up comes a moment later. */
+    static void endOpen(Context c) {
+        if (!open() || running()) return;
         plan.d.declined = true;
+        plan.d.reset = true;
         plan.d.close(Cleanup.ENDED, Cleanup.ENDED);
         plan.end(c);
     }
@@ -741,13 +739,15 @@ final class CleanupRun {
             leave.add(it);
             if (it.learned || it.state == Cleanup.State.NOT_SMALLER && !carried) continue;
             FinalPlan.Entry e = Session.hasResults() ? entry(c, it) : null;       // an analysis since then does not have it any more
-            if (e != null && it.action.equals(e.action) && !e.settled) learn.add(e);
+            if (e == null || e.settled) continue;
+            if (it.action.equals(e.action)) learn.add(e);
+            else if (d.reset) learn.add(FinalPlan.as(e, it.action));               // the app was closed after Start over: what you had decided, not the suggestion
         }
         Runnable then = new Runnable() { public void run() {
             settling = false;
             for (Cleanup.Item it : leave) it.learned = true;
             store.save(c, d);
-            if (!AnalysisState.running) follow(c, leave, over);                   // else goOn does it after the analysis
+            follow(c, leave, over);
         } };
         settling = true;
         if (!learn.isEmpty() || over && !d.declined && Session.hasResults()) PlanStore.learnFrom(c, learn, fromNotice(), then); else then.run();
@@ -758,16 +758,21 @@ final class CleanupRun {
         return it.state == Cleanup.State.BIN || it.state == Cleanup.State.KEPT || over && it.state == Cleanup.State.NOT_SMALLER && it.lastingReason() != null;
     }
 
+    /** You chose something else for this file since: that counts, the clean-up isn't done with it. */
+    private boolean changed(Context c, Cleanup.Item it) {
+        FinalPlan.Entry e = Session.hasResults() ? PlanStore.entry(c, it.rel) : null;
+        return e != null && e.chosen && !it.action.equals(e.action);
+    }
+
     /** These are learned from: they leave the plan and the results. */
     private void follow(final Context c, List<Cleanup.Item> leave, boolean over) {
         List<FileItem> done = new ArrayList<FileItem>();
         Set<String> gone = new HashSet<String>();
         for (Cleanup.Item it : leave) {
-            if (!leaves(it, over)) continue;                                      // put back from the bin meanwhile
-            done.add(it.file());
-            if (it.state == Cleanup.State.BIN) { gone.add(it.abs); if (it.smaller()) done.add(copyItem(it)); }
+            if (it.state == Cleanup.State.BIN) { gone.add(it.abs); done.add(it.file()); if (it.smaller()) done.add(copyItem(it)); }
+            else if (leaves(it, over) && !changed(c, it)) done.add(it.file());       // not one put back from the bin meanwhile
         }
-        PlanStore.settle(c, done);
+        if (!d.reset) PlanStore.settle(c, done);                                  // after Start over nothing counts as done: what is in the bin leaves the results below
         if (fromNotice() && over) {
             if (d.declined && notice != null) { NoticeStore.get(c).sayNo(notice.items, DailyCheck.today()); NoticeStore.save(c); }      // not again for a week
             if (notice != null || d.moved() == d.items.size()) NoticeStore.drop(c, d.kind);          // after a cut: only if nothing of it is left
@@ -791,9 +796,6 @@ final class CleanupRun {
     private void settled(Context c) {
         d.owed = false;
         if (this == plan || this == note) store.save(c, d);
-        Runnable t = after;
-        after = null;
-        if (t != null) t.run();
         goOn(c);                                                         // the other clean-up may have waited for this one
     }
 

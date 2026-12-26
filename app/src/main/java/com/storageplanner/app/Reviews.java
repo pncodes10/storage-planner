@@ -78,6 +78,9 @@ final class Reviews {
     /** Files whose marks did their work: an earlier look says nothing about them any more. */
     static void forget(Context c, Collection<String> rels) { marks(c).remove(rels); save(c); }
 
+    /** These marks, but not ones made since they were read ({@link #some}). */
+    static void forget(Context c, ReviewMarks these) { marks(c).remove(these); save(c); }
+
     static ReviewMarks some(Context c, Collection<String> rels) { return marks(c).some(rels); }
 
     static void restore(Context c, Collection<String> rels, ReviewMarks before) { marks(c).restore(rels, before); save(c); }

@@ -69,6 +69,12 @@ public class CleanupTest {
         Cleanup c = every();
         eq("read back", all(Cleanup.read(c.toText(), "")), all(c));
         eq("twice", all(Cleanup.read(Cleanup.read(c.toText(), null).toText(), null)), all(c));
+        Cleanup over = of(Step.DONE, del("a.zip", 1)); over.owed = over.declined = over.reset = true;
+        Cleanup back = Cleanup.read(over.toText(), null);
+        eq("Start over ended it", back.owed + " " + back.declined + " " + back.reset + " " + back.closed, "true true true false");
+        eq("four flags, as builds before it read them", over.toText().split("\n")[1].split("\t")[3].length(), 4);
+        over.reset = false;
+        eq("only a no", Cleanup.read(over.toText(), null).declined + " " + Cleanup.read(over.toText(), null).reset, "true false");
         String[] odd = {"tab\there.mp4", "line\nbreak.mp4", "back\\slash\\n.mp4", "ret\rurn.mp4", "end\\", "ünï 日本 \uD83D\uDE00.mp4", " space .mp4", "\\t.mp4", "end 1"};
         for (String o : odd) {
             Item i = new Item("d/" + o, "/s/d/" + o, "mp4", 5, DAY, "compress", "t" + o, "why " + o, "pile " + o);

@@ -158,10 +158,9 @@ public final class PlanScreen extends Screen {
                             public void onClick(DialogInterface d, int w) {
                                 if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
                                 if (CleanupRun.later(a)) return;
-                                CleanupRun.endOpen(a, new Runnable() { public void run() {       // last, so nothing of that clean-up counts as done again
-                                    PlanStore.reset(a);
-                                    MainActivity.planChanged();
-                                } });
+                                CleanupRun.endOpen(a);
+                                PlanStore.reset(a);
+                                refresh();
                             }
                         }).setNegativeButton("Cancel", null).show();
             }
