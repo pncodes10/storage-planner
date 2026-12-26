@@ -38,16 +38,32 @@ public final class CompressionTest {
         check("temp is hidden, same folder", CopyPaths.tempPath("/s/DCIM/Camera/IMG_1.heic").equals("/s/DCIM/Camera/.sp-IMG_1.heic.tmp"));
     }
 
-    /** The tools keep their own copy of the app's SSIM (so they depend on nothing in the app): both must agree. */
+    /** The quick SSIM (integral images) gives what the definition gives, window by window. */
     static void ssim() {
         Random r = new Random(7);
         for (int t = 0; t < 3; t++) {
             int w = 40 + r.nextInt(60), h = 30 + r.nextInt(60);
             double[] x = new double[w * h], y = new double[w * h];
             for (int i = 0; i < x.length; i++) { x[i] = r.nextDouble() * 255; y[i] = Math.max(0, Math.min(255, x[i] + r.nextGaussian() * (5 + 10 * t))); }
-            double a = com.storageplanner.tools.Ssim.ssim(x, y, w, h), b = com.storageplanner.app.Ssim.ssim(x, y, w, h);
-            check("tools SSIM == app SSIM (" + w + "x" + h + ")", a == b);
+            double a = com.storageplanner.tools.Ssim.ssim(x, y, w, h), b = plain(x, y, w, h);
+            check("SSIM (" + w + "x" + h + "): " + a + " and " + b, Math.abs(a - b) < 1e-9);
+            check("the same picture: 1", Math.abs(com.storageplanner.tools.Ssim.ssim(x, x, w, h) - 1) < 1e-12);
         }
+    }
+
+    static double plain(double[] x, double[] y, int w, int h) {
+        double c1 = 0.01 * 255 * 0.01 * 255, c2 = 0.03 * 255 * 0.03 * 255, sum = 0;
+        int n = 0;
+        for (int cy = 3; cy < h - 3; cy++) for (int cx = 3; cx < w - 3; cx++, n++) {
+            double mx = 0, my = 0, vx = 0, vy = 0, vxy = 0;
+            for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) { mx += x[(cy + j) * w + cx + i] / 49; my += y[(cy + j) * w + cx + i] / 49; }
+            for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) {
+                double dx = x[(cy + j) * w + cx + i] - mx, dy = y[(cy + j) * w + cx + i] - my;
+                vx += dx * dx / 48; vy += dy * dy / 48; vxy += dx * dy / 48;
+            }
+            sum += (2 * mx * my + c1) * (2 * vxy + c2) / ((mx * mx + my * my + c1) * (vx + vy + c2));
+        }
+        return sum / n;
     }
 
     /** A JPEG head: SOI, APP0 (JFIF), APP1 (EXIF with orientation and one more tag), then start of scan. */

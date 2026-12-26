@@ -113,12 +113,13 @@ public final class RuleSet {
             int risk = r.effectiveRisk();
             String tech = r.builtIn ? r.technique : Rule.USER_PREFIX + r.name;
             long saved = sv.of(f, est);
-            if (saved <= 0 && !empties(r)) return;
+            boolean worth = sv.worth(est);                       // not worth suggesting: the option is still there to choose
+            if (saved <= 0 && worth && !empties(r)) return;
             String why;
             if ("burst".equals(r.whyHook)) why = UnitBuilder.burstWhy(f, ctx.byRel.get(t.burstKeptShot));
             else if (r.why == null || r.why.length() == 0) why = r.builtIn ? "" : "Matches your rule \"" + r.name + "\"";
             else why = fill(r.why, f, t, ctx, est, now);
-            u.add(new Option(r.action.option, tech, saved, risk, sv.exact(), why, r.action == Action.DELETE ? r.group : null, r.id));
+            u.add(new Option(r.action.option, tech, saved, risk, sv.exact(), why, r.action == Action.DELETE ? r.group : null, r.id, worth));
         }
     }
 
@@ -274,6 +275,7 @@ public final class RuleSet {
         public int count;           // files the rule would act on
         public long bytes;          // their size
         public long saved;          // what it would free (delete: the size; compress: an estimate; keep: the size it protects)
+        public int little;          // files it matches but suggests nothing for: they were measured to get too little smaller (Estimates.worth)
         public int guarded;         // people, favourites and ID documents a delete rule matches but never touches (Protection)
         public int alsoSuggested;   // of the files above, those another rule already gives an option (keep rule: suggestions it would remove)
         public int overridden;      // compress rule: files an earlier re-encode rule already claims (only the first match counts)
@@ -288,6 +290,7 @@ public final class RuleSet {
     private static boolean hit(Matches m, Rule r, FileItem f, Tags.T t, Estimates est) {
         if (!r.matches(t)) return false;
         if (r.action == Action.DELETE && !Protection.allows(f, r.builtIn ? r.technique : Rule.USER_PREFIX + r.name)) { m.guarded++; return false; }
+        if (r.action.compress() && !effectiveSaving(r).worth(est)) { m.little++; return false; }
         long saved = r.action == Action.KEEP || r.action == Action.PROTECT ? f.size : effectiveSaving(r).of(f, est);
         if (saved <= 0 && !empties(r)) return false;                                            // no option would be made
         m.count++; m.bytes += f.size; m.saved += saved;
@@ -321,7 +324,7 @@ public final class RuleSet {
             for (Rule e : earlier) if (e.matches(t)) { m.overridden++; break; }
             Unit u = Unit.forFile(f);
             others.apply(u, f, t, ctx, est, now);
-            if (!u.options.isEmpty()) m.alsoSuggested++;
+            if (FinalPlan.suggestion(u) != null) m.alsoSuggested++;
         }
         java.util.Collections.sort(hits, new java.util.Comparator<FileItem>() {
             public int compare(FileItem a, FileItem b) { return a.size != b.size ? (a.size > b.size ? -1 : 1) : a.rel.compareTo(b.rel); }

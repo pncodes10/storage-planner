@@ -23,12 +23,16 @@ public final class Option {
     public final String group;
     /** The id of the rule that made it; null when no rule did (what you or the trained model chose, apps). */
     public final String rule;
+    /** False: it saves too little to be suggested ({@link Estimates#worth}). It is there for you to choose. */
+    public final boolean suggest;
 
     public Option(String action, String technique, long saved, int risk, boolean exact, String why) { this(action, technique, saved, risk, exact, why, null, null); }
 
-    public Option(String action, String technique, long saved, int risk, boolean exact, String why, String group, String rule) {
+    public Option(String action, String technique, long saved, int risk, boolean exact, String why, String group, String rule) { this(action, technique, saved, risk, exact, why, group, rule, true); }
+
+    public Option(String action, String technique, long saved, int risk, boolean exact, String why, String group, String rule, boolean suggest) {
         this.action = action; this.technique = technique; this.saved = Math.max(0, saved);
-        this.risk = risk; this.exact = exact; this.why = why; this.group = group; this.rule = rule;
+        this.risk = risk; this.exact = exact; this.why = why; this.group = group; this.rule = rule; this.suggest = suggest;
     }
 
     public double cost() { return COST[risk]; }

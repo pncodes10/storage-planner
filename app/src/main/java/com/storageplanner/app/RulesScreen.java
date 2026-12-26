@@ -230,6 +230,8 @@ public final class RulesScreen extends Screen {
 
     /** "Matches 143 files, 1.2 GB" (a re-encode adds what it would free, as an estimate). */
     static String matchLine(Rule r, RuleSet.Matches m) {
+        if (m.count == 0 && m.little > 0) return "Matches " + com.storageplanner.core.Piles.count(m.little, "file") + ", but suggests nothing: they would get less than "
+                + Math.round(100 * com.storageplanner.core.Estimates.MIN_SAVING) + "% smaller, as measured on some of yours";
         if (m.count == 0) return "Matches no files in your scan";
         String s = "Matches " + m.count + (m.count == 1 ? " file, " : " files, ") + Report.size(m.bytes);
         if (r.action != null && r.action.compress()) s += "; would free about " + Report.size(m.saved) + " (estimate)";

@@ -6,8 +6,7 @@ import android.os.Build;
 
 /**
  * The "looks identical" guard the compression tools hold every lossy copy to, and where it is checked.
- * The thresholds are the research prototype's (the same as the app's Calibrator, which measures expected
- * savings): SSIM of brightness (Y) >= 0.98 and PSNR(Y) >= 38 dB on 512 px regions of the picture.
+ * The thresholds are the research prototype's: SSIM of brightness (Y) >= 0.98 and PSNR(Y) >= 38 dB on 512 px regions of the picture.
  */
 public final class Guard {
     private Guard() {}
