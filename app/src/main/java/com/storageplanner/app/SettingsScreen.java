@@ -232,6 +232,7 @@ public final class SettingsScreen extends Screen {
             onOff(dev, l[i][0], l[i][1], Dev.limit(a, id), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { Dev.setLimit(a, id, on); } });
         }
         action(dev, "Model and rules: where they disagree", com.storageplanner.R.drawable.ic_rules, new View.OnClickListener() { public void onClick(View v) { a.push(new ModelRulesScreen(a)); } });
+        action(dev, "Look-alike pairs: what made the difference?", com.storageplanner.R.drawable.ic_rules, new View.OnClickListener() { public void onClick(View v) { a.push(new PairsScreen(a)); } });
         com.storageplanner.core.SureCount sure = TrainedModel.sureCount(a);
         Ui.add(dev, Ui.text(a, sure.size() == 0 ? "How often it is right when over 90% sure: counted at each clean-up, nothing yet for the model in use." : sure.words() + ".", 13, Ui.text2, false), 12);
         action(dev, TrainedModel.training() ? "Training…" : "Train now (from " + TrainedModel.TRY_NOW + " new choices)", com.storageplanner.R.drawable.ic_sparkle, new View.OnClickListener() {

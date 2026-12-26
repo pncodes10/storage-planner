@@ -194,6 +194,7 @@ public final class MainActivity extends Activity {
         }
         if (d.equals("sample")) return new SampleScreen(this);
         if (d.equals("modelrules")) return new ModelRulesScreen(this);
+        if (d.equals("pairs")) return new PairsScreen(this);
         if (d.equals("videolab")) return new VideoLabScreen(this);
         if (d.equals("ziplab")) return new ZipLabScreen(this);
         if (d.equals("motionlab")) return new MotionLabScreen(this);

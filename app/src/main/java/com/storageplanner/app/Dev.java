@@ -41,6 +41,6 @@ final class Dev {
     /** Whether a saved screen (Screen.descriptor) is one of the developer tools: opened again only in a debug build. */
     static boolean screen(String d) {
         return d.equals("lab") || d.startsWith("lab:") || d.equals("sample") || d.equals("videolab") || d.equals("ziplab")
-                || d.equals("motionlab") || d.startsWith("gphotos") || d.equals("modelrules");
+                || d.equals("motionlab") || d.startsWith("gphotos") || d.equals("modelrules") || d.equals("pairs");
     }
 }

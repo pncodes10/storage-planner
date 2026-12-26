@@ -108,6 +108,7 @@ final class DatasetStore {
         save(c);
         flush();
         TrainRun.forgetLabels(c);
+        PairsScreen.forget(c);
         final File dir = c.getFilesDir();
         Saver.run(new Runnable() { public void run() {
             new android.util.AtomicFile(new File(dir, OLD_DECISIONS)).delete();
