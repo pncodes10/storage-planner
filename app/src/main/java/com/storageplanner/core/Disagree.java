@@ -8,8 +8,8 @@ import java.util.Map;
 
 /**
  * Where the trained model and the rules disagree about deleting a picture, both ways, for the developer screen (app/
- * ModelRulesScreen). Reads the plan's entries and the model's answers and changes nothing. A file with a choice of yours or
- * done in an earlier clean-up is left out: neither the model nor the rules decide there. Pure Java.
+ * ModelRulesScreen). Reads the plan's entries and the model's answers and changes nothing. A file with a choice of yours, one
+ * done in an earlier clean-up, or a clean-up's smaller copy of a file that is still there is left out: neither the model nor the rules decide there. Pure Java.
  */
 public final class Disagree {
     /** The model says delete (over 50 %), the rules don't. NOW: sure enough at this strength, so the plan gets it when the model may add deletes. */
@@ -38,7 +38,7 @@ public final class Disagree {
         double strongest = ModelLimits.ADD_OVER[ModelLimits.ADD_OVER.length - 1];
         for (FinalPlan.Entry e : plan) {
             TasteModel.Says s = says == null ? null : says.get(e.file.rel);
-            if (s == null || e.settled) continue;
+            if (s == null || e.settled || e.unit != null && e.unit.smallCopyOf != null) continue;
             d.looked++;
             boolean rules = FinalPlan.DELETE.equals(e.suggestedAction);
             if (s.delete() == rules) continue;

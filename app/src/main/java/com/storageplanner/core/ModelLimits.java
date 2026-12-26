@@ -44,7 +44,7 @@ public final class ModelLimits {
      * reaches people, favourites and ID documents: with their own limit off it still has to be over TasteModel.SURE sure.
      */
     public boolean adds(FinalPlan.Entry e, TasteModel.Says s) {
-        if (s == null || FinalPlan.DELETE.equals(e.suggestedAction)) return false;
+        if (s == null || FinalPlan.DELETE.equals(e.suggestedAction) || e.unit != null && e.unit.smallCopyOf != null) return false;      // a clean-up's smaller copy goes by its original
         if (Protection.of(e.file) != Protection.NONE) return !noProtectedDelete && s.pDelete > Math.max(addOver, TasteModel.SURE);
         return s.pDelete > addOver;
     }

@@ -227,6 +227,9 @@ public final class ActingScreen extends Screen {
         return f.smaller() ? s + (tile ? "\n" : ", ") + "saves about " + Report.size(f.frees) : s;
     }
 
+    /** For a screen reader; what is said about a kept file ends with its own full stop. */
+    private static String spoken(ActingFile f, String line) { return f.file.name() + ", " + line + (line.endsWith(".") ? "" : ".") + " Double tap to look at it."; }
+
     private void button(TextView b, final ActingFile f) {
         final boolean out = out(f);
         b.setVisibility(canKeep() ? View.VISIBLE : View.GONE);
@@ -285,7 +288,7 @@ public final class ActingScreen extends Screen {
             Thumbs.load(pic, f.file, Math.max(1, side));
             pic.setAlpha(out(f) ? 0.35f : 1f);
             what.setText(line(f, true));
-            box.setContentDescription(f.file.name() + ", " + line(f, false) + ". Double tap to look at it.");
+            box.setContentDescription(spoken(f, line(f, false)));
             box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { open(f); } });
             button(b, f);
         }
@@ -324,7 +327,7 @@ public final class ActingScreen extends Screen {
             pic.setAlpha(out(f) ? 0.35f : 1f);
             name.setText(f.file.name());
             what.setText(line(f, false) + (out(f) || f.why.isEmpty() ? "" : " · " + f.why));
-            row.setContentDescription(f.file.name() + ", " + what.getText() + ". Double tap to look at it.");
+            row.setContentDescription(spoken(f, what.getText().toString()));
             row.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { open(f); } });
             button(b, f);
         }
