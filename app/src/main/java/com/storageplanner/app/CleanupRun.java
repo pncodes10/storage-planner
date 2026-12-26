@@ -735,8 +735,8 @@ final class CleanupRun {
         Set<String> gone = new HashSet<String>();
         for (Cleanup.Item it : d.items) {
             boolean bin = it.state == Cleanup.State.BIN, kept = it.state == Cleanup.State.KEPT;
-            if (over && it.state == Cleanup.State.NOT_SMALLER && it.lastingReason() != null) done.add(it.file());
-            if (!bin && !kept) continue;
+            boolean asIs = over && it.state == Cleanup.State.NOT_SMALLER && it.lastingReason() != null;     // no smaller copy to be had: it leaves the plan, and "make smaller" was your decision all the same
+            if (!bin && !kept && !asIs) continue;
             done.add(it.file());
             if (bin) { gone.add(it.abs); if (it.smaller()) done.add(copyItem(it)); }
             if (it.learned) continue;
