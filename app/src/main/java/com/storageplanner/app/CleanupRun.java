@@ -201,7 +201,7 @@ final class CleanupRun {
         }
         tries = 0;
         CleanupRun r = owes(note) ? note : plan;
-        if (r.d.allMoved()) r.end(c); else r.settleUp(c);
+        if (r.d.allMoved()) r.end(c); else r.settleUp(c, false);
         if (owes(plan) || owes(note)) goOn(c);
     }
 
@@ -660,11 +660,10 @@ final class CleanupRun {
         end(c);
     }
 
-    /** Start over ends the plan's clean-up that waits: as with a no. The plan is reset right after this, while what follows from the clean-up comes a moment later. */
+    /** Something else ends the plan's clean-up that waits (Start over): as with a no. */
     static void endOpen(Context c) {
         if (!open() || running()) return;
         plan.d.declined = true;
-        plan.d.reset = true;
         plan.d.close(Cleanup.ENDED, Cleanup.ENDED);
         plan.end(c);
     }
@@ -678,7 +677,7 @@ final class CleanupRun {
         d.owed = true;
         history(c);
         store.save(c, d);
-        settleUp(c);
+        settleUp(c, true);
     }
 
     /**
@@ -725,78 +724,70 @@ final class CleanupRun {
     }
 
     /**
-     * Everything that follows from what is done: the choices to learn from, the files that leave the plan, the results
-     * without the ones in the bin. The same for a clean-up that ended and for one that was cut off in the move and waits for
-     * its question again; each part can run twice. The choices come first: until they are rows in the dataset nothing leaves
-     * the plan, so a cut on the way loses none (goOn starts this again), and a row counts once (one per file).
+     * Everything that follows from what is done, in one go: the choices to learn from are collected, the files leave the plan
+     * and the results. Only two things wait until those choices are rows in the dataset, for a moment: the note "learned" and
+     * the results' file, which still has the moved files with their tags until then.
+     *
+     * now: the clean-up ended just now. Else it is caught up on after the app was closed (goOn): with one that was cut off in
+     * the move and waits for its question again, or one closed in that moment. What it kept has left the plan then, or you
+     * said something else since (undone, Start over), so only what is in the bin leaves it; and what each choice was stands in
+     * the clean-up itself. What isn't part of it (pictures you only looked at, or kept though nothing was planned) gives no row
+     * then, unless its mark is still there: it comes with the next one. A file has one row, however often this runs.
      */
-    private void settleUp(final Context c) {
-        final boolean over = d.step == Cleanup.Step.DONE, carried = !d.declined || d.moved() > 0;       // after a no nothing was decided, whatever leaves the plan
+    private void settleUp(final Context c, boolean now) {
+        final boolean over = d.step == Cleanup.Step.DONE;
+        boolean carried = !d.declined || d.moved() > 0;                       // after a no nothing was decided, whatever leaves the plan
         List<FinalPlan.Entry> learn = new ArrayList<FinalPlan.Entry>();
-        final List<Cleanup.Item> leave = new ArrayList<Cleanup.Item>();
-        for (Cleanup.Item it : d.items) {
-            if (!leaves(it, over)) continue;
-            leave.add(it);
-            if (it.learned || it.state == Cleanup.State.NOT_SMALLER && !carried) continue;
-            FinalPlan.Entry e = Session.hasResults() ? entry(c, it) : null;       // an analysis since then does not have it any more
-            if (e == null || e.settled) continue;
-            if (it.action.equals(e.action)) learn.add(e);
-            else if (d.reset) learn.add(FinalPlan.as(e, it.action));               // the app was closed after Start over: what you had decided, not the suggestion
-        }
-        Runnable then = new Runnable() { public void run() {
-            settling = false;
-            for (Cleanup.Item it : leave) it.learned = true;
-            store.save(c, d);
-            follow(c, leave, over);
-        } };
-        settling = true;
-        if (!learn.isEmpty() || over && !d.declined && Session.hasResults()) PlanStore.learnFrom(c, learn, fromNotice(), then); else then.run();
-    }
-
-    /** Done with: in the bin, kept, or no smaller copy to be had ("make smaller" was your decision all the same). */
-    private static boolean leaves(Cleanup.Item it, boolean over) {
-        return it.state == Cleanup.State.BIN || it.state == Cleanup.State.KEPT || over && it.state == Cleanup.State.NOT_SMALLER && it.lastingReason() != null;
-    }
-
-    /** You chose something else for this file since: that counts, the clean-up isn't done with it. */
-    private boolean changed(Context c, Cleanup.Item it) {
-        FinalPlan.Entry e = Session.hasResults() ? PlanStore.entry(c, it.rel) : null;
-        return e != null && e.chosen && !it.action.equals(e.action);
-    }
-
-    /** These are learned from: they leave the plan and the results. */
-    private void follow(final Context c, List<Cleanup.Item> leave, boolean over) {
+        final List<Cleanup.Item> learned = new ArrayList<Cleanup.Item>();
         List<FileItem> done = new ArrayList<FileItem>();
         Set<String> gone = new HashSet<String>();
-        for (Cleanup.Item it : leave) {
-            if (it.state == Cleanup.State.BIN) { gone.add(it.abs); done.add(it.file()); if (it.smaller()) done.add(copyItem(it)); }
-            else if (leaves(it, over) && !changed(c, it)) done.add(it.file());       // not one put back from the bin meanwhile
+        for (Cleanup.Item it : d.items) {
+            boolean bin = it.state == Cleanup.State.BIN;
+            boolean asIs = over && it.state == Cleanup.State.NOT_SMALLER && it.lastingReason() != null;     // no smaller copy to be had: "make smaller" was your decision all the same
+            if (!bin && it.state != Cleanup.State.KEPT && !asIs) continue;
+            if (now || bin) done.add(it.file());
+            if (bin) { gone.add(it.abs); if (it.smaller()) done.add(copyItem(it)); }
+            if (it.learned) continue;
+            learned.add(it);
+            FinalPlan.Entry e = asIs && !carried || !Session.hasResults() ? null : entry(c, it);     // null: an analysis since then does not have it any more
+            if (e == null || !it.same(e.file)) continue;
+            if (it.action.equals(e.action) && !e.settled) learn.add(e);
+            else if (!now) learn.add(FinalPlan.as(e, it.action));             // the plan has moved on
         }
-        if (!d.reset) PlanStore.settle(c, done);                                  // after Start over nothing counts as done: what is in the bin leaves the results below
+        settling = true;
+        final int[] open = {2};                                              // the rows, and the plan without the moved files
+        final List<String> rels = new ArrayList<String>();
+        final Runnable part = new Runnable() { public void run() {
+            if (--open[0] > 0) return;
+            if (!rels.isEmpty()) ResultFiles.saveSessionAsync(c);            // behind the rows and the note, on the same thread
+            settling = false;
+            d.owed = false;
+            if (CleanupRun.this == plan || CleanupRun.this == note) store.save(c, d);
+            goOn(c);                                                         // the other clean-up may have waited for this one
+        } };
+        Runnable rows = new Runnable() { public void run() {
+            for (Cleanup.Item it : learned) it.learned = true;
+            store.save(c, d);
+            part.run();
+        } };
+        if (!learn.isEmpty() || now && over && !d.declined && Session.hasResults()) PlanStore.learnFrom(c, learn, fromNotice() || !now, rows);
+        else rows.run();
+        PlanStore.settle(c, done);
         if (fromNotice() && over) {
             if (d.declined && notice != null) { NoticeStore.get(c).sayNo(notice.items, DailyCheck.today()); NoticeStore.save(c); }      // not again for a week
             if (notice != null || d.moved() == d.items.size()) NoticeStore.drop(c, d.kind);          // after a cut: only if nothing of it is left
             takeFromPlan(c);
         }
-        List<String> rels = new ArrayList<String>();
         if (Session.result != null && !gone.isEmpty()) for (java.util.Iterator<FileItem> i = Session.result.files.iterator(); i.hasNext(); ) {
             FileItem f = i.next();
             if (gone.contains(f.abs)) { rels.add(f.rel); i.remove(); }
         }
-        if (rels.isEmpty()) settled(c);
+        if (rels.isEmpty()) part.run();
         else {
-            settling = true;
             PlanStore.forget(c, rels);
-            Session.rebuild(c, new Runnable() { public void run() { ResultFiles.saveSessionAsync(c); settling = false; settled(c); MainActivity.planChanged(); } });
+            Session.rebuild(c, new Runnable() { public void run() { part.run(); MainActivity.planChanged(); } });
         }
         MainActivity.planChanged();
-    }
-
-    /** All of it is written, or on its way in this order: nothing is left to put right. */
-    private void settled(Context c) {
-        d.owed = false;
-        if (this == plan || this == note) store.save(c, d);
-        goOn(c);                                                         // the other clean-up may have waited for this one
     }
 
     /** A file this notification's clean-up moved is no longer up to the plan's one that waits. */

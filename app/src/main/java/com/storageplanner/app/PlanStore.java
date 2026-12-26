@@ -343,18 +343,17 @@ final class PlanStore {
 
     /**
      * notice: these come from a notification: you decided on each of them yourself, and what you looked at in the plan stays
-     * for the next clean-up. then (main thread): the rows are in the dataset and on their way to the phone's storage, so what
-     * is written after it can rely on them; it runs in any case, also when there is nothing to learn.
+     * for the next clean-up. then (main thread, usually a moment later): the rows are in the dataset and on their way to the
+     * phone's storage, so what is written after it can rely on them; it runs in any case, also when there is nothing to learn.
      */
-    static void learnFrom(final Context c, Collection<FinalPlan.Entry> done, boolean notice, final Runnable then) {
-        final List<String> rest = new ArrayList<String>();
+    static void learnFrom(Context c, Collection<FinalPlan.Entry> done, boolean notice, final Runnable then) {
+        List<String> rest = new ArrayList<String>();
         List<FinalPlan.Entry> left = new ArrayList<FinalPlan.Entry>(), kept = new ArrayList<FinalPlan.Entry>();
         if (!notice) for (FinalPlan.Entry e : entries(c))
             if (!com.storageplanner.core.ReviewPlan.planned(e) && !e.settled && Reviews.is(c, e)) {
                 rest.add(e.file.rel);
                 if (stateFor(e) == Dataset.State.NEW) (e.chosen ? kept : left).add(e);       // you said "keep" yourself, or only looked at it
             }
-        final com.storageplanner.core.ReviewMarks looked = Reviews.some(c, rest);          // as they are now: what you review while the tags are worked out stays
         if (learning(c) && Session.tags() != null && Session.result != null) {
             List<Choice> own = new ArrayList<Choice>(), seen = new ArrayList<Choice>();
             int pictures = 0;
@@ -367,13 +366,9 @@ final class PlanStore {
             java.util.Collections.shuffle(left);                             // their tags are worked out only for as many as can count
             for (FinalPlan.Entry e : left.subList(0, Math.min(pictures, left.size()))) seen.add(new Choice(c, e, Dataset.SEEN, Dataset.State.NEW));
             TrainedModel.count(c, done);
-            keep(c.getApplicationContext(), own, seen, pictures, rest.size(), new Runnable() { public void run() { learned(c, looked, then); } });
-        } else learned(c, looked, then);
-    }
-
-    private static void learned(Context c, com.storageplanner.core.ReviewMarks looked, Runnable then) {
-        Reviews.forget(c, looked);                                     // they have said what they had to say
-        if (then != null) then.run();
+            keep(c.getApplicationContext(), own, seen, pictures, rest.size(), then);
+        } else if (then != null) then.run();
+        Reviews.forget(c, rest);                                     // they have said what they had to say
     }
 
     /** Works out the tags of a clean-up's choices in the background (thousands of files), adds them to the dataset, and trains if it is time. */
@@ -391,14 +386,14 @@ final class PlanStore {
                 } catch (Throwable t) { android.util.Log.e("StoragePlanner", "Clean-up: some choices could not be kept to learn from", t); }
                 final long ms = System.currentTimeMillis() - when;
                 MAIN.post(new Runnable() { public void run() {
-                    if (gen != DatasetStore.generation || !learning(c)) { then.run(); return; }       // forgotten or switched off meanwhile
+                    if (gen != DatasetStore.generation || !learning(c)) { if (then != null) then.run(); return; }       // forgotten or switched off meanwhile
                     long t0 = System.currentTimeMillis();
                     Dataset d = DatasetStore.get(c);
                     int n = d.addCleanup(o, s, pictures, new java.util.Random());
                     DatasetStore.saveNow(c);
                     android.util.Log.i("StoragePlanner", "Clean-up: " + n + " new choices to learn from (" + o.size() + " of its files kept as rows, " + s.size() + " of " + looked
                             + " you looked at and left); " + d.counts() + "; tags " + ms + " ms, added in " + (System.currentTimeMillis() - t0) + " ms");
-                    then.run();
+                    if (then != null) then.run();
                     TrainedModel.train(c, false, null);
                 } });
             }
