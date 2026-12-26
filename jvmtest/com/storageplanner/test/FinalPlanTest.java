@@ -41,6 +41,8 @@ public final class FinalPlanTest {
         return FinalPlan.build(r.files, units, choices, new HashSet<String>(), new HashMap<String, String>(), says, limits, null);
     }
 
+    static String actions(List<FinalPlan.Entry> l) { StringBuilder b = new StringBuilder(); for (FinalPlan.Entry e : l) b.append(e.file.rel).append(e.action).append(e.byModel).append(e.chosen).append(e.option); return b.toString(); }
+
     /** A model that says the same for every picture, wherever it is. */
     static TasteModel everywhere(double pDelete) throws Exception {
         java.util.Set<String> places = new java.util.TreeSet<String>();
@@ -147,6 +149,67 @@ public final class FinalPlanTest {
                     && FinalPlan.DELETE.equals(find(model(r, units, null, sure, none), cam).action));
         }
         cam.category = camWas; cam.favourite = null; cam.v2Category = null;
+
+        // ---- the strength of its deletes: just at each bar and just over it, with the limits on, and for protected files
+        check("the owner's three strengths", Arrays.equals(ModelLimits.ADD_OVER, new double[]{0.95, 0.90, 0.85}) && ModelLimits.STRENGTHS.length == 3 && ModelLimits.ALL.noAddedDelete);
+        for (int k = 0; k < 3; k++) {
+            double over = ModelLimits.ADD_OVER[k];
+            ModelLimits may = new ModelLimits(false, true, true, over), mayNot = new ModelLimits(true, true, true, over), any = new ModelLimits(false, false, true, over);
+            for (double p : new double[]{0.51, 0.85, 0.851, 0.90, 0.901, 0.95, 0.951, 0.999}) {
+                Map<String, TasteModel.Says> s = new HashMap<String, TasteModel.Says>();
+                s.put(plain.rel, says(p)); s.put(cam.rel, says(p));
+                String at = ModelLimits.STRENGTHS[k] + ", " + p + " sure: ";
+                FinalPlan.Entry e = find(model(r, units, null, s, may), plain);
+                check(at + "a delete only over " + over, FinalPlan.DELETE.equals(e.action) == p > over && e.byModel == p > over);
+                check(at + "the preview says the same, also while it may add none", may.adds(e, s.get(plain.rel)) == p > over && mayNot.adds(e, s.get(plain.rel)) == p > over);
+                check(at + "none while it may add none", !find(model(r, units, null, s, mayNot), plain).byModel);
+                check(at + "none in a release build", !find(model(r, units, null, s, ModelLimits.ALL), plain).byModel && !find(model(r, units, null, s, null), plain).byModel);
+                check(at + "your choice wins", FinalPlan.KEEP.equals(find(model(r, units, java.util.Collections.singletonMap(plain.rel, FinalPlan.KEEP), s, may), plain).action));
+                for (int g = 0; g < 3; g++) {
+                    cam.category = g == 0 ? PhotoCategory.PEOPLE : g == 1 ? PhotoCategory.ID : camWas; cam.favourite = g == 2;
+                    check(at + "never people, an ID document or a favourite " + g, !find(model(r, units, null, s, may), cam).byModel);
+                    check(at + "with that limit off, never under 90 % " + g, find(model(r, units, null, s, any), cam).byModel == p > Math.max(over, TasteModel.SURE));
+                }
+                cam.category = camWas; cam.favourite = null;
+                // a suggestion of the day asks for over 90 %, whatever the strength
+                check(at + "the daily suggestion", Notices.suggested(e) == (p > over && p > TasteModel.SURE));
+            }
+            for (double p : new double[]{0.04, 0.099, 0.10, 0.101, 0.149, 0.2, 0.49}) {
+                Map<String, TasteModel.Says> s = java.util.Collections.singletonMap(meme.rel, says(p));
+                check(ModelLimits.STRENGTHS[k] + ": sparing always asks for over 90 % (" + p + ")", FinalPlan.DELETE.equals(find(model(r, units, null, s, may), meme).action) == p >= 0.10);
+            }
+        }
+
+        // ---- where the two disagree (the developer screen): every picture in one place, and the same as the plan would do
+        {
+            List<FileItem> pics = new ArrayList<FileItem>();
+            Map<String, TasteModel.Says> s = new HashMap<String, TasteModel.Says>();
+            double[] ps = {0.97, 0.93, 0.87, 0.6, 0.97, 0.2, 0.97, 0.99};
+            for (int i = 0; i < ps.length; i++) { FileItem f = file("Pictures/" + i + ".jpg", "pictures", "jpeg", 1000 + i, 5); pics.add(f); s.put(f.rel, says(ps[i])); }
+            pics.get(4).category = PhotoCategory.PEOPLE;
+            Map<String, String> own = java.util.Collections.singletonMap(pics.get(6).rel, FinalPlan.KEEP);
+            r.files.addAll(pics);
+            s.put(meme.rel, says(0.05)); s.put(apk.rel, says(0.4)); s.put(eDup.file.rel, says(0.01)); s.get(eDup.file.rel).copy = true;
+            Settled done = new Settled();
+            done.add(pics.get(7).rel, pics.get(7).size, pics.get(7).mtime);
+            for (int k = 0; k < 3; k++) for (int off = 0; off < 2; off++) {
+                ModelLimits lim = new ModelLimits(off == 0, true, true, ModelLimits.ADD_OVER[k]);
+                List<FinalPlan.Entry> plan = FinalPlan.build(r.files, units, own, new HashSet<String>(), new HashMap<String, String>(), s, lim, done);
+                String before = FinalPlanTest.actions(plan);
+                Disagree d = Disagree.of(plan, s, lim);
+                String at = ModelLimits.STRENGTHS[k] + (off == 0 ? "" : ", in the plan") + ": ";
+                check(at + "at this strength " + (k + 1) + ", the rest at a stronger one or none", d.now.size() == k + 1 && d.stronger.size() == 2 - k && d.unsure.size() == 1 && d.now.get(0).file == pics.get(0));
+                check(at + "people are never", d.kept.size() == 1 && d.kept.get(0).file == pics.get(4));
+                check(at + "the other way round", d.spared.size() == 1 && d.spared.get(0).file == meme && d.copies.size() == 1 && d.copies.get(0).file == eDup.file && d.goes.size() == 1 && d.goes.get(0).file == apk);
+                check(at + "your own choice and a file done with are left out", d.yours == 1 && d.looked == 10 && d.modelDeletes() == 5 && d.rulesDelete() == 3);
+                check(at + "looking changes nothing", before.equals(actions(plan)));
+                int added = 0;
+                for (FinalPlan.Entry e : plan) if (e.byModel && FinalPlan.DELETE.equals(e.action)) { added++; if (!d.now.contains(e)) added = -99; }
+                check(at + "exactly what the plan gets when it may add deletes", added == (off == 0 ? 0 : d.now.size()));
+            }
+            check("no answers: nothing to show", Disagree.of(FinalPlan.build(r.files, units, own, new HashSet<String>(), new HashMap<String, String>()), null, ModelLimits.ALL).looked == 0);
+            r.files.removeAll(pics);
+        }
         check("limit on copies off: it spares them, and still adds no delete", !FinalPlan.DELETE.equals(find(model(r, units, null, sure, copies), p1).action)
                 && !FinalPlan.DELETE.equals(find(model(r, units, null, sure, copies), p1b).action) && FinalPlan.KEEP.equals(find(model(r, units, null, sure, copies), plain).action));
         r.files.remove(plain);

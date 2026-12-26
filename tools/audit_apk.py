@@ -234,6 +234,11 @@ for c in d.get_classes():
                 s = ins.get_output().split(",")[-1].strip()
                 refs.add(s)
                 callers.setdefault(s, set()).add(c.get_name().split("$")[0].rstrip(";") + ";")
+# 4.6: a release build never lets the trained model add a delete: its limits are the constant ModelLimits.ALL, and no other
+# class makes any (Dev.limits reads settings only in a debug build; with DEV_TOOLS false that code is not compiled in).
+made = {c for s, who in callers.items() if s.startswith("Lcom/storageplanner/core/ModelLimits;-><init>") for c in who}
+check("the trained model's limits " + ("can be set (debug build)" if kind == "debug" else "are the fixed ones (release build)"),
+      made == ({"Lcom/storageplanner/core/ModelLimits;", "Lcom/storageplanner/app/Dev;"} if kind == "debug" else {"Lcom/storageplanner/core/ModelLimits;"}), str(sorted(made)))
 ext = sorted(r for r in refs if not r.startswith("Lcom/storageplanner/"))
 BAD = {
     "network": r"Ljava/net/|Ljavax/net/|okhttp|HttpURLConnection|Landroid/net/http|Landroid/net/wifi|WebView;->loadUrl\(Ljava/lang/String;Ljava/util/Map|WebView;->postUrl|WebView;->loadDataWithBaseURL",

@@ -225,12 +225,13 @@ public final class SettingsScreen extends Screen {
     private void modelTools(LinearLayout dev) {
         Ui.add(dev, Ui.text(a, "Limits on the trained model", 16, Ui.text, true), 20);
         Ui.add(dev, Ui.text(a, "All three are always on in the release build. Switched off here, they change this phone's real plan" + (TestMode.on() ? " (now: the test plan)." : "."), 13, Ui.text2, false), 2);
-        String[][] l = {{"Never add a delete", "Only the rules and you can put a file under delete."}, {"Never delete people, favourites and ID documents", "Matters only while it may add deletes."},
+        String[][] l = {{"Never add a delete", "Only the rules and you can put a file under delete. How sure it must be is set under Model and rules."}, {"Never delete people, favourites and ID documents", "Matters only while it may add deletes."},
                 {"Never spare a copy", "An extra copy the rules delete stays a delete."}};
         for (int i = 0; i < l.length; i++) {
             final String id = Dev.LIMITS[i];
             onOff(dev, l[i][0], l[i][1], Dev.limit(a, id), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { Dev.setLimit(a, id, on); } });
         }
+        action(dev, "Model and rules: where they disagree", com.storageplanner.R.drawable.ic_rules, new View.OnClickListener() { public void onClick(View v) { a.push(new ModelRulesScreen(a)); } });
         com.storageplanner.core.SureCount sure = TrainedModel.sureCount(a);
         Ui.add(dev, Ui.text(a, sure.size() == 0 ? "How often it is right when over 90% sure: counted at each clean-up, nothing yet for the model in use." : sure.words() + ".", 13, Ui.text2, false), 12);
         action(dev, TrainedModel.training() ? "Training…" : "Train now (from " + TrainedModel.TRY_NOW + " new choices)", com.storageplanner.R.drawable.ic_sparkle, new View.OnClickListener() {

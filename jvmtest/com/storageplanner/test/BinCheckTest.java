@@ -172,6 +172,14 @@ public final class BinCheckTest {
         // the trained model
         TasteModel.Says s = new TasteModel.Says(); s.action = s.label = "delete"; s.p = s.pDelete = 0.99;
         check("the trained model adds no delete for it, whatever it may do", new ModelLimits(false, false, false).action(new Plan(none, o, c).e.get(c.rel), s) == null);
+        for (boolean add : new boolean[]{false, true}) {
+            ModelLimits lim = new ModelLimits(!add, false, false, 0.85);
+            Plan p = new Plan(none, o, c);
+            FinalPlan.Entry e = p.e.get(c.rel);
+            Map<String, TasteModel.Says> all = new HashMap<String, TasteModel.Says>(); all.put(c.rel, s);
+            Disagree d = Disagree.of(new ArrayList<FinalPlan.Entry>(p.e.values()), all, lim);
+            check("nor at any strength, and it isn't on the page of model against rules", !lim.adds(e, s) && lim.action(e, s) == null && d.looked == 0 && d.modelDeletes() == 0);
+        }
         // what only looks like one
         FileItem big = file("DCIM/Camera/IMG_9_sp.jpg", "camera", 2000001, 90), far = file("Pictures/IMG_9_sp.jpg", "pictures", 10, 90), kind = file("DCIM/Camera/IMG_9_sp.pdf", "camera", 10, 90), bare = file("DCIM/Camera/_sp.jpg", "camera", 10, 90), empty = file("DCIM/Camera/IMG_9_sp.png", "camera", 0, 90);
         kind.type = "pdf";

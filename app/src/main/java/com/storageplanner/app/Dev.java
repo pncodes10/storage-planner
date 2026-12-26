@@ -23,7 +23,15 @@ final class Dev {
     /** What the trained model may not do: all limits, always, in a release build; here each can be switched off (Settings > Developer). */
     static com.storageplanner.core.ModelLimits limits(Context c) {
         if (!TOOLS) return com.storageplanner.core.ModelLimits.ALL;
-        return new com.storageplanner.core.ModelLimits(limit(c, LIMITS[0]), limit(c, LIMITS[1]), limit(c, LIMITS[2]));
+        return new com.storageplanner.core.ModelLimits(limit(c, LIMITS[0]), limit(c, LIMITS[1]), limit(c, LIMITS[2]),
+                com.storageplanner.core.ModelLimits.ADD_OVER[strength(c)]);
+    }
+
+    /** How strong its delete suggestions are (ModelLimits.STRENGTHS), soft until you choose. The plan changes only while it may add deletes. */
+    static int strength(Context c) { return Math.max(0, Math.min(2, c.getSharedPreferences("trained_model", 0).getInt("delete_strength", 0))); }
+    static void setStrength(Context c, int s) {
+        c.getSharedPreferences("trained_model", 0).edit().putInt("delete_strength", s).apply();
+        if (!limit(c, LIMITS[0])) { PlanStore.invalidate(); MainActivity.planChanged(); }
     }
 
     static final String[] LIMITS = {"limit_added_delete", "limit_protected_delete", "limit_spared_copy"};
@@ -33,6 +41,6 @@ final class Dev {
     /** Whether a saved screen (Screen.descriptor) is one of the developer tools: opened again only in a debug build. */
     static boolean screen(String d) {
         return d.equals("lab") || d.startsWith("lab:") || d.equals("sample") || d.equals("videolab") || d.equals("ziplab")
-                || d.equals("motionlab") || d.startsWith("gphotos");
+                || d.equals("motionlab") || d.startsWith("gphotos") || d.equals("modelrules");
     }
 }

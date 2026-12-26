@@ -42,3 +42,25 @@ Two corrections were tried in the cross-validation, fitted on the owner's rows o
 temperature of their own (85.7% right when sure) and a temperature with a shift toward delete (86.9%). Neither helps; 172 rows
 are too few. What does help is the training on the phone: from a base without the owner's rows, 138 of them take "right when
 sure" from 74.2% to 93.6%, and right on delete or not from 64.0% to 76.9% (`PhoneTrainingLab`, cross-validated).
+
+## Deletes of its own, by strength (debug builds)
+
+A release build never adds a delete. A debug build can (Settings > Developer > *Model and rules*), at one of three strengths
+the owner chose: over 95% (soft), 90% (mild) or 85% (aggressive) sure (`core/ModelLimits.ADD_OVER`). Counted here: pictures the
+rules leave, in the places the model knows, without people, favourites and ID documents; right means the label says delete
+(`strengths.py`).
+
+| over | the owner's 333 test labels, this model | the owner's 172 training labels, ten trainings | the 1,282 of the datasets, ten trainings |
+|---|---|---|---|
+| 95%, soft | 1 of 1 | 50 of 51 (98%), 1 to 12 a training | 271 of 279 (97%), 7 to 58 a training |
+| 90%, mild | 3 of 3 | 118 of 121 (98%), 3 to 22 | 668 of 713 (94%), 29 to 141 |
+| 85%, aggressive | 16 of 16 | 179 of 186 (96%), 8 to 27 | 1,052 of 1,183 (89%), 67 to 207 |
+
+The last two columns are cross-validated, ten times five folds, each training counted by itself: the phone has one model from
+one training, and an average of ten looks better than any of them.
+
+- There are few such pictures: 69 in the test (61 labelled delete), 48 in the training labels, 616 in the datasets. The owner
+  deletes nearly all of theirs, so the first two columns say little about a whole phone; the third is the better guess.
+- The strength changes how many come more than how good they are.
+- The same bar lets several times as many through from one training to the next. After a training on the phone the counts can
+  jump without the strength having been touched. The app shows the real counts.
