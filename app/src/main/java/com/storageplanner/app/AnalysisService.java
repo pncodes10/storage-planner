@@ -62,13 +62,14 @@ public final class AnalysisService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_STOP_CLEANUP.equals(action)) {
-            CleanupRun.stop = true;
+            CleanupRun.stop(getApplicationContext());
             if (!workerActive) stopSelf(startId);
             return START_NOT_STICKY;
         }
         if (ACTION_CLEANUP.equals(action)) {
             goForeground(cleanupNotification());
-            if (workerActive) { if (!CleanupRun.COPIES.equals(CleanupRun.phase)) stopSelf(startId); return START_NOT_STICKY; }
+            boolean on = CleanupRun.plan != null && CleanupRun.plan.making();        // only one you started just now: nothing goes on by itself
+            if (workerActive || !on) { if (!on) stopSelf(startId); return START_NOT_STICKY; }
             workerActive = true;
             new Thread(new Runnable() { public void run() { cleanup(); } }, "cleanup").start();
             return START_NOT_STICKY;
@@ -147,8 +148,10 @@ public final class AnalysisService extends Service {
                 wl.setReferenceCounted(false);
                 wl.acquire(WAKE_TIMEOUT_MS);
             }
+            final PowerManager.WakeLock lock = wl;
             CleanupRun.copies(getApplicationContext(), new CleanupRun.Progress() {
                 public void update() {
+                    try { if (lock != null) lock.acquire(WAKE_TIMEOUT_MS); } catch (Throwable ignored) {}      // its hour begins again with each file: there can be thousands
                     long now = SystemClock.uptimeMillis();
                     if (now - lastNotify >= 500) {
                         lastNotify = now;
@@ -166,12 +169,14 @@ public final class AnalysisService extends Service {
                     workerActive = false;
                     stopForeground(STOP_FOREGROUND_REMOVE);
                     CleanupRun.copiesFinished(getApplicationContext());
+                    CleanupRun r = CleanupRun.plan;
+                    boolean asks = r != null && r.waiting(), cut = r != null && r.cut();
                     if (MainActivity.current == null || !MainActivity.current.showing(CleaningScreen.class)) try {
                         NotificationManager nm = nm();
                         if (nm != null) nm.notify(ID_RESULT, builder(CH_RESULT).setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(openApp())
                                 .setSmallIcon(android.R.drawable.stat_notify_sdcard)
-                                .setContentTitle(CleanupRun.waiting() ? "Your clean-up waits for your answer" : "Your clean-up is done")
-                                .setContentText(CleanupRun.waiting() ? "Nothing moves to the Recycle bin before that. Tap to open Storage Planner." : "Tap to open Storage Planner.").build());
+                                .setContentTitle(asks ? "Your clean-up waits for your answer" : cut ? "Your clean-up was interrupted" : "Your clean-up is done")
+                                .setContentText(asks ? "Nothing moves to the Recycle bin before that. Tap to open Storage Planner." : cut ? "Tap to open Storage Planner and carry on." : "Tap to open Storage Planner.").build());
                     } catch (Throwable ignored) {}
                     stopSelf(lastStartId);
                 }
@@ -180,16 +185,16 @@ public final class AnalysisService extends Service {
     }
 
     private Notification cleanupNotification() {
-        int d = CleanupRun.copiesDone, t = CleanupRun.copiesTotal;
+        int d = CleanupRun.tried, t = CleanupRun.total;
         String cur = CleanupRun.current;
         Notification.Builder b = builder(CH_PROGRESS)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle("Making smaller copies · " + d + " of " + t)
-                .setContentText(CleanupRun.stop ? "Stopping after this file…" : cur != null ? cur : "Starting…")
+                .setContentText(CleanupRun.stopping() ? "Stopping after this file…" : cur != null ? cur : "Starting…")
                 .setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true)
                 .setContentIntent(openApp())
                 .setProgress(Math.max(1, t), Math.min(d, t), t <= 0);
-        if (!CleanupRun.stop) {
+        if (!CleanupRun.stopping()) {
             Intent ci = new Intent(this, AnalysisService.class).setAction(ACTION_STOP_CLEANUP);
             PendingIntent cp = PendingIntent.getService(this, 2, ci, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_pause), "Stop", cp).build());
@@ -234,7 +239,7 @@ public final class AnalysisService extends Service {
     }
 
     @Override public void onDestroy() {
-        if (workerActive) { AnalysisState.cancelled = true; CleanupRun.stop = true; }    // stopped by the system mid-way: end the worker cleanly
+        if (workerActive) { AnalysisState.cancelled = true; CleanupRun.serviceEnds(); }    // stopped by the system mid-way: end the worker cleanly
         super.onDestroy();
     }
 

@@ -46,9 +46,10 @@ final class NoticeTap {
             else a.carryOn();
             return;
         }
-        if (CleanupRun.busy()) {                                                      // perhaps the question for this very notification
+        if (!CleanupRun.known()) { CleanupRun.whenKnown(a, new Runnable() { public void run() { go(a); } }); return; }
+        if (CleanupRun.running() || CleanupRun.noteWaits()) {                         // perhaps the question for this very notification; the plan's own clean-up that waits is no hindrance
             kind = null;
-            if (!a.showing(CleaningScreen.class)) a.push(new CleaningScreen(a));
+            CleanupRun.show(a);
             return;
         }
         final Notices.Notice n = NoticeStore.get(a).find(kind, at);
@@ -66,25 +67,10 @@ final class NoticeTap {
     }
 
     /** A clean-up and an analysis don't go together: offers to pause it, and goes on when it has stopped. */
-    private static void pause(final MainActivity a) {
+    private static void pause(MainActivity a) {
         final String k = kind; final long t = at;
         kind = null;
-        new android.app.AlertDialog.Builder(a).setTitle("Pause the analysis?")
-                .setMessage("Files can only be moved while no analysis runs. What it has done is kept, and you can resume it afterwards.")
-                .setNegativeButton("Not now", null)
-                .setPositiveButton("Pause it", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
-                    if (AnalysisState.running) AnalysisState.cancelled = true;
-                    kind = k; at = t; tries = 0;
-                    paused(System.currentTimeMillis() + 5 * 60000L);
-                } }).show();
-    }
-
-    private static void paused(final long end) {
-        MainActivity a = MainActivity.current;
-        if (kind == null || a == null) return;
-        if (!AnalysisState.running) { go(a); return; }
-        if (System.currentTimeMillis() > end) { over(a, null, "The analysis is still busy. Tap the notification again when it has paused."); return; }
-        AnalysisState.UI.postDelayed(new Runnable() { public void run() { paused(end); } }, 300);
+        a.pauseFirst(new Runnable() { public void run() { kind = k; at = t; tries = 0; go(MainActivity.current); } });
     }
 
     private static void over(MainActivity a, String drop, String why) {
@@ -105,7 +91,7 @@ final class NoticeTap {
 
     private static void ask(final Notices.Notice n, final Set<String> fav, final int tries) {
         final MainActivity a = MainActivity.current;
-        if (a == null || CleanupRun.busy() || AnalysisState.running) return;
+        if (a == null || CleanupRun.running() || CleanupRun.noteWaits() || AnalysisState.running) return;
         if ((Session.rebuilding() || !PlanStore.ready(a)) && tries < 100) {            // new shots have just joined the plan
             AnalysisState.UI.postDelayed(new Runnable() { public void run() { ask(n, fav, tries + 1); } }, 150);
             return;

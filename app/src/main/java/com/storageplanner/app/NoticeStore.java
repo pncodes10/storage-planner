@@ -298,7 +298,7 @@ final class NoticeStore {
     // ------------------------------------------------------------------ Keep
     /** Keep, in the notification: that notification's files are never suggested again. Works without the plan. */
     static void keep(Context c, String kind, long at) {
-        if (CleanupRun.waitsFor(kind, at)) { CleanupRun.keepInstead(c); return; }          // the app is asking about these at the moment
+        if (CleanupRun.waitsFor(kind, at)) { CleanupRun.keepNote(c); return; }          // the app is asking about these at the moment
         Notices.Notice n = get(c).find(kind, at);
         if (n == null) { hide(c, kind); return; }      // an older one: nothing is known about it
         keep(c, n.items);

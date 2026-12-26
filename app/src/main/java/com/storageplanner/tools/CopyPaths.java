@@ -8,6 +8,9 @@ package com.storageplanner.tools;
 public final class CopyPaths {
     private CopyPaths() {}
 
+    /** The suffix of a clean-up's smaller copy: IMG_1.jpg -> IMG_1_sp.heic. */
+    public static final String SUFFIX = "_sp";
+
     /** The path without its extension: IMG_1.jpg -> IMG_1 (a name without a dot, or only a leading dot, is kept). */
     public static String base(String path) {
         int slash = path.lastIndexOf('/');

@@ -24,6 +24,8 @@ final class ResultFiles {
     private static final Object LOCK = new Object();
     /** Main thread: results are being loaded from disk. */
     static boolean loading;
+    /** Main thread: they were read once, whatever came of it. */
+    static boolean tried;
 
     private static AtomicFile file(Context c) { return new AtomicFile(new File(c.getFilesDir(), NAME)); }
 
@@ -102,13 +104,14 @@ final class ResultFiles {
                 final ResultStore.Saved fs = s; final UnitBuilder fub = ub;
                 AnalysisState.UI.post(new Runnable() {
                     public void run() {
-                        loading = false;
+                        loading = false; tried = true;
                         if (fs != null && fub != null && !Session.hasResults()) {
                             try {
                                 Session.set(fs.result, fub, fs.est, fs.appStats, fs.sdk);
                                 if (RulesStore.version() != rulesVersion) Session.rebuild(app, null);    // the rules were saved while the results loaded
                             } catch (Throwable t) { Session.result = null; Session.ub = null; }
                         }
+                        CleanupRun.goOn(app);
                         MainActivity.resultsLoaded();
                     }
                 });

@@ -257,12 +257,15 @@ COMPRESSORS = {"Lcom/storageplanner/tools/ImageCompressor;", "Lcom/storageplanne
                "Lcom/storageplanner/tools/ZipCompressor;", "Lcom/storageplanner/tools/MotionPhoto;",
                # 2.6: scanned PDFs saved again with smaller page pictures; removes only its own work file, renames the checked copy in
                "Lcom/storageplanner/tools/PdfShrinker;"}
+# 4.6: what a smaller copy left behind when the app was closed while it was made; works the names out itself and is called
+# from the clean-up only (checked below)
+LEFTOVERS = {"Lcom/storageplanner/tools/Leftovers;"}
 # 1.9: the Updater (update check + download) is the only network code, and it manages its own downloaded file
 # (removes old ones, renames the checked download into place) in the app's private cache.
 # 1.12: MirageModel is the second and last: one GET of the pinned Mirage model, hash-checked, kept in the app's private files folder.
 UPDATER = {"Lcom/storageplanner/app/Updater;", "Lcom/storageplanner/app/MirageModel;"}
 ALLOWED = {"deletes / renames files": {
-    "Ljava/io/File;->delete()Z": COMPRESSORS | UPDATER,
+    "Ljava/io/File;->delete()Z": COMPRESSORS | UPDATER | LEFTOVERS,
     "Ljava/io/File;->renameTo(Ljava/io/File;)Z": COMPRESSORS | UPDATER,
 }, "loads code / reflection": {
     # 1.11: the Mirage bridge (lib/arm64-v8a/libmirage.so, checked above), loaded by name from the APK only
@@ -313,6 +316,12 @@ starts = set().union(*[callers[r] for r in refs if r.startswith("Lcom/storagepla
 yes = set().union(*[callers[r] for r in refs if r.startswith("Lcom/storageplanner/app/CleanupRun;->yes(")] or [set()])
 check("files go to the bin only from CleanupRun, after a yes on the clean-up screen",
       starts == {"Lcom/storageplanner/app/CleanupRun;"} and yes == {"Lcom/storageplanner/app/CleaningScreen;"}, f"start from {sorted(starts)}, yes from {sorted(yes)}")
+left = set().union(*[callers[r] for r in refs if r.startswith("Lcom/storageplanner/tools/Leftovers;->")] or [set()]) - LEFTOVERS
+left = {re.sub(r"\$[^;]*;$", ";", x) for x in left}
+check("leftovers of a copy are removed only by CleanupRun", left == {"Lcom/storageplanner/app/CleanupRun;"}, str(sorted(left)))
+# 4.6: only test mode ends the app (its restart, and the button that ends it in the middle of a clean-up): not in a release build
+ends = {r: {re.sub(r"\$[^;]*;$", ";", x) for x in callers[r]} for r in ext if re.search(r"Ljava/lang/Runtime;->(exit|halt)\(|Ljava/lang/System;->exit\(|Landroid/os/Process;->(killProcess|sendSignal)\(", r)}
+check("nothing ends the app" + (" but test mode" if kind == "debug" else ""), not ends if kind != "debug" else all(v == {"Lcom/storageplanner/app/TestMode;"} for v in ends.values()), str(ends))
 sched = {r: callers[r] for r in ext if "JobScheduler;->schedule(" in r or "JobScheduler;->enqueue(" in r or "AlarmManager;->set" in r}
 check("only DailyJob sets a job, and nothing sets an alarm", all(v == {"Lcom/storageplanner/app/DailyJob;"} for v in sched.values()) and len(sched) == 1, str(sched))
 writes = [r for r in ext if re.search(r"FileOutputStream;-><init>|RandomAccessFile;-><init>", r)]

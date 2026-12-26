@@ -24,7 +24,7 @@ public final class ModelLimits {
      * back: its answers do not tell those apart.
      */
     public String action(FinalPlan.Entry e, TasteModel.Says s) {
-        if (s == null || !s.sure()) return null;
+        if (s == null || !s.sure() || e.unit != null && e.unit.smallCopyOf != null) return null;          // a clean-up's smaller copy goes by its original
         boolean suggested = FinalPlan.DELETE.equals(e.suggestedAction);
         if (s.delete() == suggested) return null;
         if (suggested) return noSparedCopy && s.copy ? null : FinalPlan.possible(e, FinalPlan.COMPRESS) ? FinalPlan.COMPRESS : FinalPlan.KEEP;

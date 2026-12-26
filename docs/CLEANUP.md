@@ -5,12 +5,41 @@ Only files you have **reviewed** are acted on, with the action you saw (`core/Re
 ## One question (4.6)
 The app asks once, for all files together, after the smaller copies are made and before anything moves (`CleanupRun.Ask`, on
 the clean-up screen). It says how many files go, how much that is, and which stay and why. Only the files in the question go.
-A no leaves every file where it is and in the plan. If you leave the screen, Home leads back to it.
+A no leaves every file where it is and in the plan. If you leave the screen or close the app, Home leads back to it.
+The question is made again whenever the plan, a choice or a reviewed mark has changed since: a file that has another action
+now, or isn't reviewed as it is now, stays, and the question says so.
 
 The app can't count on Android asking: newer versions of Android's media component show no dialog for a trash request from an
 app that has all-files access, as this one has; older versions still show theirs, after the app's question. An app can't tell
 beforehand, so it always asks itself. Up to 4.6.1 the app relied on Android's dialog, and on newer phones photos and videos
 went to the bin without one.
+
+## Its progress is kept (4.6)
+What has happened to each file is kept on the phone at every step (`core/Cleanup`, `CleanupStore`), so it is still known after
+the app was closed. Home shows a clean-up that runs or waits, with its three steps: the smaller copies, your answer, the
+Recycle bin. The clean-up screen shows the same, and below it every file with what has happened to it. After the end Home has
+one line on the last clean-up until you close it.
+
+| It was closed | What you find |
+|---|---|
+| While smaller copies were made | "Interrupted" and **Carry on**. The copies that are done are kept; the one that was being made begins again, unless it was finished. |
+| After "Stop after this file", or at the question | The question, with the same files. *Make the other 8 smaller first* goes on with the copies. |
+| While files moved | What is in the bin gets its line in History and leaves the plan. What is still in its place goes back to the question. A file that is in neither place is "no longer where it was"; the app doesn't claim to have moved it. |
+
+- **Nothing goes on by itself,** and your yes isn't kept: after a restart no file moves before the question is asked again.
+- **What waits holds nothing back.** The plan can change, an analysis can start or go on, notifications come. Only while copies are made
+  or files move are the plan, the analysis and the daily check held back. Files you review meanwhile come in the next clean-up.
+- **What ends it:** the question (yes or no), or *Start over*, which says so first and leaves every file and copy where it is. After a
+  new analysis its question is made again: files that are the same and planned as you reviewed them still go, the others stay.
+- **Files:** `cleanup.tsv` is the whole of it, written at each step and before the first file moves. `cleanup-steps.tsv` has a line for each copy begun and
+  done since; each line carries the number of the whole text it belongs to, so an older one counts for nothing. A notification's
+  clean-up has two files of its own, from its yes on.
+- **Leftovers:** a copy that was cut off leaves a hidden work file beside the original and samples in the app's private `cleanup-work`. `tools/Leftovers`
+  removes these two and nothing else: it works the names out from the original's path.
+- **History and what is learned:** a file gets its history line once, however often the app is closed, and each choice is learned from at most once.
+
+To test it, Settings > Developer has two buttons in test mode: *End the app during the next copy* and *End the app after the
+first moved files*.
 
 ### From a notification
 **Delete** in a daily notification (or a tap on it) opens the same screen with the same question, for that notification's files
@@ -19,6 +48,9 @@ never suggest again*.
 - What the notification showed counts as the review of its files, in this clean-up only. No mark, choice or day changes before a
   file is in the bin: after a no (here or to Android's own question), when a file can't be moved, or when the app is closed
   while the question waits, it is in the plan exactly as before. After a no those files come in no notification for a week.
+- It goes beside a clean-up of the plan that waits, and doesn't change it. While that one makes copies, the notification's question waits
+  until they are done or stopped, and says so. A file of both that this one moved is taken out of the other.
+- Closed in the middle of its move, it is over: what is in the bin is noted, the rest is in the plan as before, and no question comes back.
 - While an analysis runs nothing can move: the app offers to pause it, and asks its question once it has stopped.
 - Before the question each file is looked at again (`NoticeTap`): still the same file, still suggested for the same reason,
   nothing in it to protect. Then comes the last check below.
@@ -35,7 +67,8 @@ each request to Android and each file moved without one.
   delete yourself needs any other copy of the group. A file that goes for a reason of its own (an old meme) needs none.
 - **Installers:** one that goes because the app is installed stays if the app was removed meanwhile. An extra installer of an
   app you don't have needs the one that stays, on the phone and unchanged.
-- **Made smaller:** the new copy is there, whole.
+- **Made smaller:** the new copy is there, whole. That copy never goes in the same clean-up, even when you set it to delete: it takes the
+  original's place.
 
 A file also needs to be reviewed still: when a rule edited meanwhile gives it another action or another reason, it stays.
 
@@ -62,8 +95,13 @@ requests stay forbidden.
 3. Once the copies are made, the originals go to the Recycle bin in the same request as the files to remove.
 
 Copies are made in the background service (`AnalysisService`, action `CLEANUP`), one file at a time. You can stop
-it between files. If you say no to the question, the copies stay, and the next clean-up uses them instead of making
+it between files, and make the others later. If you say no to the question, the copies stay, and the next clean-up uses them instead of making
 them again.
+
+**A smaller copy changes nothing in the plan while its original is there** (`core/SmallCopies`), whether the clean-up waits for your
+answer or you said no. An analysis finds it (`NAME_sp.ext` next to `NAME.ext`, the same kind of file, smaller), but it is compared with
+nothing: it is no better shot of the same moment, no identical copy and no sent copy, and doesn't count in how sharp your photos are.
+Nothing is suggested for it either; you can delete it yourself. Once the original is gone it is a file like any other.
 
 ## After
 - The files it is done with leave the plan (`core/Settled`): removed, made smaller, kept by you, or never to be made smaller
@@ -72,7 +110,7 @@ them again.
 - **Summary**: space freed, files removed, files made smaller, files you keep, and what was left alone and why.
 - **See what changed**: every file of that clean-up. A file made smaller shows the original on the left and the new
   copy on the right.
-- **History** (Clean up > More, or the summary): every clean-up, searchable by file name. A name copied from the
+- **History** (from Home as soon as it has a line, or the summary): every clean-up, searchable by file name. A name copied from the
   Recycle bin (`.trashed-1712345678-IMG_2041.jpg`) works as it is. Files you kept are listed too. Tap a file to see what happened and why, and to
   open the new copy or the original in the bin.
 
