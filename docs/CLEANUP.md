@@ -67,8 +67,8 @@ each request to Android and each file moved without one.
   delete yourself needs any other copy of the group. A file that goes for a reason of its own (an old meme) needs none.
 - **Installers:** one that goes because the app is installed stays if the app was removed meanwhile. An extra installer of an
   app you don't have needs the one that stays, on the phone and unchanged.
-- **Made smaller:** the new copy is there, whole. That copy never goes in the same clean-up, even when the plan has it as a worse shot of
-  the same moment or you set it to delete: it takes the original's place.
+- **Made smaller:** the new copy is there, whole. That copy never goes in the same clean-up, even when you set it to delete: it takes the
+  original's place.
 
 A file also needs to be reviewed still: when a rule edited meanwhile gives it another action or another reason, it stays.
 
@@ -97,6 +97,11 @@ requests stay forbidden.
 Copies are made in the background service (`AnalysisService`, action `CLEANUP`), one file at a time. You can stop
 it between files, and make the others later. If you say no to the question, the copies stay, and the next clean-up uses them instead of making
 them again.
+
+**A smaller copy changes nothing in the plan while its original is there** (`core/SmallCopies`), whether the clean-up waits for your
+answer or you said no. An analysis finds it (`NAME_sp.ext` next to `NAME.ext`, the same kind of file, smaller), but it is compared with
+nothing: it is no better shot of the same moment, no identical copy and no sent copy, and doesn't count in how sharp your photos are.
+Nothing is suggested for it either; you can delete it yourself. Once the original is gone it is a file like any other.
 
 ## After
 - The files it is done with leave the plan (`core/Settled`): removed, made smaller, kept by you, or never to be made smaller
