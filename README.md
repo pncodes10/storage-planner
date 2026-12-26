@@ -256,17 +256,18 @@ learner of 3.2 and the trained model of 3.5 to 3.13.
   `files/dataset.tsv` (`core/Dataset`), one per picture, with the picture's tags, what the rules suggested, what you really chose,
   and whether you decided on purpose (`you`: a swipe or a button on a card, a tap or a long press on a tile, Keep, a notification's
   answer; `label`) or only scrolled past or marked a whole section (`seen`; `ReviewMarks.decide` and `mark`). The same answer
-  for the same picture again is no new row. Nothing leaves the phone.
+  for the same picture again is no new row, and scrolling past never replaces an answer given on purpose. Nothing leaves the phone.
 - **Which rows it learns from** is one setting, `Dataset.learns`: `UNSURE` (as shipped: the model had no answer, was not more than
   90% sure, or was wrong), `PURPOSE` (only what you decided on purpose, whether the model knew it or not) or `ALL`. The rest is
   recorded and stays `aside`. The words in Settings follow the setting. In a file from before 4.7 a picture that agrees with the
-  rule counts as only seen, because nobody can tell any more.
+  rule counts as only seen, because nobody can tell any more. Changing the setting later is safe for what you decided on purpose:
+  what `UNSURE` left aside is new when the file is read under `PURPOSE` or `ALL`.
 - **When it trains** (`core/TasteTrainer`): at 200 new rows. A random fifth is held back; a new model starts from the base's
   weights, learns from the other new rows and everything learned before, every row counting the same, and is compared with
   the model in use on the held-back rows. More of them right: it is used (`files/model-phone.tsv`). If not, the rows wait, and at
   400 the new model is used whatever it scores. A new base starts again from its own weights with your rows, and as good as the
   model in use is good enough. A place the base does not know joins at 30 rows. From 50 new rows you can start a round yourself
-  (*Train it now*), once between two that start by themselves: every look at a few held-back rows can be won by chance (when
+  (*Train it now*), once before the round at 200 and not on the way from there to 400: every look at a few held-back rows can be won by chance (when
   nothing can be better: 26.7% at 200 alone, 37.5% with one at 50 before it, 61% with 50, 100, 150 and 200).
   "Delete" means more likely a delete than everything else together (`Says.delete`), here, in the plan and in the
   trainer on the computer. Its settings are constants, chosen on a computer (`jvmtest/.../PhoneTrainingLab`): `PULL` 0.2 (how strongly it is held near the

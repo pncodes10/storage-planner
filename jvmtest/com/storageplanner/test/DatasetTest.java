@@ -131,6 +131,34 @@ public final class DatasetTest {
         check("the same, but on purpose now: noted; new only when it didn't count before", e.addCleanup(three, none, 3, new Random(1)) == 1 && e.get("x").own() && e.get("x").state() == LEARNED && e.get("y").own() && e.get("y").state() == NEW && e.get("z").own() && e.get("z").state() == LEARNED);
         check("a label for a picture that was only recorded counts", e.put(row("q", "keep", Dataset.SEEN), ASIDE) && e.label(row("q", "keep", Dataset.LABEL)) && e.get("q").state() == NEW && !e.label(row("q", "keep", Dataset.LABEL)));
 
+        // ---- an answer given on purpose stays when the picture is only scrolled past afterwards
+        for (Dataset.Learns set : Dataset.Learns.values()) for (String src : new String[]{Dataset.LABEL, Dataset.YOU}) for (Dataset.State st : new Dataset.State[]{NEW, LEARNED, ASIDE}) try {
+            Dataset.learns = set;
+            Dataset k = new Dataset(); k.put(row("a", "delete", src), st); k.put(row("b", "delete", src), st); k.put(row("c", "delete", src), st);
+            Map<Dataset.Row, Dataset.State> in = new LinkedHashMap<Dataset.Row, Dataset.State>();
+            in.put(row("a", "keep", Dataset.SEEN), NEW); in.put(row("b", "keep", Dataset.YOU), NEW);
+            Dataset.Row big = row("c", "keep", Dataset.SEEN); in.put(new Dataset.Row(big.path, big.place, big.type, big.sizeKb + 1, big.label, big.source, big.rules, big.reason, big.rule, big.saw, big.tags, big.when), NEW);
+            int fresh2 = k.addCleanup(in, Collections.<Dataset.Row, Dataset.State>emptyMap(), 9, new Random(1));
+            check(set + ", " + src + ", " + st + ": stays; another answer on purpose or a changed file replaces it", fresh2 == 2 && k.get("a").label.equals("delete") && k.get("a").source.equals(src) && k.get("a").state() == st
+                    && k.get("b").label.equals("keep") && k.get("b").state() == NEW && k.get("c").label.equals("keep"));
+        } finally { Dataset.learns = Dataset.Learns.UNSURE; }
+
+        // ---- the setting changes later: nothing decided on purpose is aside for good
+        Dataset u = new Dataset(); String[] img = {Tags.KIND + "=" + Tags.IMAGE};
+        for (int i = 0; i < 3; i++) u.put(new Dataset.Row("knew" + i, "camera", "jpeg", 1, "delete", Dataset.YOU, "delete", "", "", "", img, i), ASIDE);
+        u.put(new Dataset.Row("passed", "camera", "jpeg", 1, "delete", Dataset.SEEN, "delete", "", "", "", img, 5), ASIDE);
+        u.put(new Dataset.Row("passed new", "camera", "jpeg", 1, "delete", Dataset.SEEN, "delete", "", "", "", img, 5), NEW);
+        u.put(new Dataset.Row("zip", "download", "zip", 1, "keep", Dataset.YOU, "delete", "", "", "", new String[]{"kind=other"}, 6), ASIDE);
+        check("under the same setting: as it was", Dataset.fromText(u.toText()).toText().equals(u.toText()));
+        for (Dataset.Learns set : new Dataset.Learns[]{Dataset.Learns.PURPOSE, Dataset.Learns.ALL}) try {
+            Dataset.learns = set; Dataset v = Dataset.fromText(u.toText());
+            check(set + ": what the model knew already is new, a zip isn't", v.count(NEW) == (set == Dataset.Learns.ALL ? 4 : 3) && v.get("knew0").state() == NEW && v.get("zip").state() == ASIDE && v.get("passed").state() == ASIDE && v.size() == 6);
+            check(set + ": and stays so", Dataset.fromText(v.toText()).toText().equals(v.toText()));
+        } finally { Dataset.learns = Dataset.Learns.UNSURE; }
+        Dataset lots = new Dataset(); for (int i = 0; i < 700; i++) lots.put(new Dataset.Row("l" + i, "camera", "jpeg", 1, "delete", Dataset.YOU, "delete", "", "", "", img, i), ASIDE);
+        try { Dataset.learns = Dataset.Learns.PURPOSE; lots = Dataset.fromText(lots.toText()); check("many at once: 400 new, the older ones in the complete set, none lost", lots.count(NEW) == 400 && lots.count(LEARNED) == 300 && lots.get("l0").state() == LEARNED); }
+        finally { Dataset.learns = Dataset.Learns.UNSURE; }
+
         // ---- a round you start yourself
         Dataset h = filled(49);
         check("49: not yet", !h.byHand() && h.handLeft());
@@ -143,8 +171,8 @@ public final class DatasetTest {
         h.put(row("p199", "keep", Dataset.YOU), NEW);
         check("200 starts by itself", h.due() && !h.byHand());
         h.notBetter();
-        check("that one not better either: once more by hand before 400", h.needed() == 400 && h.byHand() && Dataset.fromText(h.toText()).byHand());
-        h.notBetterByHand(); h.learned(h.rows(NEW), Collections.<Dataset.Row>emptyList());
+        check("that one not better either: no button before 400", h.needed() == 400 && !h.byHand() && !h.handLeft() && !Dataset.fromText(h.toText()).handLeft());
+        h.learned(h.rows(NEW), Collections.<Dataset.Row>emptyList());
         check("after one that is used it starts again from 0", h.handLeft() && !h.byHand() && h.count(NEW) == 0);
         h.notBetterByHand(); h.matched(5); check("matched with the same model: still tried", !h.handLeft()); h.matched(0); check("another model: not tried", h.handLeft());
 

@@ -119,7 +119,7 @@ public final class SettingsScreen extends Screen {
                 TrainedModel.use(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { TrainedModel.setUse(a, on); refresh(); } });
         onOff(tm, "Learn from my choices", "Learns what you delete and what you leave. It stays on your phone.",
                 "It learns after a clean-up, and when you label pictures in Train the model.\n\n"
-                + "After " + com.storageplanner.core.Dataset.ROUND + " new choices it trains itself again. From " + com.storageplanner.core.Dataset.HAND + " you can start it yourself, once in between. The new one is used if it did better on some of your choices that it hadn't seen. If not, it waits for "
+                + "After " + com.storageplanner.core.Dataset.ROUND + " new choices it trains itself again. From " + com.storageplanner.core.Dataset.HAND + " you can start it yourself, once before that. The new one is used if it did better on some of your choices that it hadn't seen. If not, it waits for "
                 + com.storageplanner.core.Dataset.LAST + " new choices, and is then used.\n\n"
                 + "The advice on your rules (Settings, Your rules) counts the same choices. With this off, neither gets new ones. What it has learned stays.",
                 PlanStore.learning(a), new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean on) { PlanStore.setLearning(a, on); refresh(); } });

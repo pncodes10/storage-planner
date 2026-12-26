@@ -39,8 +39,8 @@ public final class Dataset {
     public static final String YOU = "you", LABEL = "label", SEEN = "seen";
     /** New rows a training round needs, and how many the second, last one needs (its model is taken whatever it scores). */
     public static final int ROUND = 200, LAST = 400;
-    /** You can start a round yourself from this many, once between two that start by themselves: with each look at a few rows held
-     *  back a model can win by chance (about 1 in 5; 37.5% for this one and the one at ROUND together). */
+    /** You can start a round yourself from this many, once before the one at ROUND and not on the way from there to LAST: with each look
+     *  at a few rows held back a model can win by chance (26.7% at ROUND alone, 37.5% for both together, about half for a third look). */
     public static final int HAND = 50;
     /** At most this many rows; the oldest looked-at ones go first, then the oldest of all. New ones never. */
     public static final int MAX = 20000;
@@ -98,7 +98,7 @@ public final class Dataset {
     public int needed() { return tried ? LAST : ROUND; }
     /** Whether you can start a round yourself now; handLeft: or could, with enough new rows. */
     public boolean byHand() { return handLeft() && fresh >= HAND && !due(); }
-    public boolean handLeft() { return !hand; }
+    public boolean handLeft() { return !hand && !tried; }
 
     // ------------------------------------------------------------------ rows coming in
 
@@ -150,7 +150,8 @@ public final class Dataset {
      * After a clean-up: the rows of the files it carried out (own) and of the pictures you looked at and left (seen, new at
      * most as many as pictures it carried out, picked at random, the rest aside: one look down a long list must not outweigh
      * your choices). Added in random order, so what is held back later is not one evening's work. The same answer again for the
-     * same file is no new one, unless it counts for the training only now. Returns how many are new.
+     * same file is no new one, unless it counts for the training only now. Scrolling past never replaces an answer given on
+     * purpose, unless the file itself has changed. Returns how many are new.
      */
     public int addCleanup(Map<Row, State> own, Map<Row, State> seen, int pictures, Random rnd) {
         Map<Row, State> all = new java.util.IdentityHashMap<Row, State>(own);
@@ -169,6 +170,7 @@ public final class Dataset {
     /** One row of a clean-up; true when it is a new one. */
     private boolean come(Row r, State s) {
         Row old = by.get(r.path);
+        if (old != null && old.own() && !r.own() && old.sizeKb == r.sizeKb) return false;
         if (old != null && old.label.equals(r.label) && old.sizeKb == r.sizeKb && (old.state != State.ASIDE || s != State.NEW)) {      // the same answer again
             if (!old.own() && r.own()) add(r, old.state);                  // but on purpose this time
             return false;
@@ -210,14 +212,17 @@ public final class Dataset {
 
     /**
      * Rows from before 4.7 (old), when a picture scrolled past was saved as one you decided: those that agree with the rule are
-     * SEEN now. And, always: where only decisions on purpose count, what was only seen isn't learned from any more.
+     * SEEN now. And, always, what another setting of learns has left: where only decisions on purpose count, what was only seen isn't
+     * learned from any more; and where they all count, those the model knew already are new now, not aside for good.
      */
     void fit(boolean old) {
         for (Map.Entry<String, Row> e : by.entrySet()) {
             if (old && YOU.equals(e.getValue().source) && e.getValue().picture() && e.getValue().label.equals(e.getValue().rules)) e.setValue(e.getValue().seen());
             if (learns == Learns.PURPOSE && !e.getValue().own()) e.getValue().state = State.ASIDE;
+            if (learns != Learns.UNSURE && e.getValue().own() && e.getValue().picture() && e.getValue().state == State.ASIDE) e.getValue().state = State.NEW;
         }
         recount();
+        settle();
     }
 
     /** A copy to save or train on in another thread. */
