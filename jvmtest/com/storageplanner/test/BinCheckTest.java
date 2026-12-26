@@ -81,7 +81,114 @@ public final class BinCheckTest {
         if (fails > 0) System.exit(1);
     }
 
+    /** The plan of these files, straight away and once more after the app was closed: from what is saved on the phone. */
+    static List<Plan> plans(Map<String, String> choices, FileItem... l) throws Exception {
+        List<Plan> out = new ArrayList<Plan>();
+        out.add(new Plan(choices, l));
+        ResultStore.Saved s = new ResultStore.Saved();
+        s.result = new Scanner.Result(); s.result.now = NOW; s.result.files.addAll(Arrays.asList(l)); s.est = new Estimates(); s.sdk = 34;
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        ResultStore.write(b, s);
+        List<FileItem> r = ResultStore.read(new java.io.ByteArrayInputStream(b.toByteArray())).result.files;
+        check("all files are read back", r.size() == l.length);
+        out.add(new Plan(choices, r.toArray(new FileItem[0])));
+        return out;
+    }
+
+    static String says(Plan p, FileItem f) { FinalPlan.Entry e = p.e.get(f.rel); return e.action + (e.option == null ? "" : " " + e.option.technique + " " + e.option.why); }
+
+    static FileItem small(FileItem o, String ext, int size) throws Exception {
+        FileItem s = file(o.rel.substring(0, o.rel.lastIndexOf('.')) + com.storageplanner.tools.CopyPaths.SUFFIX + "." + ext, o.area, size, (NOW - o.mtime) / (double) DAY);
+        s.type = ext; s.width = o.width; s.height = o.height; s.hasPhash = o.hasPhash; s.phash = o.phash; s.sharp = o.sharp;
+        return s;
+    }
+
+    /** Item 27: the smaller copies a clean-up made change nothing in the plan while their originals are there. */
+    static void ownCopies() throws Exception {
+        Map<String, String> none = new HashMap<String, String>();
+        check("the suffix is the clean-up's", SmallCopies.SUFFIX.equals(com.storageplanner.tools.CopyPaths.SUFFIX));
+        // a photo to make smaller, alone; the copy is the sharper "shot" (as on the phone: "practically the same shot" was enough)
+        FileItem o = file("DCIM/Camera/IMG_9.jpg", "camera", 2000000, 90), other = file("DCIM/Camera/IMG_10.jpg", "camera", 2100000, 300);
+        o.width = other.width = 1000; o.height = other.height = 800;
+        shot(o, 0x33CC33CC33CC33CCL, 900); shot(other, 0x0F0F0F0F0F0F0F0FL, 900);
+        String before = says(new Plan(none, o, other), o);
+        check("a photo to make smaller: " + before, before.startsWith("compress "));
+        for (String ext : new String[]{"webp", "heic"}) {
+            FileItem c = small(o, ext, 500000);
+            c.phash ^= 1; c.sharp = 950;
+            for (FileItem[] l : new FileItem[][]{{o, c, other}, {c, o, other}}) for (Plan p : plans(none, l)) {
+                check("its smaller copy (" + ext + ") is there: the same suggestion, " + says(p, l == null ? o : p.files.get(o.rel)), before.equals(says(p, o)));
+                check("nothing is suggested for the copy", "keep".equals(says(p, c)) && p.e.get(c.rel).suggested == null);
+                check("no group of similar shots", p.ub.det.burstGroups == 0);
+                check("the card says why: " + Piles.why(p.e.get(c.rel)), Piles.why(p.e.get(c.rel)).contains("smaller copy of IMG_9.jpg"));
+                ReviewMarks m = new ReviewMarks(); m.mark(new Plan(none, o, other).e.get(o.rel));
+                check("the mark of the original still counts", m.counts(p.e.get(o.rel)));
+            }
+            // an analysis that runs or is paused: the copy is listed, not looked at yet
+            c.pending = true;
+            Plan p = new Plan(none, o, c, other);
+            check("not analysed yet: the same suggestion", before.equals(says(p, o)) && p.ub.det.waiting.isEmpty());
+            c.pending = false;
+            // the original is gone: a photo like any other
+            FileItem twin = file("DCIM/Camera/IMG_11.jpg", "camera", 1900000, 90); twin.width = 1000; twin.height = 800; shot(twin, o.phash, 500);
+            p = new Plan(none, c, twin);
+            check("without its original it is compared again: the worse shot goes", p.deletes(twin, Techniques.BURSTS) && p.ub.det.smallCopyOf.isEmpty());
+            // a real worse shot beside both: still found, measured against the original
+            for (Plan q : plans(none, o, c, twin)) check("a worse shot goes for the original, not for the copy", q.deletes(twin, Techniques.BURSTS) && o.rel.equals(q.ub.det.burstExtraOf.get(twin.rel)) && before.equals(says(q, o)) && "keep".equals(says(q, c)));
+            c.pending = true;
+            check("... also while the copy waits for its turn", new Plan(none, o, c, twin).deletes(twin, Techniques.BURSTS));
+            c.pending = false;
+        }
+        // copies are softer: many of them must not move the line for "blurry"
+        List<FileItem> cam = new ArrayList<FileItem>(), more = new ArrayList<FileItem>();
+        for (int i = 0; i < 12; i++) { FileItem f = file("DCIM/Camera/B_" + i + ".jpg", "camera", 50000, 400 + 10 * i); shot(f, 0x1111111111111111L * i ^ 0x00FF00FF0FF00FF0L >> i, i == 0 ? 200 : 1000); cam.add(f); }
+        for (FileItem f : cam) { FileItem c = small(f, "webp", 20000); c.sharp = 300; more.add(c); }
+        Plan a = new Plan(none, cam.toArray(new FileItem[0]));
+        more.addAll(cam);
+        for (Plan b : plans(none, more.toArray(new FileItem[0]))) {
+            boolean same = true;
+            for (FileItem f : cam) same &= says(a, f).equals(says(b, f));
+            check("twelve copies: every photo has the suggestion it had", same && a.ub.det.blurry.equals(b.ub.det.blurry) && b.ub.det.blurry.contains(cam.get(0).rel));
+        }
+        // the copy a chat got: of the original, and an exact copy of a smaller copy
+        FileItem sent = file("WhatsApp/Media/WhatsApp Images/Sent/IMG-5.jpg", "wa_sent", 60000, 89); sent.width = 1000; sent.height = 800; shot(sent, o.phash, 500);
+        FileItem c = small(o, "webp", 500000), away = file("Download/kept.webp", "download", 500000, 5), sentSmall = small(sent, "webp", 30000);
+        away.type = "webp"; c.sha256 = away.sha256 = "aa";
+        for (Plan p : plans(none, c, o, other, sent, sentSmall, away)) {
+            check("the sent copy goes for the original", p.deletes(sent, Techniques.SENT) && o.rel.equals(p.ub.det.sentCopyOf.get(sent.rel)));
+            check("a smaller copy of a sent photo isn't one more sent copy", "keep".equals(says(p, sentSmall)));
+            check("a file equal to a smaller copy isn't its extra, and the other way round", p.ub.det.duplicateOf.isEmpty() && "keep".equals(says(p, c)));
+        }
+        // videos and PDFs
+        FileItem v = file("DCIM/Camera/VID_1.mp4", "camera", 90000, 50), sv = file("WhatsApp/Media/WhatsApp Video/Sent/VID-2.mp4", "wa_sent_video", 30000, 49);
+        for (FileItem f : Arrays.asList(v, sv)) { f.type = "mp4"; f.durationMs = 20000; f.videoVersion = VideoCheck.VERSION; f.vHashed = true; f.vHash = 5; }
+        FileItem vc = small(v, "mp4", 40000);
+        vc.durationMs = 20000; vc.videoVersion = VideoCheck.VERSION; vc.vHashed = true; vc.vHash = 5;
+        for (Plan p : plans(none, vc, v, sv)) check("a sent video is a copy of the original, not of the smaller copy", v.rel.equals(p.ub.det.sentCopyOf.get(sv.rel)) && "keep".equals(says(p, vc)));
+        // yours to delete
+        Map<String, String> del = new HashMap<String, String>();
+        del.put(c.rel, FinalPlan.DELETE);
+        check("you may delete a smaller copy yourself", new Plan(del, o, c, other).deletes(c, null));
+        // the trained model
+        TasteModel.Says s = new TasteModel.Says(); s.action = s.label = "delete"; s.p = s.pDelete = 0.99;
+        check("the trained model adds no delete for it, whatever it may do", new ModelLimits(false, false, false).action(new Plan(none, o, c).e.get(c.rel), s) == null);
+        for (boolean add : new boolean[]{false, true}) {
+            ModelLimits lim = new ModelLimits(!add, false, false, 0.85);
+            Plan p = new Plan(none, o, c);
+            FinalPlan.Entry e = p.e.get(c.rel);
+            Map<String, TasteModel.Says> all = new HashMap<String, TasteModel.Says>(); all.put(c.rel, s);
+            Disagree d = Disagree.of(new ArrayList<FinalPlan.Entry>(p.e.values()), all, lim);
+            check("nor at any strength, and it isn't on the page of model against rules", !lim.adds(e, s) && lim.action(e, s) == null && d.looked == 0 && d.modelDeletes() == 0);
+        }
+        // what only looks like one
+        FileItem big = file("DCIM/Camera/IMG_9_sp.jpg", "camera", 2000001, 90), far = file("Pictures/IMG_9_sp.jpg", "pictures", 10, 90), kind = file("DCIM/Camera/IMG_9_sp.pdf", "camera", 10, 90), bare = file("DCIM/Camera/_sp.jpg", "camera", 10, 90), empty = file("DCIM/Camera/IMG_9_sp.png", "camera", 0, 90);
+        kind.type = "pdf";
+        check("bigger, in another folder, another kind of file, only the suffix, empty: not ours", SmallCopies.of(Arrays.asList(o, big, far, kind, bare, empty)).isEmpty());
+        check("a copy of a copy", SmallCopies.of(Arrays.asList(o, c, file("DCIM/Camera/IMG_9_sp_sp.webp", "camera", 10, 90))).size() == 2);
+    }
+
     static void run() throws Exception {
+        ownCopies();
         Map<String, String> none = new HashMap<String, String>();
         String wa = "WhatsApp/Media/WhatsApp Images/";
 
@@ -180,7 +287,7 @@ public final class BinCheckTest {
         sp.delete();
         check("unless the smaller one is missing", BinCheck.NO_COPY.equals(new BinCheck(both, DISK).refuse(bigCopy.abs)));
 
-        // ---- a photo and its smaller copy from an earlier clean-up: the copy looks like another shot of the same moment
+        // ---- a photo and its smaller copy from an earlier clean-up, in one clean-up
         FileItem img = file("DCIM/Camera/IMG_1.jpg", "camera", 9500, 40), small = file("DCIM/Camera/IMG_1_sp.webp", "camera", 3000, 40);
         shot(img, 0x33CC33CC33CC33CCL, 900); shot(small, 0x33CC33CC33CC33CDL, 700); small.type = "webp";
         for (int turn = 0; turn < 2; turn++) {                 // as the plan has it, then with the copy set to delete by the person
@@ -188,9 +295,9 @@ public final class BinCheckTest {
             if (turn == 1) del.put(small.rel, FinalPlan.DELETE);
             p = new Plan(del, img, small);
             String what = turn == 0 ? "" : ", also when you set the copy to delete";
-            check("the smaller copy is planned as a worse shot" + what, p.deletes(small, turn == 0 ? Techniques.BURSTS : null) && !p.deletes(img, null));
+            check("the plan deletes the smaller copy only when you said so" + what, p.deletes(small, null) == (turn == 1) && !p.deletes(img, null));
             cs = new BinCheck.Copies(p.ub.det, p.files);
-            BinCheck.Item o = new BinCheck.Item(img, small.abs, 3000), k = BinCheck.Item.of(p.e.get(small.rel), cs);
+            BinCheck.Item o = new BinCheck.Item(img, small.abs, 3000), k = turn == 0 ? new BinCheck.Item(small, Collections.singletonList(img)) : BinCheck.Item.of(p.e.get(small.rel), cs);
             for (List<BinCheck.Item> order : Arrays.asList(Arrays.asList(o, k), Arrays.asList(k, o))) {
                 c = new BinCheck(order, DISK);
                 check("the original goes, its smaller copy stays" + what, c.refuse(img.abs) == null && BinCheck.IS_SMALLER.equals(c.refuse(small.abs)));
