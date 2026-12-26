@@ -344,6 +344,9 @@ public final class SettingsScreen extends Screen {
         switch (com.storageplanner.core.Dataset.learns) {
             case PURPOSE: return "Only choices you made on purpose count: a swipe or a button on a card, a tap or a long press on a picture, Keep, your answer to a notification, and labels in Train the model.";
             case ALL: return "Every picture you reviewed counts.";
+            case MISSED: return "A choice counts as new when the model wasn't sure about that picture and was wrong.";
+            case UNSURE_PURPOSE: return "Only choices you made on purpose count, and only where the model wasn't sure about that picture, or was wrong.";
+            case MISSED_PURPOSE: return "Only choices you made on purpose count, and only where the model wasn't sure about that picture and was wrong.";
             default: return "A choice counts as new when it can teach the model something: the model wasn't sure about that picture, or was wrong.";
         }
     }

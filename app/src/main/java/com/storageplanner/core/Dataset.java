@@ -29,8 +29,11 @@ public final class Dataset {
     public enum State { NEW, LEARNED, HELD, ASIDE }
 
     /** Which decisions on pictures the model learns from: only those it wasn't sure of or got wrong; only those you made on purpose
-     *  (YOU, LABEL), whether it knew them or not; every one. */
-    public enum Learns { UNSURE, PURPOSE, ALL }
+     *  (YOU, LABEL), whether it knew them or not; every one. To try out: only those it wasn't sure of and got wrong; and the same two of
+     *  the model's answers, but only where you decided on purpose. */
+    public enum Learns { UNSURE, PURPOSE, ALL, MISSED, UNSURE_PURPOSE, MISSED_PURPOSE;
+        boolean purpose() { return this == PURPOSE || this == UNSURE_PURPOSE || this == MISSED_PURPOSE; }
+    }
     /** THE setting: everything that depends on it (what is new, what an earlier build left, the words in Settings) follows. Only tests change it. */
     public static Learns learns = Learns.UNSURE;
 
@@ -113,8 +116,10 @@ public final class Dataset {
     }
 
     private static boolean teaches(TasteModel.Says says, String label, boolean purpose) {
-        if (learns == Learns.PURPOSE) return purpose;
-        return learns == Learns.ALL || says == null || !says.sure() || says.delete() != FinalPlan.DELETE.equals(label);
+        if (learns.purpose() && !purpose) return false;
+        if (learns == Learns.PURPOSE || learns == Learns.ALL || says == null) return true;       // no answer: neither sure nor right
+        boolean wrong = says.delete() != FinalPlan.DELETE.equals(label);
+        return learns == Learns.MISSED || learns == Learns.MISSED_PURPOSE ? !says.sure() && wrong : !says.sure() || wrong;
     }
 
     /** Keeps a row; an earlier one of the same file goes. False when it is not usable. */
@@ -218,8 +223,8 @@ public final class Dataset {
     void fit(boolean old) {
         for (Map.Entry<String, Row> e : by.entrySet()) {
             if (old && YOU.equals(e.getValue().source) && e.getValue().picture() && e.getValue().label.equals(e.getValue().rules)) e.setValue(e.getValue().seen());
-            if (learns == Learns.PURPOSE && !e.getValue().own()) e.getValue().state = State.ASIDE;
-            if (learns != Learns.UNSURE && e.getValue().own() && e.getValue().picture() && e.getValue().state == State.ASIDE) e.getValue().state = State.NEW;
+            if (learns.purpose() && !e.getValue().own()) e.getValue().state = State.ASIDE;
+            if ((learns == Learns.PURPOSE || learns == Learns.ALL) && e.getValue().own() && e.getValue().picture() && e.getValue().state == State.ASIDE) e.getValue().state = State.NEW;
         }
         recount();
         settle();

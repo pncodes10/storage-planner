@@ -41,6 +41,12 @@ public final class DatasetTest {
             check("scrolled past: recorded, not learned from, also when the model was wrong", Dataset.stateFor(says(0.95), "keep", "keep", true, false, false) == ASIDE && Dataset.stateFor(null, "delete", "delete", true, false, false) == ASIDE);
             Dataset.learns = Dataset.Learns.ALL;
             check("everything reviewed", Dataset.stateFor(says(0.95), "delete", "delete", true, false, false) == NEW && Dataset.stateFor(says(0.05), "keep", "keep", true, true, false) == NEW);
+            Dataset.learns = Dataset.Learns.MISSED;
+            check("to try: not sure and wrong, both", Dataset.stateFor(says(0.6), "keep", "delete", true, false, false) == NEW && Dataset.stateFor(says(0.6), "delete", "delete", true, true, false) == ASIDE && Dataset.stateFor(says(0.95), "keep", "delete", true, true, true) == ASIDE && Dataset.stateFor(null, "keep", "keep", true, false, false) == NEW);
+            Dataset.learns = Dataset.Learns.MISSED_PURPOSE;
+            check("... and on purpose", Dataset.stateFor(says(0.6), "keep", "delete", true, true, true) == NEW && Dataset.stateFor(says(0.6), "keep", "delete", true, false, false) == ASIDE && Dataset.stateFor(null, "keep", "keep", true, false, false) == ASIDE);
+            Dataset.learns = Dataset.Learns.UNSURE_PURPOSE;
+            check("... not sure or wrong, on purpose", Dataset.stateFor(says(0.6), "delete", "delete", true, true, false) == NEW && Dataset.stateFor(says(0.95), "keep", "delete", true, true, true) == NEW && Dataset.stateFor(says(0.95), "delete", "delete", true, true, true) == ASIDE && Dataset.stateFor(says(0.6), "keep", "delete", true, false, false) == ASIDE);
             for (Dataset.Learns l : Dataset.Learns.values()) {
                 Dataset.learns = l;
                 check("not a picture: never learned from, kept aside when you changed it", Dataset.stateFor(null, "keep", "delete", false, true, true) == ASIDE && Dataset.stateFor(null, "delete", "delete", false, true, true) == null
