@@ -86,18 +86,21 @@ public final class Tags {
         Context(Scanner.Result r, UnitBuilder.Detections det) {
             this.det = det;
             int n = 0;
-            for (FileItem f : r.files) if ("camera".equals(f.area) && f.sharp >= 0 && !f.pending) n++;
+            for (FileItem f : r.files) if (compared(f)) n++;
             cameraSharp = new double[n];
             n = 0;
             for (FileItem f : r.files) {
                 byRel.put(f.rel, f);
-                if ("camera".equals(f.area) && f.sharp >= 0 && !f.pending) cameraSharp[n++] = f.sharp;
+                if (compared(f)) cameraSharp[n++] = f.sharp;
             }
             Arrays.sort(cameraSharp);
             blurry.addAll(det.blurry);
             burstKeepers.addAll(det.burstExtraOf.values());
             for (AppItem a : r.apps) apps.put(a.pkg, a);
         }
+
+        /** A camera photo of yours, not a clean-up's smaller copy of one that is there too. */
+        private boolean compared(FileItem f) { return "camera".equals(f.area) && f.sharp >= 0 && !f.pending && !det.smallCopyOf.containsKey(f.rel); }
 
         /** 0..100, higher = blurrier, among your own camera photos; UNKNOWN without a sharpness or enough photos to compare with. */
         int blur(FileItem f) {
