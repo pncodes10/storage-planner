@@ -181,6 +181,37 @@ public final class ReviewPlanTest {
         check("zero reviewed: nothing to finalize", !none.canFinalize() && none.acting.isEmpty() && none.reviewed.isEmpty() && none.unreviewed.size() == plannedL.size());
         check("zero reviewed summary", none.summary().equals("Finalize 0 reviewed of " + plannedL.size()));
 
+        // the lists behind the page's numbers: the same files, counted per action and type
+        Set<String> each = new HashSet<String>();
+        for (FinalPlan.Entry e : plannedL) if (e != plannedL.get(0)) each.add(e.file.rel);
+        ReviewPlan.Finalization some = ReviewPlan.finalization(l, each);
+        FinalPlan.Totals onPage = FinalPlan.totals(some.acting, null);
+        int listed = 0;
+        for (String act : new String[]{FinalPlan.DELETE, FinalPlan.COMPRESS}) {
+            java.util.List<ActingFile> files2 = new java.util.ArrayList<ActingFile>();
+            for (FinalPlan.Entry e : some.acting(act)) files2.add(ActingFile.of(e));
+            listed += files2.size();
+            check(act + ": the list has the page's count and bytes", files2.size() == onPage.count(act) && ActingFile.frees(files2) == onPage.saved(act));
+            for (String type : FinalPlan.TYPES) {
+                int n = 0;
+                long b = 0;
+                for (ActingFile f : files2) if (f.type.equals(type)) { n++; b += f.frees; }
+                FinalPlan.Totals t = FinalPlan.totals(some.acting, type);
+                check(act + ", " + type + ": as counted", n == t.count(act) && b == t.saved(act));
+            }
+            java.util.List<ActingFile> inOrder = ActingFile.listed(files2), again = new java.util.ArrayList<ActingFile>(inOrder);
+            java.util.Collections.reverse(again);
+            check(act + ": the same order whatever order the files come in", ActingFile.listed(again).equals(inOrder) && inOrder.size() == files2.size());
+        }
+        check("the two lists are all that is acted on", listed == some.acting.size() && listed > 2 && some.acting(FinalPlan.KEEP).isEmpty());
+        String files1 = some.files();
+        check("the same plan gives the same text", ReviewPlan.finalization(l, each).files().equals(files1));
+        each.remove(some.reviewed.get(0).file.rel);
+        check("one mark less, or another action, gives another", !ReviewPlan.finalization(l, each).files().equals(files1));
+        each.add(some.reviewed.get(0).file.rel);
+        FinalPlan.set(some.acting.get(0), FinalPlan.KEEP);
+        check("another action too", !ReviewPlan.finalization(l, each).files().equals(files1));
+
         System.out.println(checks + " checks, " + fails + " failures");
         if (fails > 0) System.exit(1);
     }
