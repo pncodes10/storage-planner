@@ -660,9 +660,12 @@ final class CleanupRun {
         end(c);
     }
 
-    /** Something else ends the plan's clean-up that waits (Start over): as with a no. */
-    static void endOpen(Context c) {
-        if (!open() || running()) return;
+    private Runnable after;
+
+    /** Something else ends the plan's clean-up that waits (Start over): as with a no. then: when all that follows from it is done, or at once if none waits. */
+    static void endOpen(Context c, Runnable then) {
+        if (!open() || running()) { then.run(); return; }
+        plan.after = then;
         plan.d.declined = true;
         plan.d.close(Cleanup.ENDED, Cleanup.ENDED);
         plan.end(c);
@@ -785,7 +788,14 @@ final class CleanupRun {
     }
 
     /** All of it is written, or on its way in this order: nothing is left to put right. */
-    private void settled(Context c) { d.owed = false; if (this == plan || this == note) store.save(c, d); }
+    private void settled(Context c) {
+        d.owed = false;
+        if (this == plan || this == note) store.save(c, d);
+        Runnable t = after;
+        after = null;
+        if (t != null) t.run();
+        goOn(c);                                                         // the other clean-up may have waited for this one
+    }
 
     /** A file this notification's clean-up moved is no longer up to the plan's one that waits. */
     private void takeFromPlan(Context c) {
