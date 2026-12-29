@@ -240,7 +240,9 @@ learner of 3.2 and the trained model of 3.5 to 3.13.
   possible, else kept), shown as *suggested by the trained model*. It never adds a delete, never spares an extra copy whose
   original stays (exact duplicates, extra burst shots, sent copies), only answers for the places it was trained on, and never
   touches what you chose (`core/ModelLimits`, fixed in the code). A debug build can switch these limits off one by one in
-  Settings > Developer. Its answers are delete, compress and extra compress ("small is enough"): your *keep* counts as
+  Settings > Developer. A delete of its own then needs more than 95, 90 or 85% (*Soft*, *Mild*, *Aggressive*, soft until you choose);
+  sparing a file and the daily suggestion ask for more than 90% at every strength, and people, favourites and ID documents
+  stay out of its reach. Its answers are delete, compress and extra compress ("small is enough"): your *keep* counts as
   compress, so it does not tell "leave it" from "make it smaller", and leaves that to the rules.
 - **The base model** is trained on a computer (`tools/learner-lab/train_dataset_model.py`) and published as a GitHub
   pre-release `model-N` (`.github/workflows/model-release.yml`, started by hand, from `models/taste-model.tsv`). The app looks for
@@ -301,6 +303,10 @@ keeps its data.
 In a debug build, Settings > **Developer** has:
 
 - **Developer mode**: shows the Algorithm Lab on Home (on unless you switch it off).
+- **Model and rules** (`app/ModelRulesScreen`, `core/Disagree`): the pictures where the trained model and the rules disagree about
+  deleting, both ways and grouped by what comes of it, the ones the model would delete at the chosen strength, and the strength
+  itself. A tap shows what each side says. Looking changes nothing; the strength changes the plan only while *Never add a
+  delete* is off. Numbers per strength: [DATASET-MODEL-5.md](tools/learner-lab/DATASET-MODEL-5.md).
 - **Test mode** (`app/TestMode`): restarts the app on the folder `StoragePlannerTest` at the top of the phone's storage, as if
   that were the whole phone, with its own plan, choices, history, rules and settings (`files/testmode/` and preferences named
   `test_*`). A clean-up refuses any file outside the folder, clearing all app caches is off, and a strip on every screen says

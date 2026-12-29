@@ -106,9 +106,9 @@ public final class Notices {
 
     private static final java.util.Set<String> MEDIA = new java.util.HashSet<String>(java.util.Arrays.asList("jpeg", "png", "webp", "heic", "avif", "mp4", "mkv", "pdf"));
 
-    /** The plan deletes it because the app says so (a rule or the model), not only because you picked it, and now. */
+    /** The plan deletes it because the app says so (a rule, or the model when it is over TasteModel.SURE sure, whatever strength is set for the plan), not only because you picked it, and now. */
     public static boolean suggested(FinalPlan.Entry e) {
-        return FinalPlan.DELETE.equals(e.action) && !e.settled && e.later == 0 && (FinalPlan.DELETE.equals(e.suggestedAction) || e.byModel);
+        return FinalPlan.DELETE.equals(e.action) && !e.settled && e.later == 0 && (FinalPlan.DELETE.equals(e.suggestedAction) || e.byModel && e.model != null && e.model.sure());
     }
 
     /** The files that could be the biggest one, biggest first; the first one that passes every check is it. */
