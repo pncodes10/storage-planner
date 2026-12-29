@@ -227,6 +227,7 @@ final class CleanupRun {
     private String other(Context c, Cleanup.Item it) {
         FinalPlan.Entry e = entry(c, it);
         if (e != null && e.settled) return Cleanup.OTHER_PLAN;                     // done meanwhile, for example kept from a notification
+        if (e != null && e.chosen && FinalPlan.KEEP.equals(e.action) && !it.keep()) return Cleanup.YOU_KEEP;
         return e == null || !it.action.equals(e.action) ? Cleanup.OTHER_PLAN : !it.same(e.file) ? BinCheck.CHANGED : !reviewed(c, e) ? Cleanup.NOT_REVIEWED : null;
     }
 
@@ -558,6 +559,17 @@ final class CleanupRun {
             }
         }, "clean-up-check").start();
     }
+
+    /** Its files to list: those the question would remove, the originals it would, or (go false) those that stay out of it. */
+    List<Cleanup.Item> asked(boolean go, boolean originals) {
+        List<Cleanup.Item> l = new ArrayList<Cleanup.Item>();
+        Ask q = question();
+        if (q != null) for (Cleanup.Item it : d.items) if (go ? q.go.contains(it.abs) && it.smaller() == originals : q.held.containsKey(it.abs)) l.add(it);
+        return l;
+    }
+
+    /** Why a file stays out of the question. */
+    String heldBack(Cleanup.Item it) { Ask q = question(); return q == null ? null : q.held.get(it.abs); }
 
     /** The question to show; null while it is being made, or the plan under it is another one now. */
     Ask question() { return waiting() && (Session.rebuilding() || !fresh()) ? null : ask; }

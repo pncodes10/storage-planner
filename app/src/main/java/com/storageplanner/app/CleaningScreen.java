@@ -240,7 +240,7 @@ public final class CleaningScreen extends Screen {
                 Ui.add(hero, Ui.text(a, Piles.count(e.getValue(), "file") + (e.getValue() == 1 ? " stays: " : " stay: ") + e.getKey(), 14, Ui.amber, false), 8);
         }
         if (notice) content.addView(hero, new LinearLayout.LayoutParams(-1, -2)); else Ui.addView(content, hero, 14);
-        if (notice) asked(); else reused();
+        if (notice) asked(); else { if (q != null && waiting) which(q); reused(); }
         if (q == null || !waiting) return;
         if (n > 0 || left == 0) {
             LinearLayout go = Ui.pill(a, n == 0 ? "Finish" : "Move to the Recycle bin", R.drawable.ic_trash, true);
@@ -263,6 +263,26 @@ public final class CleaningScreen extends Screen {
                 : "Nothing moves until you answer. You can leave this screen or close the app: Home brings you back to it. On some phones Android asks once more for photos and videos.", 13, Ui.text2, false), 12);
     }
 
+    /** What the question is about, a line each; a tap lists the files. */
+    private void which(CleanupRun.Ask q) {
+        LinearLayout box = Ui.card(a);
+        int lines = 0;
+        if (q.remove > 0) lines += opens(line(box, Ui.actionIcon(FinalPlan.DELETE), Ui.actionInk(FinalPlan.DELETE), Piles.count(q.remove, "file") + " to remove", "see which, or keep one after all", lines), box, ActingScreen.REMOVE);
+        if (q.originals > 0) lines += opens(line(box, Ui.actionIcon(FinalPlan.COMPRESS), Ui.actionInk(FinalPlan.COMPRESS), Piles.count(q.originals, "original") + " with a smaller copy ready", "see which, or keep one after all", lines), box, ActingScreen.ORIGINALS);
+        if (!q.held.isEmpty()) lines += opens(line(box, Ui.actionIcon(FinalPlan.KEEP), Ui.actionInk(FinalPlan.KEEP), Piles.count(q.held.size(), "file") + (q.held.size() == 1 ? " stays" : " stay"), "see which and why", lines), box, ActingScreen.STAY);
+        if (lines > 0) Ui.addView(content, box, 14);
+    }
+
+    private int opens(int one, LinearLayout box, final int list) {
+        LinearLayout r = (LinearLayout) box.getChildAt(box.getChildCount() - 1);
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(dp(20), dp(20)); al.leftMargin = dp(8);
+        r.addView(Ui.icon(a, R.drawable.ic_arrow_right, Ui.text2, 20), al);
+        r.setContentDescription(r.getContentDescription() + ". Double tap to see which.");
+        r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ActingScreen.ofRun(a, run, list)); } });
+        Ui.pressable(r);
+        return one;
+    }
+
     /** The files of the notification this question came from, with picture and reason. */
     private void asked() {
         LinearLayout box = Ui.card(a);
@@ -270,7 +290,11 @@ public final class CleaningScreen extends Screen {
         java.util.List<Cleanup.Item> items = run.d.items;
         for (final Cleanup.Item it : items) {
             final FileItem f = it.file();
-            if (k++ == 30) { Ui.add(box, Ui.text(a, "and " + Piles.count(items.size() - 30, "more file"), 14, Ui.text2, false), 10); break; }
+            if (k++ == 30) {
+                TextView more = Ui.add(box, Ui.link(a, "and " + Piles.count(items.size() - 30, "more file"), new View.OnClickListener() { public void onClick(View v) { a.push(ActingScreen.ofRun(a, run, ActingScreen.NOTICE)); } }), 10);
+                more.setContentDescription("All " + items.size() + " files");
+                break;
+            }
             LinearLayout r = Ui.row(a);
             int kind = FileKind.of(f), px = dp(items.size() == 1 ? 96 : 60);
             android.widget.FrameLayout pic = new android.widget.FrameLayout(a);

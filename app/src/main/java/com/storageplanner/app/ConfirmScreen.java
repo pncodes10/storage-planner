@@ -15,7 +15,8 @@ import java.util.List;
 /**
  * The last step: what the clean-up does, in a few lines, that removed files (and the originals of files made smaller) go
  * to the Recycle bin for 30 days, and one button that starts it (CleanupRun). Nothing is changed before this screen. Only
- * reviewed files are counted. Apps are listed apart: the app cannot remove them, so they are in no total and stay as they are.
+ * reviewed files are counted. A tap on what is deleted or made smaller lists those files (ActingScreen). Apps are listed
+ * apart: the app cannot remove them, so they are in no total and stay as they are.
  */
 public final class ConfirmScreen extends Screen {
     private LinearLayout content;
@@ -42,6 +43,7 @@ public final class ConfirmScreen extends Screen {
         // only the files you have reviewed (scrolled past on their pile's page) are cleaned up
         List<FinalPlan.Entry> all = PlanStore.entries(a);
         final com.storageplanner.core.ReviewPlan.Finalization fz = com.storageplanner.core.ReviewPlan.finalization(all, Reviews.set(a, all));
+        final String shown = fz.files();
         FinalPlan.Totals t = FinalPlan.totals(fz.acting, null), whole = com.storageplanner.core.ReviewPlan.plannedTotals(all, null);
         int unreviewed = whole.count(FinalPlan.DELETE) + whole.count(FinalPlan.COMPRESS) - t.count(FinalPlan.DELETE) - t.count(FinalPlan.COMPRESS);
         long[] apps = Reviews.unusedApps(a);
@@ -62,7 +64,7 @@ public final class ConfirmScreen extends Screen {
         hero.setContentDescription("Ready to free up " + Report.size(total));
         content.addView(hero, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView scope = Ui.medium(Ui.text(a, fz.canFinalize() ? fz.summary() + (fz.unreviewed.isEmpty() ? "" : ". The other " + Piles.count(fz.unreviewed.size(), "file") + " stay in the plan as they are.")
+        TextView scope = Ui.medium(Ui.text(a, fz.canFinalize() ? fz.summary() + (fz.unreviewed.isEmpty() ? "" : fz.unreviewed.size() == 1 ? ". The other file stays in the plan as it is." : ". The other " + Piles.count(fz.unreviewed.size(), "file") + " stay in the plan as they are.")
                 : "You have not reviewed any file yet, so there is nothing to finalize. Open a section and scroll through its files first.", 14, Ui.text2, false));
         scope.setContentDescription(scope.getText().toString());
         Ui.addView(content, scope, 12);
@@ -70,13 +72,13 @@ public final class ConfirmScreen extends Screen {
         LinearLayout box = Ui.card(a);
         int lines = 0;
         if (t.count(FinalPlan.DELETE) > 0) {
-            line(box, Ui.actionIcon(FinalPlan.DELETE), Ui.actionInk(FinalPlan.DELETE), Piles.count(t.count(FinalPlan.DELETE), "file"),
-                    "go to the Recycle bin", Report.size(t.saved(FinalPlan.DELETE)), lines++ > 0);
+            files(line(box, Ui.actionIcon(FinalPlan.DELETE), Ui.actionInk(FinalPlan.DELETE), Piles.count(t.count(FinalPlan.DELETE), "file"),
+                    (t.count(FinalPlan.DELETE) == 1 ? "goes" : "go") + " to the Recycle bin", Report.size(t.saved(FinalPlan.DELETE)), lines++ > 0), FinalPlan.DELETE);
         }
         if (t.count(FinalPlan.COMPRESS) > 0)
-            line(box, Ui.actionIcon(FinalPlan.COMPRESS), Ui.actionInk(FinalPlan.COMPRESS), Piles.count(t.count(FinalPlan.COMPRESS), "file") + " to make smaller",
+            files(line(box, Ui.actionIcon(FinalPlan.COMPRESS), Ui.actionInk(FinalPlan.COMPRESS), Piles.count(t.count(FinalPlan.COMPRESS), "file") + " to make smaller",
                     "a checked copy is saved next to each, named …" + CleanupRun.SUFFIX + "; the original goes to the Recycle bin",
-                    "about " + Report.size(t.saved(FinalPlan.COMPRESS)), lines++ > 0);
+                    "about " + Report.size(t.saved(FinalPlan.COMPRESS)), lines++ > 0), FinalPlan.COMPRESS);
         if (!fz.kept.isEmpty())
             line(box, Ui.actionIcon(FinalPlan.KEEP), Ui.actionInk(FinalPlan.KEEP), Piles.count(fz.kept.size(), "file") + " you keep",
                     "stay as they are, leave the plan and are not suggested again", "", lines++ > 0);
@@ -113,6 +115,7 @@ public final class ConfirmScreen extends Screen {
 
         final boolean analysing = AnalysisState.running;
         final boolean open = CleanupRun.open();                      // one that runs or waits comes first
+        if (open) Ui.add(content, Ui.text(a, "This is your plan as it is now. The clean-up that " + (CleanupRun.running() ? "is running" : "waits") + " has its own list.", 14, Ui.text2, false), 14);
         boolean can = open || !analysing && fz.canFinalize();
         LinearLayout go = Ui.pill(a, open ? "See the clean-up" : analysing ? "Pause the analysis first" : bin && !fz.acting.isEmpty() ? "Clean up now" : "Finish", R.drawable.ic_broom, true);
         go.setMinimumHeight(dp(56));
@@ -129,7 +132,11 @@ public final class ConfirmScreen extends Screen {
             public void onClick(View v) {
                 if (CleanupRun.open()) { CleanupRun.show(a, false); return; }
                 if (!fz.canFinalize()) { a.toast("Review some files first: only reviewed files are finalized."); return; }
-                CleanupRun.start(a, fz);
+                // the files again, as they are now: a rule, a notification or a new plan may have come since this page was drawn
+                List<FinalPlan.Entry> all = PlanStore.entries(a);
+                com.storageplanner.core.ReviewPlan.Finalization now = com.storageplanner.core.ReviewPlan.finalization(all, Reviews.set(a, all));
+                if (!now.files().equals(shown)) { refresh(); a.toast("Your plan has changed. Look at the numbers again, then tap Clean up now."); return; }
+                CleanupRun.start(a, now);
             }
         });
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2); gl.topMargin = dp(22);
@@ -138,6 +145,16 @@ public final class ConfirmScreen extends Screen {
         back.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.onBackPressed(); } });
         LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(-1, -2); kl.topMargin = dp(10);
         content.addView(back, kl);
+    }
+
+    /** A tap on the line shows its files. */
+    private void files(View line, final String action) {
+        LinearLayout r = (LinearLayout) line;
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(dp(20), dp(20)); al.leftMargin = dp(8);
+        r.addView(Ui.icon(a, R.drawable.ic_arrow_right, Ui.text2, 20), al);
+        r.setContentDescription(r.getContentDescription() + ". Double tap to see which.");
+        r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(ActingScreen.ofPlan(a, action)); } });
+        Ui.pressable(r);
     }
 
     private View line(LinearLayout box, int icon, int color, String what, String how, String size, boolean divider) {

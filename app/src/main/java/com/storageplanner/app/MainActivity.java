@@ -160,6 +160,7 @@ public final class MainActivity extends Activity {
         if (Dev.screen(d) && !Dev.TOOLS) return null;     // saved by a build with the developer tools
         if (d.equals("plan")) return new PlanScreen(this);
         if (d.equals("confirm")) return new ConfirmScreen(this);
+        if (d.startsWith("acting:")) return ActingScreen.ofPlan(this, d.substring(7));
         if (d.equals("later")) return new LaterScreen(this);
         if (d.equals("settings")) return new SettingsScreen(this);
         if (d.equals("licences")) return new LicencesScreen(this);
