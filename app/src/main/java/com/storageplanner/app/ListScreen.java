@@ -18,6 +18,7 @@ import com.storageplanner.core.AppPlan;
 import com.storageplanner.core.Categories;
 import com.storageplanner.core.FileItem;
 import com.storageplanner.core.Option;
+import com.storageplanner.core.Place;
 import com.storageplanner.core.Report;
 import com.storageplanner.core.SortOrder;
 import com.storageplanner.core.Unit;
@@ -91,6 +92,13 @@ public final class ListScreen extends Screen {
             }
         };
         watch.start();
+        // where you left it: the same app, or the one in its place when it is gone
+        Place at = Places.get(a, "apps");
+        if (at != null && at.order.equals(order) && !rows.isEmpty()) {
+            int k = at.next(rows.size());
+            for (int i = 0; i < rows.size(); i++) if (rows.get(i).app.pkg.equals(at.id)) k = i;
+            lv.setSelectionFromTop(k + 1, at.top);
+        }
         return lv;
     }
 
@@ -101,7 +109,14 @@ public final class ListScreen extends Screen {
         if (watch != null) watch.again();
     }
 
-    @Override public void onHide() { if (watch != null) watch.stop(); }
+    @Override public void onHide() {
+        if (watch != null) watch.stop();
+        if (list == null || rows.isEmpty() || list.getChildCount() == 0) return;
+        int first = list.getFirstVisiblePosition(), i = first == 0 ? 1 : 0;       // 0 is the header
+        if (first == 0 && list.getChildAt(0).getTop() >= 0) { Places.set(a, "apps", null); return; }
+        if (i < list.getChildCount() && first + i <= rows.size())
+            Places.set(a, "apps", Place.app(order, rows.get(first + i - 1).app.pkg, list.getChildAt(i).getTop(), first + i - 1));
+    }
 
     // ------------------------------------------------------------------ header
     private void fillHeader() {

@@ -20,6 +20,7 @@ import com.storageplanner.core.FileItem;
 import com.storageplanner.core.FinalPlan;
 import com.storageplanner.core.Report;
 import com.storageplanner.core.Piles;
+import com.storageplanner.core.Place;
 import com.storageplanner.core.ReviewPlan;
 import com.storageplanner.core.SortOrder;
 import com.storageplanner.core.Sureness;
@@ -37,8 +38,10 @@ import java.util.Set;
  * Grid: pinch (or the - and + buttons) to zoom between small, medium and large tiles; copies stay together in a group, the
  * best copy (star) first, with a tick once the group is reviewed; tap switches a file between the suggestion and keep,
  * long-press opens keep / compress / delete. Cards: one group (copies) or one file at a time (CardDeck). A file counts as reviewed when
- * its tile was on screen for a quarter of a second (at least half visible, not while the list flies past), or its card was
- * shown, or you decided on it. Its size strip turns green then. A group's heading marks nothing: only tiles do.
+ * you scrolled its tile above the centre of the screen after a quarter of a second in view, or it stood on screen for two
+ * seconds at the end of the list (app/DwellWatch), or its card was
+ * shown, or you decided on it. Its size strip turns green then. A group's heading marks nothing: only tiles do. It opens
+ * where you left it (app/Places), and that alone marks nothing.
  * "Sort" puts both in another order (core/SortOrder), which is remembered; by how sure, each group has a heading.
  */
 public final class SectionScreen extends Screen {
@@ -107,7 +110,13 @@ public final class SectionScreen extends Screen {
         line.addView(sortBtn, so);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2); sl.topMargin = dp(8);
         root.addView(line, sl);
-        body = new FrameLayout(a);
+        body = new FrameLayout(a) {
+            @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+                boolean r = super.dispatchTouchEvent(ev);
+                if (cards && ev.getActionMasked() == MotionEvent.ACTION_UP) post(new Runnable() { public void run() { if (cards) deck.touched(); } });
+                return r;
+            }
+        };
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1); bl.topMargin = dp(6);
         root.addView(body, bl);
         bottom = Ui.row(a);
@@ -149,13 +158,12 @@ public final class SectionScreen extends Screen {
 
     // ------------------------------------------------------------------ data
     private void load() {
-        // where you are, by file: the plan may have been made again since (more files, another order)
+        // where you are, by file: the plan may have been made again since (more files, another order); just opened: where you left it
         int cardAt = deck.at();
-        String at = null, card = cards && cardAt < units.size() ? units.get(cardAt).members.get(0).file.rel : null;
-        int top = 0;
-        boolean end = cards && !units.isEmpty() && cardAt >= units.size();
-        for (int i = 0, first = grid.getFirstVisiblePosition(); at == null && !cards && i < grid.getChildCount(); i++)
-            if (first + i < rows.size() && "c".equals(rows.get(first + i)[0])) { at = tiles(first + i).get(0).file.rel; top = grid.getChildAt(i).getTop(); }
+        Place at = here();
+        boolean opens = at == null && !shown;
+        if (opens) at = Places.get(a, key(cards));
+        if (at != null && !order.equals(at.order)) at = null;                    // another order: from its top
         List<FinalPlan.Entry> all = PlanStore.entries(a);
         List<FinalPlan.Entry> files = ReviewPlan.section(all, type, id, Reviews.keyer());
         copySection = ReviewPlan.copySection(id);
@@ -179,20 +187,71 @@ public final class SectionScreen extends Screen {
         }
         for (Unit u : units) { u.key = SortOrder.key(u.planned); for (FinalPlan.Entry e : u.members) unitOf.put(e.file.rel, u); }
         sortUnits();
-        if (end) cardAt = units.size();
-        else if (cardAt >= units.size()) cardAt = 0;
-        if (card != null && unitOf.containsKey(card)) cardAt = units.indexOf(unitOf.get(card));
+        if (!cards || at == null) { if (cardAt >= units.size()) cardAt = 0; }
+        else if (at.atEnd()) {
+            cardAt = units.size();
+            if (opens && !ReviewPlan.REST.equals(id)) for (int i = units.size() - 1; i >= 0; i--) if (!unitReviewed(units.get(i))) cardAt = i;       // you skipped some, or there are new ones
+        } else if (unitOf.containsKey(at.id)) cardAt = units.indexOf(unitOf.get(at.id));
+        else if (opens) cardAt = Math.max(0, at.next(keys()));
+        else if (cardAt >= units.size()) cardAt = 0;                             // it left the section just now: the one in its place
         deck.go(cardAt);
         buildRows();
         drawToolbar();
         show();
-        if (at != null) for (int i = 0; i < rows.size(); i++) {
-            if (!"c".equals(rows.get(i)[0])) continue;
-            boolean here = false;
-            for (FinalPlan.Entry e : tiles(i)) here |= e.file.rel.equals(at);
-            if (here) { grid.setSelectionFromTop(i, top); break; }
-        }
+        if (!cards && at != null && !units.isEmpty()) goTo(at);
+        if (!units.isEmpty()) shown = true;
         updateSummary();
+    }
+
+    // ---- the place in the list
+    /** Whether the section has shown its files since this page was made: from then on the page itself knows where it is. */
+    private boolean shown;
+    /** Where the grid was put and will be once it is drawn; null: its top. */
+    private Place coming;
+
+    private String key(boolean cards) { return (cards ? "cards:" : "grid:") + type + ":" + id; }
+
+    private List<SortOrder.Key> keys() {
+        List<SortOrder.Key> l = new ArrayList<SortOrder.Key>();
+        for (Unit u : units) l.add(u.key);
+        return l;
+    }
+
+    /** Where the grid or the cards are now; null: nothing is drawn yet. */
+    private Place here() {
+        if (units.isEmpty() || !shown) return null;
+        if (cards) {
+            if (deck.at() >= units.size()) return Place.end(order);
+            Unit u = units.get(deck.at());
+            return Place.at(order, u.members.get(0).file.rel, 0, u.key);
+        }
+        if (grid.getChildCount() == 0) return coming;
+        for (int i = 0, first = grid.getFirstVisiblePosition(); i < grid.getChildCount(); i++)
+            if (first + i < rows.size() && "c".equals(rows.get(first + i)[0])) {
+                String rel = tiles(first + i).get(0).file.rel;
+                return Place.at(order, rel, grid.getChildAt(i).getTop(), unitOf.get(rel).key);
+            }
+        return null;
+    }
+
+    /** The app puts the grid there; that is no scrolling of yours, so it marks nothing (DwellWatch.again came with the new rows). */
+    private void goTo(Place at) {
+        coming = at;
+        String rel = at.id;
+        int top = at.top;
+        if (!unitOf.containsKey(rel)) { rel = units.get(at.next(keys())).members.get(0).file.rel; top = 0; }
+        for (int i = 0; i < rows.size(); i++) {
+            if (!"c".equals(rows.get(i)[0])) continue;
+            for (FinalPlan.Entry e : tiles(i)) if (e.file.rel.equals(rel)) { grid.setSelectionFromTop(i, top); return; }
+        }
+    }
+
+    /** Remembers where you left it. Not from a list that is empty for now, or one of an analysis still running that hasn't found the file you were at. */
+    private void leave() {
+        Place at = here(), was = Places.get(a, key(cards));
+        if (at == null || !cards && grid.getChildCount() == 0 || AnalysisState.running && was != null && !was.atEnd() && !unitOf.containsKey(was.id)) return;
+        boolean first = cards ? deck.at() == 0 : grid.getFirstVisiblePosition() == 0 && grid.getChildAt(0).getTop() >= grid.getPaddingTop();
+        Places.set(a, key(cards), first ? null : at);
     }
 
     private void sortUnits() {
@@ -215,6 +274,7 @@ public final class SectionScreen extends Screen {
         a.getSharedPreferences("review", 0).edit().putString("sort", order).apply();
         sortUnits();
         openAtFirst();
+        coming = null;
         buildRows();
         show();
         updateSummary();
@@ -335,6 +395,7 @@ public final class SectionScreen extends Screen {
         if (cards == on) return;
         cards = on;
         a.getSharedPreferences("review", 0).edit().putBoolean("cards", cards).apply();
+        coming = null;
         if (cards) openAtFirst();
         drawToolbar(); show(); updateSummary();
     }
@@ -345,11 +406,13 @@ public final class SectionScreen extends Screen {
         if (z == zoom || cards) return;
         zoom = z;
         a.getSharedPreferences("review", 0).edit().putInt("zoom", zoom).apply();
-        int first = grid.getFirstVisiblePosition();
+        boolean top = grid.getFirstVisiblePosition() == 0;
+        Place at = here();
         buildRows();
         adapter = new Adapter();
         grid.setAdapter(adapter);
-        grid.setSelection(Math.min(first, Math.max(0, rows.size() - 1)));
+        coming = null;
+        if (at != null && !top) goTo(Place.at(at.order, at.id, 0, unitOf.get(at.id).key));       // the same file at the top
         a.toast(zoom == 0 ? "Small tiles" : zoom == 1 ? "Medium tiles" : "Large tiles");
         watch.again();
     }
@@ -402,12 +465,12 @@ public final class SectionScreen extends Screen {
         showCard();
     }
 
-    @Override public void onHide() { if (watch != null) watch.stop(); if (deck != null) deck.stop(); }
+    @Override public void onHide() { if (root != null) leave(); if (watch != null) watch.stop(); if (deck != null) deck.stop(); }
 
     // ------------------------------------------------------------------ changes
     private void afterChange() {
         reviewed = Reviews.set(a, PlanStore.entries(a));
-        watch.again();
+        watch.changed();
         if (cards) showCard(); else adapter.notifyDataSetChanged();
         updateSummary();
     }

@@ -87,7 +87,7 @@ jobs:
             jvmtest/com/storageplanner/test/JvmPlatform.java jvmtest/com/storageplanner/test/CategoryTest.java \
             jvmtest/com/storageplanner/test/SceneTest.java jvmtest/com/storageplanner/test/MirageTest.java \
             jvmtest/com/storageplanner/test/MirageTagsTest.java jvmtest/com/storageplanner/test/OneCategoryTest.java jvmtest/com/storageplanner/test/FinalPlanTest.java jvmtest/com/storageplanner/test/TrainSetTest.java jvmtest/com/storageplanner/test/TasteModelTest.java jvmtest/com/storageplanner/test/TasteTrainerTest.java jvmtest/com/storageplanner/test/FaceGuardTest.java jvmtest/com/storageplanner/test/DatasetTest.java jvmtest/com/storageplanner/test/PhoneTrainingLab.java \
-            jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/ReviewMarksTest.java jvmtest/com/storageplanner/test/BinCheckTest.java jvmtest/com/storageplanner/test/CleanupTest.java jvmtest/com/storageplanner/test/SavingsTest.java jvmtest/com/storageplanner/test/DwellTest.java jvmtest/com/storageplanner/test/SwipeTest.java jvmtest/com/storageplanner/test/DailyTimeTest.java jvmtest/com/storageplanner/test/LaterTest.java jvmtest/com/storageplanner/test/NoticesTest.java jvmtest/com/storageplanner/test/ReviewPlanTest.java jvmtest/com/storageplanner/test/LabelExportTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
+            jvmtest/com/storageplanner/test/PilesTest.java jvmtest/com/storageplanner/test/ReviewMarksTest.java jvmtest/com/storageplanner/test/BinCheckTest.java jvmtest/com/storageplanner/test/CleanupTest.java jvmtest/com/storageplanner/test/SavingsTest.java jvmtest/com/storageplanner/test/DwellTest.java jvmtest/com/storageplanner/test/PlaceTest.java jvmtest/com/storageplanner/test/SwipeTest.java jvmtest/com/storageplanner/test/DailyTimeTest.java jvmtest/com/storageplanner/test/LaterTest.java jvmtest/com/storageplanner/test/NoticesTest.java jvmtest/com/storageplanner/test/ReviewPlanTest.java jvmtest/com/storageplanner/test/LabelExportTest.java jvmtest/com/storageplanner/test/VideoCheckTest.java \
             jvmtest/com/storageplanner/test/AnalysisOrderTest.java jvmtest/com/storageplanner/test/PdfCheckTest.java \
             jvmtest/com/storageplanner/test/PdfShrinkTest.java jvmtest/com/storageplanner/test/ClassifierTest.java \
             jvmtest/com/storageplanner/test/StreamingTest.java jvmtest/com/storageplanner/test/RuleAdviceTest.java jvmtest/com/storageplanner/test/RulesTest.java jvmtest/com/storageplanner/test/SurenessTest.java jvmtest/com/storageplanner/test/NewRulesTest.java jvmtest/com/storageplanner/test/ApkBundleTest.java jvmtest/com/storageplanner/test/SortOrderTest.java \
@@ -112,6 +112,7 @@ jobs:
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.CleanupTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SavingsTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.DwellTest
+          java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.PlaceTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.SwipeTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.DailyTimeTest
           java -cp "$RUNNER_TEMP/scene" com.storageplanner.test.LaterTest

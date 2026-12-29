@@ -36,7 +36,8 @@ import java.util.Map;
  * Copies: the best copy is big, the others are in a strip; a tap on a copy switches it between keep and delete at once, right
  * keeps them all, left goes with the card as it stands. Buttons under the card do the same without swiping, and Undo takes
  * back the last step, its choices and its marks. A card counts as reviewed for what it shows once it was on screen for a
- * quarter of a second (core/Dwell), like a tile.
+ * quarter of a second (core/Dwell). The card the section opens on also waits for your first touch: opening a section marks
+ * nothing.
  */
 final class CardDeck {
     private static final int GOLD = 0xFFFFC83D;
@@ -91,11 +92,29 @@ final class CardDeck {
         SectionScreen.Unit u = host.units().get(at);
         boolean open = false;
         for (FinalPlan.Entry e : u.members) open |= !Reviews.is(a, e);
-        if (!open || host.rest()) return;
+        if (!open || host.rest()) { waits = false; return; }
         if (!body.isShown() || !body.hasWindowFocus()) { dwell.stop(); if (body.isShown()) body.postDelayed(look, 400); return; }
-        if (dwell.look(SystemClock.uptimeMillis(), Collections.singletonList(at), 0).isEmpty()) { body.postDelayed(look, 50); return; }
+        if (dwell.look(SystemClock.uptimeMillis(), Collections.singletonList(at), 0, HERE).isEmpty()) {
+            waits = !dwell.waiting();                                 // it has its time: only your touch is missing
+            if (!waits) body.postDelayed(look, 50);
+            return;
+        }
+        count(u);
+    }
+
+    private void count(SectionScreen.Unit u) {
+        waits = false;
         Reviews.mark(a, u.members);
         host.counted();
+    }
+
+    private static final Dwell.Above<Integer> HERE = new Dwell.Above<Integer>() { public boolean is(Integer card) { return true; } };
+    private boolean waits;
+
+    /** You touched the card or what is around it (called when the finger is up, after what it tapped was done). */
+    void touched() {
+        dwell.moved();
+        if (waits && at < host.units().size()) count(host.units().get(at));       // also when the tap opened its picture and covers it now
     }
 
     // ------------------------------------------------------------------ steps
@@ -112,13 +131,16 @@ final class CardDeck {
         return s;
     }
 
-    private void next(Step s) { steps.add(s); at++; show(); }
+    private void next(Step s) { steps.add(s); at++; turn(); }
+
+    /** Another card, because you said so: it counts after its time, without a touch of its own. */
+    private void turn() { show(); dwell.moved(); }
 
     private void undo() {
         if (steps.isEmpty()) return;
         if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); return; }
         Step s = steps.remove(steps.size() - 1);
-        if (index(s.at) < 0) { a.toast("That file is not in this section any more."); show(); return; }
+        if (index(s.at) < 0) { a.toast("That file is not in this section any more."); turn(); return; }
         if (s.marks != null) {
             PlanStore.restoreChoices(a, s.choices);
             Reviews.restore(a, s.choices.keySet(), s.marks);
@@ -126,7 +148,7 @@ final class CardDeck {
             host.reload();
         }
         at = Math.max(0, index(s.at));
-        show();
+        turn();
         body.announceForAccessibility("Undone");
     }
 
@@ -148,10 +170,10 @@ final class CardDeck {
 
     private void went(SectionScreen.Unit u, Swipe.Way way) {
         Step s = step(u, true);
-        if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); show(); return; }
+        if (PlanStore.locked()) { a.toast(PlanStore.lockedText()); turn(); return; }
         // copies, left: the card as it stands, taps included; that is a look, not a new choice, so each copy keeps its reason
         if (u.g != null && way == Swipe.Way.LEFT) Reviews.mark(a, u.members);
-        else if (!host.change(u.members, action(u, way))) { show(); return; }
+        else if (!host.change(u.members, action(u, way))) { turn(); return; }
         host.counted();
         next(s);
     }
@@ -160,13 +182,15 @@ final class CardDeck {
         Step s = step(u, true);
         if (host.change(Collections.singletonList(e), FinalPlan.DELETE.equals(e.action) ? FinalPlan.KEEP : FinalPlan.DELETE)) steps.add(s);
         host.counted();
-        show();
+        turn();
     }
 
     // ------------------------------------------------------------------ drawing
+    /** Draws the card. It counts from your first touch (see {@link #turn} for one you went to yourself). */
     void show() {
         stop();
         dwell.again();
+        waits = false;
         body.removeAllViews();
         card = null;
         List<SectionScreen.Unit> units = host.units();
@@ -226,7 +250,7 @@ final class CardDeck {
         done.addView(t);
         if (!steps.isEmpty()) done.addView(undoButton(), new LinearLayout.LayoutParams(-2, -2));
         LinearLayout again = Ui.pill(a, "Start again", 0, false);
-        again.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { at = 0; show(); } });
+        again.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { at = 0; turn(); } });
         LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-2, -2); al.topMargin = dp(12);
         done.addView(again, al);
         body.addView(done, new FrameLayout.LayoutParams(-1, -1));
@@ -255,7 +279,11 @@ final class CardDeck {
         n.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
         LinearLayout skip = Ui.pill(a, "Skip", 0, com.storageplanner.R.drawable.ic_arrow_right, false);
         skip.setContentDescription("Next card, leave this one as it is shown");
-        skip.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { next(step(u, false)); } });
+        skip.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            Step s = step(u, false);
+            touched();                                                // you saw this one
+            next(s);
+        } });
         n.addView(skip, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2); nl.topMargin = dp(8);
         page.addView(n, nl);
