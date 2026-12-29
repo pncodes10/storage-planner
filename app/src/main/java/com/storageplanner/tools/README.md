@@ -40,7 +40,7 @@ video from a Motion Photo and keeps the photo byte for byte, see [Motion Photos]
 | `ImageCompressor.java` | **The entry point.** Makes one checked copy of one picture. | yes |
 | `HeifEncoder.java` | Writes HEIC with `MediaCodec` + `MediaMuxer`. Lists every HEIC/HEVC encoder on the phone (`Way`). | yes |
 | `Guard.java` | The "looks identical" thresholds, the regions they are checked on, brightness (luma), the WebP format constant. | yes |
-| `Ssim.java` | SSIM matching scikit-image. A **copy** of `app/Ssim.java` (used by the planner's Calibrator). | no (plain Java) |
+| `Ssim.java` | SSIM matching scikit-image. | no (plain Java) |
 | `Exif.java` | Finds a JPEG's EXIF block, reads and sets orientation, sets the size tags, drops the thumbnail, builds a test block. | no |
 | `Extras.java` | Finds what a JPEG holds that a copy would lose (Motion Photo video, gain map, depth map), so it is not compressed. | no |
 | `WebpMeta.java` | Adds an EXIF chunk to a WebP file (Android's WebP encoder writes none). | no |
@@ -55,7 +55,7 @@ video from a Motion Photo and keeps the photo byte for byte, see [Motion Photos]
 | `MotionPhoto.java` | **The entry point for Motion Photos.** Finds the video in a Motion Photo (Google JPEG/HEIC, MicroVideo, Samsung) and makes a checked copy without it. | no (plain Java) |
 
 The plain-Java files are tested on a desktop by `jvmtest/com/storageplanner/test/CompressionTest.java`,
-`VideoTest.java` and `ZipTest.java`. CI runs all three before every build. That test also checks `tools/Ssim` == `app/Ssim`: **change both or neither.**
+`VideoTest.java` and `ZipTest.java`. CI runs all three before every build.
 
 ## How to use
 
@@ -548,7 +548,7 @@ original, and it must save at least 10%.
 
 On every checked 512 px region:
 - **SSIM(Y) ≥ 0.98** and **PSNR(Y) ≥ 38 dB**, where Y = 0.299 R + 0.587 G + 0.114 B. These are the research
-  prototype's thresholds, the same as the app's `Calibrator` (`Guard.SSIM_MIN` / `Guard.PSNR_MIN`).
+  prototype's thresholds (`Guard.SSIM_MIN` / `Guard.PSNR_MIN`).
 - **colour shift ≤ 3**: the mean of R, G and B each moves by at most 3 of 255 (`MAX_COLOR_SHIFT`). This catches
   a colour cast, a conversion mistake the brightness checks can't see.
 - **colour PSNR ≥ 38 dB**: PSNR of Cb and Cr (BT.601), the lower of the two (`CHROMA_PSNR_MIN`). This catches
@@ -556,8 +556,8 @@ On every checked 512 px region:
   measured 46–52 dB on the desktop test photos, so it only rejects real colour damage.
 
 SSIM matches scikit-image's `structural_similarity` defaults: a 7×7 uniform window, sample covariance,
-K1 = 0.01, K2 = 0.03, range 255, and the mean over the area not touched by padding. It was checked against the
-app's `Ssim.java` to 15 decimal places on the desktop.
+K1 = 0.01, K2 = 0.03, range 255, and the mean over the area not touched by padding. `CompressionTest` checks it
+against the definition, window by window.
 
 ### HEIC writing (`HeifEncoder`)
 

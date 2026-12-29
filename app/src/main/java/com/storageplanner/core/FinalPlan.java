@@ -67,11 +67,16 @@ public final class FinalPlan {
         public long saved() { return option == null ? 0 : option.saved; }
     }
 
-    /** The rules' suggestion for a unit: its delete option, else its first compress option, else null (keep). */
+    /** The rules' suggestion for a unit: its delete option, else its first compress option worth suggesting, else null (keep). */
     public static Option suggestion(Unit u) {
         if (u == null) return null;
         for (Option o : u.options) if (o.action.equals("delete")) return o;
-        for (Option o : u.options) if (compress(o)) return o;
+        return smaller(u);
+    }
+
+    /** The compress option worth suggesting for a unit; null when it has none, or would save too little (Option.suggest). */
+    static Option smaller(Unit u) {
+        if (u != null) for (Option o : u.options) if (compress(o) && o.suggest) return o;
         return null;
     }
 
@@ -158,7 +163,7 @@ public final class FinalPlan {
         return c;
     }
 
-    /** Whether this action can be chosen for the entry (compress needs a compress option). */
+    /** Whether this action can be chosen for the entry (compress needs a compress option, also one that is not worth suggesting). */
     public static boolean possible(Entry e, String action) {
         if (!COMPRESS.equals(action)) return true;
         if (e.unit == null) return false;

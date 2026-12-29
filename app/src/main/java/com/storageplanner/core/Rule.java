@@ -65,6 +65,12 @@ public final class Rule {
                 default: return FILE_SIZE;
             }
         }
+        /** The kind of picture it is measured on, or null. */
+        Estimates.Kind kind() {
+            return this == CAMERA_PHOTO ? Estimates.Kind.PHOTO : this == CHAT_IMAGE ? Estimates.Kind.CHAT : this == SCREENSHOT_LOSSLESS ? Estimates.Kind.SCREENSHOT : null;
+        }
+        /** False when it was measured to save too little to be suggested ({@link Estimates#MIN_SAVING}). */
+        boolean worth(Estimates est) { return kind() == null || est.worth(kind()); }
         long of(FileItem f, Estimates est) {
             switch (this) {
                 case CAMERA_PHOTO: return (long) (f.size * est.cameraPhoto);

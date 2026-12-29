@@ -22,7 +22,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The analysis pipeline (scan -> optional calibration -> units -> save -> Session), run on a worker
+ * The analysis pipeline (scan, which measures savings before its first file -> units -> save -> Session), run on a worker
  * thread by AnalysisService (or, if the service cannot be started, by a plain thread).
  * Progress and the outcome go to AnalysisState; the cancel flag is AnalysisState.cancelled.
  */
@@ -61,15 +61,31 @@ final class AnalysisRunner {
             }
             // a limited run on Try on my pictures starts from scratch: timing it against saved results would measure nothing
             ResultStore.Saved prev = sample ? null : ResultFiles.load(app);               // unchanged pictures are not measured or read again
+            if (prev == null && !sample && ResultFiles.exists(app)) {                    // there, but not readable now (too little memory?)
+                prev = shown();
+                if (prev == null && !ResultFiles.refused(app)) {                         // a save would replace them: only when you start once more
+                    pf.close();
+                    o.message = "Your last results could not be read just now. Nothing was changed. If you start again, the analysis begins from the beginning and replaces them.";
+                    return o;
+                }
+            }
             if (prev != null) {
                 opt.previous = new java.util.HashMap<String, com.storageplanner.core.FileItem>();
                 for (com.storageplanner.core.FileItem f : prev.result.files) opt.previous.put(f.rel, f);
             }
+            // one set of savings for the whole run, measured before the first number is shown. A paused analysis keeps its own.
+            final Estimates est = new Estimates();
+            if (prev != null && paused(app) != null) est.take(prev.est);
+            final Estimates before = prev == null ? null : prev.est;
+            final Map<String, FileItem> old = opt.previous;
             prev = null;
+            final Scanner.Progress steps = pr;
+            final boolean toMeasure = measure && !sample;
             final int sdk = pf.sdkInt();
             final boolean partSaves = !sample;
             opt.live = new Scanner.Live() {
                 long lastSave = System.currentTimeMillis();
+                boolean first = true;
                 public boolean wanted() { return AnalysisState.wantPlan; }
                 public void looking(FileItem f) { AnalysisState.looking = describe(f); }
                 public void checkpoint(Scanner.Result r, int fd, int ft, long bd, long bt) {
@@ -79,18 +95,27 @@ final class AnalysisRunner {
                         AnalysisState.resumeNote = String.format(java.util.Locale.US, "Carrying on where you paused: %,d of %,d files were already done",
                                 fd + r.resumed, ft) + (r.gone > 0 ? ", and " + Piles.count(r.gone, "file") + " no longer on the phone "
                                 + (r.gone == 1 ? "is" : "are") + " gone from the list." : ".");
-                    try { snapshot(app, r, sdk); } catch (Throwable ignored) {}
+                    if (first && toMeasure) {
+                        AnalysisState.live();
+                        AnalysisState.measuring = true;
+                        try { Calibrator.run(app, r.files, est, before, steps); }
+                        catch (Throwable t) { android.util.Log.w("StoragePlanner", "Savings: could not be measured", t); }
+                        finally { AnalysisState.measuring = false; }
+                    }
+                    first = false;
+                    try { snapshot(app, r, est, sdk); } catch (Throwable ignored) {}
                     if (AnalysisState.wantPlan) {
                         AnalysisState.wantPlan = false;
-                        try { showSoFar(app, r, pf.appStatsAvailable, sdk); }
+                        try { showSoFar(app, r, est, pf.appStatsAvailable, sdk); }
                         catch (Throwable t) { AnalysisState.UI.post(new Runnable() { public void run() { MainActivity.soFarReady(false); } }); }
                     }
                     AnalysisState.live();
                     // what is done is saved now and then, so a crash or a killed app loses little: it opens as a paused plan
                     if (partSaves && System.currentTimeMillis() - lastSave > SAVE_EVERY_MS) {
                         lastSave = System.currentTimeMillis();
-                        saveAs(app, r, new Estimates(), pf, sdk);
-                        setPaused(app, ft - fd, ft);
+                        Scanner.Result keep = Scanner.withPrevious(r, old);
+                        saveAs(app, keep, est, pf, sdk);
+                        setPaused(app, pending(keep), ft);
                     }
                 }
             };
@@ -112,11 +137,8 @@ final class AnalysisRunner {
                 return o;
             }
             final boolean paused = AnalysisState.cancelled;
-            int pending = 0;
-            for (FileItem f : r.files) if (f.pending) pending++;
-            Estimates est = new Estimates();
-            if (!paused && measure) Calibrator.run(r, est, pr);
-            // stopped while measuring the savings: the files are all done, so the plan is saved as finished all the same
+            if (paused && !sample) { r = Scanner.withPrevious(r, old); est.fill(before); }     // what the last analysis knew isn't lost
+            final int pending = pending(r);
             pr.update("Planning", 0, 0);
             final int rulesVersion = RulesStore.version();
             final UnitBuilder ub = new UnitBuilder(r, est, pf.sdkInt(), RulesStore.get(app));
@@ -143,16 +165,17 @@ final class AnalysisRunner {
             });
             set.await(60, TimeUnit.SECONDS);
             o.ok = true;
-            o.paused = paused;
+            o.paused = paused && (pending > 0 || sample);
             o.saved = saved[0];
-            o.message = paused ? "Paused: " + Piles.count(r.files.size() - pending, "file") + " of " + String.format(java.util.Locale.US, "%,d", r.files.size())
+            o.message = paused && pending == 0 && !sample ? "Stopped. Your last plan had every file already, so there is nothing left to carry on with."
+                    : paused ? "Paused: " + Piles.count(r.files.size() - pending, "file") + " of " + String.format(java.util.Locale.US, "%,d", r.files.size())
                     + " analysed. The plan covers those; carry on any time to analyse the rest."
                     : r.sample != null ? "Done: " + r.files.size() + " pictures analysed (" + r.sample + ")."
                     : "Done: " + r.files.size() + " files and " + r.apps.size() + " apps analysed.";
             if (!paused && r.mirageNote != null && !"cancelled".equals(r.mirageNote))      // the plan is less precise without Mirage: say so
                 o.message += "\nMirage could not look at your pictures this time (" + r.mirageNote + "), so a few suggestions that need it "
                         + "(accidental shots, photos taken to remember something) were held back. The next analysis tries again.";
-            String timing = timer.finish(opt.highPriority);
+            String timing = timer.finish(opt.highPriority) + (toMeasure ? Calibrator.report : "");
             o.message += "\n" + timing;
             app.getSharedPreferences("perf", Context.MODE_PRIVATE).edit().putString("last_timing", timing).apply();
             LabLog.line(app, "\n--- " + LabLog.now() + "  Analysis timing (" + r.files.size() + " pictures)\n" + timing);
@@ -203,9 +226,8 @@ final class AnalysisRunner {
      * A fixed copy of what is done so far becomes the plan on screen, while the analysis goes on with its own files. Your
      * marks and choices hold paths and actions, so they carry over to the next copy and to the finished plan. Analysis thread.
      */
-    private static void showSoFar(final Context app, Scanner.Result r, final boolean stats, final int sdk) {
+    private static void showSoFar(final Context app, Scanner.Result r, final Estimates est, final boolean stats, final int sdk) {
         final Scanner.Result copy = r.copy();
-        final Estimates est = new Estimates();
         final int rules = RulesStore.version();
         final UnitBuilder ub = new UnitBuilder(copy, est, sdk, RulesStore.get(app));
         AnalysisState.UI.post(new Runnable() {
@@ -221,8 +243,8 @@ final class AnalysisRunner {
     }
 
     /** What the files done so far would free, and the piles they make (for the progress screen). Analysis thread. */
-    static void snapshot(Context app, Scanner.Result r, int sdk) {
-        UnitBuilder ub = new UnitBuilder(r, new Estimates(), sdk, RulesStore.get(app));
+    static void snapshot(Context app, Scanner.Result r, Estimates est, int sdk) {
+        UnitBuilder ub = new UnitBuilder(r, est, sdk, RulesStore.get(app));
         Map<String, Unit> units = new HashMap<String, Unit>();
         for (Unit u : ub.units) units.put(u.id, u);
         Set<String> kept; Map<String, String> accepted;
@@ -233,6 +255,24 @@ final class AnalysisRunner {
         for (Piles.Pile p : Piles.build(entries)) if (p.freed() > 0) ready.add(new Object[]{p.title(), p.freed()});
         AnalysisState.ready = ready;
         AnalysisState.freed = FinalPlan.totals(entries, null).freed();
+    }
+
+    /** The results the app is showing, as they are now; null when it shows none. Not on the main thread. */
+    private static ResultStore.Saved shown() throws InterruptedException {
+        final CountDownLatch got = new CountDownLatch(1);
+        final ResultStore.Saved[] s = {null};
+        AnalysisState.UI.post(new Runnable() { public void run() {
+            try { if (Session.hasResults()) { ResultStore.Saved x = ResultFiles.snapshot(); x.result = x.result.copy(); s[0] = x; } }
+            catch (Throwable t) { android.util.Log.w("StoragePlanner", "The results on screen could not be taken over", t); }
+            finally { got.countDown(); }
+        } });
+        return got.await(60, TimeUnit.SECONDS) ? s[0] : null;
+    }
+
+    private static int pending(Scanner.Result r) {
+        int n = 0;
+        for (FileItem f : r.files) if (f.pending) n++;
+        return n;
     }
 
     /** Saves the files done so far (the rest pending) as the last results. */

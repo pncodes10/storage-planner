@@ -303,6 +303,27 @@ public final class Scanner {
         return r;
     }
 
+    /**
+     * The results to keep when an analysis stops before it is done: a file it hasn't come to, but that the last one had and
+     * that is the same, keeps what was found out about it then. Without this, stopping right at the start would throw away
+     * days of looking. r itself stays as it is.
+     */
+    public static Result withPrevious(Result r, Map<String, FileItem> previous) {
+        if (previous == null) return r;
+        List<FileItem> l = new ArrayList<FileItem>();
+        for (FileItem f : r.files) {
+            FileItem p = f.pending ? same(f, previous) : null;
+            if (p == null || p.pending) continue;
+            FileItem k = p.copy();
+            k.area = f.area; k.pkg = f.pkg; k.sha256 = f.sha256; k.favourite = f.favourite;      // from this list of files
+            l.add(k);
+        }
+        if (l.isEmpty()) return r;
+        Result c = with(r, l);
+        c.mirageNote = r.mirageNote; c.resumed = r.resumed; c.gone = r.gone;
+        return c;
+    }
+
     /** The results with these files put in (in place of the ones with the same path); the old results stay as they are. */
     public static Result with(Result old, List<FileItem> files) {
         Map<String, FileItem> by = new java.util.LinkedHashMap<String, FileItem>();

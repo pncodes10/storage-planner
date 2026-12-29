@@ -27,6 +27,8 @@ final class AnalysisState {
     /** What can be freed with the files done so far; -1 = not counted yet. */
     static volatile long freed = -1, bytesDone, bytesTotal;
     static volatile int filesDone, filesTotal;
+    /** Measuring how much smaller pictures get, before the first file is looked at; stage, done and total say how far. */
+    static volatile boolean measuring;
     /** The file being looked at ("Video · 412 MB"), or null. */
     static volatile String looking;
     /** The piles ready so far: {title, bytes}. */
@@ -52,7 +54,7 @@ final class AnalysisState {
         if (running) return false;
         running = true; cancelled = false; discard = false; pendingOverview = false; message = null;
         stage = "Starting"; done = 0; total = 0; lastPost = 0;
-        freed = -1; bytesDone = 0; bytesTotal = 0; filesDone = 0; filesTotal = 0; looking = null; resumeNote = null; wantPlan = false; planAt = 0;
+        freed = -1; bytesDone = 0; bytesTotal = 0; filesDone = 0; filesTotal = 0; looking = null; measuring = false; resumeNote = null; wantPlan = false; planAt = 0;
         ready = new java.util.ArrayList<Object[]>();
         return true;
     }

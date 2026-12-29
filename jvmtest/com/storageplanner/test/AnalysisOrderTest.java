@@ -194,6 +194,22 @@ public final class AnalysisOrderTest {
                 && ub2.det.burstExtraOf.equals(ubFull.det.burstExtraOf));
         check("carrying on: every file has the suggestions of a whole analysis", ub2.units.size() == ubFull.units.size());
 
+        // ---------------------------------------------------------------- a new analysis stopped at its start keeps what the last one knew
+        Map<String, FileItem> known = byRel(done.files);
+        File newer = put(sd, "DCIM/Camera/new.jpg", jpeg(9, 30, 9), pf.now() - 3600000L);
+        Watch still = new Watch(0) { public boolean cancelled() { return checkpoints > 0; } };
+        Scanner.Result start = Scanner.scan(pf, still, options(still, known)), kept = Scanner.withPrevious(start, known);
+        int before = 0, now = 0;
+        for (FileItem f : start.files) if (f.pending) before++;
+        for (FileItem f : kept.files) if (f.pending) now++;
+        check("stopped before the first file: " + before + " pending, and only the new one once the last analysis is taken over: " + now, before == 5 && now == 1 && byRel(kept.files).get("DCIM/Camera/new.jpg").pending);
+        check("it has the suggestions of the last analysis", new UnitBuilder(kept, new Estimates(), 34).det.burstExtraOf.equals(ub2.det.burstExtraOf) && kept.files.size() == start.files.size() && start.files.get(0) != null);
+        FileItem changed = byRel(start.files).get(A), same = known.get(A);
+        known.put(A, new FileItem(A, same.abs, same.size + 1, same.mtime));
+        check("a file that changed since then stays pending", byRel(Scanner.withPrevious(start, known).files).get(A).pending && changed.pending);
+        check("nothing before: nothing to take over", Scanner.withPrevious(start, null) == start);
+        newer.delete();
+
         // ---------------------------------------------------------------- a file removed while paused
         fc.delete();
         Watch gone = new Watch(0);
