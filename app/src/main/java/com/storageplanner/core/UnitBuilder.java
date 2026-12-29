@@ -31,6 +31,8 @@ public final class UnitBuilder {
         public final Map<String, String> installerExtraOf = new LinkedHashMap<String, String>();
         public final java.util.Set<String> installerKept = new java.util.HashSet<String>();
         public int duplicateGroups, burstGroups;
+        /** Smaller copies a clean-up made, with the original still there: copy -> original (SmallCopies). They are compared with nothing. */
+        public final Map<String, FileItem> smallCopyOf = new java.util.HashMap<String, FileItem>();
         /**
          * Similar shots not decided yet (a paused analysis): photos of the same moment are still to be analysed, and the
          * best one may be among them. The analysed shots of each group (paths), and how many shots near it are not analysed.
@@ -47,6 +49,8 @@ public final class UnitBuilder {
 
     public UnitBuilder(Scanner.Result r, Estimates est, int sdk, RuleSet rules) {
         long now = r.now;
+        det.smallCopyOf.putAll(SmallCopies.of(r.files));
+        final List<FileItem> files = SmallCopies.without(r.files);          // everything that is compared with other files
 
         // ---------------- apps
         for (AppItem a : r.apps) {
@@ -75,7 +79,7 @@ public final class UnitBuilder {
         final List<String> prio = Arrays.asList("camera", "screenshot", "document", "music", "movies", "pictures",
                 "download", "wa_doc", "wa_image", "wa_video", "telegram", "wa_sent", "wa_sent_video");
         Map<String, List<FileItem>> bySha = new HashMap<String, List<FileItem>>();
-        for (FileItem f : r.files) if (f.sha256 != null) {
+        for (FileItem f : files) if (f.sha256 != null) {
             List<FileItem> l = bySha.get(f.sha256);
             if (l == null) { l = new ArrayList<FileItem>(); bySha.put(f.sha256, l); }
             l.add(f);
@@ -119,9 +123,9 @@ public final class UnitBuilder {
         }
 
         // ---------------- bursts (near-duplicates taken within minutes) and blur, camera photos only
-        List<FileItem> cam = cameraPhotos(r.files);
-        long[] pendingCam = pendingCameraTimes(r.files);
-        for (List<FileItem> c : burstClusters(r.files)) {
+        List<FileItem> cam = cameraPhotos(files);
+        long[] pendingCam = pendingCameraTimes(files);
+        for (List<FileItem> c : burstClusters(files)) {
             int missing = pendingNear(c, pendingCam);
             if (missing > 0) {                                  // a better shot may still come: decide nothing yet
                 List<String> rels = new ArrayList<String>();
@@ -144,7 +148,7 @@ public final class UnitBuilder {
         }
 
         // ---------------- WhatsApp "Sent" copies of photos still in the camera roll
-        for (FileItem s : r.files) {
+        for (FileItem s : files) {
             if (!s.area.equals("wa_sent") || s.pending || !s.hasPhash || s.height == 0) continue;
             double ar = (double) s.width / s.height;
             for (FileItem c : cam) {
@@ -155,7 +159,7 @@ public final class UnitBuilder {
             }
         }
         // ---------------- and of camera videos (same length, same middle frame; VideoCheck)
-        VideoCheck.sentCopies(r.files, det.sentCopyOf);
+        VideoCheck.sentCopies(files, det.sentCopyOf);
 
         // ---------------- per-file units: the file's tags, then the rules (BuiltInRules plus the user's own, see RuleSet)
         // Apps and app caches above stay hard-coded; rules are for files only.
@@ -166,6 +170,8 @@ public final class UnitBuilder {
         for (FileItem f : r.files) {
             if (f.pending) continue;                          // not analysed yet: no suggestion until it is
             Unit u = Unit.forFile(f);
+            u.smallCopyOf = det.smallCopyOf.get(f.rel);
+            if (u.smallCopyOf != null) { units.add(u); continue; }          // it belongs to its original: no suggestion of its own
             compiled.apply(u, f, Tags.of(f, tctx, now), tctx, est, now);
             if (!u.options.isEmpty()) units.add(u);
             else if (keepers.contains(f.rel) || f.category != null) units.add(u);   // no options, but the user may pick it for deletion
@@ -178,7 +184,7 @@ public final class UnitBuilder {
     /** Camera photos with features, oldest first (the burst search input). */
     static List<FileItem> cameraPhotos(List<FileItem> files) {
         List<FileItem> cam = new ArrayList<FileItem>();
-        for (FileItem f : files) if ("camera".equals(f.area) && !f.pending && f.hasPhash && f.sharp >= 0) cam.add(f);
+        for (FileItem f : SmallCopies.without(files)) if ("camera".equals(f.area) && !f.pending && f.hasPhash && f.sharp >= 0) cam.add(f);
         Collections.sort(cam, new Comparator<FileItem>() {
             public int compare(FileItem a, FileItem b) { return a.mtime < b.mtime ? -1 : a.mtime > b.mtime ? 1 : a.rel.compareTo(b.rel); }
         });
@@ -186,7 +192,8 @@ public final class UnitBuilder {
     }
 
     /** When the camera photos not analysed yet were taken (mtime), sorted; empty after a full analysis. */
-    public static long[] pendingCameraTimes(List<FileItem> files) {
+    public static long[] pendingCameraTimes(List<FileItem> all) {
+        List<FileItem> files = SmallCopies.without(all);
         int n = 0;
         for (FileItem f : files) if (f.pending && "camera".equals(f.area) && Tags.IMAGE.equals(Tags.kind(f))) n++;
         long[] t = new long[n];

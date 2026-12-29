@@ -210,22 +210,13 @@ public final class SetupScreen extends Screen {
 
     private void renderState(boolean running, boolean loading, boolean results) {
         String sig = running ? "running" : loading ? "loading" : results ? "done" : "idle";
-        if (running && sig.equals(shownState)) { updateRunning(); return; }     // in place: a rebuild would drop a tap
-        shownState = sig;
+        String cs = cleanupState();
+        if (running && sig.equals(shownState) && cs.equals(shownCleanup)) { updateRunning(); return; }     // in place: a rebuild would drop a tap
+        shownState = sig; shownCleanup = cs;
         stateBox.removeAllViews();
         runTitle = null; runLine = null; runPct = null; runBar = null; runFound = null; runReview = null; runPause = null;
-        cleanupLine = null;
-        if (CleanupRun.busy()) {                                          // the way back to a clean-up you left
-            LinearLayout c = Ui.card(a);
-            cleanupLine = Ui.text(a, CleanupRun.line(), 15, Ui.text, true);
-            c.addView(cleanupLine);
-            LinearLayout see = Ui.pill(a, "See the clean-up", com.storageplanner.R.drawable.ic_broom, true);
-            see.setMinimumHeight(dp(52));
-            see.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { a.push(new CleaningScreen(a)); } });
-            Ui.addView(c, see, 12);
-            put(stateBox, c, 0);
-            put(stateBox, new View(a), 16);
-        }
+        cleanupSteps = null;
+        cleanup();
         if (running) running();
         else if (loading) {
             LinearLayout c = Ui.card(a);
@@ -239,6 +230,68 @@ public final class SetupScreen extends Screen {
             put(stateBox, Ui.tip(a, "Tip: Keep at least 5–10% free space for better performance.", new Runnable() { public void run() { dismissTip(); refresh(); } }), 16);
         }
     }
+
+    // ------------------------------------------------------------------ your clean-up
+    private CleanupSteps cleanupSteps;
+    /** What the clean-up cards show, apart from their numbers. */
+    private String shownCleanup = "";
+
+    private static String cleanupState() {
+        CleanupRun p = CleanupRun.plan, n = CleanupRun.note;
+        return (n == null || !n.d.open() ? "" : n.d.step + (CleanupRun.running() ? " later" : "")) + "|" + (p == null ? "" : p.d.id + p.d.step + p.making() + p.waiting() + p.d.closed + p.d.last());
+    }
+
+
+    /** The clean-up that runs or waits, with its three steps and the way on; then the last one, until its x. The same after the app was closed. */
+    private void cleanup() {
+        if (CleanupRun.note != null && CleanupRun.note.d.open()) {              // a notification's question you left
+            LinearLayout c = Ui.card(a);
+            c.addView(Ui.text(a, CleanupRun.noteWaits() ? CleanupRun.running() ? "The question from your notification can be answered when your clean-up is done or stopped" : "The question from your notification waits for your answer" : "Moving files to the Recycle bin", 15, Ui.text, true));
+            cleanupButton(c, CleanupRun.noteWaits() ? CleanupRun.running() ? "See the question" : "Answer" : "See the clean-up", new View.OnClickListener() { public void onClick(View v) { CleanupRun.show(a, true); } });
+            put(stateBox, c, 0);
+            put(stateBox, new View(a), 16);
+        }
+        final CleanupRun r = CleanupRun.plan;
+        if (r == null || !r.d.open() && r.d.closed) return;
+        LinearLayout c = Ui.card(a);
+        if (r.d.open()) {
+            c.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_broom, Ui.accent, "Your clean-up", 18, Ui.text, "Files", new View.OnClickListener() {
+                public void onClick(View v) { CleanupRun.show(a, false); }
+            }));
+            cleanupSteps = new CleanupSteps(a, r);
+            Ui.addView(c, cleanupSteps, 12);
+            if (r.cut()) cleanupButton(c, "Carry on", new View.OnClickListener() { public void onClick(View v) { r.carryOn(a); if (r.making() || r.waiting()) CleanupRun.show(a, false); else refresh(); } });
+            else cleanupButton(c, r.waiting() ? "Answer" : "See the clean-up", new View.OnClickListener() { public void onClick(View v) { CleanupRun.show(a, false); } });
+        } else {
+            LinearLayout h = Ui.row(a);
+            TextView t = Ui.text(a, "Last clean-up: " + r.d.last(), 15, Ui.text, true);
+            h.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            FrameLayout x = new FrameLayout(a);
+            x.setBackground(Ui.round(0, dp(22)));
+            x.addView(Ui.icon(a, com.storageplanner.R.drawable.ic_close, Ui.text2, 18), new FrameLayout.LayoutParams(dp(18), dp(18), android.view.Gravity.CENTER));
+            x.setContentDescription("Close the note on your last clean-up");
+            x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.close(a); refresh(); } });
+            Ui.pressable(x);
+            h.addView(x, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            c.addView(h);
+            LinearLayout see = Ui.pill(a, "See what changed", 0, com.storageplanner.R.drawable.ic_arrow_right, false);
+            see.setMinimumHeight(dp(48));
+            see.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { CleanupRun.show(a, false); } });
+            Ui.addView(c, see, 10);
+        }
+        put(stateBox, c, 0);
+        put(stateBox, new View(a), 16);
+    }
+
+    private void cleanupButton(LinearLayout c, String label, View.OnClickListener l) {
+        LinearLayout b = Ui.pill(a, label, com.storageplanner.R.drawable.ic_broom, true);
+        b.setMinimumHeight(dp(52));
+        b.setOnClickListener(l);
+        Ui.addView(c, b, 14);
+    }
+
+    /** From MainActivity while copies are made or files move: only the numbers change, so a tap is not dropped. */
+    void cleanupProgress() { if (cleanupSteps != null && CleanupRun.open()) cleanupSteps.update(CleanupRun.plan); }
 
     private boolean tipDismissed() {
         try { return a.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE).getBoolean("tip_free_space_dismissed", false); }
@@ -363,10 +416,6 @@ public final class SetupScreen extends Screen {
         a.updateKeepScreenOn();
         updateRunning();
     }
-
-    /** From MainActivity while smaller copies are made: only the line changes, so a tap is not dropped. */
-    void cleanupProgress() { if (cleanupLine != null) cleanupLine.setText(CleanupRun.line()); }
-    private TextView cleanupLine;
 
     private void updateRunning() {
         if (runTitle == null) return;
@@ -565,7 +614,7 @@ public final class SetupScreen extends Screen {
         put(stateBox, box, 16);
     }
 
-    /** "Freed so far": what past clean-ups freed, from the history. */
+    /** "Freed so far": what past clean-ups freed, from the history; the way to History as soon as it has a line. */
     private void history() {
         long freed = 0, last = 0;
         java.util.Set<String> runs = new java.util.HashSet<String>();
@@ -575,12 +624,12 @@ public final class SetupScreen extends Screen {
             if (r.run != null) runs.add(r.run);
             last = Math.max(last, r.time);
         }
-        if (freed <= 0) return;
+        if (HistoryStore.all(a).isEmpty()) return;
         LinearLayout c = Ui.card(a);
         c.addView(Ui.sectionHeader(a, com.storageplanner.R.drawable.ic_history, Ui.accent, "Freed so far", 18, Ui.text, "History", new View.OnClickListener() {
             public void onClick(View v) { a.push(ChangesScreen.history(a)); }
         }));
-        Ui.add(c, Ui.text(a, Report.size(freed) + " in " + num(Math.max(1, runs.size())) + (runs.size() <= 1 ? " clean-up" : " clean-ups") + (last > 0 ? " · last on " + Ui.date(last) : ""), 15, Ui.text, true), 8);
+        Ui.add(c, Ui.text(a, freed <= 0 ? "Nothing freed yet. History has what past clean-ups did." : Report.size(freed) + " in " + num(Math.max(1, runs.size())) + (runs.size() <= 1 ? " clean-up" : " clean-ups") + (last > 0 ? " · last on " + Ui.date(last) : ""), 15, Ui.text, true), 8);
         put(stateBox, c, 16);
     }
 }

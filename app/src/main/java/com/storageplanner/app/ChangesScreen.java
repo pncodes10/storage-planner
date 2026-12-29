@@ -84,7 +84,7 @@ public final class ChangesScreen extends Screen {
         adapter = new Adapter();
         lv.setAdapter(adapter);
         lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            public void onItemClick(AdapterView<?> p, View v, int pos, long id) { details(shown.get(pos)); }
+            public void onItemClick(AdapterView<?> p, View v, int pos, long id) { details(a, shown.get(pos)); }
         });
         root.addView(lv, new LinearLayout.LayoutParams(-1, 0, 1));
         fill();
@@ -140,7 +140,8 @@ public final class ChangesScreen extends Screen {
         return null;
     }
 
-    private void details(final HistoryStore.Record r) {
+    /** What happened to this file and why, with the ways on; the screen on top is refreshed when it is put back. */
+    static void details(final MainActivity a, final HistoryStore.Record r) {
         final FileItem orig = original(r), copy = at(r.copy);
         StringBuilder m = new StringBuilder();
         m.append(status(r)).append(".\n\n");
@@ -162,7 +163,7 @@ public final class ChangesScreen extends Screen {
         });
         final boolean inBin = orig != null && !kept && !HistoryStore.COPY.equals(r.status) && !orig.abs.equals(r.path);
         if (inBin) b.setNegativeButton("Put back", new DialogInterface.OnClickListener() {
-            public void onClick(DialogInterface d, int w) { putBack(r, orig.abs); }
+            public void onClick(DialogInterface d, int w) { putBack(a, r, orig.abs); }
         });
         else {
             FileItem in = null;                               // still on the phone and in the plan: its page, with "Suggest it again"
@@ -177,7 +178,7 @@ public final class ChangesScreen extends Screen {
     }
 
     /** Takes the original out of the bin, back where it was (the smaller copy, if any, stays). */
-    private void putBack(final HistoryStore.Record r, final String bin) {
+    private static void putBack(final MainActivity a, final HistoryStore.Record r, final String bin) {
         final android.content.Context app = a.getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
@@ -188,7 +189,8 @@ public final class ChangesScreen extends Screen {
                             r.status = HistoryStore.COPY.equals(r.status) || r.hasCopy() ? HistoryStore.COPY : HistoryStore.BACK;
                             r.binPath = null;
                             HistoryStore.save(a);
-                            fill();
+                            CleanupRun.putBack(app, r.path);
+                            MainActivity.planChanged();
                             a.toast(r.name + " is back where it was." + (r.hasCopy() ? " The smaller copy is still there too." : ""));
                         } else a.toast("Could not put it back from here. Restore it from the Files app's Recycle bin.");
                     }

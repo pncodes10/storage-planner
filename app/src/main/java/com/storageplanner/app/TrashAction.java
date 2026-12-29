@@ -51,21 +51,25 @@ final class TrashAction {
     /** Files per Android request (one dialog each, on phones where Android shows one). */
     static final int BATCH = 500;
 
-    /** What happened, on the main thread: the paths now in the bin, how many could not be listed, whether you said no. */
-    interface Done { void finished(Set<String> moved, int notIndexed, boolean declined); }
+    /** What happened to the files, by path. */
+    static final class Result {
+        final Set<String> moved = new HashSet<String>(), notListed = new HashSet<String>(), no = new HashSet<String>();   // in the bin; Android does not know them; you said no to Android
+        final Map<String, String> refused = new java.util.concurrent.ConcurrentHashMap<String, String>();                 // held back by the last check: why
+        String error;                                                                                                     // what went wrong, in words
+    }
+
+    /** Main thread. batch: these are in the bin now, more may come; finished: all had their turn. */
+    interface Done { void batch(java.util.Collection<String> moved); void finished(Result r); }
 
     private static final List<List<Uri>> queue = new ArrayList<List<Uri>>();
     private static final List<List<String>> queuePaths = new ArrayList<List<String>>();
     private static List<String> asking;
-    private static final Set<String> moved = new HashSet<String>();
     private static final List<String> direct = new ArrayList<String>();       // other files, trashed in the index after your OK
     private static final Map<String, Uri> directUri = new LinkedHashMap<String, Uri>();
-    private static int notIndexed;
-    private static boolean declined;
+    private static Result result;
     private static Done done;
-    /** The last check before each move (core/BinCheck), and what it held back: path -> why. */
+    /** The last check before each move (core/BinCheck); what it holds back goes to result.refused. */
     private static BinCheck check;
-    static final Map<String, String> refused = new java.util.concurrent.ConcurrentHashMap<String, String>();
     static BinCheck.Phone phone(Context c) {
         final Context app = c.getApplicationContext();
         return new BinCheck.Phone() {
@@ -75,9 +79,6 @@ final class TrashAction {
             }
         };
     }
-    /** What went wrong last time, in words (null when nothing did); shown in the clean-up summary. */
-    static String lastError;
-
     static boolean enabled() { return true; }
 
     static boolean supported() { return enabled() && Build.VERSION.SDK_INT >= 30; }
@@ -91,16 +92,15 @@ final class TrashAction {
      * checks: one for each file; it is asked again right before each request, and a file that fails stays where it is.
      */
     static void start(final MainActivity a, List<FileItem> files, final List<BinCheck.Item> checks, final Done d) {
-        lastError = null;
-        refused.clear();
-        if (!supported()) { a.toast(why()); d.finished(new HashSet<String>(), 0, false); return; }
+        result = new Result();
+        if (!supported()) { a.toast(why()); d.finished(result); return; }
         for (FileItem f : files) if (!TestMode.allows(f.abs)) {              // test mode: only the test folder's files, or nothing at all
-            lastError = "Test mode: " + f.name() + " is outside the test folder. Nothing was moved.";
-            LabLog.line(a, lastError);
-            d.finished(new HashSet<String>(), 0, false);
+            result.error = "Test mode: " + f.name() + " is outside the test folder. Nothing was moved.";
+            LabLog.line(a, result.error);
+            d.finished(result);
             return;
         }
-        queue.clear(); queuePaths.clear(); moved.clear(); direct.clear(); directUri.clear(); declined = false; notIndexed = 0;
+        queue.clear(); queuePaths.clear(); direct.clear(); directUri.clear();
         done = d;
         final List<String> paths = new ArrayList<String>();
         for (FileItem f : files) if (!paths.contains(f.abs)) paths.add(f.abs);
@@ -121,7 +121,7 @@ final class TrashAction {
     private static boolean allowed(String path) {
         String why = check.refuse(path);
         if (why == null) return true;
-        refused.put(path, why);
+        result.refused.put(path, why);
         return false;
     }
 
@@ -131,7 +131,7 @@ final class TrashAction {
         List<String> bp = new ArrayList<String>();
         for (String p : paths) {
             Uri[] u = found.get(p);
-            if (u == null) { notIndexed++; continue; }
+            if (u == null) { result.notListed.add(p); continue; }
             if (u[0] != null) {
                 batch.add(u[0]); bp.add(p);
                 if (batch.size() == BATCH) { queue.add(batch); queuePaths.add(bp); batch = new ArrayList<Uri>(); bp = new ArrayList<String>(); }
@@ -167,7 +167,7 @@ final class TrashAction {
             a.startIntentSenderForResult(pi.getIntentSender(), REQ, null, 0, 0, 0);
         } catch (Throwable t) {
             asking = null;
-            lastError = "Android did not accept the request (" + t.getMessage() + ")";
+            result.error = "Android did not accept the request (" + t.getMessage() + ")";
             LabLog.line(a, "Recycle bin request refused: " + t);
             next(a);                      // the other batches and files may still go
         }
@@ -176,9 +176,13 @@ final class TrashAction {
     /** From MainActivity.onActivityResult: Android's answer for the batch it asked about. */
     static void onResult(MainActivity a, boolean ok) {
         if (asking == null) return;
-        if (ok) { for (String p : asking) if (!new File(p).exists()) moved.add(p); }
-        else declined = true;
+        List<String> now = new ArrayList<String>();
+        if (ok) { for (String p : asking) if (!new File(p).exists()) now.add(p); }
+        else result.no.addAll(asking);
         asking = null;
+        if (Dev.TOOLS) { if (!now.isEmpty()) TestMode.moved(); }
+        result.moved.addAll(now);
+        done.batch(now);
         next(a);
     }
 
@@ -198,14 +202,18 @@ final class TrashAction {
                         ContentValues v = new ContentValues();
                         v.put(MediaStore.MediaColumns.IS_TRASHED, 1);
                         cr.update(uris.get(p), v, null, null);
-                        if (!new File(p).exists()) ok.add(p);
+                        if (!new File(p).exists()) {
+                            ok.add(p);
+                            if (Dev.TOOLS) { TestMode.moved(); }
+                        }
                     } catch (Throwable t) { if (err == null) err = t.toString(); }
                 }
                 final String e = err;
                 AnalysisState.UI.post(new Runnable() {
                     public void run() {
-                        moved.addAll(ok);
-                        if (e != null) { lastError = "Android refused some files (" + e + ")"; LabLog.line(a, "Recycle bin (index) failed: " + e); }
+                        result.moved.addAll(ok);
+                        done.batch(ok);
+                        if (e != null) { result.error = "Android refused some files (" + e + ")"; LabLog.line(a, "Recycle bin (index) failed: " + e); }
                         finish(a);
                     }
                 });
@@ -213,23 +221,11 @@ final class TrashAction {
         }, "trash-index").start();
     }
 
-    /** Says what happened, and removes the moved files from the results and the plan. */
-    private static void finish(final MainActivity a) {
-        final Done d = done;
+    /** Says what happened; the clean-up does the rest. */
+    private static void finish(MainActivity a) {
+        Done d = done;
         done = null;
-        final Set<String> gone = new HashSet<String>(moved);
-        moved.clear();
-        d.finished(gone, notIndexed, declined);
-        if (gone.isEmpty()) return;
-        List<String> rels = new ArrayList<String>();
-        if (Session.result != null) {
-            for (java.util.Iterator<FileItem> it = Session.result.files.iterator(); it.hasNext(); ) {
-                FileItem f = it.next();
-                if (gone.contains(f.abs)) { rels.add(f.rel); it.remove(); }
-            }
-        }
-        PlanStore.forget(a, rels);
-        Session.rebuild(a, new Runnable() { public void run() { ResultFiles.saveSessionAsync(a); } });
+        d.finished(result);
     }
 
     // ------------------------------------------------------------------ looking files up in Android's media index

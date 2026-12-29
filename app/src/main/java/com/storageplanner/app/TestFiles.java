@@ -37,8 +37,8 @@ final class TestFiles {
 
     interface Done { void done(String message); }
 
-    /** The sets: one of each kind; 500 plain photos; files to change a rule's suggestions with (core/RuleAdvice). */
-    static final int SMALL = 0, MANY = 1, ADVICE = 2;
+    /** The sets: one of each kind; 500 plain photos; files to change a rule's suggestions with (core/RuleAdvice); files whose smaller copies take a while. */
+    static final int SMALL = 0, MANY = 1, ADVICE = 2, CLEANUP = 3;
 
     static void make(Context ctx, final int set, final Done d) {
         if (!TestMode.on() || busy) return;
@@ -49,7 +49,7 @@ final class TestFiles {
                 String msg;
                 List<String> made = new ArrayList<String>();
                 try {
-                    if (set == MANY) many(TestMode.folder(), made); else if (set == ADVICE) advice(TestMode.folder(), made); else write(c, TestMode.folder(), made);
+                    if (set == MANY) many(TestMode.folder(), made); else if (set == ADVICE) advice(TestMode.folder(), made); else if (set == CLEANUP) cleanup(TestMode.folder(), made); else write(c, TestMode.folder(), made);
                     msg = "Made " + String.format(Locale.US, "%,d", made.size()) + " test files in " + com.storageplanner.core.TestFolder.NAME + ". Now analyse.";
                 } catch (Throwable t) { msg = "Could not make the test files: " + t.getMessage(); }
                 if (!made.isEmpty()) MediaScannerConnection.scanFile(c, made.toArray(new String[0]), null, null);
@@ -158,6 +158,45 @@ final class TestFiles {
             java.util.Date d = new java.util.Date(now - (i / 2 + 2) * 86400000L);
             jpeg(root, "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/IMG-" + day.format(d) + "-WA01" + (10 + i) + ".jpg", scene(700 + i, 0, 1600), t.format(d), made);
         }
+    }
+
+    /**
+     * For a clean-up long enough to stop, leave or cut: six scanned papers of six pages to make smaller (a few seconds each),
+     * and six old downloads to remove. Each time under names of their own: a smaller copy of the time before would stand in
+     * the way of a new one. What is left of the times before goes first, so a round has only its own files.
+     */
+    private static void cleanup(File root, List<String> made) throws Exception {
+        SimpleDateFormat t = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+        long now = System.currentTimeMillis();
+        int round = TestMode.nextRound(new String[]{"scanned-notes-", "old-things-"});
+        int w = 2480, h = 3508;                                               // A4 at 300 dpi, with the grain of paper
+        int[] grain = new int[w * 64];
+        Random r = new Random(27);
+        for (int i = 0; i < grain.length; i++) { int g = 246 + r.nextInt(6); grain[i] = Color.rgb(g, g, g - 4); }
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        try {
+            Canvas c = new Canvas(b);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(Color.rgb(40, 40, 60));
+            for (int f = 1; f <= 6; f++) {
+                String rel = "Download/scanned-notes-" + round + "-" + f + ".pdf";
+                File out = target(root, rel);
+                com.storageplanner.tools.PdfWriter pdf = new com.storageplanner.tools.PdfWriter(new FileOutputStream(out));
+                try {
+                    for (int page = 1; page <= 6; page++) {
+                        for (int y = 0; y < h; y += 64) b.setPixels(grain, 0, w, 0, y, w, Math.min(64, h - y));
+                        p.setTextSize(150); c.drawText("Garden notes " + f + ", page " + page, 200, 300, p);
+                        p.setTextSize(110);
+                        for (int k = 0; k < 11; k++) c.drawText("Row " + (k + 1) + ": water the plants in the morning", 200, 620 + k * 250, p);
+                        ByteArrayOutputStream j = new ByteArrayOutputStream();
+                        b.compress(Bitmap.CompressFormat.JPEG, 97, j);
+                        pdf.addPage(j.toByteArray(), w, h, 595, 842, false);
+                    }
+                } finally { pdf.close(); }
+                finish(out, t.format(new java.util.Date(now - (20 + f) * 86400000L)), made);
+            }
+        } finally { b.recycle(); }
+        for (int i = 1; i <= 6; i++) bytes(root, "Download/old-things-" + round + "-" + i + ".zip", 3 << 20, new byte[]{'P', 'K', 3, 4}, t.format(new java.util.Date(now - (400 + i) * 86400000L)), made);
     }
 
     // ------------------------------------------------------------------ writing

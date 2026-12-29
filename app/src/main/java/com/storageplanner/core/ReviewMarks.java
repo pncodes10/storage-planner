@@ -21,7 +21,7 @@ public final class ReviewMarks {
     }
 
     private final Map<String, Mark> by = new LinkedHashMap<String, Mark>();
-    /** The marks of 4.6.1 were taken over, or a new analysis made them old: they are not looked at again. */
+    /** The marks of 4.6.1 were taken over, or there was no plan left to read them against: they are not looked at again. */
     public boolean oldTaken;
 
     public int size() { return by.size(); }
@@ -55,7 +55,7 @@ public final class ReviewMarks {
 
     public void remove(Collection<String> ids) { for (String i : ids) by.remove(i); }
 
-    /** A new analysis starts: nothing is reviewed yet (also not what an older version marked). */
+    /** Start over: nothing is reviewed any more (also not what an older version marked). */
     public void clear() { by.clear(); oldTaken = true; }
 
     /** These ids' marks, to put back with {@link #restore}. */

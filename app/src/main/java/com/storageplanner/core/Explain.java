@@ -34,7 +34,7 @@ public final class Explain {
             if (e.suggested.why != null && !e.suggested.why.isEmpty()) v.add("Why", e.suggested.why);
             v.add("Risk", e.suggested.risk >= 0 && e.suggested.risk < RISK.length ? RISK[e.suggested.risk] : "?");
             v.add(FinalPlan.DELETE.equals(e.suggestedAction) ? "Frees" : "Frees about", Report.size(e.suggested.saved));
-        } else v.add("Suggested", "Keep: no rule has anything for this file");
+        } else v.add("Suggested", e.unit != null && e.unit.smallCopyOf != null ? "Keep: it is the smaller copy of " + e.unit.smallCopyOf.name() + " from a clean-up, and the original is still there" : "Keep: no rule has anything for this file");
         if (e.chosen && !e.action.equals(e.suggestedAction)) v.add("Note", "You changed the suggestion");
         if (e.model != null) v.add("Trained model", e.model.why + (e.byModel && !e.chosen ? " It changed the suggestion." : e.chosen || e.model.delete() == FinalPlan.DELETE.equals(e.action) ? "" : " It left the suggestion: not sure enough, or not allowed to change it."));
         out.add(v);

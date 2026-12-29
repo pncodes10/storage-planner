@@ -71,7 +71,7 @@ card, once there is a plan) or from the **search icon on Review plan**.
   zoom as the review. **Select** a few pictures to **Keep**, **Compress** (greyed where the picture cannot be made smaller)
   or **Delete** them. These go through the same call as the Review plan, so they are saved in the plan and, after a
   clean-up, **teach the trained model**. ID documents ask for a second tap before a delete, a delete never
-  takes the last copy of a picture that has copies, nothing can be changed while a clean-up runs, and **Undo** puts the last choice back.
+  takes the last copy of a picture that has copies, nothing can be changed while a clean-up makes copies or moves files, and **Undo** puts the last choice back.
 - **Ranking:** field weight (Mirage object 1.0, category 0.9, words read in the picture 0.8, scene and faces 0.7, rule
   tags 0.6, file name 0.5) times the confidence (the share the scene network gave, Mirage's score for the thing), plus a
   small bonus for newer pictures. Mirage object **scores are now kept** (saved results format 18, which still reads format
@@ -183,8 +183,9 @@ design is in `docs/REDESIGN-4.0.md` (mockups: `docs/review-flow-mockup.html`, `d
 - **Planned files** are those the plan deletes or compresses plus the ones it suggested acting on that you moved to keep;
   "Reviewed X of Y" counts over them. A file is reviewed when you looked at it or decided on it (`core/ReviewMarks`,
   `files/marks.tsv`), and **only for what was shown**: the mark holds the action, for a delete also the pile, and the file's
-  size and date. When any of them changes, the file needs a new look. The marks are cleared when a new analysis starts (not
-  when you resume a paused one). An app is reviewed when you saw it in the Installed apps list or decided on it.
+  size and date. When any of them changes, the file needs a new look. So the marks stay over a new analysis, and go
+  only with *Start over* or when a clean-up is done with the file. An app is reviewed when you saw it in the Installed apps
+  list or decided on it.
 - **After the update from 4.6.1** its marks are taken over once: for files made smaller and files you chose to keep. They said
   nothing about the action, so none counts for a delete; a note says how many files need a new look. Your choices stay, and
   the old mark files (`seen.txt`, `reviewed.txt`) are left as they are.
@@ -213,7 +214,8 @@ How the plan is made (the screens are described above):
   it under *Everything else, kept*, or tap **In your plan** in the viewer or in History. What you said no to, and what the last
   check held back, stays in the plan. **Start over** puts every file back to its suggestion, those of earlier clean-ups too, and forgets the dates for *Delete later*.
 - **Clean up** asks once before anything moves, for all files together, after the smaller copies are made. Files to delete
-  move to the phone's Recycle bin (Android's trash, Android 11+), where they stay 30 days and can be put back; files to make smaller get a checked copy first and the original goes to the bin. Details:
+  move to the phone's Recycle bin (Android's trash, Android 11+), where they stay 30 days and can be put back; files to make smaller get a checked copy first and the original goes to the bin. Home shows its three steps
+  (smaller copies, your answer, Recycle bin) and what each has done, also after the app was closed; then nothing goes on before you say so. Details:
   [docs/CLEANUP.md](docs/CLEANUP.md).
 
 **The trained model (one model since 4.6).** One model says whether you would delete a picture, from the picture's tags
@@ -293,8 +295,10 @@ In a debug build, Settings > **Developer** has:
   running and everything is saved. **Make test files** writes a small invented set (copies, a burst, blank, dark and blurry
   pictures, a broken one, a payment stand, screenshots, an old document, empty files, installers...); **Make many test files** adds
   500 photos (200 and their copies), for an analysis long enough to pause and review meanwhile; **Make files for rule advice** adds old
-  downloads and received pictures to change a rule's suggestions with; **Change a test file** and **Remove a kept copy** do what another
-  app might between the review and the clean-up, to test the last check; **Show the biggest file now**, **Make two bad shots from today**, **Look at new photos now** and
+  downloads and received pictures to change a rule's suggestions with; **Make files for a long clean-up** adds scanned papers whose
+  smaller copies take a few seconds each, and old downloads; **Change a test file** and **Remove a kept copy** do what another
+  app might between the review and the clean-up, to test the last check; **End the app during the next copy** and **End the app after the first moved files** close it in the
+  middle of a clean-up, once; **Show the biggest file now**, **Make two bad shots from today**, **Look at new photos now** and
   **Make delete-later files due** run the daily notifications without waiting; **Clear test data** forgets test mode's data, not the files. The
   normal analysis skips the folder in every build.
 - **Load a model file**: tries a trained model before it is published. The published model stays next to it, and *Remove the
@@ -1138,6 +1142,7 @@ includes them.
   - **Sureness / Protection:** how sure a delete is (three groups), and what is never suggested for deletion.
   - **SortOrder:** the orders of a section, the installed apps and the biggest wins.
   - **BrokenCheck / ApkBundle:** whether a picture shows anything; which app is in an installer or bundle.
+  - **Cleanup:** one clean-up as data: its files, what has happened to each, its text form, and how it is put right after the app was closed.
   - **BinCheck / Lasting:** the last check before the Recycle bin; the reasons a file is never made smaller.
   - **AppPlan / CopyChoice:** what is suggested for installed apps; what the ticks on Compare change.
   - **Screens:** what opens in place of a screen an older version saved.
@@ -1146,6 +1151,7 @@ includes them.
   - **ResultStore:** versioned binary format for saved results (with checksum).
 - `app/src/main/java/com/storageplanner/app/`: the Android layer. Screens: SetupScreen (Home), PlanScreen, TypeScreen and SectionScreen (Review plan), ConfirmScreen, CleaningScreen and ChangesScreen (clean-up and history), ListScreen (installed apps), DetailScreen, CompareScreen, ViewerScreen, SearchScreen, SettingsScreen, RulesScreen and TrainScreen; Group holds the copies of one photo; Tick is the delete box; LabScreen and LabLog are the Algorithm Lab; OcrEngine runs the offline text reader; Session holds the results; PlanStore the plan and your choices; Saver is the one thread that writes the app's files; Thumbs, MeterView, MediaOpen.
   - **DailyJob / DailyCheck / NewShots / NoticeStore / NoticeTap / NoticeViews:** the daily notifications; **LaterPicker / LaterScreen:** delete later.
+  - **CleanupRun / CleanupStore / TrashAction / HistoryStore:** carries out a clean-up, keeps its progress, moves files to the Recycle bin, keeps the history. CleanupSteps is its three steps on Home.
   - **Dev / TestMode / TestFiles / TestNotices / App:** the developer tools' gate, test mode and its files (debug builds).
   - **AndroidPlatform:** reads files and system stats.
   - **Calibrator:** on-device measurement.

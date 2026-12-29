@@ -11,6 +11,8 @@ public final class Unit {
     public final FileItem file;      // null for apps and caches
     public final AppItem app;        // null for files
     public final List<Option> options = new ArrayList<Option>();
+    /** Set for a smaller copy a clean-up made, while this original of it is still there (SmallCopies): it has no options. */
+    public FileItem smallCopyOf;
 
     private Unit(String id, String title, String kind, FileItem f, AppItem a) {
         this.id = id; this.title = title; this.kind = kind; this.file = f; this.app = a;

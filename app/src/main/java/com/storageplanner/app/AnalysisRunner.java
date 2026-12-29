@@ -163,7 +163,7 @@ final class AnalysisRunner {
         } finally {
             ResultFiles.setRunning(app, false);
             AnalysisState.finished(o.message, o.ok);
-            AnalysisState.UI.post(new Runnable() { public void run() { NoticeStore.analysisChanged(app); } });
+            AnalysisState.UI.post(new Runnable() { public void run() { NoticeStore.analysisChanged(app); CleanupRun.goOn(app); } });
         }
     }
 
@@ -176,7 +176,8 @@ final class AnalysisRunner {
         if (paused(c) == null) return "Nothing is left to analyse.";
         if (!AndroidPlatform.hasFilesAccess(c)) return "The app may not read your files at the moment. Tap to open it and allow that.";
         if (TrainRun.running) return "Train the model is analysing its pictures. Pause it there first, then resume.";
-        if (CleanupRun.busy()) return "A clean-up comes first. Tap to open the app and finish it, then resume.";
+        CleanupRun.read(c);                                     // the app may not have been opened: what a cut clean-up moved gets its place in the history
+        if (CleanupRun.running()) return "A clean-up is running. Resume when it is done.";
         if (!AnalysisState.begin()) return null;
         DailyCheck.stop();
         Session.loadKept(c);

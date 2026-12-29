@@ -105,6 +105,7 @@ public final class Piles {
                 return PdfCheck.UNREAD.equals(e.file.category) ? "It could not be opened or read, so it is never removed."
                         : "It looks like an important paper, so it is never removed.";
             if (Techniques.FAVOURITES.equals(e.reason())) return "It's a favourite, so it stays.";
+            if (e.unit != null && e.unit.smallCopyOf != null) return "The smaller copy of " + e.unit.smallCopyOf.name() + " from a clean-up. Nothing is suggested for it while the original is there.";
             return "Nothing to do: it stays as it is.";
         }
         String t = e.option != null ? e.option.technique : e.reason();

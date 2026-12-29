@@ -71,6 +71,7 @@ public final class MainActivity extends Activity {
             ResultFiles.open(this);
         }
         setup.refresh();
+        CleanupRun.read(this);                   // a clean-up that was not finished shows on Home again
         Updater.cleanUp(this);
         if (b == null && Updater.autoCheck(this)) checkForUpdates(false);       // on every start (not on a rotation or restore)
         DatasetStore.prepare(this);
@@ -219,7 +220,7 @@ public final class MainActivity extends Activity {
     /** The analysis ended with results: Home shows them, but someone who is reviewing stays where they are. */
     private void finishedPlan() {
         boolean reviewing = false;
-        for (Screen s : stack) reviewing |= s instanceof PlanScreen || s instanceof SectionScreen || s instanceof ListScreen;
+        for (Screen s : stack) reviewing |= s instanceof PlanScreen || s instanceof SectionScreen || s instanceof ListScreen || s instanceof CleaningScreen;
         if (!reviewing) { showFreshOverview(); return; }
         openSoFar = false;
         PlanStore.invalidate();
@@ -298,7 +299,7 @@ public final class MainActivity extends Activity {
             cleanupQueued = false;
             MainActivity m = current;
             if (m == null || m.stack.isEmpty()) return;
-            if (m.top() instanceof CleaningScreen) m.top().refresh(); else m.setup.cleanupProgress();
+            if (m.top() instanceof CleaningScreen) m.cleaning().progress(); else m.setup.cleanupProgress();
         } }, 300);
     }
 
@@ -307,6 +308,27 @@ public final class MainActivity extends Activity {
 
     /** Whether you are looking at Home: the app is open and nothing lies on top of it. */
     boolean homeOpen() { return resumed && current == this && !stack.isEmpty() && top() == setup; }
+
+    /** The clean-up screen, when it is on top (showing). */
+    CleaningScreen cleaning() { return (CleaningScreen) top(); }
+
+    /** Files can only be moved, and smaller copies made, while no analysis runs: offers to pause it, and does this once it has stopped. */
+    void pauseFirst(final Runnable then) {
+        new android.app.AlertDialog.Builder(this).setTitle("Pause the analysis?")
+                .setMessage("Files can only be moved while no analysis runs. What it has done is kept, and you can resume it afterwards.")
+                .setNegativeButton("Not now", null)
+                .setPositiveButton("Pause it", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
+                    if (AnalysisState.running) AnalysisState.cancelled = true;
+                    paused(then, System.currentTimeMillis() + 5 * 60000L);
+                } }).show();
+    }
+
+    private static void paused(final Runnable then, final long end) {
+        if (current == null) return;
+        if (!AnalysisState.running) { then.run(); return; }
+        if (System.currentTimeMillis() > end) { current.toast("The analysis is still busy. Try again when it has paused."); return; }
+        AnalysisState.UI.postDelayed(new Runnable() { public void run() { paused(then, end); } }, 300);
+    }
 
     /** Whether the screen on top is of this kind (and the app is open). */
     boolean showing(Class<? extends Screen> k) { return !stack.isEmpty() && k.isInstance(top()); }
@@ -565,11 +587,14 @@ public final class MainActivity extends Activity {
     /** sample: only the pictures picked on Try on my pictures; the start screen shows the progress, then the plan. */
     void startAnalysis(final boolean measure, final boolean sample) {
         if (TrainRun.running) { toast("Train the model is analysing its pictures. Pause it there first (Train the model > Pause analysis)."); return; }
-        if (CleanupRun.busy()) { toast(CleanupRun.waiting() ? "Finish your clean-up on Home first, then analyse." : "A clean-up is running. Analyse again when it is done."); return; }
+        if (!CleanupRun.known()) { CleanupRun.whenKnown(this, new Runnable() { public void run() { startAnalysis(measure, sample); } }); return; }
+        if (CleanupRun.running()) { toast("A clean-up is running. Analyse again when it is done."); return; }
+        if (AnalysisState.running) { showProgress(); return; }
+        if (!sample && CleanupRun.later(this)) return;
+        if (!sample && AnalysisRunner.paused(this) == null) Reviews.takeOver(this);  // while the plan they were made on is still here
         if (!AnalysisState.begin()) { showProgress(); return; }
         DailyCheck.stop();
         PlanStore.share(this);
-        if (!sample && AnalysisRunner.paused(this) == null) Reviews.clear(this);     // a new analysis: nothing is reviewed yet
         if (!sample) { if (showing(PlanScreen.class)) { setup.refresh(); top().refresh(); } else showProgress(); }
         // the scan runs whether or not this is granted; it only decides whether the notification shows
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

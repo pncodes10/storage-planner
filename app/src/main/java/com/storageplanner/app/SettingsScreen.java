@@ -265,7 +265,7 @@ public final class SettingsScreen extends Screen {
             public void onClick(View v) { String why = TestFiles.busy ? "The test files are still being made." : TestMode.set(a, !TestMode.on()); if (why != null) a.toast(why); }
         });
         if (!TestMode.on()) return;
-        final String[] sets = {"Make test files", "Make many test files (500 photos)", "Make files for rule advice"};
+        final String[] sets = {"Make test files", "Make many test files (500 photos)", "Make files for rule advice", "Make files for a long clean-up"};
         for (int i = 0; i < sets.length; i++) {
             final int set = i;
             action(dev, TestFiles.busy ? "Making test files…" : sets[i], com.storageplanner.R.drawable.ic_download, new View.OnClickListener() {
@@ -278,6 +278,10 @@ public final class SettingsScreen extends Screen {
         }
         action(dev, "Change a test file", com.storageplanner.R.drawable.ic_rules, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.changeFile()); } });
         action(dev, "Remove a kept copy", com.storageplanner.R.drawable.ic_trash, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.removeKeptCopy()); } });
+        if (Dev.TOOLS) {
+            action(dev, "End the app during the next copy", com.storageplanner.R.drawable.ic_close, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.endLater(true)); } });
+            action(dev, "End the app after the first moved files", com.storageplanner.R.drawable.ic_close, new View.OnClickListener() { public void onClick(View v) { a.toast(TestMode.endLater(false)); } });
+        }
         if (NoticeStore.supported()) TestNotices.buttons(a, dev);
         action(dev, "Clear test data", com.storageplanner.R.drawable.ic_history, new View.OnClickListener() {
             public void onClick(View v) {

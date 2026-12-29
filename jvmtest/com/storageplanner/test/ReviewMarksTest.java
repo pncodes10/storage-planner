@@ -125,7 +125,7 @@ public final class ReviewMarksTest {
         check("a path alone does not say make smaller", !only.counts(find(l, cam.rel)));
         ReviewMarks clear = ReviewMarks.fromText("");
         clear.clear();
-        check("a new analysis: the old marks are old too", clear.oldTaken);
+        check("start over: the old marks are old too", clear.oldTaken);
 
         // ---- settled files
         Settled s = new Settled();

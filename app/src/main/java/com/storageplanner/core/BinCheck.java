@@ -17,7 +17,8 @@ import java.util.Set;
  * - a file that goes because it is a copy leaves another copy behind: one that is on the phone, unchanged, and does not
  *   go in the same clean-up. That is worked out for the whole clean-up first, so it does not depend on the order; a file
  *   that goes for a reason of its own (an old meme that is also the best copy) needs none;
- * - the original of a smaller copy: the copy is there, whole;
+ * - the original of a smaller copy: the copy is there, whole. That copy itself never goes in the same clean-up, whatever the
+ *   plan says about it: it takes the original's place;
  * - an installer that goes because its app is installed: the app still is.
  * Anything else stays where it is, with the reason. Pure Java.
  */
@@ -58,16 +59,18 @@ public final class BinCheck {
     }
 
     public static final String GONE = "no longer on the phone", CHANGED = "changed since the analysis",
-            NO_COPY = "no other copy would have stayed", NO_SMALLER = "the smaller copy is missing", NO_APP = "the app is no longer installed";
+            NO_COPY = "no other copy would have stayed", NO_SMALLER = "the smaller copy is missing",
+            IS_SMALLER = "it is the smaller copy that takes the original's place", NO_APP = "the app is no longer installed";
 
     private final Phone phone;
     private final Map<String, Item> items = new HashMap<String, Item>();       // by full path: what goes
+    private final Set<String> smaller = new HashSet<String>();                 // the smaller copies that take an original's place: they stay
     private final Set<String> held = new HashSet<String>();                    // copies that would have been the last one
 
     public BinCheck(Collection<Item> all, Phone phone) {
         this.phone = phone;
         List<Item> need = new ArrayList<Item>();
-        for (Item i : all) { items.put(i.file.abs, i); if (i.stayers != null) need.add(i); }
+        for (Item i : all) { items.put(i.file.abs, i); if (i.stayers != null) need.add(i); if (i.copy != null) smaller.add(i.copy); }
         // copies first, the ones you chose yourself last: the file held back is then the one closest to the original
         Collections.sort(need, new Comparator<Item>() {
             public int compare(Item x, Item y) { return x.rank != y.rank ? x.rank - y.rank : x.file.rel.compareTo(y.file.rel); }
@@ -82,7 +85,7 @@ public final class BinCheck {
 
     /** Whether this copy is on the phone after the clean-up: it does not go, or its smaller copy takes its place. */
     private boolean stays(FileItem s) {
-        Item i = items.get(s.abs);
+        Item i = smaller.contains(s.abs) ? null : items.get(s.abs);
         if (i != null && i.copy != null) return i.copySize > 0 && size(i.copy) == i.copySize;
         if (i != null && !held.contains(s.abs)) return false;
         return unchanged(s) == null;
@@ -101,6 +104,7 @@ public final class BinCheck {
         if (i == null) return "not part of this clean-up";
         String why = unchanged(i.file);
         if (why != null) return why;
+        if (smaller.contains(abs)) return IS_SMALLER;
         if (i.copy != null) return i.copySize > 0 && size(i.copy) == i.copySize ? null : NO_SMALLER;
         if (i.app != null && !phone.installed(i.app)) return NO_APP;
         if (i.stayers != null && (held.contains(abs) || !someStays(i))) return NO_COPY;

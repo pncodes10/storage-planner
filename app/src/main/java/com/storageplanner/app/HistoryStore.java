@@ -82,6 +82,12 @@ final class HistoryStore {
         return s.trim();
     }
 
+    /** The newest record of this file, with this smaller copy if it has one; null when there is none. */
+    static Record find(Context c, String path, String copy) {
+        for (Record r : all(c)) if (r.path.equals(path) && (copy.isEmpty() || copy.equals(r.copy))) return r;
+        return null;
+    }
+
     static void add(Context c, Record r) {
         all(c).add(0, r);
         save(c);

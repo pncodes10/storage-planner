@@ -112,8 +112,9 @@ public final class ConfirmScreen extends Screen {
         Ui.addView(content, note, 14);
 
         final boolean analysing = AnalysisState.running;
-        boolean can = CleanupRun.busy() || !analysing && fz.canFinalize();
-        LinearLayout go = Ui.pill(a, CleanupRun.busy() ? "See the clean-up" : analysing ? "Pause the analysis first" : bin && !fz.acting.isEmpty() ? "Clean up now" : "Finish", R.drawable.ic_broom, true);
+        final boolean open = CleanupRun.open();                      // one that runs or waits comes first
+        boolean can = open || !analysing && fz.canFinalize();
+        LinearLayout go = Ui.pill(a, open ? "See the clean-up" : analysing ? "Pause the analysis first" : bin && !fz.acting.isEmpty() ? "Clean up now" : "Finish", R.drawable.ic_broom, true);
         go.setMinimumHeight(dp(56));
         go.setBackground(Ui.round(can ? Ui.REMOVE : Ui.surface2, dp(28)));
         Ui.pressable(go);
@@ -126,7 +127,7 @@ public final class ConfirmScreen extends Screen {
         go.setEnabled(can);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                if (CleanupRun.busy()) { a.push(new CleaningScreen(a)); return; }
+                if (CleanupRun.open()) { CleanupRun.show(a, false); return; }
                 if (!fz.canFinalize()) { a.toast("Review some files first: only reviewed files are finalized."); return; }
                 CleanupRun.start(a, fz);
             }
